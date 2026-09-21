@@ -366,7 +366,8 @@ docs/       diseño y planes
 - **Exámenes y retos a medias:** su estado vive en el servidor, así que se continúan desde cualquier dispositivo con la misma cuenta.
 - **API o Supabase caídos, o sin cuota:** la app muestra un mensaje claro, deja las respuestas en cola y reintenta con esperas crecientes. Cada servicio envía un aviso por email al acercarse a su límite gratuito.
 - **Setups defectuosos:**
-  - La fábrica descarta los setups con más de 5 minutos seguidos sin velas en horario de mercado dentro de su ventana, con velas anómalas (más de 10 veces el ATR) o que crucen un fin de semana.
+  - La fábrica descarta los setups con más de 5 minutos seguidos sin velas en horario de mercado dentro de su ventana y los que tienen velas anómalas (una vela de 1 minuto con un rango de más de 10 veces el ATR de la temporalidad de entrada).
+  - En intradía descarta además los que tendrían un cierre de mercado (fin de semana o festivo, más de 2 horas sin velas) dentro de sus 8 horas máximas. En swing los fines de semana son normales.
   - Los usuarios tienen el botón «Reportar setup». Con 3 reportes, el setup se oculta hasta revisarlo.
 - **Errores de la app y la API:** se registran automáticamente con Sentry (plan gratuito), sin datos personales.
 - **Notificaciones rechazadas o token caducado:** se borra el token y la app no insiste.
