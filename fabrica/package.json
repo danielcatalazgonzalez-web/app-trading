@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Herramienta de descarga de datos de Dukascopy para la fábrica",
+  "dependencies": {
+    "dukascopy-node": "1.50.0"
+  }
+}
