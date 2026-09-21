@@ -1,0 +1,58 @@
+"""Órdenes de la fábrica: «descargar» y «generar»."""
+import argparse
+from pathlib import Path
+
+import pandas as pd
+
+from fabrica.config import ACTIVOS, INICIO_DATOS, INICIO_SETUPS
+from fabrica.datos import CARPETA_DATOS, descargar
+from fabrica.generar import CARPETA_SALIDA, generar
+
+
+def _activos(texto: str, parser: argparse.ArgumentParser) -> list[str]:
+    activos = [a.strip() for a in texto.split(",") if a.strip()]
+    desconocidos = [a for a in activos if a not in ACTIVOS]
+    if desconocidos:
+        parser.error(f"Activos desconocidos: {', '.join(desconocidos)}")
+    return activos
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="fabrica", description="Fábrica de setups")
+    ordenes = parser.add_subparsers(dest="orden", required=True)
+
+    d = ordenes.add_parser("descargar", help="Descarga velas de 1 minuto por meses")
+    d.add_argument("--activos", required=True, help="p. ej. xauusd,eurusd,btcusd")
+    d.add_argument("--desde", default=INICIO_DATOS, help="mes inicial, AAAA-MM")
+    d.add_argument("--hasta", required=True, help="último mes ya terminado, AAAA-MM")
+    d.add_argument("--datos", default=str(CARPETA_DATOS))
+
+    g = ordenes.add_parser("generar", help="Genera los setups y el informe")
+    g.add_argument("--activos", required=True)
+    g.add_argument("--desde", default=str(INICIO_SETUPS.date()), help="AAAA-MM-DD")
+    g.add_argument("--hasta", required=True, help="AAAA-MM-DD (no incluido)")
+    g.add_argument("--max-por-grupo", type=int, default=1000)
+    g.add_argument("--semilla", type=int, default=20260921)
+    g.add_argument("--datos", default=str(CARPETA_DATOS))
+    g.add_argument("--salida", default=str(CARPETA_SALIDA))
+
+    args = parser.parse_args(argv)
+    activos = _activos(args.activos, parser)
+    if args.orden == "descargar":
+        mes_actual = pd.Period(pd.Timestamp.now(tz="UTC").strftime("%Y-%m"), "M")
+        if pd.Period(args.hasta, "M") >= mes_actual:
+            parser.error("--hasta tiene que ser un mes ya terminado")
+        for activo in activos:
+            nuevos = descargar(activo, args.desde, args.hasta, Path(args.datos))
+            print(f"{activo}: {len(nuevos)} meses nuevos")
+    else:
+        informe = generar(activos, pd.Timestamp(args.desde, tz="UTC"), pd.Timestamp(args.hasta, tz="UTC"),
+                          args.max_por_grupo, args.semilla, Path(args.datos), Path(args.salida))
+        print(f"Setups generados: {informe['total_setups']}")
+        print(f"Dificultad: {informe['dificultad']}")
+        for aviso in informe["avisos"]:
+            print(f"AVISO: {aviso}")
+
+
+if __name__ == "__main__":
+    main()
