@@ -48,6 +48,12 @@ def test_el_fin_de_semana_no_es_hueco_ni_con_cambio_de_hora(habitual):
     assert not hay_hueco(tiempos, habitual, NY)
 
 
+def test_el_fin_de_semana_de_otono_tampoco_es_hueco(habitual):
+    # viernes 1 de noviembre de 2019, 16:50 NY (verano) → domingo 3, 17:00 NY (ya en horario de invierno)
+    tiempos = _rango("2019-11-01 20:50", "2019-11-01 20:59").append(_rango("2019-11-03 22:00", "2019-11-03 22:10"))
+    assert not hay_hueco(tiempos, habitual, NY)
+
+
 def test_un_festivo_si_es_hueco(habitual):
     # falta un miércoles entero, que en las demás semanas sí tiene datos
     tiempos = _rango("2019-03-05 23:00", "2019-03-05 23:59").append(_rango("2019-03-07 00:00", "2019-03-07 01:00"))

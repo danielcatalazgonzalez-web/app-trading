@@ -22,11 +22,11 @@ def hay_hueco(tiempos: pd.DatetimeIndex, habitual: np.ndarray, zona: str, max_mi
     """True si faltan más de max_minutos de velas en horario habitual de mercado."""
     if len(tiempos) < 2:
         return False
-    minutos = minuto_semana(tiempos, zona)
     saltos = np.diff(tiempos.asi8) // NS_MINUTO
     for pos in np.flatnonzero(saltos > max_minutos):
-        faltan = (minutos[pos] + np.arange(1, saltos[pos])) % MINUTOS_SEMANA
-        if habitual[faltan].sum() > max_minutos:
+        # cada minuto que falta, pasado a hora local uno a uno (así el cambio de hora no descuadra)
+        faltan = pd.date_range(tiempos[pos] + pd.Timedelta(minutes=1), periods=int(saltos[pos]) - 1, freq="min")
+        if habitual[minuto_semana(faltan, zona)].sum() > max_minutos:
             return True
     return False
 

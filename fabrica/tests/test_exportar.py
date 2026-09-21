@@ -1,13 +1,12 @@
 import gzip
 import json
-import random
 import re
 
 import pandas as pd
 
 from fabrica.config import Activo
 from fabrica.exportar import (ALFABETO, a_filas, documento_antes, documento_despues, entrada_catalogo,
-                              escribir_json_gz, nuevo_id)
+                              escribir_json_gz, id_estable)
 from fabrica.modelo import SetupFinal
 from fabrica.resultado import Resultado
 
@@ -29,11 +28,12 @@ def _setup():
                        "dificultad": "facil", "puntos_dificultad": 0, "indicadores": ["RSI"]})
 
 
-def test_nuevo_id_es_aleatorio_pero_reproducible():
-    a = nuevo_id(random.Random(1))
+def test_id_estable_depende_del_setup_y_del_secreto():
+    a = id_estable(b"secreto", "xauusd", "intradia", "rebote_rsi", "2024-03-05T10:05:00+00:00")
     assert len(a) == 12 and set(a) <= set(ALFABETO)
-    assert a == nuevo_id(random.Random(1))
-    assert a != nuevo_id(random.Random(2))
+    assert a == id_estable(b"secreto", "xauusd", "intradia", "rebote_rsi", "2024-03-05T10:05:00+00:00")
+    assert a != id_estable(b"otro", "xauusd", "intradia", "rebote_rsi", "2024-03-05T10:05:00+00:00")
+    assert a != id_estable(b"secreto", "xauusd", "intradia", "rebote_rsi", "2024-03-05T10:10:00+00:00")
 
 
 def test_a_filas_relativas_al_momento_y_a_la_entrada():

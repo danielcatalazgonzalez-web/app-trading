@@ -1,5 +1,6 @@
 """Órdenes de la fábrica: «descargar» y «generar»."""
 import argparse
+import secrets
 from pathlib import Path
 
 import pandas as pd
@@ -17,6 +18,15 @@ def _activos(texto: str, parser: argparse.ArgumentParser) -> list[str]:
     return activos
 
 
+def _secreto(ruta: Path) -> bytes:
+    """Clave local con la que se calculan los ids. Se crea la primera vez y nunca se sube a GitHub."""
+    if not ruta.exists():
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text(secrets.token_hex(32))
+        print(f"Creado el secreto de los ids en {ruta}. Guárdalo: si se pierde, cambian todos los ids.")
+    return ruta.read_text().strip().encode("utf-8")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="fabrica", description="Fábrica de setups")
     ordenes = parser.add_subparsers(dest="orden", required=True)
@@ -32,9 +42,10 @@ def main(argv: list[str] | None = None) -> None:
     g.add_argument("--desde", default=str(INICIO_SETUPS.date()), help="AAAA-MM-DD")
     g.add_argument("--hasta", required=True, help="AAAA-MM-DD (no incluido)")
     g.add_argument("--max-por-grupo", type=int, default=1000)
-    g.add_argument("--semilla", type=int, default=20260921)
     g.add_argument("--datos", default=str(CARPETA_DATOS))
     g.add_argument("--salida", default=str(CARPETA_SALIDA))
+    g.add_argument("--secreto", default=str(CARPETA_DATOS.parent / "secreto-ids.txt"),
+                   help="fichero con la clave de los ids (se crea si no existe)")
 
     args = parser.parse_args(argv)
     activos = _activos(args.activos, parser)
@@ -47,7 +58,7 @@ def main(argv: list[str] | None = None) -> None:
             print(f"{activo}: {len(nuevos)} meses nuevos")
     else:
         informe = generar(activos, pd.Timestamp(args.desde, tz="UTC"), pd.Timestamp(args.hasta, tz="UTC"),
-                          args.max_por_grupo, args.semilla, Path(args.datos), Path(args.salida))
+                          args.max_por_grupo, _secreto(Path(args.secreto)), Path(args.datos), Path(args.salida))
         print(f"Setups generados: {informe['total_setups']}")
         print(f"Dificultad: {informe['dificultad']}")
         for aviso in informe["avisos"]:

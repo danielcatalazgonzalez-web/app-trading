@@ -1,15 +1,15 @@
 import gzip
 import json
-import random
 import re
 from collections import defaultdict
 
+import numpy as np
 import pandas as pd
 import pytest
 from sinteticos import m1_sintetico
 
 from fabrica import config
-from fabrica.calidad import cruza_cierre
+from fabrica.calidad import cruza_cierre, hay_hueco, horario_habitual
 from fabrica.cli import main
 from fabrica.config import Activo
 from fabrica.generar import generar_activo
@@ -17,6 +17,7 @@ from fabrica.generar import generar_activo
 PRUEBA = Activo("prueba", "Prueba", "divisas", "dukascopy", "prueba", "pips", 0.0001, 1, 1.0)
 DESDE = pd.Timestamp("2020-01-01", tz="UTC")
 HASTA = pd.Timestamp("2020-02-20", tz="UTC")
+SECRETO = b"secreto-de-prueba"
 CLAVES_ETIQUETAS = {"tendencia", "volatilidad", "sesion", "dificultad", "puntos_dificultad", "indicadores"}
 
 
@@ -28,8 +29,46 @@ def m1():
 @pytest.fixture(scope="module")
 def resultado(m1):
     info = {"estilos": {}}
-    setups, _ = generar_activo(PRUEBA, m1, DESDE, HASTA, 15, random.Random(1), info)
+    setups, _ = generar_activo(PRUEBA, m1, DESDE, HASTA, 15, SECRETO, info)
     return setups, info
+
+
+@pytest.fixture(scope="module")
+def m1_con_huecos(m1):
+    """Los mismos datos con 150 huecos de 6 minutos repartidos al azar por el periodo de los setups."""
+    rng = np.random.default_rng(5)
+    recientes = m1.index[m1.index >= "2020-01-01"]
+    inicios = rng.choice(len(recientes) - 10, 150, replace=False)
+    return m1.drop(recientes[np.unique(np.concatenate([np.arange(i, i + 6) for i in inicios]))])
+
+
+def test_ningun_resultado_se_basa_en_datos_con_huecos(m1_con_huecos):
+    setups, _ = generar_activo(PRUEBA, m1_con_huecos, DESDE, HASTA, 10_000, SECRETO, {"estilos": {}})
+    habitual = horario_habitual(m1_con_huecos.index, PRUEBA.zona_horario)
+    for s in setups:
+        # también el resultado de la dirección contraria (el que ve el nivel 2)
+        fin = max(s.compra.fin, s.venta.fin)
+        i = m1_con_huecos.index.searchsorted(s.momento - pd.Timedelta(minutes=60))
+        j = m1_con_huecos.index.searchsorted(fin)
+        assert not hay_hueco(m1_con_huecos.index[i:j], habitual, PRUEBA.zona_horario), s.id
+
+
+def test_la_reserva_es_el_tramo_mas_reciente(resultado):
+    setups, _ = resultado
+    publicos = [s for s in setups if not s.reserva]
+    reserva = [s for s in setups if s.reserva]
+    assert publicos and reserva
+    # ningún fichero público (que acaba en su momento) puede contener el futuro de un setup de la reserva
+    assert max(s.momento for s in publicos) < min(s.momento for s in reserva)
+
+
+def test_los_ids_no_cambian_al_ampliar_el_periodo(m1):
+    a, _ = generar_activo(PRUEBA, m1, DESDE, HASTA, 10_000, SECRETO, {"estilos": {}})
+    b, _ = generar_activo(PRUEBA, m1, DESDE - pd.Timedelta(days=20), HASTA, 10_000, SECRETO, {"estilos": {}})
+    ids_a = {(s.estilo, s.estrategia, s.momento): s.id for s in a}
+    ids_b = {(s.estilo, s.estrategia, s.momento): s.id for s in b}
+    comunes = ids_a.keys() & ids_b.keys()
+    assert comunes and all(ids_a[k] == ids_b[k] for k in comunes)
 
 
 def test_genera_setups_validos(resultado):
@@ -43,7 +82,7 @@ def test_genera_setups_validos(resultado):
     assert set(info["estilos"]) == {"intradia", "swing"}
 
 
-def test_no_se_solapan_y_reservan_el_10_por_ciento(resultado):
+def test_no_se_solapan_y_respetan_el_maximo_por_grupo(resultado):
     setups, _ = resultado
     grupos = defaultdict(list)
     for s in setups:
@@ -53,7 +92,7 @@ def test_no_se_solapan_y_reservan_el_10_por_ciento(resultado):
         for a, b in zip(lista, lista[1:]):
             assert b.momento >= a.propio.fin
         assert len(lista) <= 15
-        assert sum(s.reserva for s in lista) == round(len(lista) * 0.10)
+        assert sum(s.reserva for s in lista) <= round(15 * 0.10)
 
 
 def test_intradia_nunca_cruza_un_cierre_de_mercado(resultado, m1):
@@ -83,9 +122,10 @@ def carpeta_datos(m1, tmp_path_factory):
     return carpeta
 
 
-def _generar(salida, carpeta_datos):
-    main(["generar", "--activos", "prueba", "--desde", "2020-01-01", "--hasta", "2020-02-20",
-          "--max-por-grupo", "10", "--datos", str(carpeta_datos), "--salida", str(salida)])
+def _generar(salida, carpeta_datos, activos="prueba"):
+    main(["generar", "--activos", activos, "--desde", "2020-01-01", "--hasta", "2020-02-20",
+          "--max-por-grupo", "10", "--datos", str(carpeta_datos), "--salida", str(salida),
+          "--secreto", str(carpeta_datos / "secreto-ids.txt")])
 
 
 def test_orden_generar_escribe_todos_los_ficheros(monkeypatch, tmp_path, carpeta_datos):
@@ -110,6 +150,31 @@ def test_orden_generar_escribe_todos_los_ficheros(monkeypatch, tmp_path, carpeta
     informe = json.loads((salida / "informe.json").read_text(encoding="utf-8"))
     assert informe["total_setups"] == len(publicos) + len(reserva)
     assert (salida / "auditoria" / "setups.csv").exists()
+
+
+def test_el_catalogo_no_va_en_orden_cronologico(monkeypatch, tmp_path, carpeta_datos):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    _generar(tmp_path / "salida", carpeta_datos)
+    ids = [e["id"] for e in _leer(tmp_path / "salida" / "publico" / "catalogo" / "prueba-intradia.json.gz")["setups"]]
+    assert ids == sorted(ids)   # ordenado por id (aleatorio), no por fecha
+
+
+def test_un_activo_sin_datos_no_para_a_los_demas(monkeypatch, tmp_path, carpeta_datos):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    salida = tmp_path / "salida"
+    _generar(salida, carpeta_datos, activos="prueba,btcusd")   # btcusd no tiene datos en esta carpeta
+    informe = json.loads((salida / "informe.json").read_text(encoding="utf-8"))
+    assert "No hay datos" in informe["activos"]["btcusd"]["error"]
+    assert (salida / "publico" / "catalogo" / "prueba-intradia.json.gz").exists()
+
+
+def test_si_no_sale_ningun_activo_no_se_toca_la_salida_anterior(monkeypatch, tmp_path, carpeta_datos):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    salida = tmp_path / "salida"
+    _generar(salida, carpeta_datos)
+    with pytest.raises(SystemExit):
+        _generar(salida, carpeta_datos, activos="btcusd")
+    assert (salida / "publico" / "catalogo" / "prueba-intradia.json.gz").exists()
 
 
 def test_misma_semilla_mismo_resultado(monkeypatch, tmp_path, carpeta_datos):

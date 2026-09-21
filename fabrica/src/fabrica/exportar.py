@@ -1,7 +1,8 @@
 """Convierte los setups en los ficheros que usará la app."""
 import gzip
+import hashlib
+import hmac
 import json
-import random
 from pathlib import Path
 
 import pandas as pd
@@ -13,8 +14,10 @@ from fabrica.resultado import Resultado
 ALFABETO = "abcdefghijkmnpqrstuvwxyz23456789"   # sin 0, 1, l ni o para evitar confusiones
 
 
-def nuevo_id(rng: random.Random) -> str:
-    return "".join(rng.choice(ALFABETO) for _ in range(12))
+def id_estable(secreto: bytes, *partes: str) -> str:
+    """Id de 12 caracteres: siempre el mismo para el mismo setup, imposible de adivinar sin el secreto."""
+    resumen = hmac.new(secreto, "|".join(partes).encode("utf-8"), hashlib.sha256).digest()
+    return "".join(ALFABETO[b % len(ALFABETO)] for b in resumen[:12])
 
 
 def a_filas(velas: pd.DataFrame, momento: pd.Timestamp, entrada: float, activo: Activo) -> list[list]:
