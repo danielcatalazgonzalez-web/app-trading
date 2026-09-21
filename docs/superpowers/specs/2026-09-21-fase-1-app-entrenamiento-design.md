@@ -18,7 +18,15 @@ Nace del artefacto «¿Tú entrarías?» (120 entradas reales del bot de oro del
 - traders con bot o estrategia propia (fase 2);
 - academias, formadores y empresas (fase 4).
 
-**Qué la diferencia** de FX Replay, Forex Tester, TradingView Bar Replay, ChartGuessr, TradeDrill, Trading Game, StockTrak o AmplifyME: entrena decisiones sobre setups reales y da un veredicto estadístico honesto frente al azar.
+**Qué la diferencia** de FX Replay, Forex Tester, TradingView Bar Replay, ChartGuessr, TradeDrill, Trading Game, StockTrak o AmplifyME: entrena decisiones sobre setups reales y da un veredicto estadístico honesto frente al azar. Además ofrece las herramientas de gráfico que un trader espera de las apps grandes: indicadores configurables y dibujo (4.4).
+
+**Posicionamiento y eslogan.** Toda la app gira alrededor de una sola pregunta: **«¿Le ganas al azar?»**.
+- **Variantes:**
+  - «¿Eres capaz de ganar al azar?», para la bienvenida y los anuncios largos.
+  - «Tu ojo contra el azar», como subtítulo.
+  - «Demuestra que no es suerte», para el examen y el certificado.
+- **El mismo lenguaje en toda la app:** el veredicto (🟢🟡🔴), la tarjeta del reto diario y la revisión hablan siempre «contra el azar».
+- **Datos públicos en anuncios** del tipo «La mayoría no le gana al azar. ¿Y tú?»: solo se usan cuando los datos reales de la app lo demuestran (principio 3).
 
 ## 2. Principios del proyecto
 
@@ -27,6 +35,7 @@ Nace del artefacto «¿Tú entrarías?» (120 entradas reales del bot de oro del
 3. **Honestidad.** La app compara con el azar y con otros usuarios. Nunca afirma que alguien «es rentable» ni promete ganancias.
 4. **Seria y segura.** El resultado de un setup nunca llega al dispositivo antes de que el usuario responda. Seguridad por defecto en todas las piezas (sección 11).
 5. **Crecer por fases.** Cada fase tiene su propio diseño, plan y lanzamiento.
+6. **Nivel de app grande.** Lo que un trader da por hecho en TradingView (indicadores con parámetros a su gusto, herramientas de dibujo, tipos de gráfico) no puede faltar.
 
 ## 3. Hoja de ruta
 
@@ -50,7 +59,7 @@ Nace del artefacto «¿Tú entrarías?» (120 entradas reales del bot de oro del
 | Índices | S&P 500, Nasdaq 100, Dow Jones, DAX 40, IBEX 35, Euro Stoxx 50, FTSE 100, Nikkei 225 | Dukascopy |
 | Cripto | Bitcoin, Ethereum | Binance (datos públicos) |
 
-**Regla:** un activo solo entra si hay datos gratuitos de 1 minuto desde enero de 2020 y sus condiciones de uso permiten usarlos en la app. Si no, se aplaza sin bloquear al resto. Revisar esas condiciones es un paso obligatorio antes del lanzamiento público.
+**Regla:** un activo solo entra si hay datos gratuitos de 1 minuto desde enero de 2018 y sus condiciones de uso permiten usarlos en la app. Los setups empiezan en enero de 2020; los dos años anteriores sirven para que los indicadores largos arranquen bien calculados. Si no, se aplaza sin bloquear al resto. Revisar esas condiciones es un paso obligatorio antes del lanzamiento público.
 
 ### 4.2 Estilos y temporalidades
 
@@ -77,18 +86,45 @@ Todas se calculan en la temporalidad de entrada. El setup ocurre al cierre de la
 - Objetivo: entre 50.000 y 100.000 setups, equilibrados por activo, estilo y estrategia. Si sobran, se muestrea.
 - Un 10 % del catálogo queda **reservado** y nunca se usa en la fase 1, para el examen certificado de la fase 2.
 
-### 4.4 Indicadores en los gráficos
+### 4.4 Gráficos de nivel TradingView
 
-EMA 9, 21, 50 y 200; RSI 14; MACD (12, 26, 9); Bandas de Bollinger (20, 2); volumen (de ticks en Dukascopy, real en cripto).
+**Indicadores configurables (unos 40, los más usados de TradingView):**
 
-- El usuario elige cuáles ver y la app recuerda su elección.
-- Los valores los calcula la fábrica con las mismas fórmulas que las estrategias y viajan con cada setup, así siempre coinciden.
+| Grupo | Indicadores |
+|---|---|
+| Medias | SMA, EMA, WMA, HMA, VWMA, DEMA, TEMA, VWAP |
+| Bandas y canales | Bollinger, Keltner, Donchian, Envolventes, Ichimoku, Parabolic SAR, Supertrend |
+| Osciladores | RSI, Estocástico, Stoch RSI, MACD, CCI, Williams %R, Momentum, ROC, Awesome Oscillator |
+| Tendencia y fuerza | ADX/DMI, Aroon |
+| Volatilidad | ATR, Desviación típica, Ancho de Bollinger |
+| Volumen | Volumen, OBV, MFI, Chaikin Money Flow, Acumulación/Distribución |
+| Niveles | Puntos pivote (clásicos, Fibonacci, Camarilla), máximos y mínimos del día anterior, ZigZag, Fractales |
+
+- **Parámetros:** cualquier período y parámetro, y tantas copias como se quiera (por ejemplo, EMA 3, 6, 10 y 200 a la vez), con su color y grosor.
+- **Posición:** cada indicador va sobre el precio o en su propio panel, como en TradingView.
+- **Plantillas:** se pueden guardar conjuntos de indicadores (por ejemplo «Mi scalping») y ponerlos con un toque.
+- **Cálculo en la app:** los indicadores se calculan en la propia app a partir de las velas del setup, con las fórmulas estándar de TradingView. Por eso el setup trae velas de sobra para que las medias largas salgan bien (7.1).
+- **Crecimiento del catálogo:** se añadirán más indicadores según los pidan los usuarios. No habrá lenguaje de scripts propio tipo Pine (sección 5).
+- **Volumen:** en Dukascopy es volumen de ticks; en cripto, volumen real.
+
+**Herramientas de dibujo:**
+- Línea de tendencia, línea horizontal, rayo horizontal, rectángulo (zonas), retroceso de Fibonacci, texto y regla de medir.
+- Lo dibujado se guarda con la respuesta y se ve en la revisión: «esto es lo que analizaste».
+
+**Tipos de gráfico y manejo:**
+- Velas japonesas, Heikin Ashi, barras, línea y área.
+- Cruz de precisión, zoom y desplazamiento hacia atrás por las velas del setup.
+- Tema claro y oscuro.
+
+**Librería de gráficos: TradingView Lightweight Charts** (licencia Apache 2.0, gratuita y válida también para uso comercial y de pago). Los indicadores y las herramientas de dibujo se construyen encima.
+- **Se descartó TradingView Advanced Charts.** Trae más de 100 indicadores y 110 herramientas de dibujo, pero su licencia gratuita es solo para empresas, con la app pública y sin partes de pago. Eso choca con el Pro de la fase 2.
+- **Cuándo reconsiderarla:** con empresa constituida e ingresos, se puede valorar su licencia comercial.
 
 ### 4.5 Etiquetas y filtros
 
 Cada setup lleva estas etiquetas: activo, familia, estilo, estrategia, indicadores de la estrategia, contexto y dificultad. **Todas se calculan solo con información anterior a la entrada.**
 
-**Filtro por indicadores:** elegir, por ejemplo, «RSI y MACD» muestra los setups cuya estrategia usa al menos uno de los indicadores elegidos y ninguno más (aquí: Rebote de RSI y Cruce de MACD). Los gráficos muestran solo esos indicadores. La opción «Solo precio» da acceso a la Ruptura de rango.
+**Filtro por indicadores:** elegir, por ejemplo, «RSI y MACD» muestra los setups cuya estrategia usa al menos uno de los indicadores elegidos y ninguno más (aquí: Rebote de RSI y Cruce de MACD). La app carga esos indicadores en los gráficos, y el usuario puede añadir o quitar los que quiera. La opción «Solo precio» da acceso a la Ruptura de rango.
 
 **Contexto** (se mide en H1 para intradía y en D1 para swing):
 - **Tendencia:** alcista si la EMA 50 está por encima de la EMA 200 y el precio por encima de la EMA 50; bajista si ocurre lo contrario; rango en cualquier otro caso.
@@ -220,6 +256,8 @@ Mapa de tu ojo (4.10), historial de exámenes y retos, y racha.
 
 Cobros, «Analiza tu bot», certificado, órdenes limit/stop, stop y objetivo propios, gestión de la operación, aulas, apps nativas, rankings, dificultad por puntuación, lecciones y otros idiomas. Los textos se preparan para traducción, pero solo habrá español.
 
+Tampoco entran un lenguaje de scripts propio tipo Pine ni catálogos de indicadores de la comunidad. El catálogo de indicadores y de herramientas de dibujo crecerá por fases según lo que pidan los usuarios.
+
 ## 6. Arquitectura
 
 ```
@@ -239,9 +277,9 @@ Cobros, «Analiza tu bot», certificado, órdenes limit/stop, stop y objetivo pr
 |---|---|---|---|
 | **Fábrica** | Descarga datos, construye temporalidades, calcula indicadores, estrategias, resultados y etiquetas, normaliza, exporta y sube | Dukascopy, Binance, R2 | Python 3.12, pandas, pyarrow, pytest |
 | **Almacén** | Guarda el catálogo y los setups | — | Cloudflare R2: bucket público y bucket privado |
-| **App** | Interfaz, gráficos, filtros, sesiones y respuestas en cola sin conexión | API, almacén público, Supabase Auth | React + TypeScript + Vite, PWA, TradingView Lightweight Charts, Vitest, Playwright |
+| **App** | Interfaz, gráficos con herramientas de dibujo, editor de indicadores y plantillas, filtros, sesiones y respuestas en cola sin conexión | API, almacén público, Supabase Auth, núcleo | React + TypeScript + Vite, PWA, TradingView Lightweight Charts, Vitest, Playwright |
 | **API** | Registra respuestas y revela resultados; crea y cierra exámenes, retos de fondeo y reto diario; calcula veredictos y progreso; envía notificaciones programadas | Supabase, R2 privado, FCM, núcleo | Cloudflare Worker (TypeScript) |
-| **Núcleo** | Tipos del formato de setup, estadística frente al azar, reglas del fondeo, rachas y fechas locales | — | Paquete TypeScript sin dependencias externas |
+| **Núcleo** | Tipos del formato de setup, motor de indicadores (4.4), estadística frente al azar, reglas del fondeo, rachas y fechas locales | — | Paquete TypeScript sin dependencias externas |
 | **Base de datos y cuentas** | Usuarios, respuestas, sesiones, retos, suscripciones push, lista de espera, reportes y eventos | — | Supabase (Postgres, región UE) con seguridad por filas (RLS) |
 | **Notificaciones** | Entrega de avisos push | — | Firebase Cloud Messaging |
 
@@ -264,12 +302,12 @@ docs/       diseño y planes
 ### 7.1 Ficheros del almacén
 
 - **`catalogo/{activo}-{estilo}.json.gz`** (público): lista de setups con su id y sus etiquetas, sin resultados.
-- **`antes/{id}.json.gz`** (público): activo, estilo, estrategia, dirección, distancias de stop y objetivo, día de la semana, hora (UTC) y etiquetas. Para cada temporalidad, 150 velas (apertura, máximo, mínimo, cierre y volumen) con los valores de sus indicadores.
+- **`antes/{id}.json.gz`** (público): activo, estilo, estrategia, dirección, distancias de stop y objetivo, día de la semana, hora (UTC) y etiquetas. Para cada temporalidad, 500 velas (apertura, máximo, mínimo, cierre y volumen). No incluye valores de indicadores: la app los calcula (4.4). Los indicadores que usan las estrategias y las etiquetas los calcula la fábrica internamente y no se exportan.
 - **`despues/{id}.json.gz`** (privado): velas posteriores en todas las temporalidades hasta la resolución, más un margen de 20 velas de la temporalidad de entrada. Incluye el resultado de comprar y el de vender: R, qué tocó y minutos hasta resolverse.
 - **Ids aleatorios**, ni secuenciales ni derivados de la fecha.
 - Los precios de ambos ficheros se expresan como distancia a la entrada.
 - **La fecha y el precio reales** se quedan en el PC del autor, en un registro de auditoría de la fábrica, y nunca se suben.
-- **Tamaño estimado:** 30–45 KB comprimidos por setup, así que 100.000 setups ocupan unos 3–4,5 GB, por debajo de los 10 GB gratuitos.
+- **Tamaño estimado:** 40–60 KB comprimidos por setup, así que 100.000 setups ocupan unos 4–6 GB, por debajo de los 10 GB gratuitos. Si la medición real supera 8 GB, el catálogo se reduce hasta caber.
 
 ### 7.2 Tablas (Supabase)
 
@@ -277,7 +315,7 @@ docs/       diseño y planes
 |---|---|
 | `perfiles` | id, creado, es_anonimo, zona_horaria, hora_aviso, preferencias, mayor_edad_confirmado |
 | `sesiones` | id, usuario, tipo (entrenamiento, examen, fondeo, diario), configuración, setups, estado, resultado, creada, terminada |
-| `respuestas` | id, usuario, sesión, setup, nivel, decisión, riesgo, R obtenido, creada. Una única respuesta por sesión y setup |
+| `respuestas` | id, usuario, sesión, setup, nivel, decisión, riesgo, R obtenido, dibujos (máximo 20 KB), creada. Una única respuesta por sesión y setup |
 | `retos_diarios` | fecha, número, setups |
 | `suscripciones_push` | usuario, token, creada |
 | `lista_espera` | email, plan, precio dispuesto, consentimiento, creada |
@@ -312,7 +350,8 @@ docs/       diseño y planes
 
 - **Inicio:** reto de hoy, continuar donde lo dejaste y racha.
 - **Practicar:** filtros, nivel y modo.
-- **Ejercicio:** gráficos con pestañas y barra de decisión, como en el artefacto.
+- **Ejercicio:** gráficos con pestañas, barra de herramientas de dibujo y barra de decisión, como en el artefacto.
+- **Editor de indicadores:** buscador del catálogo, parámetros, colores, panel y plantillas guardadas.
 - **Resultado y revisión.**
 - **Reto de fondeo:** configuración, progreso con el saldo y final.
 - **Progreso.**
@@ -391,6 +430,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 
 - **Ficheros de «Analiza tu bot»:** tamaño máximo, solo formatos conocidos, nunca se ejecutan, se guardan cifrados y el usuario puede borrarlos.
 - **Certificado:** usa la reserva de setups nunca revelados y cualquiera puede verificarlo públicamente con un código.
+- **Reconocimiento de fechas:** 500 velas diarias son unos dos años de gráfico, y un movimiento famoso (por ejemplo, el desplome de marzo de 2020) podría reconocerse. En entrenamiento se acepta. Para el certificado, se limitará el histórico visible o se excluirán los periodos más famosos.
 
 ## 12. Pruebas
 
@@ -403,6 +443,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
   - Normalización: ningún fichero público contiene fechas ni precios reales.
 - **Antichivatos:** en una muestra de setups, ninguna vela ni valor de indicador del «antes» es posterior al momento del setup, en ninguna temporalidad. Además, la vela a medio formar coincide con su reconstrucción desde los datos de 1 minuto.
 - **Núcleo:**
+  - Cada indicador del catálogo se compara con valores de referencia calculados con TA-Lib, la librería de análisis técnico de referencia. Los que usan las estrategias se comprueban también contra la fábrica, para que Python y la app den lo mismo.
   - Estadística con jugadores simulados, en 1.000 exámenes de 60 setups:
     - Uno que responde al azar obtiene 🟢 en el 6 % de los exámenes o menos.
     - Uno que conoce el resultado obtiene 🟢 en el 99 % o más.
@@ -461,13 +502,14 @@ Cada hito termina con algo que se puede probar y enseñar.
 
 1. **Fábrica con 3 activos** (oro, EUR/USD y Bitcoin): datos, temporalidades, indicadores, estrategias, resultados, etiquetas y exportación, con sus pruebas y la prueba antichivatos.
 2. **Núcleo, base de datos y API:** estadística frente al azar, respuestas con revelado seguro y RLS, con sus pruebas.
-3. **App: ejercicio y Entrenamiento:** gráficos con pestañas, filtros y niveles 1 y 2. Primera versión usable en la dirección gratuita.
-4. **Examen, revisión y progreso.**
-5. **Reto diario y notificaciones.**
-6. **Reto de fondeo simulado.**
-7. **Fábrica con los 26 activos.**
-8. **Bienvenida, lista de espera Pro, cookies, píxeles y textos legales.**
-9. **Cierre de seguridad** (revisión, copias y 2FA) **y beta cerrada.**
+3. **App: ejercicio y Entrenamiento:** gráficos con pestañas, filtros y niveles 1 y 2, con los indicadores básicos. Primera versión usable en la dirección gratuita.
+4. **Gráficos de nivel TradingView:** catálogo completo de indicadores con editor y plantillas, herramientas de dibujo y tipos de gráfico.
+5. **Examen, revisión y progreso.**
+6. **Reto diario y notificaciones.**
+7. **Reto de fondeo simulado.**
+8. **Fábrica con los 26 activos.**
+9. **Bienvenida, lista de espera Pro, cookies, píxeles y textos legales.**
+10. **Cierre de seguridad** (revisión, copias y 2FA) **y beta cerrada.**
 
 ## 17. Decisiones pendientes (no bloquean la fase 1)
 
