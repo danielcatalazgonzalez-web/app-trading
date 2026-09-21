@@ -12,15 +12,16 @@ class Estrategia:
     nombre: str
     ratio: float                    # objetivo = distancia del stop × ratio
     indicadores: tuple[str, ...]    # lo que usa, para el filtro de la app
+    rebote: bool = False            # opera contra el movimiento reciente (afecta a la dificultad)
 
 
 ESTRATEGIAS: dict[str, Estrategia] = {
     e.id: e
     for e in [
         Estrategia("cruce_medias", "Cruce de medias", 1.5, ("EMA",)),
-        Estrategia("rebote_rsi", "Rebote de RSI", 1.2, ("RSI",)),
+        Estrategia("rebote_rsi", "Rebote de RSI", 1.2, ("RSI",), rebote=True),
         Estrategia("cruce_macd", "Cruce de MACD", 1.5, ("MACD",)),
-        Estrategia("bollinger", "Bollinger", 1.2, ("Bollinger",)),
+        Estrategia("bollinger", "Bollinger", 1.2, ("Bollinger",), rebote=True),
         Estrategia("ruptura_rango", "Ruptura de rango", 2.0, ()),
         Estrategia("retroceso_tendencia", "Retroceso en tendencia", 1.5, ("EMA",)),
     ]

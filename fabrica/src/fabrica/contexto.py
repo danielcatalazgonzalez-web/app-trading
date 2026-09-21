@@ -46,21 +46,22 @@ def sesion(momento: pd.Timestamp) -> str:
     return "cierre"
 
 
-def dificultad(direccion: int, tend: str, vol: str, rsi: float, macd_hist: float) -> tuple[str, int]:
+def dificultad(direccion: int, tend: str, atr_pct: float, rsi: float, macd_hist: float,
+               rebote: bool) -> tuple[str, int]:
     puntos = 0
     if tend == "rango" or (tend == "alcista" and direccion == -1) or (tend == "bajista" and direccion == 1):
         puntos += 1
-    if vol != "normal":
+    if atr_pct < 10 or atr_pct > 90:   # solo la volatilidad extrema complica el setup
         puntos += 1
     en_contra = (rsi > 70 or macd_hist < 0) if direccion == 1 else (rsi < 30 or macd_hist > 0)
-    if en_contra:
+    if en_contra and not rebote:   # en un rebote, que los indicadores aún vayan en contra es lo normal
         puntos += 1
     nivel = "facil" if puntos == 0 else "media" if puntos == 1 else "dificil"
     return nivel, puntos
 
 
 def etiquetar(momento: pd.Timestamp, direccion: int, fila_entrada: pd.Series, ctx: pd.DataFrame,
-              claves_ctx: np.ndarray, tf_ctx: str, indicadores: tuple[str, ...]) -> dict | None:
+              claves_ctx: np.ndarray, tf_ctx: str, indicadores: tuple[str, ...], rebote: bool) -> dict | None:
     """Etiquetas del setup usando la última vela de contexto cerrada antes del momento."""
     pos = int(np.searchsorted(claves_ctx, clave_de(momento, tf_ctx), side="left")) - 1
     if pos < 0:
@@ -68,6 +69,7 @@ def etiquetar(momento: pd.Timestamp, direccion: int, fila_entrada: pd.Series, ct
     fila = ctx.iloc[pos]
     tend = tendencia(fila["close"], fila["ema50"], fila["ema200"])
     vol = volatilidad(fila["atr_pct"])
-    nivel, puntos = dificultad(direccion, tend, vol, float(fila_entrada["rsi14"]), float(fila_entrada["macd_hist"]))
+    nivel, puntos = dificultad(direccion, tend, fila["atr_pct"], float(fila_entrada["rsi14"]),
+                               float(fila_entrada["macd_hist"]), rebote)
     return {"tendencia": tend, "volatilidad": vol, "sesion": sesion(momento), "dificultad": nivel,
             "puntos_dificultad": puntos, "indicadores": list(indicadores)}

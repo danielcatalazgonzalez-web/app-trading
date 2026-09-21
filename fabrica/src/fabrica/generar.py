@@ -77,7 +77,8 @@ def generar_activo(activo: Activo, m1: pd.DataFrame, desde: pd.Timestamp, hasta:
                 if motivo:
                     cuenta[motivo] += 1
                     continue
-                etiquetas = etiquetar(momento, direccion, fila, ctx, claves_ctx, estilo.tf_contexto, est.indicadores)
+                etiquetas = etiquetar(momento, direccion, fila, ctx, claves_ctx, estilo.tf_contexto,
+                                      est.indicadores, est.rebote)
                 if etiquetas is None:
                     cuenta["sin_contexto"] += 1
                     continue

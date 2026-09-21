@@ -84,6 +84,10 @@ def test_las_senales_no_miran_el_futuro(velas_m5, estrategia):
     assert recortado.tolist() == completo.iloc[:corte].tolist()
 
 
+def test_estrategias_de_rebote():
+    assert {e.id for e in ESTRATEGIAS.values() if e.rebote} == {"rebote_rsi", "bollinger"}
+
+
 def test_ratios_del_spec():
     assert {e.id: e.ratio for e in ESTRATEGIAS.values()} == {
         "cruce_medias": 1.5, "rebote_rsi": 1.2, "cruce_macd": 1.5,

@@ -135,10 +135,12 @@ Cada setup lleva estas etiquetas: activo, familia, estilo, estrategia, indicador
 
 **Dificultad** (fase 1: por reglas, de 0 a 3 puntos):
 - +1 si el contexto no acompaña: la tendencia va en contra de la dirección del setup, o el mercado está en rango;
-- +1 si la volatilidad es alta o baja;
-- +1 si RSI o MACD contradicen la dirección (RSI por encima de 70 en compras o por debajo de 30 en ventas, o histograma del MACD en contra).
+- +1 si la volatilidad es **extrema**: el ATR está por debajo del percentil 10 o por encima del 90 de sus últimas 100 velas. La etiqueta de volatilidad para filtrar sigue usando los percentiles 25 y 75.
+- +1 si RSI o MACD contradicen la dirección (RSI por encima de 70 en compras o por debajo de 30 en ventas, o histograma del MACD en contra). **No se aplica a las estrategias de rebote** (RSI y Bollinger): en un rebote es normal que los indicadores aún vayan en contra.
 
-Fácil = 0 puntos · Media = 1 · Difícil = 2–3. Si al generar el catálogo alguna categoría queda con menos del 15 % de los setups, se ajustan los umbrales de volatilidad y se documenta el cambio.
+Fácil = 0 puntos · Media = 1 · Difícil = 2–3. Si al generar el catálogo alguna categoría queda con menos del 15 % de los setups, se revisa la regla y se documenta el cambio.
+
+*Decisión del 21-09-2026:* con Bitcoin, la regla inicial daba solo un 6 % de setups fáciles y ninguno en las estrategias de rebote. Con la regla actual, la simulación da 16 % fácil, 50 % media y 33 % difícil.
 
 ### 4.6 Presentación de un setup
 
@@ -287,7 +289,12 @@ Tampoco entran un lenguaje de scripts propio tipo Pine ni catálogos de indicado
 
 **Regla de oro:** todo lo que cuenta (veredictos, saldos del fondeo, rachas y estadísticas globales) lo calcula la API con el núcleo. La app solo lo muestra.
 
-**Servir los setups públicos:** durante la beta, desde la dirección gratuita de R2 (limitada, suficiente para pocos usuarios). Con el dominio, desde un subdominio propio con la caché de Cloudflare.
+**Servir los setups (decisión del 21-09-2026):** ningún fichero de setups es público. Los 500 velas de un «antes» contienen el futuro de setups anteriores, así que publicarlos todos permitiría deducir resultados cruzándolos. Por eso:
+- Todo se guarda en buckets **privados** de R2.
+- La API entrega el «antes» de un setup solo si pertenece a una sesión del usuario que lo pide, y el «después», solo tras su respuesta.
+- La API sirve también los datos del catálogo que necesitan los filtros.
+
+El diseño detallado se hace en el hito 2.
 
 **Estructura del repositorio:**
 ```
@@ -384,6 +391,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 ### 11.1 Integridad de los resultados (antitrampas)
 
 - El resultado de cada setup vive en un almacén privado. Solo la API lo lee, y solo después de registrar la respuesta.
+- Los «antes» tampoco son públicos: la API los entrega solo para los setups de la sesión del usuario. Si alguien descargara todos, podría cruzarlos y deducir resultados (hallazgo de la revisión del hito 1).
 - Las respuestas son definitivas: la base de datos impone una sola por sesión y setup.
 - En Examen, fondeo y reto diario los setups los elige el servidor, y no se aceptan respuestas a setups que no pertenezcan a la sesión.
 - Veredictos, rachas, saldos del fondeo y estadísticas globales se calculan en el servidor.

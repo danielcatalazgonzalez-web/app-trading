@@ -32,11 +32,25 @@ def test_sesion_con_hora_de_londres(texto, esperado):
 
 
 def test_dificultad():
-    assert dificultad(1, "alcista", "normal", 50, 0.1) == ("facil", 0)
-    assert dificultad(1, "bajista", "normal", 50, 0.1) == ("media", 1)
-    assert dificultad(1, "rango", "alta", 75, 0.1) == ("dificil", 3)
-    assert dificultad(-1, "bajista", "normal", 25, -0.1) == ("media", 1)
-    assert dificultad(-1, "bajista", "baja", 50, 0.2) == ("dificil", 2)
+    assert dificultad(1, "alcista", 50, 50, 0.1, False) == ("facil", 0)
+    assert dificultad(1, "bajista", 50, 50, 0.1, False) == ("media", 1)
+    assert dificultad(1, "rango", 95, 75, 0.1, False) == ("dificil", 3)
+    assert dificultad(-1, "bajista", 50, 25, -0.1, False) == ("media", 1)
+    assert dificultad(-1, "bajista", 5, 50, 0.2, False) == ("dificil", 2)
+
+
+def test_solo_la_volatilidad_extrema_suma_dificultad():
+    assert dificultad(1, "alcista", 20, 50, 0.1, False) == ("facil", 0)    # baja, pero no extrema
+    assert dificultad(1, "alcista", 85, 50, 0.1, False) == ("facil", 0)    # alta, pero no extrema
+    assert dificultad(1, "alcista", 9, 50, 0.1, False) == ("media", 1)
+    assert dificultad(1, "alcista", 91, 50, 0.1, False) == ("media", 1)
+    assert dificultad(1, "alcista", np.nan, 50, 0.1, False) == ("facil", 0)
+
+
+def test_en_las_estrategias_de_rebote_el_macd_en_contra_no_penaliza():
+    # comprar un rebote con el MACD aún negativo es lo normal en ese tipo de estrategia
+    assert dificultad(1, "alcista", 50, 35, -0.5, True) == ("facil", 0)
+    assert dificultad(1, "alcista", 50, 35, -0.5, False) == ("media", 1)
 
 
 def _ctx():
@@ -48,7 +62,8 @@ def _ctx():
 def test_etiquetar_usa_la_ultima_vela_de_contexto_cerrada():
     ctx = _ctx()
     fila = pd.Series({"rsi14": 50.0, "macd_hist": 0.5})
-    e = etiquetar(pd.Timestamp("2024-03-05 12:30", tz="UTC"), 1, fila, ctx, claves(ctx.index, "H1"), "H1", ("EMA",))
+    e = etiquetar(pd.Timestamp("2024-03-05 12:30", tz="UTC"), 1, fila, ctx, claves(ctx.index, "H1"), "H1",
+                  ("EMA",), False)
     assert e == {"tendencia": "alcista", "volatilidad": "normal", "sesion": "londres",
                  "dificultad": "facil", "puntos_dificultad": 0, "indicadores": ["EMA"]}
 
@@ -57,7 +72,7 @@ def test_etiquetar_sin_contexto_anterior_devuelve_none():
     ctx = _ctx()
     fila = pd.Series({"rsi14": 50.0, "macd_hist": 0.5})
     assert etiquetar(pd.Timestamp("2024-03-05 10:30", tz="UTC"), 1, fila, ctx,
-                     claves(ctx.index, "H1"), "H1", ()) is None
+                     claves(ctx.index, "H1"), "H1", (), False) is None
 
 
 def test_preparar_contexto():
