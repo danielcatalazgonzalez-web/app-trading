@@ -85,6 +85,8 @@ Todas se calculan en la temporalidad de entrada. El setup ocurre al cierre de la
 - No se genera un setup nuevo del mismo activo, estilo y estrategia mientras el anterior sigue abierto.
 - Objetivo: entre 50.000 y 100.000 setups, equilibrados por activo, estilo y estrategia. Si sobran, se muestrea.
 - Un 10 % del catálogo queda **reservado** y nunca se usa en la fase 1, para el examen certificado de la fase 2.
+  - La reserva es el **tramo más reciente** de cada activo, no una muestra al azar. Así ningún fichero público, que siempre termina en el momento de su setup, contiene velas posteriores al inicio de la reserva ni, por tanto, sus resultados.
+  - Cuando se añadan meses nuevos, la reserva pasa al nuevo tramo final y la antigua puede publicarse.
 
 ### 4.4 Gráficos de nivel TradingView
 
@@ -304,7 +306,9 @@ docs/       diseño y planes
 - **`catalogo/{activo}-{estilo}.json.gz`** (público): lista de setups con su id y sus etiquetas, sin resultados.
 - **`antes/{id}.json.gz`** (público): activo, estilo, estrategia, dirección, distancias de stop y objetivo, día de la semana, hora (UTC) y etiquetas. Para cada temporalidad, 500 velas (apertura, máximo, mínimo, cierre y volumen). No incluye valores de indicadores: la app los calcula (4.4). Los indicadores que usan las estrategias y las etiquetas los calcula la fábrica internamente y no se exportan.
 - **`despues/{id}.json.gz`** (privado): velas posteriores en todas las temporalidades hasta la resolución, más un margen de 20 velas de la temporalidad de entrada. Incluye el resultado de comprar y el de vender: R, qué tocó y minutos hasta resolverse.
-- **Ids aleatorios**, ni secuenciales ni derivados de la fecha.
+- **Ids imposibles de adivinar pero estables.** Se calculan con una clave secreta local (HMAC) a partir de activo, estilo, estrategia y momento. Así el mismo setup conserva su id cuando se regenera el catálogo con más activos o meses, y las respuestas guardadas no se rompen.
+  - La clave vive en `fabrica/datos/secreto-ids.txt`, nunca se sube y hay que guardar una copia: si se pierde, cambian todos los ids.
+  - El catálogo va ordenado por id, no por fecha.
 - Los precios de ambos ficheros se expresan como distancia a la entrada.
 - **La fecha y el precio reales** se quedan en el PC del autor, en un registro de auditoría de la fábrica, y nunca se suben.
 - **Tamaño estimado:** 40–60 KB comprimidos por setup, así que 100.000 setups ocupan unos 4–6 GB, por debajo de los 10 GB gratuitos. Si la medición real supera 8 GB, el catálogo se reduce hasta caber.
