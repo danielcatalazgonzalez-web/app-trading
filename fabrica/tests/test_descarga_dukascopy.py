@@ -66,7 +66,8 @@ def test_mes_sin_fichero_devuelve_vacio(monkeypatch):
 def test_comando_descarga_despacio_y_con_cache(monkeypatch, tmp_path):
     monkeypatch.setattr(dukascopy.shutil, "which", lambda _: "node")
     cmd = dukascopy.comando("xauusd", "2024-01-01", "2024-02-01", tmp_path, "velas")
-    assert cmd[cmd.index("-bs") + 1] == "2"
+    assert cmd[cmd.index("-bs") + 1] == "1"      # una petición cada vez...
+    assert cmd[cmd.index("-bp") + 1] == "3000"   # ...cada 3 segundos: más rápido provoca bloqueos 429
     assert "-ch" in cmd
     assert cmd[cmd.index("-chpath") + 1].endswith("cache-dukascopy")
     assert "-s" not in cmd   # en silencio no se ve el motivo de los errores

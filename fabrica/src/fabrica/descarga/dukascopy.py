@@ -22,7 +22,7 @@ def comando(simbolo: str, desde: str, hasta: str, carpeta: Path, nombre: str) ->
         raise RuntimeError("No se encuentra Node.js. Instálalo desde https://nodejs.org")
     return [node, str(CLI), "-i", simbolo, "-from", desde, "-to", hasta,
             "-t", "m1", "-p", "bid", "-f", "csv", "-v", "-dir", str(carpeta), "-fn", nombre,
-            "-bs", "2", "-bp", "2000", "-r", "5", "-rp", "5000", "-ch", "-chpath", str(CACHE)]
+            "-bs", "1", "-bp", "3000", "-r", "5", "-rp", "5000", "-ch", "-chpath", str(CACHE)]
 
 
 def velas_vacias() -> pd.DataFrame:
