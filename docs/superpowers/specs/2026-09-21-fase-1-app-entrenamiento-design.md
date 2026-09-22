@@ -268,11 +268,12 @@ Tampoco entran un lenguaje de scripts propio tipo Pine ni catálogos de indicado
 [Fábrica de setups: Python, en el PC del autor]
         │ sube los ficheros
         ▼
-[Cloudflare R2]
-   ├── público: catálogo + «antes» de cada setup
-   └── privado: «después» de cada setup
+[Cloudflare R2: todo privado]
+   ├── «antes» de cada setup
+   └── «después» de cada setup
                     ▲ solo lo lee la API
-[App PWA: Cloudflare] ⇄ [API: Cloudflare Worker] ⇄ [Supabase: cuentas + base de datos]
+[App PWA: Cloudflare] ⇄ [API: Cloudflare Worker] ⇄ [Cloudflare D1: base de datos]
+                                   └─ verifica tokens de [Firebase Auth: cuentas]
         ▲                          │
         └─ notificaciones ── [Firebase Cloud Messaging] ◄── tarea programada de la API
 ```
@@ -280,11 +281,11 @@ Tampoco entran un lenguaje de scripts propio tipo Pine ni catálogos de indicado
 | Pieza | Qué hace | Depende de | Tecnología |
 |---|---|---|---|
 | **Fábrica** | Descarga datos, construye temporalidades, calcula indicadores, estrategias, resultados y etiquetas, normaliza, exporta y sube | Dukascopy, Binance, R2 | Python 3.12, pandas, pyarrow, pytest |
-| **Almacén** | Guarda el catálogo y los setups | — | Cloudflare R2: bucket público y bucket privado |
-| **App** | Interfaz, gráficos con herramientas de dibujo, editor de indicadores y plantillas, filtros, sesiones y respuestas en cola sin conexión | API, almacén público, Supabase Auth, núcleo | React + TypeScript + Vite, PWA, TradingView Lightweight Charts, Vitest, Playwright |
-| **API** | Registra respuestas y revela resultados; crea y cierra exámenes, retos de fondeo y reto diario; calcula veredictos y progreso; envía notificaciones programadas | Supabase, R2 privado, FCM, núcleo | Cloudflare Worker (TypeScript) |
+| **Almacén** | Guarda los setups | — | Cloudflare R2, solo buckets privados |
+| **App** | Interfaz, gráficos con herramientas de dibujo, editor de indicadores y plantillas, filtros, sesiones y respuestas en cola sin conexión | API, Firebase Auth, núcleo | React + TypeScript + Vite, PWA, TradingView Lightweight Charts, Vitest, Playwright |
+| **API** | Entrega setups y registra respuestas; revela resultados; crea y cierra exámenes, retos de fondeo y reto diario; calcula veredictos y progreso; envía notificaciones programadas | D1, R2 privado, claves públicas de Firebase Auth, FCM, núcleo | Cloudflare Worker (TypeScript) |
 | **Núcleo** | Tipos del formato de setup, motor de indicadores (4.4), estadística frente al azar, reglas del fondeo, rachas y fechas locales | — | Paquete TypeScript sin dependencias externas |
-| **Base de datos y cuentas** | Usuarios, respuestas, sesiones, retos, suscripciones push, lista de espera, reportes y eventos | — | Supabase (Postgres, región UE) con seguridad por filas (RLS) |
+| **Base de datos y cuentas** | Usuarios, respuestas, sesiones, retos, suscripciones push, lista de espera, reportes y eventos | — | Cloudflare D1 (base de datos, solo accesible desde la API) y Firebase Auth (cuentas). Decisión del 22-09-2026; ver el diseño del hito 2. |
 | **Notificaciones** | Entrega de avisos push | — | Firebase Cloud Messaging |
 
 **Regla de oro:** todo lo que cuenta (veredictos, saldos del fondeo, rachas y estadísticas globales) lo calcula la API con el núcleo. La app solo lo muestra.
@@ -320,7 +321,7 @@ docs/       diseño y planes
 - **La fecha y el precio reales** se quedan en el PC del autor, en un registro de auditoría de la fábrica, y nunca se suben.
 - **Tamaño estimado:** 40–60 KB comprimidos por setup, así que 100.000 setups ocupan unos 4–6 GB, por debajo de los 10 GB gratuitos. Si la medición real supera 8 GB, el catálogo se reduce hasta caber.
 
-### 7.2 Tablas (Supabase)
+### 7.2 Tablas (D1; el esquema exacto de cada hito está en su documento de diseño)
 
 | Tabla | Contenido |
 |---|---|
@@ -375,7 +376,7 @@ docs/       diseño y planes
 
 - **Sin conexión:** se pueden seguir respondiendo los setups ya descargados. Las respuestas quedan en cola y los resultados se muestran al reconectar. Un aviso visible indica «Sin conexión».
 - **Exámenes y retos a medias:** su estado vive en el servidor, así que se continúan desde cualquier dispositivo con la misma cuenta.
-- **API o Supabase caídos, o sin cuota:** la app muestra un mensaje claro, deja las respuestas en cola y reintenta con esperas crecientes. Cada servicio envía un aviso por email al acercarse a su límite gratuito.
+- **API o base de datos caídas, o sin cuota:** la app muestra un mensaje claro, deja las respuestas en cola y reintenta con esperas crecientes. Cada servicio envía un aviso por email al acercarse a su límite gratuito.
 - **Setups defectuosos:**
   - La fábrica descarta los setups con más de 5 minutos seguidos sin velas en horario de mercado dentro de su ventana y los que tienen velas anómalas (una vela de 1 minuto con un rango de más de 10 veces el ATR de la temporalidad de entrada).
   - En intradía descarta además los que tendrían un cierre de mercado (fin de semana o festivo, más de 2 horas sin velas) dentro de sus 8 horas máximas. En swing los fines de semana son normales.
@@ -401,10 +402,10 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 
 ### 11.2 Cuentas y acceso
 
-- **Supabase Auth**, sin contraseñas propias (enlace mágico o Google). Las sesiones usan tokens de caducidad corta que se renuevan solos.
+- **Firebase Auth**, sin contraseñas propias: cuenta anónima, enlace mágico por email o Google. Los tokens caducan pronto y se renuevan solos, y la API los verifica con las claves públicas de Google.
 - **Turnstile** (anti-bots) al crear sesiones anónimas y al registrarse.
-- **Seguridad por filas (RLS) en todas las tablas:** cada usuario solo puede leer sus propios datos. La app no puede escribir directamente respuestas, sesiones ni resultados; solo la API puede.
-- **La clave maestra de Supabase** solo existe como secreto de la API en Cloudflare. Nunca está en la app ni en GitHub.
+- **Aislamiento en la API (decisión del 22-09-2026, sustituye a la seguridad por filas):** la app nunca habla con la base de datos. Cada consulta de la API lleva el id del usuario sacado del token verificado, y hay pruebas que comprueban que un usuario no puede leer ni escribir datos de otro.
+- **No hay clave maestra de base de datos que proteger:** D1 solo es accesible desde el propio Worker. Los secretos que haya, como los de FCM, viven solo como secretos de Cloudflare, nunca en la app ni en GitHub.
 
 ### 11.3 Red y navegador
 
@@ -426,15 +427,16 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 
 ### 11.5 Cuentas de los servicios
 
-- **Verificación en dos pasos (2FA) obligatoria** en GitHub, Cloudflare, Supabase, Google/Firebase y el registrador del dominio. La activa el autor, con la guía de Claude.
+- **Verificación en dos pasos (2FA) obligatoria** en GitHub, Cloudflare, Google/Firebase y el registrador del dominio. La activa el autor, con la guía de Claude.
 - **Accesos personales:** nada de accesos compartidos. Si en el futuro entra alguien más, tendrá su propio usuario con los permisos mínimos.
 
 ### 11.6 Datos y copias de seguridad
 
 - **Datos mínimos:** el email (si se registra) y la actividad en la app. En la fase 1 no hay datos de pago; en la fase 2 los gestiona Stripe y nunca pasan por nuestros servidores.
-- **Cifrado** en tránsito y en reposo, que Supabase y R2 aplican por defecto.
-- **Copia diaria propia de la base de datos,** porque el plan gratuito de Supabase no incluye copias descargables:
-  - La hace una tarea programada gratuita de GitHub.
+- **Cifrado** en tránsito y en reposo, que D1 y R2 aplican por defecto.
+- **Copias de la base de datos:**
+  - D1 guarda un historial que permite volver a cualquier minuto de los últimos días (Time Travel).
+  - Además, una copia diaria propia (`wrangler d1 export`), hecha por una tarea programada gratuita de GitHub.
   - Se guarda cifrada en un bucket privado de R2, con 30 días de retención.
   - Antes del lanzamiento se prueba a restaurarla.
 - **Actividad sospechosa** (muchos accesos fallidos o ritmos anómalos): queda registrada y genera un aviso por email.
@@ -464,7 +466,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
   - Reglas del fondeo: objetivo, límite diario, límite total y pausa.
   - Rachas y zonas horarias.
 - **API:** no revela nada antes de la respuesta; rechaza respuestas duplicadas o ajenas a la sesión; aplica los límites de ritmo.
-- **Base de datos:** pruebas de RLS que comprueban que un usuario no puede leer ni escribir datos de otro, y que la app no puede escribir resultados.
+- **Aislamiento:** pruebas de que, a través de la API, un usuario no puede leer ni escribir datos de otro, y de que nada del «después» sale antes de responder.
 - **App:** pruebas de extremo a extremo (Playwright) de los flujos principales, en tamaño de móvil y de ordenador.
 
 **Manuales:**
@@ -479,7 +481,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
   - Qué datos se guardan y para qué.
   - Servidores en la UE.
   - Derechos del usuario y botón para borrar la cuenta.
-  - Proveedores que tratan datos: Supabase, Cloudflare, Google (Firebase) y Sentry.
+  - Proveedores que tratan datos: Cloudflare, Google (Firebase) y Sentry.
 - **Cookies:** aviso con «Aceptar» y «Rechazar» al mismo nivel. Los píxeles solo se cargan con consentimiento.
 - **Descargo visible** en la bienvenida y en cada revisión: «Formación con datos históricos. No es asesoramiento financiero. Los resultados simulados no garantizan resultados reales».
 - **Solo mayores de 18 años.**
@@ -494,7 +496,8 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 | Concepto | Fase 1 | Cuándo empezaría a costar |
 |---|---|---|
 | Cloudflare: web, Workers, R2, Turnstile y Web Analytics | 0 € | Workers de pago (5 $/mes) si se superan 100.000 peticiones al día o el límite de CPU; R2 por encima de 10 GB |
-| Supabase | 0 € | Pro (25 $/mes) por encima de 500 MB de base de datos o 50.000 usuarios activos al mes |
+| Cloudflare D1 | 0 € | Por encima de 5 GB, 5 millones de lecturas o 100.000 escrituras al día (entra en Workers de pago, 5 $/mes) |
+| Firebase Auth | 0 € | Por encima de 50.000 usuarios activos al mes |
 | Firebase Cloud Messaging | 0 € | Gratuito |
 | Sentry | 0 € | Por encima de 5.000 errores al mes |
 | GitHub (repositorio privado y tareas) | 0 € | Por encima de 2.000 minutos de tareas al mes |
@@ -514,7 +517,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 Cada hito termina con algo que se puede probar y enseñar.
 
 1. **Fábrica con 3 activos** (oro, EUR/USD y Bitcoin): datos, temporalidades, indicadores, estrategias, resultados, etiquetas y exportación, con sus pruebas y la prueba antichivatos.
-2. **Núcleo, base de datos y API:** estadística frente al azar, respuestas con revelado seguro y RLS, con sus pruebas.
+2. **Núcleo, base de datos y API:** estadística frente al azar, respuestas con revelado seguro y aislamiento entre usuarios, con sus pruebas. Todo en local; diseño en `2026-09-22-hito-2-nucleo-bd-api-design.md`.
 3. **App: ejercicio y Entrenamiento:** gráficos con pestañas, filtros y niveles 1 y 2, con los indicadores básicos. Primera versión usable en la dirección gratuita.
 4. **Gráficos de nivel TradingView:** catálogo completo de indicadores con editor y plantillas, herramientas de dibujo y tipos de gráfico.
 5. **Examen, revisión y progreso.**
