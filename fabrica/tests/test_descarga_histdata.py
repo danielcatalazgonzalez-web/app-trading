@@ -70,10 +70,18 @@ def test_el_mismo_fichero_anual_no_duplica_velas(monkeypatch, tmp_path):
     assert len(histdata.descargar_mes("XAUUSD", "2024-03")) == 1
 
 
-def test_mes_sin_ficheros_devuelve_vacio(monkeypatch):
+def test_mes_que_histdata_aun_no_ha_publicado_da_error(monkeypatch):
+    # si se guardara vacío, «descargar» no lo volvería a pedir nunca
     monkeypatch.setattr(histdata, "fichero", lambda par, anio, mes: None)
-    df = histdata.descargar_mes("XAUUSD", "2024-03")
-    assert df.empty and list(df.columns) == ["open", "high", "low", "close", "volume"]
+    with pytest.raises(RuntimeError, match="todavía no tiene XAUUSD 2024-03"):
+        histdata.descargar_mes("XAUUSD", "2024-03")
+
+
+def test_si_falta_solo_el_mes_anterior_sigue(monkeypatch, tmp_path):
+    ruta = tmp_path / "2018-01.zip"
+    ruta.write_bytes(_zip("20180102 180000;1;2;0.5;1.5;0"))
+    monkeypatch.setattr(histdata, "fichero", lambda par, anio, mes: ruta if (anio, mes) == (2018, 1) else None)
+    assert len(histdata.descargar_mes("XAUUSD", "2018-01")) == 1
 
 
 def test_usa_el_fichero_anual_y_si_no_hay_el_mensual_y_lo_guarda(monkeypatch, tmp_path):

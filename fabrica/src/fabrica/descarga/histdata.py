@@ -28,11 +28,6 @@ MAX_INTENTOS = 5
 AGENTE = "Mozilla/5.0 (fabrica de setups)"
 
 
-def velas_vacias() -> pd.DataFrame:
-    return pd.DataFrame({c: pd.Series(dtype="float64") for c in COLUMNAS_VELA},
-                        index=pd.DatetimeIndex([], tz="UTC", name="tiempo"))
-
-
 def leer_zip(contenido: bytes) -> pd.DataFrame:
     """Velas M1 del zip de HistData, con índice UTC."""
     with zipfile.ZipFile(io.BytesIO(contenido)) as z:
@@ -60,9 +55,11 @@ def periodos_locales(mes: str) -> list[tuple[int, int]]:
 def descargar_mes(simbolo: str, mes: str) -> pd.DataFrame:
     inicio = pd.Timestamp(f"{mes}-01", tz="UTC")
     fin = inicio + pd.offsets.MonthBegin(1)
-    rutas = {fichero(simbolo, anio, m) for anio, m in periodos_locales(mes)} - {None}
-    if not rutas:
-        return velas_vacias()
+    anterior, propio = periodos_locales(mes)
+    if (ruta := fichero(simbolo, *propio)) is None:
+        # si se guardara vacío, «descargar» no lo volvería a pedir nunca
+        raise RuntimeError(f"HistData todavía no tiene {simbolo} {mes}; prueba dentro de unos días")
+    rutas = {ruta, fichero(simbolo, *anterior)} - {None}   # el anterior solo aporta sus últimas horas
     df = pd.concat(leer_zip(r.read_bytes()) for r in sorted(rutas)).sort_index()
     return df[(df.index >= inicio) & (df.index < fin)]
 
