@@ -59,3 +59,41 @@ def test_validar_ordena_quita_duplicados_y_velas_imposibles():
 def test_cargar_sin_datos_explica_que_hacer(tmp_path):
     with pytest.raises(FileNotFoundError, match="fabrica descargar"):
         datos.cargar_m1("btcusd", tmp_path)
+
+
+def _minutos(*minutos: int) -> pd.DatetimeIndex:
+    return pd.DatetimeIndex([pd.Timestamp(f"2023-03-01 00:{m:02d}", tz="UTC") for m in minutos], name="tiempo")
+
+
+def test_rellenar_anade_solo_los_minutos_que_faltan_y_sin_volumen(monkeypatch, tmp_path):
+    guardadas = pd.DataFrame({"open": [1.0, 1.0], "high": [2.0, 2.0], "low": [0.5, 0.5],
+                              "close": [1.5, 1.5], "volume": [0.0, 0.0]}, index=_minutos(0, 2))
+    (tmp_path / "xauusd").mkdir()
+    guardadas.to_parquet(tmp_path / "xauusd" / "2023-03.parquet")
+    otra_fuente = pd.DataFrame({"open": [9.0] * 3, "high": [9.5] * 3, "low": [8.0] * 3,
+                                "close": [9.0] * 3, "volume": [7.0] * 3}, index=_minutos(0, 1, 2))
+    pedidos = []
+    monkeypatch.setattr(datos.dukascopy, "descargar_mes",
+                        lambda simbolo, mes: pedidos.append((simbolo, mes)) or otra_fuente)
+    assert datos.rellenar("xauusd", "2023-03", "2023-03", tmp_path) == {"2023-03": 1}
+    df = pd.read_parquet(tmp_path / "xauusd" / "2023-03.parquet")
+    assert list(df.index) == list(_minutos(0, 1, 2))
+    assert list(df["close"]) == [1.5, 9.0, 1.5]      # lo que ya había no se toca
+    assert list(df["volume"]) == [0.0, 0.0, 0.0]     # HistData no trae volumen: el relleno tampoco
+    assert pedidos == [("xauusd", "2023-03")]
+    assert datos.rellenar("xauusd", "2023-03", "2023-03", tmp_path) == {"2023-03": 0}
+
+
+def test_rellenar_un_mes_sin_descargar_explica_que_hacer(tmp_path):
+    with pytest.raises(FileNotFoundError, match="descargar"):
+        datos.rellenar("xauusd", "2023-03", "2023-03", tmp_path)
+
+
+def test_orden_rellenar(monkeypatch, tmp_path, capsys):
+    from fabrica import cli
+    llamadas = []
+    monkeypatch.setattr(cli, "rellenar", lambda activo, desde, hasta, carpeta: llamadas.append(
+        (activo, desde, hasta, carpeta)) or {"2023-02": 5, "2023-03": 0})
+    cli.main(["rellenar", "--activos", "xauusd", "--desde", "2023-02", "--hasta", "2023-03", "--datos", str(tmp_path)])
+    assert llamadas == [("xauusd", "2023-02", "2023-03", tmp_path)]
+    assert "xauusd: 5 velas añadidas" in capsys.readouterr().out

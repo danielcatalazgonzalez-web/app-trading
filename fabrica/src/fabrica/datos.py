@@ -33,6 +33,25 @@ def descargar(activo_id: str, desde: str, hasta: str, carpeta: Path = CARPETA_DA
     return nuevos
 
 
+def rellenar(activo_id: str, desde: str, hasta: str, carpeta: Path = CARPETA_DATOS) -> dict[str, int]:
+    """Completa con Dukascopy los minutos que faltan en los meses ya descargados. Devuelve {mes: velas añadidas}."""
+    destino = carpeta / activo_id
+    anadidas = {}
+    for mes in meses(desde, hasta):
+        ruta = destino / f"{mes}.parquet"
+        if not ruta.exists():
+            raise FileNotFoundError(f"Falta {activo_id} {mes}; ejecuta antes «fabrica descargar»")
+        guardadas = pd.read_parquet(ruta)
+        otra = dukascopy.descargar_mes(activo_id, mes)   # en dukascopy-node el nombre coincide con el id
+        nuevas = otra[~otra.index.isin(guardadas.index)].assign(volume=0.0)   # HistData no trae volumen
+        if len(nuevas):
+            temporal = destino / f"{mes}.tmp"
+            pd.concat([guardadas, nuevas]).sort_index().to_parquet(temporal)
+            temporal.replace(ruta)
+        anadidas[mes] = len(nuevas)
+    return anadidas
+
+
 def validar(df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
     """Ordena, quita duplicados y velas imposibles. Devuelve (velas, descartadas)."""
     df = df[~df.index.duplicated(keep="first")].sort_index()

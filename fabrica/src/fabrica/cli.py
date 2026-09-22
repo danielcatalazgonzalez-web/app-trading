@@ -1,4 +1,4 @@
-"""Órdenes de la fábrica: «descargar» y «generar»."""
+"""Órdenes de la fábrica: «descargar», «rellenar» y «generar»."""
 import argparse
 import secrets
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 from fabrica.config import ACTIVOS, INICIO_DATOS, INICIO_SETUPS
-from fabrica.datos import CARPETA_DATOS, descargar
+from fabrica.datos import CARPETA_DATOS, descargar, rellenar
 from fabrica.generar import CARPETA_SALIDA, generar
 
 
@@ -37,6 +37,12 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--hasta", required=True, help="último mes ya terminado, AAAA-MM")
     d.add_argument("--datos", default=str(CARPETA_DATOS))
 
+    r = ordenes.add_parser("rellenar", help="Completa con Dukascopy los minutos que faltan en meses ya descargados")
+    r.add_argument("--activos", required=True, help="p. ej. xauusd,eurusd")
+    r.add_argument("--desde", required=True, help="mes inicial, AAAA-MM")
+    r.add_argument("--hasta", required=True, help="mes final, AAAA-MM")
+    r.add_argument("--datos", default=str(CARPETA_DATOS))
+
     g = ordenes.add_parser("generar", help="Genera los setups y el informe")
     g.add_argument("--activos", required=True)
     g.add_argument("--desde", default=str(INICIO_SETUPS.date()), help="AAAA-MM-DD")
@@ -56,6 +62,10 @@ def main(argv: list[str] | None = None) -> None:
         for activo in activos:
             nuevos = descargar(activo, args.desde, args.hasta, Path(args.datos))
             print(f"{activo}: {len(nuevos)} meses nuevos")
+    elif args.orden == "rellenar":
+        for activo in activos:
+            anadidas = rellenar(activo, args.desde, args.hasta, Path(args.datos))
+            print(f"{activo}: {sum(anadidas.values())} velas añadidas ({anadidas})")
     else:
         informe = generar(activos, pd.Timestamp(args.desde, tz="UTC"), pd.Timestamp(args.hasta, tz="UTC"),
                           args.max_por_grupo, _secreto(Path(args.secreto)), Path(args.datos), Path(args.salida))
