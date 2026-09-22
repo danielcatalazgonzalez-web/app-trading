@@ -186,7 +186,7 @@ Fácil = 0 puntos · Media = 1 · Difícil = 2–3. Si al generar el catálogo a
 - **Referencia:** esos mismos setups con dirección al azar (50 % compra y 50 % venta).
 - **Ventaja** = su media − media de la referencia. El valor p es la probabilidad de que la referencia iguale o supere su media.
 
-**Cálculo:** la media y la varianza de la referencia al azar se calculan con fórmula exacta, y el valor p con aproximación normal. Cuando hay pocas decisiones se usa simulación. Las pruebas validan la aproximación contra 10.000 simulaciones. Este método cabe en el límite de CPU del plan gratuito de Cloudflare Workers (10 ms por petición).
+**Cálculo (actualizado el 22-09-2026):** el valor p se obtiene siempre por simulación, con 10.000 repeticiones y semilla fija, y cuenta los empates. Así es reproducible y no da más verdes de la cuenta. La aproximación normal fallaba porque los resultados solo toman unos pocos valores. Las pruebas comparan la simulación con el cálculo exacto en casos pequeños. Detalle en el diseño del hito 2.
 
 **Veredicto:** exige un mínimo de 30 decisiones y 10 operaciones; si no se alcanzan, muestra «Aún no hay datos suficientes». Si el usuario entró en todo o en nada, muestra «No has filtrado: prueba a descartar setups».
 - 🟢 **Ventaja sólida:** ventaja > 0 y p < 0,05.

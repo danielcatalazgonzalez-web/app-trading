@@ -70,9 +70,10 @@ CREATE TABLE setups (
   id TEXT PRIMARY KEY, activo TEXT NOT NULL, estilo TEXT NOT NULL, estrategia TEXT NOT NULL,
   direccion TEXT NOT NULL, tendencia TEXT NOT NULL, volatilidad TEXT NOT NULL, sesion TEXT NOT NULL,
   dificultad TEXT NOT NULL, indicadores TEXT NOT NULL,   -- JSON, p. ej. ["RSI"]
-  reserva INTEGER NOT NULL DEFAULT 0
+  reserva INTEGER NOT NULL DEFAULT 0,
+  azar INTEGER NOT NULL   -- número pseudoaleatorio fijo (hash del id) para elegir al azar sin recorrer la tabla
 );
-CREATE INDEX setups_filtro ON setups (reserva, activo, estilo, estrategia, dificultad);
+CREATE INDEX setups_azar ON setups (reserva, azar);
 
 CREATE TABLE usuarios (id TEXT PRIMARY KEY, anonimo INTEGER NOT NULL, creado TEXT NOT NULL);
 
@@ -93,7 +94,16 @@ CREATE TABLE respuestas (
   UNIQUE (sesion, setup)
 );
 CREATE INDEX respuestas_usuario_fecha ON respuestas (usuario, creada);
+CREATE INDEX respuestas_usuario_setup ON respuestas (usuario, setup);
 ```
+
+**Elegir setups sin recorrer el catálogo.** D1 cobra por fila leída, con 5 millones gratis al día. Un `ORDER BY RANDOM()` sobre 100.000 setups las agotaría con unas 50 sesiones diarias. Por eso:
+1. Se arranca en un punto al azar del índice `(reserva, azar)`: `azar >= inicio ORDER BY azar`, dando la vuelta al principio si hace falta.
+2. Se leen como mucho 90 candidatos que cumplan los filtros.
+3. Se quitan los ya respondidos por el usuario, usando el índice `(usuario, setup)`.
+4. Se completa con setups ya vistos solo si no hay bastantes nuevos.
+
+Una sesión lee del orden de un centenar de filas.
 
 - **Resultados de las dos direcciones:** cada respuesta guarda los de compra y venta, así toda la estadística se calcula solo con la base de datos.
 - **Decisiones válidas:**
@@ -110,10 +120,12 @@ Todas las peticiones llevan `Authorization: Bearer <token de Firebase>`. Las res
 - Emisor: `https://securetoken.google.com/` seguido del valor de la variable `FIREBASE_PROYECTO`. Audiencia: ese mismo valor. No puede estar caducado y `sub` no puede estar vacío.
 - `firebase.sign_in_provider = "anonymous"` marca al usuario como anónimo.
 - La primera petición de un usuario crea su fila en `usuarios`.
-- Si falta el token o no es válido, la respuesta es 401.
+- Si falta el token o no es válido, la respuesta es 401. Si no se pueden obtener las claves de Google (fallo de red), la respuesta es **503**, para que la app no cierre la sesión del usuario por un problema pasajero.
+- **Cuerpo de las peticiones:** si no es JSON válido, la respuesta es 400; si pasa de 10 KB, 413.
 
 | Petición | Qué hace | Errores |
 |---|---|---|
+| `GET /yo` | Devuelve `{id, anonimo}` del usuario del token, para que la app sepa con qué cuenta está. | 401 o 503, como arriba. |
 | `POST /sesiones` `{tipo: "entrenamiento", nivel: 1\|2, tamano?: 1–50 (20), filtros?: {activos, estilos, estrategias, dificultades, tendencias, volatilidades, sesiones}}` | Elige hasta `tamano` setups con `reserva = 0` que cumplan los filtros, primero los que el usuario no ha respondido nunca y al azar dentro de cada grupo. Guarda la sesión y el orden. Responde 201 con `{id, setups: [ids]}`. | 400 si la petición no es válida; 422 si ningún setup cumple los filtros. |
 | `GET /sesiones/:sesion/setups/:setup/antes` | Comprueba que la sesión es del usuario y que contiene el setup. Lee `antes/<id>.json.gz` de R2 y lo descomprime. **En nivel 2 quita `direccion`.** Responde 200 con el documento. | 404 si la sesión no existe o no es suya, o si el setup no está en ella (así no se revela nada). |
 | `POST /respuestas` `{sesion, setup, decision}` | Valida la decisión según el nivel de la sesión y aplica los límites. Lee `despues/<id>.json.gz` y guarda la respuesta con `r_compra` y `r_venta`. Responde 201 con el documento «después» completo. | 400 si la decisión no es válida; 404 como en la fila anterior; 409 si ya estaba respondida; 429 si se supera un límite, con `Retry-After`. |
@@ -141,10 +153,11 @@ Todas las peticiones llevan `Authorization: Bearer <token de Firebase>`. Las res
 - **Nivel 2:**
   - La referencia es la dirección al azar en cada operación.
   - Media por operación: (rCompra + rVenta)/2. Varianza: ((rCompra − rVenta)/2)².
-- **Cálculo de p:**
-  - En general, aproximación normal.
-  - Si min(k, n − k) < 10 en nivel 1, o hay menos de 30 operaciones en nivel 2, se usa simulación con 10.000 repeticiones y un generador con semilla fija, para que el resultado sea reproducible.
-- **Límite de CPU:** todo tiene que caber en los 10 ms por petición del plan gratuito de Workers.
+- **Cálculo de p: siempre por simulación.** Son 10.000 repeticiones con un generador de semilla fija, así que el mismo examen da siempre el mismo p. p es la proporción de repeticiones que igualan o superan al usuario.
+  - *Por qué no la aproximación normal:* los resultados solo toman unos pocos valores (+1,5 R, −1 R…), así que la aproximación subestima p y daría más verdes de la cuenta.
+- **Límite de CPU:** para caber en los 10 ms por petición del plan gratuito de Workers:
+  - en nivel 1 se sortean solo los min(k, n − k) elementos más cortos del reparto;
+  - en nivel 2 se usa un bit aleatorio por operación.
 
 ## 8. Pruebas (todas locales)
 
@@ -152,7 +165,8 @@ Todas las peticiones llevan `Authorization: Bearer <token de Firebase>`. Las res
   - Casos preparados a mano.
   - Jugador al azar: 🟢 como mucho en el 6 % de 1.000 exámenes de 60 setups.
   - Jugador que conoce el resultado: 🟢 en el 99 % o más.
-  - La aproximación normal coincide con la simulación de 10.000 repeticiones (diferencia de p menor que 0,02).
+  - La simulación coincide con el cálculo exacto, enumerando todas las combinaciones en casos pequeños, con una diferencia de p menor que 0,015.
+  - Crear una sesión con 3.000 setups en la base de datos lee menos de 1.000 filas.
   - Los casos límite dan `datos_insuficientes` y `sin_filtrar`.
 - **Autenticación:** con claves RS256 generadas en la prueba, se aceptan los tokens válidos y se rechazan los caducados, los de otro proyecto, los de otra clave, los que no traen token y los alterados.
 - **API:**
