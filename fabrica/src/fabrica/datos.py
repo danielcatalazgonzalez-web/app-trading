@@ -4,9 +4,10 @@ from pathlib import Path
 import pandas as pd
 
 from fabrica.config import ACTIVOS, COLUMNAS_VELA
-from fabrica.descarga import binance, dukascopy
+from fabrica.descarga import binance, dukascopy, oanda
 
 CARPETA_DATOS = Path(__file__).resolve().parents[2] / "datos" / "crudos"
+FUENTES = {"binance": binance, "dukascopy": dukascopy, "oanda": oanda}
 
 
 def meses(desde: str, hasta: str) -> list[str]:
@@ -16,7 +17,7 @@ def meses(desde: str, hasta: str) -> list[str]:
 def descargar(activo_id: str, desde: str, hasta: str, carpeta: Path = CARPETA_DATOS) -> list[str]:
     """Descarga los meses que falten. Cada mes se escribe entero o no se escribe."""
     activo = ACTIVOS[activo_id]
-    fuente = dukascopy if activo.fuente == "dukascopy" else binance
+    fuente = FUENTES[activo.fuente]
     destino = carpeta / activo_id
     destino.mkdir(parents=True, exist_ok=True)
     nuevos = []

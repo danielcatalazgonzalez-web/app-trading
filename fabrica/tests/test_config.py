@@ -7,6 +7,8 @@ def test_activos_de_la_primera_tanda():
     assert set(ACTIVOS) == {"xauusd", "eurusd", "btcusd"}
     assert ACTIVOS["btcusd"].fuente == "binance"
     assert ACTIVOS["btcusd"].simbolo_fuente == "BTCUSDT"
+    assert (ACTIVOS["xauusd"].fuente, ACTIVOS["xauusd"].simbolo_fuente) == ("oanda", "XAU_USD")
+    assert (ACTIVOS["eurusd"].fuente, ACTIVOS["eurusd"].simbolo_fuente) == ("oanda", "EUR_USD")
 
 
 def test_spread_en_precio():
