@@ -1,6 +1,8 @@
 """Descarga de velas de 1 minuto (precio bid) de HistData.com: gratis y sin cuenta.
 
-Las horas vienen en hora de Nueva York (con horario de verano), no en UTC.
+Las horas no vienen en UTC. Hasta 2018 son las de Nueva York; desde 2019 son UTC-5 en invierno y UTC-4
+con el horario de verano europeo (las de Londres menos 5 horas). Comprobado contra Dukascopy y con la pausa
+diaria del oro (17:00-18:00 en Nueva York) en las semanas en que EE. UU. y Europa no coinciden.
 Los años cerrados van en un fichero por año; el año en curso, en uno por mes.
 """
 import io
@@ -20,6 +22,7 @@ PAGINA = "https://www.histdata.com/download-free-forex-historical-data/?/ascii/1
 DESCARGA = "https://www.histdata.com/get.php"
 CACHE = Path(__file__).resolve().parents[3] / "datos" / "cache-histdata"   # zips ya bajados
 ZONA = "America/New_York"
+CAMBIO_DE_RELOJ = pd.Timestamp("2019-01-01")   # desde aquí, horario de verano europeo
 PAUSA = 3   # segundos entre peticiones, para no molestar
 MAX_INTENTOS = 5
 AGENTE = "Mozilla/5.0 (fabrica de setups)"
@@ -35,10 +38,16 @@ def leer_zip(contenido: bytes) -> pd.DataFrame:
     with zipfile.ZipFile(io.BytesIO(contenido)) as z:
         nombre = next(n for n in z.namelist() if n.lower().endswith(".csv"))
         df = pd.read_csv(z.open(nombre), sep=";", header=None, names=["tiempo", *COLUMNAS_VELA])
-    local = pd.DatetimeIndex(pd.to_datetime(df.pop("tiempo"), format="%Y%m%d %H%M%S"))
-    # las horas que no existen o se repiten al cambiar la hora caen en domingo de madrugada, con el mercado cerrado
-    df.index = local.tz_localize(ZONA, ambiguous="NaT", nonexistent="NaT").tz_convert("UTC").rename("tiempo")
+    df.index = a_utc(pd.DatetimeIndex(pd.to_datetime(df.pop("tiempo"), format="%Y%m%d %H%M%S")))
     return df[df.index.notna()].astype("float64")
+
+
+def a_utc(local: pd.DatetimeIndex) -> pd.DatetimeIndex:
+    # las horas que no existen o se repiten al cambiar la hora caen en fin de semana, con el mercado cerrado
+    nueva_york = local.tz_localize(ZONA, ambiguous="NaT", nonexistent="NaT").tz_convert("UTC")
+    europeo = (local + pd.Timedelta(hours=5)).tz_localize("Europe/London", ambiguous="NaT",
+                                                          nonexistent="NaT").tz_convert("UTC")
+    return nueva_york.where(local < CAMBIO_DE_RELOJ, europeo).rename("tiempo")
 
 
 def periodos_locales(mes: str) -> list[tuple[int, int]]:

@@ -59,7 +59,7 @@ Nace del artefacto «¿Tú entrarías?» (120 entradas reales del bot de oro del
 | Índices | S&P 500, Nasdaq 100, Dow Jones, DAX 40, IBEX 35, Euro Stoxx 50, FTSE 100, Nikkei 225 | Dukascopy |
 | Cripto | Bitcoin, Ethereum | Binance (datos públicos) |
 
-**Oro y EUR/USD (2026-09-22):** se bajan de HistData.com (gratis y sin cuenta), porque Dukascopy bloquea las descargas masivas y OANDA pide verificar la identidad. Desde 2022 los precios de HistData coinciden con los de Dukascopy; antes vienen de otra fuente, con diferencias de céntimos. HistData no trae volumen. Para los demás activos se decidirá la fuente en el hito 8.
+**Oro y EUR/USD (2026-09-22):** se bajan de HistData.com (gratis y sin cuenta), porque Dukascopy bloquea las descargas masivas y OANDA pide verificar la identidad. Desde 2022 los precios de HistData coinciden con los de Dukascopy; antes vienen de otra fuente, con diferencias de céntimos. HistData no trae volumen, y desde 2019 su reloj cambia de hora con el calendario europeo (la fábrica lo corrige). Para los demás activos se decidirá la fuente en el hito 8.
 
 **Regla:** un activo solo entra si hay datos gratuitos de 1 minuto desde enero de 2018 y sus condiciones de uso permiten usarlos en la app. Los setups empiezan en enero de 2020; los dos años anteriores sirven para que los indicadores largos arranquen bien calculados. Si no, se aplaza sin bloquear al resto. Revisar esas condiciones es un paso obligatorio antes del lanzamiento público.
 

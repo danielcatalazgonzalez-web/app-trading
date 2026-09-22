@@ -29,6 +29,19 @@ def test_leer_zip_pasa_la_hora_de_nueva_york_a_utc():
     assert (df.dtypes == "float64").all()
 
 
+def test_desde_2019_el_reloj_cambia_de_hora_con_el_calendario_europeo():
+    # En las semanas en que EE. UU. ya cambió de hora y Europa aún no (o al revés en otoño),
+    # HistData sigue en UTC-5 desde 2019; hasta 2018 seguía la hora de Nueva York.
+    df = histdata.leer_zip(_zip(
+        "20180315 050000;1;2;0.5;1.5;0",   # 2018, EE. UU. en verano: Nueva York = UTC-4
+        "20240315 050000;1;2;0.5;1.6;0",   # 2024, entre el cambio de EE. UU. (10 mar) y el europeo (31 mar)
+        "20240410 050000;1;2;0.5;1.7;0",   # los dos en verano: UTC-4
+        "20241030 050000;1;2;0.5;1.8;0",   # entre el cambio europeo (27 oct) y el de EE. UU. (3 nov)
+    ))
+    assert list(df.index) == [pd.Timestamp("2018-03-15 09:00", tz="UTC"), pd.Timestamp("2024-03-15 10:00", tz="UTC"),
+                              pd.Timestamp("2024-04-10 09:00", tz="UTC"), pd.Timestamp("2024-10-30 10:00", tz="UTC")]
+
+
 def test_un_mes_utc_empieza_la_tarde_anterior_en_nueva_york():
     assert histdata.periodos_locales("2026-03") == [(2026, 2), (2026, 3)]
     assert histdata.periodos_locales("2018-01") == [(2017, 12), (2018, 1)]
