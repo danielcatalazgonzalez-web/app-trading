@@ -27,3 +27,30 @@ Genera los setups de la app a partir del histórico de 1 minuto.
 ## Pruebas
 
     uv run --directory fabrica pytest
+
+## Primera ejecución (22 de septiembre de 2026)
+
+- **Datos:** enero de 2018 a agosto de 2026. Oro 3.065.899 velas de 1 minuto y EUR/USD 3.221.195, de HistData. Bitcoin 4.549.535, de Binance.
+- **Reparaciones de HistData:**
+  - Desde 2019 su reloj cambia de hora con el calendario europeo; la fábrica lo corrige.
+  - Entre febrero y julio de 2023 le faltaba ~1 de cada 4 horas; se completó con `fabrica rellenar`.
+- **Setups:** 35.988 en total, con setups desde enero de 2020. Por activo:
+  - Oro: 11.997, de ellos 1.197 de reserva.
+  - EUR/USD: 11.991, de ellos 1.191 de reserva.
+  - Bitcoin: 12.000, de ellos 1.200 de reserva.
+
+  Todos los grupos de estrategia y estilo tienen al menos 991 setups.
+- **Dificultad:** fácil 6.370 (17,7 %), media 18.391 (51,1 %) y difícil 11.227 (31,2 %).
+- **Descartes por datos defectuosos:** como mucho el 5,8 % de las señales de un grupo (límite: 30 %).
+- **Tamaño:** 57,5 KB por setup de media, 2,0 GB en total y 5,49 GB estimados por cada 100.000 setups (límite: 8).
+- **Avisos:** ninguno.
+- **Comprobaciones con otras fuentes.** Sustituyen a la manual con TradingView, cuyo plan gratuito solo muestra 5.000 velas.
+  - **Bitcoin:** 50 setups iguales a la API de Binance. Frente a Coinbase, diferencia mediana del 0,04 % y máxima del 0,37 %.
+  - **Oro y EUR/USD frente a Dukascopy:**
+    - 130 setups de 2023 con el mismo precio de entrada exacto: 50 al azar de febrero a julio y 80 de la semana de marzo en que EE. UU. y Europa no coinciden.
+    - Días sueltos de 2018 con la hora correcta: diferencia mediana de 0,06 $ en el oro y 0,1 pip en el EUR/USD.
+  - **Estructura, en todos los años:**
+    - La pausa diaria del oro termina a las 18:00 de Nueva York en el 99,5 % de los días.
+    - El EUR/USD abre el domingo a las 17:00 de Nueva York en el 99,3 % de las semanas.
+  - **Frente a Binance:** PAXG en el oro y EUR/USDT en el EUR/USD, con diferencias medianas del 0,33 % y el 0,09 %. Es solo una referencia: esos pares se separan del precio real.
+- **Pendiente:** comparar con Dukascopy algunos setups de 2019 a 2021, cuando levante el bloqueo por exceso de peticiones.
