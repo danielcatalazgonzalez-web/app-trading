@@ -11,7 +11,7 @@ class Activo:
     id: str
     nombre: str
     familia: str            # "divisas" | "metales" | "indices" | "cripto"
-    fuente: str             # "oanda" | "binance" | "dukascopy"
+    fuente: str             # "histdata" | "binance" | "dukascopy"
     simbolo_fuente: str     # nombre del activo en la fuente de datos
     unidad: str             # lo que ve el usuario: "pips", "$", "puntos"
     tamano_unidad: float    # cuánto precio es 1 unidad (1 pip de EUR/USD = 0.0001)
@@ -30,8 +30,8 @@ class Activo:
 ACTIVOS: dict[str, Activo] = {
     a.id: a
     for a in [
-        Activo("xauusd", "Oro", "metales", "oanda", "XAU_USD", "$", 1.0, 2, 0.30),
-        Activo("eurusd", "EUR/USD", "divisas", "oanda", "EUR_USD", "pips", 0.0001, 1, 1.0),
+        Activo("xauusd", "Oro", "metales", "histdata", "XAUUSD", "$", 1.0, 2, 0.30),
+        Activo("eurusd", "EUR/USD", "divisas", "histdata", "EURUSD", "pips", 0.0001, 1, 1.0),
         Activo("btcusd", "Bitcoin", "cripto", "binance", "BTCUSDT", "$", 1.0, 2, 0.05,
                spread_en_porcentaje=True),
     ]

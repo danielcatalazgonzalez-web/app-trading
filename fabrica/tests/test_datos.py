@@ -27,11 +27,11 @@ def test_descargar_guarda_un_fichero_por_mes_y_no_repite(monkeypatch, tmp_path):
     assert len(datos.cargar_m1("btcusd", tmp_path)) == 3
 
 
-def test_el_oro_se_descarga_de_oanda(monkeypatch, tmp_path):
+def test_el_oro_se_descarga_de_histdata(monkeypatch, tmp_path):
     pedidos = []
-    monkeypatch.setattr(datos.oanda, "descargar_mes", lambda simbolo, mes: pedidos.append(simbolo) or _un_minuto(mes))
+    monkeypatch.setattr(datos.histdata, "descargar_mes", lambda simbolo, mes: pedidos.append(simbolo) or _un_minuto(mes))
     datos.descargar("xauusd", "2020-01", "2020-01", tmp_path)
-    assert pedidos == ["XAU_USD"]
+    assert pedidos == ["XAUUSD"]
 
 
 def test_descarga_fallida_no_deja_ficheros_a_medias(monkeypatch, tmp_path):

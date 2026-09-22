@@ -59,6 +59,8 @@ Nace del artefacto «¿Tú entrarías?» (120 entradas reales del bot de oro del
 | Índices | S&P 500, Nasdaq 100, Dow Jones, DAX 40, IBEX 35, Euro Stoxx 50, FTSE 100, Nikkei 225 | Dukascopy |
 | Cripto | Bitcoin, Ethereum | Binance (datos públicos) |
 
+**Oro y EUR/USD (2026-09-22):** se bajan de HistData.com (gratis y sin cuenta), porque Dukascopy bloquea las descargas masivas y OANDA pide verificar la identidad. Desde 2022 los precios de HistData coinciden con los de Dukascopy; antes vienen de otra fuente, con diferencias de céntimos. HistData no trae volumen. Para los demás activos se decidirá la fuente en el hito 8.
+
 **Regla:** un activo solo entra si hay datos gratuitos de 1 minuto desde enero de 2018 y sus condiciones de uso permiten usarlos en la app. Los setups empiezan en enero de 2020; los dos años anteriores sirven para que los indicadores largos arranquen bien calculados. Si no, se aplaza sin bloquear al resto. Revisar esas condiciones es un paso obligatorio antes del lanzamiento público.
 
 ### 4.2 Estilos y temporalidades
@@ -107,7 +109,7 @@ Todas se calculan en la temporalidad de entrada. El setup ocurre al cierre de la
 - **Plantillas:** se pueden guardar conjuntos de indicadores (por ejemplo «Mi scalping») y ponerlos con un toque.
 - **Cálculo en la app:** los indicadores se calculan en la propia app a partir de las velas del setup, con las fórmulas estándar de TradingView. Por eso el setup trae velas de sobra para que las medias largas salgan bien (7.1).
 - **Crecimiento del catálogo:** se añadirán más indicadores según los pidan los usuarios. No habrá lenguaje de scripts propio tipo Pine (sección 5).
-- **Volumen:** en Dukascopy es volumen de ticks; en cripto, volumen real.
+- **Volumen:** en cripto, volumen real; en Dukascopy, volumen de ticks. Los datos de HistData (oro y EUR/USD) no traen volumen, y la app no muestra ese panel cuando no lo hay.
 
 **Herramientas de dibujo:**
 - Línea de tendencia, línea horizontal, rayo horizontal, rectángulo (zonas), retroceso de Fibonacci, texto y regla de medir.
@@ -486,7 +488,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 - **Descargo visible** en la bienvenida y en cada revisión: «Formación con datos históricos. No es asesoramiento financiero. Los resultados simulados no garantizan resultados reales».
 - **Solo mayores de 18 años.**
 - **Atribución de TradingView Lightweight Charts** (licencia Apache 2.0 con aviso de atribución).
-- **Condiciones de uso de Dukascopy y Binance,** revisadas antes del lanzamiento público.
+- **Condiciones de uso de HistData, Dukascopy y Binance,** revisadas antes del lanzamiento público.
 - **Políticas de anuncios de Meta y TikTok,** revisadas antes de la primera campaña. Ninguna promesa de ganancias, ni en la app ni en los anuncios.
 - **Marca:** comprobar que el nombre no está registrado (OEPM/EUIPO) antes de comprar el dominio.
 - **Textos legales:** Claude los redacta con plantillas estándar, y una gestoría o un abogado los revisa antes de empezar a cobrar (fase 2).
@@ -501,7 +503,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 | Firebase Cloud Messaging | 0 € | Gratuito |
 | Sentry | 0 € | Por encima de 5.000 errores al mes |
 | GitHub (repositorio privado y tareas) | 0 € | Por encima de 2.000 minutos de tareas al mes |
-| Datos (Dukascopy y Binance) | 0 € | Datos de pago solo cuando haya ingresos |
+| Datos (HistData, Dukascopy y Binance) | 0 € | Datos de pago solo cuando haya ingresos |
 | Dominio | 10–15 €/año | Justo antes del lanzamiento público |
 | Apple Developer / Google Play | — | Fase 5 |
 

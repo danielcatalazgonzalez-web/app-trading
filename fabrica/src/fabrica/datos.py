@@ -4,10 +4,10 @@ from pathlib import Path
 import pandas as pd
 
 from fabrica.config import ACTIVOS, COLUMNAS_VELA
-from fabrica.descarga import binance, dukascopy, oanda
+from fabrica.descarga import binance, dukascopy, histdata
 
 CARPETA_DATOS = Path(__file__).resolve().parents[2] / "datos" / "crudos"
-FUENTES = {"binance": binance, "dukascopy": dukascopy, "oanda": oanda}
+FUENTES = {"binance": binance, "dukascopy": dukascopy, "histdata": histdata}
 
 
 def meses(desde: str, hasta: str) -> list[str]:
