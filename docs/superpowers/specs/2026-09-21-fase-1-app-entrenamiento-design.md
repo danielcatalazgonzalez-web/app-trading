@@ -59,6 +59,8 @@ Nace del artefacto «¿Tú entrarías?» (120 entradas reales del bot de oro del
 | Índices | S&P 500, Nasdaq 100, Dow Jones, DAX 40, IBEX 35, Euro Stoxx 50, FTSE 100, Nikkei 225 | Dukascopy |
 | Cripto | Bitcoin, Ethereum | Binance (datos públicos) |
 
+**Oro y EUR/USD (2026-09-22):** se bajan de HistData.com (gratis y sin cuenta), porque Dukascopy bloquea las descargas masivas y OANDA pide verificar la identidad. Desde 2022 los precios de HistData coinciden con los de Dukascopy; antes vienen de otra fuente, con diferencias de céntimos. HistData no trae volumen, y desde 2019 su reloj cambia de hora con el calendario europeo (la fábrica lo corrige). Para los demás activos se decidirá la fuente en el hito 8.
+
 **Regla:** un activo solo entra si hay datos gratuitos de 1 minuto desde enero de 2018 y sus condiciones de uso permiten usarlos en la app. Los setups empiezan en enero de 2020; los dos años anteriores sirven para que los indicadores largos arranquen bien calculados. Si no, se aplaza sin bloquear al resto. Revisar esas condiciones es un paso obligatorio antes del lanzamiento público.
 
 ### 4.2 Estilos y temporalidades
@@ -85,6 +87,8 @@ Todas se calculan en la temporalidad de entrada. El setup ocurre al cierre de la
 - No se genera un setup nuevo del mismo activo, estilo y estrategia mientras el anterior sigue abierto.
 - Objetivo: entre 50.000 y 100.000 setups, equilibrados por activo, estilo y estrategia. Si sobran, se muestrea.
 - Un 10 % del catálogo queda **reservado** y nunca se usa en la fase 1, para el examen certificado de la fase 2.
+  - La reserva es el **tramo más reciente** de cada activo, no una muestra al azar. Así ningún fichero público, que siempre termina en el momento de su setup, contiene velas posteriores al inicio de la reserva ni, por tanto, sus resultados.
+  - Cuando se añadan meses nuevos, la reserva pasa al nuevo tramo final y la antigua puede publicarse.
 
 ### 4.4 Gráficos de nivel TradingView
 
@@ -105,7 +109,7 @@ Todas se calculan en la temporalidad de entrada. El setup ocurre al cierre de la
 - **Plantillas:** se pueden guardar conjuntos de indicadores (por ejemplo «Mi scalping») y ponerlos con un toque.
 - **Cálculo en la app:** los indicadores se calculan en la propia app a partir de las velas del setup, con las fórmulas estándar de TradingView. Por eso el setup trae velas de sobra para que las medias largas salgan bien (7.1).
 - **Crecimiento del catálogo:** se añadirán más indicadores según los pidan los usuarios. No habrá lenguaje de scripts propio tipo Pine (sección 5).
-- **Volumen:** en Dukascopy es volumen de ticks; en cripto, volumen real.
+- **Volumen:** en cripto, volumen real; en Dukascopy, volumen de ticks. Los datos de HistData (oro y EUR/USD) no traen volumen, y la app no muestra ese panel cuando no lo hay.
 
 **Herramientas de dibujo:**
 - Línea de tendencia, línea horizontal, rayo horizontal, rectángulo (zonas), retroceso de Fibonacci, texto y regla de medir.
@@ -133,10 +137,12 @@ Cada setup lleva estas etiquetas: activo, familia, estilo, estrategia, indicador
 
 **Dificultad** (fase 1: por reglas, de 0 a 3 puntos):
 - +1 si el contexto no acompaña: la tendencia va en contra de la dirección del setup, o el mercado está en rango;
-- +1 si la volatilidad es alta o baja;
-- +1 si RSI o MACD contradicen la dirección (RSI por encima de 70 en compras o por debajo de 30 en ventas, o histograma del MACD en contra).
+- +1 si la volatilidad es **extrema**: el ATR está por debajo del percentil 10 o por encima del 90 de sus últimas 100 velas. La etiqueta de volatilidad para filtrar sigue usando los percentiles 25 y 75.
+- +1 si RSI o MACD contradicen la dirección (RSI por encima de 70 en compras o por debajo de 30 en ventas, o histograma del MACD en contra). **No se aplica a las estrategias de rebote** (RSI y Bollinger): en un rebote es normal que los indicadores aún vayan en contra.
 
-Fácil = 0 puntos · Media = 1 · Difícil = 2–3. Si al generar el catálogo alguna categoría queda con menos del 15 % de los setups, se ajustan los umbrales de volatilidad y se documenta el cambio.
+Fácil = 0 puntos · Media = 1 · Difícil = 2–3. Si al generar el catálogo alguna categoría queda con menos del 15 % de los setups, se revisa la regla y se documenta el cambio.
+
+*Decisión del 21-09-2026:* con Bitcoin, la regla inicial daba solo un 6 % de setups fáciles y ninguno en las estrategias de rebote. Con la regla actual, la simulación da 16 % fácil, 50 % media y 33 % difícil.
 
 ### 4.6 Presentación de un setup
 
@@ -182,7 +188,7 @@ Fácil = 0 puntos · Media = 1 · Difícil = 2–3. Si al generar el catálogo a
 - **Referencia:** esos mismos setups con dirección al azar (50 % compra y 50 % venta).
 - **Ventaja** = su media − media de la referencia. El valor p es la probabilidad de que la referencia iguale o supere su media.
 
-**Cálculo:** la media y la varianza de la referencia al azar se calculan con fórmula exacta, y el valor p con aproximación normal. Cuando hay pocas decisiones se usa simulación. Las pruebas validan la aproximación contra 10.000 simulaciones. Este método cabe en el límite de CPU del plan gratuito de Cloudflare Workers (10 ms por petición).
+**Cálculo (actualizado el 22-09-2026):** el valor p se obtiene siempre por simulación, con 10.000 repeticiones y semilla fija, y cuenta los empates. Así es reproducible y no da más verdes de la cuenta. La aproximación normal fallaba porque los resultados solo toman unos pocos valores. Las pruebas comparan la simulación con el cálculo exacto en casos pequeños. Detalle en el diseño del hito 2.
 
 **Veredicto:** exige un mínimo de 30 decisiones y 10 operaciones; si no se alcanzan, muestra «Aún no hay datos suficientes». Si el usuario entró en todo o en nada, muestra «No has filtrado: prueba a descartar setups».
 - 🟢 **Ventaja sólida:** ventaja > 0 y p < 0,05.
@@ -264,11 +270,12 @@ Tampoco entran un lenguaje de scripts propio tipo Pine ni catálogos de indicado
 [Fábrica de setups: Python, en el PC del autor]
         │ sube los ficheros
         ▼
-[Cloudflare R2]
-   ├── público: catálogo + «antes» de cada setup
-   └── privado: «después» de cada setup
+[Cloudflare R2: todo privado]
+   ├── «antes» de cada setup
+   └── «después» de cada setup
                     ▲ solo lo lee la API
-[App PWA: Cloudflare] ⇄ [API: Cloudflare Worker] ⇄ [Supabase: cuentas + base de datos]
+[App PWA: Cloudflare] ⇄ [API: Cloudflare Worker] ⇄ [Cloudflare D1: base de datos]
+                                   └─ verifica tokens de [Firebase Auth: cuentas]
         ▲                          │
         └─ notificaciones ── [Firebase Cloud Messaging] ◄── tarea programada de la API
 ```
@@ -276,16 +283,21 @@ Tampoco entran un lenguaje de scripts propio tipo Pine ni catálogos de indicado
 | Pieza | Qué hace | Depende de | Tecnología |
 |---|---|---|---|
 | **Fábrica** | Descarga datos, construye temporalidades, calcula indicadores, estrategias, resultados y etiquetas, normaliza, exporta y sube | Dukascopy, Binance, R2 | Python 3.12, pandas, pyarrow, pytest |
-| **Almacén** | Guarda el catálogo y los setups | — | Cloudflare R2: bucket público y bucket privado |
-| **App** | Interfaz, gráficos con herramientas de dibujo, editor de indicadores y plantillas, filtros, sesiones y respuestas en cola sin conexión | API, almacén público, Supabase Auth, núcleo | React + TypeScript + Vite, PWA, TradingView Lightweight Charts, Vitest, Playwright |
-| **API** | Registra respuestas y revela resultados; crea y cierra exámenes, retos de fondeo y reto diario; calcula veredictos y progreso; envía notificaciones programadas | Supabase, R2 privado, FCM, núcleo | Cloudflare Worker (TypeScript) |
+| **Almacén** | Guarda los setups | — | Cloudflare R2, solo buckets privados |
+| **App** | Interfaz, gráficos con herramientas de dibujo, editor de indicadores y plantillas, filtros, sesiones y respuestas en cola sin conexión | API, Firebase Auth, núcleo | React + TypeScript + Vite, PWA, TradingView Lightweight Charts, Vitest, Playwright |
+| **API** | Entrega setups y registra respuestas; revela resultados; crea y cierra exámenes, retos de fondeo y reto diario; calcula veredictos y progreso; envía notificaciones programadas | D1, R2 privado, claves públicas de Firebase Auth, FCM, núcleo | Cloudflare Worker (TypeScript) |
 | **Núcleo** | Tipos del formato de setup, motor de indicadores (4.4), estadística frente al azar, reglas del fondeo, rachas y fechas locales | — | Paquete TypeScript sin dependencias externas |
-| **Base de datos y cuentas** | Usuarios, respuestas, sesiones, retos, suscripciones push, lista de espera, reportes y eventos | — | Supabase (Postgres, región UE) con seguridad por filas (RLS) |
+| **Base de datos y cuentas** | Usuarios, respuestas, sesiones, retos, suscripciones push, lista de espera, reportes y eventos | — | Cloudflare D1 (base de datos, solo accesible desde la API) y Firebase Auth (cuentas). Decisión del 22-09-2026; ver el diseño del hito 2. |
 | **Notificaciones** | Entrega de avisos push | — | Firebase Cloud Messaging |
 
 **Regla de oro:** todo lo que cuenta (veredictos, saldos del fondeo, rachas y estadísticas globales) lo calcula la API con el núcleo. La app solo lo muestra.
 
-**Servir los setups públicos:** durante la beta, desde la dirección gratuita de R2 (limitada, suficiente para pocos usuarios). Con el dominio, desde un subdominio propio con la caché de Cloudflare.
+**Servir los setups (decisión del 21-09-2026):** ningún fichero de setups es público. Los 500 velas de un «antes» contienen el futuro de setups anteriores, así que publicarlos todos permitiría deducir resultados cruzándolos. Por eso:
+- Todo se guarda en buckets **privados** de R2.
+- La API entrega el «antes» de un setup solo si pertenece a una sesión del usuario que lo pide, y el «después», solo tras su respuesta.
+- La API sirve también los datos del catálogo que necesitan los filtros.
+
+El diseño detallado se hace en el hito 2.
 
 **Estructura del repositorio:**
 ```
@@ -304,12 +316,14 @@ docs/       diseño y planes
 - **`catalogo/{activo}-{estilo}.json.gz`** (público): lista de setups con su id y sus etiquetas, sin resultados.
 - **`antes/{id}.json.gz`** (público): activo, estilo, estrategia, dirección, distancias de stop y objetivo, día de la semana, hora (UTC) y etiquetas. Para cada temporalidad, 500 velas (apertura, máximo, mínimo, cierre y volumen). No incluye valores de indicadores: la app los calcula (4.4). Los indicadores que usan las estrategias y las etiquetas los calcula la fábrica internamente y no se exportan.
 - **`despues/{id}.json.gz`** (privado): velas posteriores en todas las temporalidades hasta la resolución, más un margen de 20 velas de la temporalidad de entrada. Incluye el resultado de comprar y el de vender: R, qué tocó y minutos hasta resolverse.
-- **Ids aleatorios**, ni secuenciales ni derivados de la fecha.
+- **Ids imposibles de adivinar pero estables.** Se calculan con una clave secreta local (HMAC) a partir de activo, estilo, estrategia y momento. Así el mismo setup conserva su id cuando se regenera el catálogo con más activos o meses, y las respuestas guardadas no se rompen.
+  - La clave vive en `fabrica/datos/secreto-ids.txt`, nunca se sube y hay que guardar una copia: si se pierde, cambian todos los ids.
+  - El catálogo va ordenado por id, no por fecha.
 - Los precios de ambos ficheros se expresan como distancia a la entrada.
 - **La fecha y el precio reales** se quedan en el PC del autor, en un registro de auditoría de la fábrica, y nunca se suben.
 - **Tamaño estimado:** 40–60 KB comprimidos por setup, así que 100.000 setups ocupan unos 4–6 GB, por debajo de los 10 GB gratuitos. Si la medición real supera 8 GB, el catálogo se reduce hasta caber.
 
-### 7.2 Tablas (Supabase)
+### 7.2 Tablas (D1; el esquema exacto de cada hito está en su documento de diseño)
 
 | Tabla | Contenido |
 |---|---|
@@ -364,7 +378,7 @@ docs/       diseño y planes
 
 - **Sin conexión:** se pueden seguir respondiendo los setups ya descargados. Las respuestas quedan en cola y los resultados se muestran al reconectar. Un aviso visible indica «Sin conexión».
 - **Exámenes y retos a medias:** su estado vive en el servidor, así que se continúan desde cualquier dispositivo con la misma cuenta.
-- **API o Supabase caídos, o sin cuota:** la app muestra un mensaje claro, deja las respuestas en cola y reintenta con esperas crecientes. Cada servicio envía un aviso por email al acercarse a su límite gratuito.
+- **API o base de datos caídas, o sin cuota:** la app muestra un mensaje claro, deja las respuestas en cola y reintenta con esperas crecientes. Cada servicio envía un aviso por email al acercarse a su límite gratuito.
 - **Setups defectuosos:**
   - La fábrica descarta los setups con más de 5 minutos seguidos sin velas en horario de mercado dentro de su ventana y los que tienen velas anómalas (una vela de 1 minuto con un rango de más de 10 veces el ATR de la temporalidad de entrada).
   - En intradía descarta además los que tendrían un cierre de mercado (fin de semana o festivo, más de 2 horas sin velas) dentro de sus 8 horas máximas. En swing los fines de semana son normales.
@@ -380,6 +394,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 ### 11.1 Integridad de los resultados (antitrampas)
 
 - El resultado de cada setup vive en un almacén privado. Solo la API lo lee, y solo después de registrar la respuesta.
+- Los «antes» tampoco son públicos: la API los entrega solo para los setups de la sesión del usuario. Si alguien descargara todos, podría cruzarlos y deducir resultados (hallazgo de la revisión del hito 1).
 - Las respuestas son definitivas: la base de datos impone una sola por sesión y setup.
 - En Examen, fondeo y reto diario los setups los elige el servidor, y no se aceptan respuestas a setups que no pertenezcan a la sesión.
 - Veredictos, rachas, saldos del fondeo y estadísticas globales se calculan en el servidor.
@@ -389,10 +404,10 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 
 ### 11.2 Cuentas y acceso
 
-- **Supabase Auth**, sin contraseñas propias (enlace mágico o Google). Las sesiones usan tokens de caducidad corta que se renuevan solos.
+- **Firebase Auth**, sin contraseñas propias: cuenta anónima, enlace mágico por email o Google. Los tokens caducan pronto y se renuevan solos, y la API los verifica con las claves públicas de Google.
 - **Turnstile** (anti-bots) al crear sesiones anónimas y al registrarse.
-- **Seguridad por filas (RLS) en todas las tablas:** cada usuario solo puede leer sus propios datos. La app no puede escribir directamente respuestas, sesiones ni resultados; solo la API puede.
-- **La clave maestra de Supabase** solo existe como secreto de la API en Cloudflare. Nunca está en la app ni en GitHub.
+- **Aislamiento en la API (decisión del 22-09-2026, sustituye a la seguridad por filas):** la app nunca habla con la base de datos. Cada consulta de la API lleva el id del usuario sacado del token verificado, y hay pruebas que comprueban que un usuario no puede leer ni escribir datos de otro.
+- **No hay clave maestra de base de datos que proteger:** D1 solo es accesible desde el propio Worker. Los secretos que haya, como los de FCM, viven solo como secretos de Cloudflare, nunca en la app ni en GitHub.
 
 ### 11.3 Red y navegador
 
@@ -414,15 +429,16 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 
 ### 11.5 Cuentas de los servicios
 
-- **Verificación en dos pasos (2FA) obligatoria** en GitHub, Cloudflare, Supabase, Google/Firebase y el registrador del dominio. La activa el autor, con la guía de Claude.
+- **Verificación en dos pasos (2FA) obligatoria** en GitHub, Cloudflare, Google/Firebase y el registrador del dominio. La activa el autor, con la guía de Claude.
 - **Accesos personales:** nada de accesos compartidos. Si en el futuro entra alguien más, tendrá su propio usuario con los permisos mínimos.
 
 ### 11.6 Datos y copias de seguridad
 
 - **Datos mínimos:** el email (si se registra) y la actividad en la app. En la fase 1 no hay datos de pago; en la fase 2 los gestiona Stripe y nunca pasan por nuestros servidores.
-- **Cifrado** en tránsito y en reposo, que Supabase y R2 aplican por defecto.
-- **Copia diaria propia de la base de datos,** porque el plan gratuito de Supabase no incluye copias descargables:
-  - La hace una tarea programada gratuita de GitHub.
+- **Cifrado** en tránsito y en reposo, que D1 y R2 aplican por defecto.
+- **Copias de la base de datos:**
+  - D1 guarda un historial que permite volver a cualquier minuto de los últimos días (Time Travel).
+  - Además, una copia diaria propia (`wrangler d1 export`), hecha por una tarea programada gratuita de GitHub.
   - Se guarda cifrada en un bucket privado de R2, con 30 días de retención.
   - Antes del lanzamiento se prueba a restaurarla.
 - **Actividad sospechosa** (muchos accesos fallidos o ritmos anómalos): queda registrada y genera un aviso por email.
@@ -452,7 +468,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
   - Reglas del fondeo: objetivo, límite diario, límite total y pausa.
   - Rachas y zonas horarias.
 - **API:** no revela nada antes de la respuesta; rechaza respuestas duplicadas o ajenas a la sesión; aplica los límites de ritmo.
-- **Base de datos:** pruebas de RLS que comprueban que un usuario no puede leer ni escribir datos de otro, y que la app no puede escribir resultados.
+- **Aislamiento:** pruebas de que, a través de la API, un usuario no puede leer ni escribir datos de otro, y de que nada del «después» sale antes de responder.
 - **App:** pruebas de extremo a extremo (Playwright) de los flujos principales, en tamaño de móvil y de ordenador.
 
 **Manuales:**
@@ -467,12 +483,12 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
   - Qué datos se guardan y para qué.
   - Servidores en la UE.
   - Derechos del usuario y botón para borrar la cuenta.
-  - Proveedores que tratan datos: Supabase, Cloudflare, Google (Firebase) y Sentry.
+  - Proveedores que tratan datos: Cloudflare, Google (Firebase) y Sentry.
 - **Cookies:** aviso con «Aceptar» y «Rechazar» al mismo nivel. Los píxeles solo se cargan con consentimiento.
 - **Descargo visible** en la bienvenida y en cada revisión: «Formación con datos históricos. No es asesoramiento financiero. Los resultados simulados no garantizan resultados reales».
 - **Solo mayores de 18 años.**
 - **Atribución de TradingView Lightweight Charts** (licencia Apache 2.0 con aviso de atribución).
-- **Condiciones de uso de Dukascopy y Binance,** revisadas antes del lanzamiento público.
+- **Condiciones de uso de HistData, Dukascopy y Binance,** revisadas antes del lanzamiento público.
 - **Políticas de anuncios de Meta y TikTok,** revisadas antes de la primera campaña. Ninguna promesa de ganancias, ni en la app ni en los anuncios.
 - **Marca:** comprobar que el nombre no está registrado (OEPM/EUIPO) antes de comprar el dominio.
 - **Textos legales:** Claude los redacta con plantillas estándar, y una gestoría o un abogado los revisa antes de empezar a cobrar (fase 2).
@@ -482,11 +498,12 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 | Concepto | Fase 1 | Cuándo empezaría a costar |
 |---|---|---|
 | Cloudflare: web, Workers, R2, Turnstile y Web Analytics | 0 € | Workers de pago (5 $/mes) si se superan 100.000 peticiones al día o el límite de CPU; R2 por encima de 10 GB |
-| Supabase | 0 € | Pro (25 $/mes) por encima de 500 MB de base de datos o 50.000 usuarios activos al mes |
+| Cloudflare D1 | 0 € | Por encima de 5 GB, 5 millones de lecturas o 100.000 escrituras al día (entra en Workers de pago, 5 $/mes) |
+| Firebase Auth | 0 € | Por encima de 50.000 usuarios activos al mes |
 | Firebase Cloud Messaging | 0 € | Gratuito |
 | Sentry | 0 € | Por encima de 5.000 errores al mes |
 | GitHub (repositorio privado y tareas) | 0 € | Por encima de 2.000 minutos de tareas al mes |
-| Datos (Dukascopy y Binance) | 0 € | Datos de pago solo cuando haya ingresos |
+| Datos (HistData, Dukascopy y Binance) | 0 € | Datos de pago solo cuando haya ingresos |
 | Dominio | 10–15 €/año | Justo antes del lanzamiento público |
 | Apple Developer / Google Play | — | Fase 5 |
 
@@ -502,7 +519,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 Cada hito termina con algo que se puede probar y enseñar.
 
 1. **Fábrica con 3 activos** (oro, EUR/USD y Bitcoin): datos, temporalidades, indicadores, estrategias, resultados, etiquetas y exportación, con sus pruebas y la prueba antichivatos.
-2. **Núcleo, base de datos y API:** estadística frente al azar, respuestas con revelado seguro y RLS, con sus pruebas.
+2. **Núcleo, base de datos y API:** estadística frente al azar, respuestas con revelado seguro y aislamiento entre usuarios, con sus pruebas. Todo en local; diseño en `2026-09-22-hito-2-nucleo-bd-api-design.md`.
 3. **App: ejercicio y Entrenamiento:** gráficos con pestañas, filtros y niveles 1 y 2, con los indicadores básicos. Primera versión usable en la dirección gratuita.
 4. **Gráficos de nivel TradingView:** catálogo completo de indicadores con editor y plantillas, herramientas de dibujo y tipos de gráfico.
 5. **Examen, revisión y progreso.**
