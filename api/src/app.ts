@@ -1,4 +1,5 @@
 import type { JWTVerifyGetKey } from "jose";
+import { autenticar } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, cabecerasCors, conCabeceras, ipDe, json } from "./http";
 import { limitar } from "./limites";
@@ -32,6 +33,8 @@ export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
   switch (`${request.method} ${pathname}`) {
+    case "GET /yo":
+      return json(await autenticar(request, env, dependencias.claves));
     default:
       throw new ErrorHttp(404, "No encontrado");
   }

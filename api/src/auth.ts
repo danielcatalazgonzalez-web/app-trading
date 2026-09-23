@@ -1,5 +1,50 @@
-import { createRemoteJWKSet } from "jose";
+import { type JWTVerifyGetKey, createRemoteJWKSet, errors, jwtVerify } from "jose";
+import type { Env } from "./env";
+import { ErrorHttp } from "./http";
+import { limitar } from "./limites";
+
+/** Alta del usuario; si ya existe con el mismo `anonimo` no escribe nada (D1 cobra por fila escrita). */
+export const SQL_ALTA_USUARIO = `INSERT INTO usuarios (id, anonimo, creado) VALUES (?, ?, ?)
+  ON CONFLICT (id) DO UPDATE SET anonimo = excluded.anonimo WHERE usuarios.anonimo <> excluded.anonimo`;
 
 /** Claves públicas con las que Google firma los tokens de Firebase Auth. */
 export const URL_CLAVES = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 export const clavesGoogle = createRemoteJWKSet(new URL(URL_CLAVES));
+
+export interface Usuario {
+  id: string;
+  anonimo: boolean;
+}
+
+export async function verificarToken(token: string, proyecto: string, claves: JWTVerifyGetKey): Promise<Usuario> {
+  const { payload } = await jwtVerify(token, claves, {
+    issuer: `https://securetoken.google.com/${proyecto}`,
+    audience: proyecto,
+    algorithms: ["RS256"],
+  });
+  if (typeof payload.sub !== "string" || payload.sub.length === 0 || payload.sub.length > 128) {
+    throw new errors.JWTClaimValidationFailed("sub no válido", payload, "sub", "check_failed");
+  }
+  const firebase = payload.firebase as { sign_in_provider?: string } | undefined;
+  return { id: payload.sub, anonimo: firebase?.sign_in_provider === "anonymous" };
+}
+
+/** Usuario del token de la petición, con su límite de ritmo; lo da de alta la primera vez. */
+export async function autenticar(request: Request, env: Env, claves: JWTVerifyGetKey): Promise<Usuario> {
+  const [tipo, token] = (request.headers.get("Authorization") ?? "").split(" ");
+  if (tipo !== "Bearer" || !token) throw new ErrorHttp(401, "Falta el token de sesión");
+  let usuario: Usuario;
+  try {
+    usuario = await verificarToken(token, env.FIREBASE_PROYECTO, claves);
+  } catch (error) {
+    // Sin claves de Google no es culpa del usuario: 503 para que la app no le cierre la sesión.
+    if (error instanceof errors.JWKSTimeout || !(error instanceof errors.JOSEError)) {
+      console.error(error);
+      throw new ErrorHttp(503, "El servicio de acceso no responde; inténtalo en un momento");
+    }
+    throw new ErrorHttp(401, "Token no válido");
+  }
+  await limitar(env.LIMITE_USUARIO, `usuario:${usuario.id}`);
+  await env.DB.prepare(SQL_ALTA_USUARIO).bind(usuario.id, usuario.anonimo ? 1 : 0, new Date().toISOString()).run();
+  return usuario;
+}
