@@ -1,0 +1,38 @@
+import type { JWTVerifyGetKey } from "jose";
+import type { Env } from "./env";
+import { ErrorHttp, cabecerasCors, conCabeceras, ipDe, json } from "./http";
+import { limitar } from "./limites";
+import { registrarRechazo } from "./registro";
+
+export interface Dependencias {
+  claves: JWTVerifyGetKey;
+}
+
+export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
+  return {
+    async fetch(request, env) {
+      const cors = cabecerasCors(request, env.ORIGEN_APP);
+      if (request.method === "OPTIONS") return conCabeceras(new Response(null, { status: 204 }), cors);
+      try {
+        // Primero el límite por IP: frena a los robots antes de verificar tokens o tocar la base de datos.
+        await limitar(env.LIMITE_IP, `ip:${ipDe(request)}`);
+        return conCabeceras(await enrutar(request, env, dependencias), cors);
+      } catch (error) {
+        if (error instanceof ErrorHttp) {
+          registrarRechazo(request, error.estado, error.message);
+          return conCabeceras(json({ error: error.message }, error.estado, error.cabeceras), cors);
+        }
+        console.error(error);
+        return conCabeceras(json({ error: "Error interno" }, 500), cors);
+      }
+    },
+  };
+}
+
+async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  switch (`${request.method} ${pathname}`) {
+    default:
+      throw new ErrorHttp(404, "No encontrado");
+  }
+}
