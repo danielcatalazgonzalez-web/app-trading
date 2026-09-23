@@ -20,6 +20,7 @@ Sin crear cuentas ni publicar nada. Las cuentas y la subida a la nube llegan en 
 | 2026-09-21 | Ningún fichero de setups es público. La API entrega cada «antes» solo para setups de una sesión del usuario, y cada «después» solo tras su respuesta. | Los «antes» contienen el futuro de setups anteriores; publicarlos permitiría deducir resultados (revisión del hito 1). |
 | 2026-09-22 | **Cloudflare D1** (base de datos) y **Firebase Auth** (cuentas) sustituyen a Supabase. | Supabase necesita Docker para probarse en local y el ordenador del autor no lo tiene. Además, su plan gratuito pausa el proyecto tras una semana sin uso. Con esto quedan 2 proveedores en vez de 3, las pruebas funcionan sin conexión y D1 trae copias automáticas. |
 | 2026-09-22 | La seguridad por filas de la base de datos se sustituye por **aislamiento en la API**, con pruebas específicas. | Con la decisión anterior, la app nunca habla con la base de datos: todo pasa por la API. |
+| 2026-09-23 | **Límites en todas las rutas** (por IP y por usuario), tope de sesiones nuevas y **registro de peticiones rechazadas**. Dar de alta a un usuario que ya existe no escribe en la base de datos. | Lista de comprobación de seguridad del autor: frenar robots y ataques antes de que gasten el plan gratuito, y poder detectarlos. |
 
 ## 3. Alcance
 
@@ -86,6 +87,7 @@ CREATE TABLE sesion_setups (
   sesion TEXT NOT NULL REFERENCES sesiones(id), setup TEXT NOT NULL REFERENCES setups(id),
   orden INTEGER NOT NULL, PRIMARY KEY (sesion, setup)
 );
+CREATE INDEX sesiones_usuario_fecha ON sesiones (usuario, creada);
 
 CREATE TABLE respuestas (
   id INTEGER PRIMARY KEY, usuario TEXT NOT NULL REFERENCES usuarios(id),
@@ -119,7 +121,7 @@ Todas las peticiones llevan `Authorization: Bearer <token de Firebase>`. Las res
 - El token se verifica con las claves públicas de Google (JWKS de `securetoken@system.gserviceaccount.com`, firma RS256).
 - Emisor: `https://securetoken.google.com/` seguido del valor de la variable `FIREBASE_PROYECTO`. Audiencia: ese mismo valor. No puede estar caducado y `sub` no puede estar vacío.
 - `firebase.sign_in_provider = "anonymous"` marca al usuario como anónimo.
-- La primera petición de un usuario crea su fila en `usuarios`.
+- La primera petición de un usuario crea su fila en `usuarios`. Las siguientes no escriben nada salvo que cambie `anonimo` (D1 cobra por fila escrita).
 - Si falta el token o no es válido, la respuesta es 401. Si no se pueden obtener las claves de Google (fallo de red), la respuesta es **503**, para que la app no cierre la sesión del usuario por un problema pasajero.
 - **Cuerpo de las peticiones:** si no es JSON válido, la respuesta es 400; si pasa de 10 KB, 413.
 
@@ -130,7 +132,13 @@ Todas las peticiones llevan `Authorization: Bearer <token de Firebase>`. Las res
 | `GET /sesiones/:sesion/setups/:setup/antes` | Comprueba que la sesión es del usuario y que contiene el setup. Lee `antes/<id>.json.gz` de R2 y lo descomprime. **En nivel 2 quita `direccion`.** Responde 200 con el documento. | 404 si la sesión no existe o no es suya, o si el setup no está en ella (así no se revela nada). |
 | `POST /respuestas` `{sesion, setup, decision}` | Valida la decisión según el nivel de la sesión y aplica los límites. Lee `despues/<id>.json.gz` y guarda la respuesta con `r_compra` y `r_venta`. Responde 201 con el documento «después» completo. | 400 si la decisión no es válida; 404 como en la fila anterior; 409 si ya estaba respondida; 429 si se supera un límite, con `Retry-After`. |
 
-- **Límites de ritmo:** como máximo 30 respuestas en 60 segundos y 500 en 24 horas por usuario. Se cuentan en `respuestas` con el índice `(usuario, creada)`.
+- **Límites de ritmo** (todos responden 429 con `Retry-After`):
+  - **Por IP:** 600 peticiones por minuto, antes de verificar el token. Frena a los robots sin cuenta antes de que gasten nada.
+  - **Por usuario:** 120 peticiones por minuto en cualquier ruta.
+  - **Sesiones nuevas:** 20 por hora y 100 al día por usuario (cada una gasta unas 20 escrituras). Se cuentan con el índice `(usuario, creada)` de `sesiones`.
+  - **Respuestas:** 30 en 60 segundos y 500 en 24 horas por usuario. Se cuentan en `respuestas` con el índice `(usuario, creada)`.
+  - Los límites por IP y por usuario usan el limitador de Cloudflare (gratuito, sin coste de base de datos). Es aproximado, lo que basta para frenar abusos.
+- **Registro de peticiones rechazadas:** cada 4xx (salvo 409 y 422, que son uso normal) deja una línea en el registro de Cloudflare con el estado, el motivo, el método, la ruta y la IP. **Nunca el token.** Servirá para los avisos de actividad sospechosa del hito 10.
 - **CORS:** solo se aceptan peticiones del origen de la variable `ORIGEN_APP` (en local, `http://localhost:5173`).
 - **Variables:** `FIREBASE_PROYECTO` y `ORIGEN_APP`. No hay claves secretas: verificar tokens solo necesita las claves públicas de Google.
 
@@ -177,7 +185,10 @@ Todas las peticiones llevan `Authorization: Bearer <token de Firebase>`. Las res
   - respuestas repetidas → 409;
   - decisiones de otro nivel → 400;
   - **el usuario B no puede leer ni responder nada de las sesiones de A**;
-  - los límites de 30 por minuto y 500 al día → 429.
+  - los límites de 30 por minuto y 500 al día → 429;
+  - los límites por IP y por usuario → 429, el de IP antes de mirar el token;
+  - más de 20 sesiones en una hora o 100 en un día → 429;
+  - una petición rechazada queda registrada, sin el token.
 - **Prueba completa:** un script carga unos 200 setups reales de Bitcoin de `fabrica/salida` en el simulador y recorre crear sesión → «antes» → responder → «después», comprobando formatos y resultados.
 
 ## 9. Costes (planes gratuitos)

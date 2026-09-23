@@ -417,7 +417,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
   - `frame-ancestors`, para impedir que la app se incruste en otras webs.
   - `nosniff` y `referrer-policy`.
 - **La API solo acepta peticiones** desde el dominio de la app (CORS).
-- **Protección DDoS y cortafuegos básico de Cloudflare**, más límites de ritmo por usuario y por IP en la API.
+- **Protección DDoS y cortafuegos básico de Cloudflare**, más límites de ritmo por usuario y por IP en todas las rutas de la API (cifras en el diseño del hito 2).
 - **Validación estricta** de todo lo que recibe la API, con esquemas. Los mensajes de error no revelan detalles internos.
 
 ### 11.4 Secretos y código
@@ -441,7 +441,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
   - Además, una copia diaria propia (`wrangler d1 export`), hecha por una tarea programada gratuita de GitHub.
   - Se guarda cifrada en un bucket privado de R2, con 30 días de retención.
   - Antes del lanzamiento se prueba a restaurarla.
-- **Actividad sospechosa** (muchos accesos fallidos o ritmos anómalos): queda registrada y genera un aviso por email.
+- **Actividad sospechosa** (muchos accesos fallidos o ritmos anómalos): queda registrada desde el hito 2 y, desde el hito 10, genera un aviso por email.
 
 ### 11.7 Anotado para la fase 2
 
@@ -520,14 +520,23 @@ Cada hito termina con algo que se puede probar y enseñar.
 
 1. **Fábrica con 3 activos** (oro, EUR/USD y Bitcoin): datos, temporalidades, indicadores, estrategias, resultados, etiquetas y exportación, con sus pruebas y la prueba antichivatos.
 2. **Núcleo, base de datos y API:** estadística frente al azar, respuestas con revelado seguro y aislamiento entre usuarios, con sus pruebas. Todo en local; diseño en `2026-09-22-hito-2-nucleo-bd-api-design.md`.
-3. **App: ejercicio y Entrenamiento:** gráficos con pestañas, filtros y niveles 1 y 2, con los indicadores básicos. Primera versión usable en la dirección gratuita.
+3. **App: ejercicio y Entrenamiento:** gráficos con pestañas, filtros y niveles 1 y 2, con los indicadores básicos. Primera versión usable en la dirección gratuita. Requisitos añadidos el 23-09-2026 (lista de comprobación del autor):
+   - pantallas de «cargando», «vacío» y error en cada vista;
+   - tiempo máximo por petición con reintento, y aviso si la API no responde;
+   - caché de la app y del catálogo (nunca de datos personales);
+   - avisos de gasto en Cloudflare al activar R2, que pide tarjeta aunque sea gratis;
+   - elegir la librería de componentes y animaciones (candidatas del autor: Kokonut UI y BKlit UI) y capturas automáticas de cada pantalla para revisar la evolución visual.
 4. **Gráficos de nivel TradingView:** catálogo completo de indicadores con editor y plantillas, herramientas de dibujo y tipos de gráfico.
-5. **Examen, revisión y progreso.**
+5. **Examen, revisión y progreso.** Las listas largas (historial) se paginan.
 6. **Reto diario y notificaciones.**
 7. **Reto de fondeo simulado.**
 8. **Fábrica con los 26 activos.**
 9. **Bienvenida, lista de espera Pro, cookies, píxeles y textos legales.**
-10. **Cierre de seguridad** (revisión, copias y 2FA) **y beta cerrada.**
+10. **Cierre de seguridad** (revisión, copias y 2FA) **y beta cerrada.** Incluye además:
+    - vigilancia gratuita de que la web y la API estén activas;
+    - prueba de carga con usuarios simultáneos;
+    - limpieza de dependencias sin usar y búsqueda de secretos en el historial antes de subir el código a GitHub;
+    - avisos por email de actividad sospechosa, a partir del registro de peticiones rechazadas.
 
 ## 17. Decisiones pendientes (no bloquean la fase 1)
 

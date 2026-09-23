@@ -25,7 +25,13 @@
 - **Nombres:** base de datos D1 `entrenamiento` (binding `DB`), bucket R2 `setups-entrenamiento` (binding `SETUPS`). Variables `FIREBASE_PROYECTO = "entrenamiento-trading-local"` y `ORIGEN_APP = "http://localhost:5173"`.
 - **Formato de las respuestas:** JSON; los errores son `{"error": "mensaje en español"}` sin detalles internos. Cabeceras: `X-Content-Type-Options: nosniff` y `Cache-Control: no-store`.
 - **Sesiones:** `tamano` de 1 a 50 (20 por defecto); como mucho 90 candidatos. **La reserva (`reserva = 1`) no se selecciona nunca.**
-- **Límites de ritmo:** 30 respuestas en 60 s (429, `Retry-After: 60`) y 500 en 24 h (429, `Retry-After: 3600`).
+- **Límites de ritmo** (todos 429 con `Retry-After`):
+  - por IP (cabecera `CF-Connecting-IP`), antes de verificar el token: 600 peticiones por minuto (`Retry-After: 60`), limitador `LIMITE_IP`;
+  - por usuario, en todas las rutas: 120 por minuto (`Retry-After: 60`), limitador `LIMITE_USUARIO`;
+  - sesiones nuevas: 20 por hora y 100 al día por usuario (`Retry-After: 3600`);
+  - respuestas: 30 en 60 s (`Retry-After: 60`) y 500 en 24 h (`Retry-After: 3600`).
+- **Registro:** cada 4xx salvo 409 y 422 escribe con `console.warn` una línea JSON `{evento: "peticion_rechazada", estado, motivo, metodo, ruta, ip}`. **Nunca el token.**
+- **Alta de usuarios:** si el usuario ya existe y no cambia `anonimo`, no se escribe nada (D1 cobra por fila escrita).
 - **Decisiones válidas:** nivel 1: `entraria`, `no_entraria`, `dudo`; nivel 2: `compra`, `venta`, `no_operar`.
 - **Estadística:** siempre por simulación, 10.000 repeticiones, semilla `20260922`. Cuenta los empates (≥).
 - **Estados:** `datos_insuficientes` (menos de 30 decisiones o menos de 10 operaciones), `sin_filtrar` (nivel 1: entró en todo o en nada), `verde` (ventaja > 0 y p < 0,05), `amarillo` (ventaja > 0 y p < 0,20) y `rojo`.
@@ -59,7 +65,9 @@ api/
   package.json, tsconfig.json, wrangler.jsonc, vitest.config.ts, vitest.real.config.ts, README.md
   migraciones/0001_inicial.sql
   src/env.ts                    tipo Env
-  src/http.ts                   ErrorHttp, json, leerJson, CORS, ids
+  src/http.ts                   ErrorHttp, json, leerJson, CORS, ids, IP
+  src/limites.ts                límites por IP y por usuario (limitador de Cloudflare)
+  src/registro.ts               registro de peticiones rechazadas
   src/almacen.ts                leer JSON comprimido de R2
   src/catalogo.ts               filas de setups (usado también por el cargador)
   src/auth.ts                   verificación de tokens de Firebase
@@ -695,21 +703,23 @@ git commit -m "feat(nucleo): veredicto de nivel 2 frente al azar por simulación
 ### Task 4: Esqueleto de la API (Worker, D1, R2, errores y CORS)
 
 **Files:**
-- Create: `api/package.json`, `api/tsconfig.json`, `api/wrangler.jsonc`, `api/vitest.config.ts`, `api/migraciones/0001_inicial.sql`, `api/src/env.ts`, `api/src/http.ts`, `api/src/almacen.ts`, `api/src/auth.ts`, `api/src/app.ts`, `api/src/indice.ts`, `api/test/env.d.ts`, `api/test/aplicar-migraciones.ts`, `api/test/ayudas.ts`
+- Create: `api/package.json`, `api/tsconfig.json`, `api/wrangler.jsonc`, `api/vitest.config.ts`, `api/migraciones/0001_inicial.sql`, `api/src/env.ts`, `api/src/http.ts`, `api/src/limites.ts`, `api/src/registro.ts`, `api/src/almacen.ts`, `api/src/auth.ts`, `api/src/app.ts`, `api/src/indice.ts`, `api/test/env.d.ts`, `api/test/aplicar-migraciones.ts`, `api/test/ayudas.ts`
 - Test: `api/test/esqueleto.test.ts`
 
 **Interfaces:**
 - Consumes: el paquete `@app/nucleo` (tipos).
 - Produces:
-  - `Env` (`{DB: D1Database; SETUPS: R2Bucket; FIREBASE_PROYECTO: string; ORIGEN_APP: string}`).
+  - `Env` (`{DB: D1Database; SETUPS: R2Bucket; LIMITE_IP: RateLimit; LIMITE_USUARIO: RateLimit; FIREBASE_PROYECTO: string; ORIGEN_APP: string}`).
   - `ErrorHttp(estado, mensaje, cabeceras?)`.
-  - `json(datos, estado?, cabeceras?)`, `leerJson(request)`, `cabecerasCors(request, origen)` y `conCabeceras(respuesta, cabeceras)`.
+  - `json(datos, estado?, cabeceras?)`, `leerJson(request)`, `cabecerasCors(request, origen)`, `conCabeceras(respuesta, cabeceras)` e `ipDe(request)`.
+  - `limitar(limitador: RateLimit, clave: string): Promise<void>` (429 con `Retry-After: 60`).
+  - `registrarRechazo(request, estado, motivo): void`.
   - Los patrones `ID_SETUP` e `ID_SESION`.
   - `leerJsonGz<T>(bucket, clave)`.
   - `URL_CLAVES` y `clavesGoogle`.
   - `Dependencias = {claves: JWTVerifyGetKey}`.
   - `crearApp(dependencias): ExportedHandler<Env>`, con la función interna `enrutar`, que se amplía en las tareas 5–8.
-  - En pruebas: `app`, `pedir(metodo, ruta, {token?, cuerpo?, origen?, cuerpoCrudo?})`, `token(opciones?)`, `otraClavePrivada` y `clavesPrueba`.
+  - En pruebas: `app`, `pedir(metodo, ruta, {token?, cuerpo?, origen?, cuerpoCrudo?, ip?, entorno?})`, `token(opciones?)`, `otraClavePrivada`, `clavesPrueba` y `limitadorLleno(claves?)`.
 
 - [ ] **Step 1: Crear la configuración**
 
@@ -781,6 +791,11 @@ git commit -m "feat(nucleo): veredicto de nivel 2 frente al azar por simulación
   ],
   "r2_buckets": [
     { "binding": "SETUPS", "bucket_name": "setups-entrenamiento" }
+  ],
+  // Limitador de Cloudflare: gratuito, aproximado y sin coste de base de datos. El periodo solo puede ser 10 o 60 s.
+  "ratelimits": [
+    { "name": "LIMITE_IP", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
+    { "name": "LIMITE_USUARIO", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }
   ]
 }
 ```
@@ -840,6 +855,7 @@ CREATE TABLE sesiones (
   filtros TEXT NOT NULL,
   creada TEXT NOT NULL
 );
+CREATE INDEX sesiones_usuario_fecha ON sesiones (usuario, creada);
 
 CREATE TABLE sesion_setups (
   sesion TEXT NOT NULL REFERENCES sesiones(id),
@@ -869,6 +885,8 @@ CREATE INDEX respuestas_usuario_setup ON respuestas (usuario, setup);
 export interface Env {
   DB: D1Database;
   SETUPS: R2Bucket;
+  LIMITE_IP: RateLimit;
+  LIMITE_USUARIO: RateLimit;
   FIREBASE_PROYECTO: string;
   ORIGEN_APP: string;
 }
@@ -926,6 +944,38 @@ export function conCabeceras(respuesta: Response, cabeceras: Record<string, stri
   for (const [clave, valor] of Object.entries(todas)) nueva.headers.set(clave, valor);
   return nueva;
 }
+
+/** IP de quien llama; Cloudflare la pone en esta cabecera. */
+export function ipDe(request: Request): string {
+  return request.headers.get("CF-Connecting-IP") ?? "desconocida";
+}
+```
+
+`api/src/limites.ts`:
+```ts
+import { ErrorHttp } from "./http";
+
+/** Límite aproximado con el limitador de Cloudflare: gratis y sin tocar la base de datos. */
+export async function limitar(limitador: RateLimit, clave: string): Promise<void> {
+  const { success } = await limitador.limit({ key: clave });
+  if (!success) throw new ErrorHttp(429, "Demasiadas peticiones; espera un minuto", { "Retry-After": "60" });
+}
+```
+
+`api/src/registro.ts`:
+```ts
+import { ipDe } from "./http";
+
+const USO_NORMAL = new Set([409, 422]);   // ya respondido y sin setups: no son intentos de ataque
+
+/** Deja constancia de cada petición rechazada (nunca el token), para detectar ataques. */
+export function registrarRechazo(request: Request, estado: number, motivo: string): void {
+  if (estado < 400 || estado >= 500 || USO_NORMAL.has(estado)) return;
+  console.warn(JSON.stringify({
+    evento: "peticion_rechazada", estado, motivo, metodo: request.method,
+    ruta: new URL(request.url).pathname.slice(0, 200), ip: ipDe(request),
+  }));
+}
 ```
 
 `api/src/almacen.ts`:
@@ -957,7 +1007,9 @@ export const clavesGoogle = createRemoteJWKSet(new URL(URL_CLAVES));
 ```ts
 import type { JWTVerifyGetKey } from "jose";
 import type { Env } from "./env";
-import { ErrorHttp, cabecerasCors, conCabeceras, json } from "./http";
+import { ErrorHttp, cabecerasCors, conCabeceras, ipDe, json } from "./http";
+import { limitar } from "./limites";
+import { registrarRechazo } from "./registro";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -969,9 +1021,12 @@ export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
       const cors = cabecerasCors(request, env.ORIGEN_APP);
       if (request.method === "OPTIONS") return conCabeceras(new Response(null, { status: 204 }), cors);
       try {
+        // Primero el límite por IP: frena a los robots antes de verificar tokens o tocar la base de datos.
+        await limitar(env.LIMITE_IP, `ip:${ipDe(request)}`);
         return conCabeceras(await enrutar(request, env, dependencias), cors);
       } catch (error) {
         if (error instanceof ErrorHttp) {
+          registrarRechazo(request, error.estado, error.message);
           return conCabeceras(json({ error: error.message }, error.estado, error.cabeceras), cors);
         }
         console.error(error);
@@ -1004,6 +1059,8 @@ declare namespace Cloudflare {
   interface Env {
     DB: D1Database;
     SETUPS: R2Bucket;
+    LIMITE_IP: RateLimit;
+    LIMITE_USUARIO: RateLimit;
     FIREBASE_PROYECTO: string;
     ORIGEN_APP: string;
     TEST_MIGRATIONS: import("cloudflare:test").D1Migration[];
@@ -1026,6 +1083,7 @@ import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test"
 import { env } from "cloudflare:workers";
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { crearApp } from "../src/app";
+import type { Env } from "../src/env";
 
 const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
 const jwk = { ...(await exportJWK(publicKey)), kid: "clave-prueba", alg: "RS256", use: "sig" };
@@ -1058,6 +1116,15 @@ export interface OpcionesPeticion {
   cuerpo?: unknown;
   cuerpoCrudo?: string;
   origen?: string;
+  ip?: string;                // por defecto, una distinta en cada petición (así no salta el límite por IP)
+  entorno?: Partial<Env>;     // para sustituir bindings, p. ej. un limitador lleno
+}
+
+const ipAlAzar = () => `10.${Array.from(crypto.getRandomValues(new Uint8Array(3))).join(".")}`;
+
+/** Limitador que siempre responde «límite superado» y apunta las claves que le piden. */
+export function limitadorLleno(claves: string[] = []): RateLimit {
+  return { limit: async ({ key }: { key: string }) => { claves.push(key); return { success: false }; } } as RateLimit;
 }
 
 export async function pedir(metodo: string, ruta: string, opciones: OpcionesPeticion = {},
@@ -1065,6 +1132,7 @@ export async function pedir(metodo: string, ruta: string, opciones: OpcionesPeti
   const cabeceras = new Headers();
   if (opciones.token) cabeceras.set("Authorization", `Bearer ${opciones.token}`);
   if (opciones.origen) cabeceras.set("Origin", opciones.origen);
+  cabeceras.set("CF-Connecting-IP", opciones.ip ?? ipAlAzar());
   let cuerpo: string | undefined = opciones.cuerpoCrudo;
   if (opciones.cuerpo !== undefined) {
     cabeceras.set("Content-Type", "application/json");
@@ -1072,7 +1140,8 @@ export async function pedir(metodo: string, ruta: string, opciones: OpcionesPeti
   }
   const peticion = new Request(`https://api.prueba${ruta}`, { method: metodo, headers: cabeceras, body: cuerpo });
   const ctx = createExecutionContext();
-  const respuesta = await aplicacion.fetch!(peticion, env, ctx);
+  const entorno = opciones.entorno ? { ...env, ...opciones.entorno } : env;
+  const respuesta = await aplicacion.fetch!(peticion, entorno, ctx);
   await waitOnExecutionContext(ctx);
   return respuesta;
 }
@@ -1083,8 +1152,8 @@ export async function pedir(metodo: string, ruta: string, opciones: OpcionesPeti
 `api/test/esqueleto.test.ts`:
 ```ts
 import { env } from "cloudflare:workers";
-import { expect, it } from "vitest";
-import { pedir } from "./ayudas";
+import { expect, it, vi } from "vitest";
+import { limitadorLleno, pedir } from "./ayudas";
 
 it("una ruta desconocida da 404 en JSON con cabeceras de seguridad", async () => {
   const r = await pedir("GET", "/no-existe");
@@ -1112,6 +1181,28 @@ it("las migraciones crean todas las tablas", async () => {
   const nombres = results.map((r) => r.name);
   for (const tabla of ["setups", "usuarios", "sesiones", "sesion_setups", "respuestas"]) expect(nombres).toContain(tabla);
 });
+
+it("demasiadas peticiones desde una IP dan 429 antes de mirar el token", async () => {
+  const claves: string[] = [];
+  const r = await pedir("GET", "/yo", { ip: "198.51.100.9", entorno: { LIMITE_IP: limitadorLleno(claves) } });
+  expect(r.status).toBe(429);
+  expect(r.headers.get("Retry-After")).toBe("60");
+  expect(await r.json()).toEqual({ error: "Demasiadas peticiones; espera un minuto" });
+  expect(claves).toEqual(["ip:198.51.100.9"]);
+});
+
+it("una petición rechazada queda registrada", async () => {
+  const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    await pedir("GET", "/no-existe", { ip: "203.0.113.7" });
+    expect(aviso).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(aviso.mock.calls[0][0]))).toEqual({
+      evento: "peticion_rechazada", estado: 404, motivo: "No encontrado", metodo: "GET", ruta: "/no-existe", ip: "203.0.113.7",
+    });
+  } finally {
+    aviso.mockRestore();
+  }
+});
 ```
 
 - [ ] **Step 3: Instalar y comprobar que falla**
@@ -1119,20 +1210,20 @@ it("las migraciones crean todas las tablas", async () => {
 Primero, **temporalmente**, sustituir en `api/src/app.ts` el `default` del `switch` por `return json({}, 200);`, para ver fallar la prueba del 404. Después:
 
 Run: `npm install` y `npm test -w api`
-Expected: FALLA `una ruta desconocida da 404…` (esperaba 404 y recibe 200); las otras 3 pasan.
+Expected: FALLAN `una ruta desconocida da 404…` (esperaba 404 y recibe 200) y `una petición rechazada queda registrada` (no hay rechazo); las otras 4 pasan. Si el simulador no reconociera `ratelimits` (el binding saldría `undefined`), parar y resolverlo antes de seguir.
 
 Volver a poner el `default` con `throw new ErrorHttp(404, "No encontrado");`.
 
 - [ ] **Step 4: Comprobar que pasa todo**
 
 Run: `npm test -w api` y `npm run tipos -w api`
-Expected: 4 passed; `tsc` sin errores.
+Expected: 6 passed; `tsc` sin errores.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add package-lock.json api
-git commit -m "feat(api): esqueleto del Worker con D1, R2, errores JSON y CORS" -m "Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
+git commit -m "feat(api): esqueleto del Worker con D1, R2, errores JSON, CORS, límite por IP y registro de rechazos" -m "Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 ```
 
 ---
@@ -1148,7 +1239,8 @@ git commit -m "feat(api): esqueleto del Worker con D1, R2, errores JSON y CORS" 
 - Produces:
   - `Usuario = {id: string; anonimo: boolean}`.
   - `verificarToken(token, proyecto, claves): Promise<Usuario>`.
-  - `autenticar(request, env, claves): Promise<Usuario>`, que da 401 o 503 y crea el usuario si no existe.
+  - `autenticar(request, env, claves): Promise<Usuario>`, que da 401 o 503, aplica el límite por usuario (429) y crea el usuario si no existe.
+  - `SQL_ALTA_USUARIO`, que no escribe nada si el usuario ya existe con el mismo `anonimo`.
   - La ruta `GET /yo`.
 
 - [ ] **Step 1: Escribir las pruebas que fallan**
@@ -1157,9 +1249,10 @@ git commit -m "feat(api): esqueleto del Worker con D1, R2, errores JSON y CORS" 
 ```ts
 import { env } from "cloudflare:workers";
 import { errors } from "jose";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { crearApp } from "../src/app";
-import { otraClavePrivada, pedir, token } from "./ayudas";
+import { SQL_ALTA_USUARIO } from "../src/auth";
+import { limitadorLleno, otraClavePrivada, pedir, token } from "./ayudas";
 
 describe("autenticación", () => {
   it("sin token da 401", async () => {
@@ -1217,6 +1310,37 @@ describe("autenticación", () => {
     expect(r.status).toBe(503);
     expect(await r.json()).toEqual({ error: "El servicio de acceso no responde; inténtalo en un momento" });
   });
+
+  it("demasiadas peticiones de un usuario dan 429 sin darlo de alta", async () => {
+    const sub = crypto.randomUUID();
+    const claves: string[] = [];
+    const r = await pedir("GET", "/yo", { token: await token({ sub }), entorno: { LIMITE_USUARIO: limitadorLleno(claves) } });
+    expect(r.status).toBe(429);
+    expect(r.headers.get("Retry-After")).toBe("60");
+    expect(claves).toEqual([`usuario:${sub}`]);
+    const fila = await env.DB.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE id = ?").bind(sub).first<{ n: number }>();
+    expect(fila?.n).toBe(0);
+  });
+
+  it("dar de alta a un usuario que ya existe no escribe en la base de datos", async () => {
+    const sub = crypto.randomUUID();
+    const alta = () => env.DB.prepare(SQL_ALTA_USUARIO).bind(sub, 1, new Date().toISOString()).run();
+    expect((await alta()).meta.changes).toBe(1);
+    expect((await alta()).meta.changes).toBe(0);
+  });
+
+  it("un token no válido queda registrado sin el token", async () => {
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const t = await token({ proyecto: "otro-proyecto" });
+      await pedir("GET", "/yo", { token: t });
+      const lineas = aviso.mock.calls.map((c) => String(c[0])).join("\n");
+      expect(lineas).toContain('"estado":401');
+      expect(lineas).not.toContain(t.split(".")[1]);
+    } finally {
+      aviso.mockRestore();
+    }
+  });
 });
 ```
 
@@ -1232,6 +1356,11 @@ Expected: FAIL; `GET /yo` da 404 en vez de 401 o 200.
 import { type JWTVerifyGetKey, createRemoteJWKSet, errors, jwtVerify } from "jose";
 import type { Env } from "./env";
 import { ErrorHttp } from "./http";
+import { limitar } from "./limites";
+
+/** Alta del usuario; si ya existe con el mismo `anonimo` no escribe nada (D1 cobra por fila escrita). */
+export const SQL_ALTA_USUARIO = `INSERT INTO usuarios (id, anonimo, creado) VALUES (?, ?, ?)
+  ON CONFLICT (id) DO UPDATE SET anonimo = excluded.anonimo WHERE usuarios.anonimo <> excluded.anonimo`;
 
 /** Claves públicas con las que Google firma los tokens de Firebase Auth. */
 export const URL_CLAVES = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
@@ -1255,7 +1384,7 @@ export async function verificarToken(token: string, proyecto: string, claves: JW
   return { id: payload.sub, anonimo: firebase?.sign_in_provider === "anonymous" };
 }
 
-/** Usuario del token de la petición; lo da de alta la primera vez. */
+/** Usuario del token de la petición, con su límite de ritmo; lo da de alta la primera vez. */
 export async function autenticar(request: Request, env: Env, claves: JWTVerifyGetKey): Promise<Usuario> {
   const [tipo, token] = (request.headers.get("Authorization") ?? "").split(" ");
   if (tipo !== "Bearer" || !token) throw new ErrorHttp(401, "Falta el token de sesión");
@@ -1270,9 +1399,8 @@ export async function autenticar(request: Request, env: Env, claves: JWTVerifyGe
     }
     throw new ErrorHttp(401, "Token no válido");
   }
-  await env.DB.prepare(
-    "INSERT INTO usuarios (id, anonimo, creado) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET anonimo = excluded.anonimo",
-  ).bind(usuario.id, usuario.anonimo ? 1 : 0, new Date().toISOString()).run();
+  await limitar(env.LIMITE_USUARIO, `usuario:${usuario.id}`);
+  await env.DB.prepare(SQL_ALTA_USUARIO).bind(usuario.id, usuario.anonimo ? 1 : 0, new Date().toISOString()).run();
   return usuario;
 }
 ```
@@ -1296,7 +1424,7 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
 - [ ] **Step 4: Comprobar que pasan**
 
 Run: `npm test -w api` y `npm run tipos -w api`
-Expected: 14 passed (4 + 10); `tsc` sin errores.
+Expected: 19 passed (6 + 13); `tsc` sin errores.
 
 - [ ] **Step 5: Commit**
 
@@ -1320,7 +1448,7 @@ git commit -m "feat(api): autenticación con tokens de Firebase y ruta /yo" -m "
   - `FilaSetup` (`{id, activo, estilo, estrategia, direccion, tendencia, volatilidad, sesion, dificultad, indicadores: string, reserva: 0 | 1, azar: number}`).
   - `azarDe(id): number` y `filaDeCatalogo(activo, estilo, entrada, reserva): FilaSetup`.
   - `SQL_INSERTAR_SETUP` y `valoresFila(f): (string | number)[]`.
-  - `MAX_CANDIDATOS = 90` y `Filtros`.
+  - `MAX_CANDIDATOS = 90`, `MAX_SESIONES_HORA = 20`, `MAX_SESIONES_DIA = 100` y `Filtros`.
   - `elegirSetups(db, usuarioId, filtros, tamano, inicio): Promise<{ids: string[]; filasLeidas: number}>`.
   - `crearSesion(request, env, usuario): Promise<Response>` y la ruta `POST /sesiones`.
   - En pruebas: `idPrueba(i)`, `fila(i, cambios?)` y `sembrarFilas(filas)`.
@@ -1482,6 +1610,23 @@ describe("POST /sesiones", () => {
     const { results } = await env.DB.prepare("SELECT setup FROM sesion_setups WHERE sesion = ? ORDER BY orden").bind(s.id).all<{ setup: string }>();
     expect(results.map((x) => x.setup)).toEqual(s.setups);
   });
+
+  it.each([
+    ["20 sesiones en la última hora", 20, 10 * 60 * 1000, "Has creado muchas sesiones seguidas; espera un rato"],
+    ["100 sesiones en el último día", 100, 2 * 60 * 60 * 1000, "Has llegado al límite de 100 sesiones al día"],
+  ])("con %s da 429", async (_nombre, cuantas, haceMs, mensaje) => {
+    const sub = crypto.randomUUID();
+    const t = await token({ sub });
+    await pedir("GET", "/yo", { token: t });   // da de alta al usuario
+    const creada = new Date(Date.now() - haceMs).toISOString();
+    await env.DB.batch(Array.from({ length: cuantas }, () => env.DB.prepare(
+      "INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada) VALUES (?, ?, 'entrenamiento', 1, '{}', ?)",
+    ).bind(crypto.randomUUID(), sub, creada)));
+    const r = await pedir("POST", "/sesiones", { token: t, cuerpo: cuerpoBase });
+    expect(r.status).toBe(429);
+    expect(r.headers.get("Retry-After")).toBe("3600");
+    expect(await r.json()).toEqual({ error: mensaje });
+  });
 });
 
 describe("elegirSetups", () => {
@@ -1564,6 +1709,8 @@ import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
 
 export const MAX_CANDIDATOS = 90;   // D1 admite hasta 100 parámetros por consulta
+export const MAX_SESIONES_HORA = 20;
+export const MAX_SESIONES_DIA = 100;   // cada sesión gasta unas 20 escrituras
 
 const lista = <T extends [string, ...string[]]>(valores: T) => z.array(z.enum(valores)).max(10).optional();
 const FiltrosEsquema = z.strictObject({
@@ -1630,9 +1777,23 @@ export async function elegirSetups(db: D1Database, usuarioId: string, filtros: F
   return { ids: ordenados.slice(0, tamano), filasLeidas };
 }
 
+async function comprobarLimiteSesiones(db: D1Database, usuarioId: string): Promise<void> {
+  const ahora = Date.now();
+  const contar = (desdeMs: number) => db.prepare("SELECT COUNT(*) AS n FROM sesiones WHERE usuario = ? AND creada > ?")
+    .bind(usuarioId, new Date(desdeMs).toISOString()).first<{ n: number }>();
+  const [hora, dia] = await Promise.all([contar(ahora - 3_600_000), contar(ahora - 86_400_000)]);
+  if ((hora?.n ?? 0) >= MAX_SESIONES_HORA) {
+    throw new ErrorHttp(429, "Has creado muchas sesiones seguidas; espera un rato", { "Retry-After": "3600" });
+  }
+  if ((dia?.n ?? 0) >= MAX_SESIONES_DIA) {
+    throw new ErrorHttp(429, "Has llegado al límite de 100 sesiones al día", { "Retry-After": "3600" });
+  }
+}
+
 export async function crearSesion(request: Request, env: Env, usuario: Usuario): Promise<Response> {
   const datos = PeticionSesion.safeParse(await leerJson(request));
   if (!datos.success) throw new ErrorHttp(400, "Petición no válida");
+  await comprobarLimiteSesiones(env.DB, usuario.id);
   const { nivel, tamano, filtros } = datos.data;
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
   const { ids } = await elegirSetups(env.DB, usuario.id, filtros, tamano, inicio);
@@ -1669,13 +1830,13 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
 - [ ] **Step 5: Comprobar que pasan**
 
 Run: `npm test -w api` y `npm run tipos -w api`
-Expected: 30 passed (14 + 3 + 13); `tsc` sin errores. Si D1 local rechazara `INDEXED BY` o `meta.rows_read` viniera vacío, parar y resolverlo antes de seguir (es la garantía de coste de la sección 5 del spec).
+Expected: 37 passed (19 + 3 + 15); `tsc` sin errores. Si D1 local rechazara `INDEXED BY` o `meta.rows_read` viniera vacío, parar y resolverlo antes de seguir (es la garantía de coste de la sección 5 del spec).
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add api
-git commit -m "feat(api): creación de sesiones de entrenamiento sin recorrer el catálogo" -m "Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
+git commit -m "feat(api): creación de sesiones de entrenamiento sin recorrer el catálogo y con tope diario" -m "Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
 ```
 
 ---
@@ -1859,7 +2020,7 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
 - [ ] **Step 5: Comprobar que pasan**
 
 Run: `npm test -w api` y `npm run tipos -w api`
-Expected: 36 passed; `tsc` sin errores.
+Expected: 43 passed; `tsc` sin errores.
 
 - [ ] **Step 6: Commit**
 
@@ -2067,7 +2228,7 @@ Añadir este `case` antes del `default` del `switch` de `enrutar`:
 - [ ] **Step 4: Comprobar que pasan**
 
 Run: `npm test -w api` y `npm run tipos -w api`
-Expected: 47 passed (36 + 11); `tsc` sin errores.
+Expected: 54 passed (43 + 11); `tsc` sin errores.
 
 - [ ] **Step 5: Commit**
 
@@ -2321,7 +2482,7 @@ Expected: 3 passed, con los setups reales de Bitcoin y, si ya están generados, 
 - [ ] **Step 4: Batería completa y tipos**
 
 Run: `npm test` (raíz), `npm run tipos -w nucleo` y `npm run tipos -w api`
-Expected: núcleo 21 passed, API 47 passed; `tsc` sin errores en los dos paquetes.
+Expected: núcleo 21 passed, API 54 passed; `tsc` sin errores en los dos paquetes.
 
 - [ ] **Step 5: Commit**
 
