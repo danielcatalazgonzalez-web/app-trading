@@ -4,6 +4,7 @@ import type { Env } from "./env";
 import { ErrorHttp, cabecerasCors, conCabeceras, ipDe, json } from "./http";
 import { limitar } from "./limites";
 import { registrarRechazo } from "./registro";
+import { crearSesion } from "./sesiones";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -35,6 +36,8 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
   switch (`${request.method} ${pathname}`) {
     case "GET /yo":
       return json(await autenticar(request, env, dependencias.claves));
+    case "POST /sesiones":
+      return crearSesion(request, env, await autenticar(request, env, dependencias.claves));
     default:
       throw new ErrorHttp(404, "No encontrado");
   }

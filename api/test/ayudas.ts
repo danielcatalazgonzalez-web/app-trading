@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { crearApp } from "../src/app";
 import type { Env } from "../src/env";
+import { type FilaSetup, SQL_INSERTAR_SETUP, azarDe, valoresFila } from "../src/catalogo";
 
 const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
 const jwk = { ...(await exportJWK(publicKey)), kid: "clave-prueba", alg: "RS256", use: "sig" };
@@ -63,4 +64,32 @@ export async function pedir(metodo: string, ruta: string, opciones: OpcionesPeti
   const respuesta = await aplicacion.fetch!(peticion, entorno, ctx);
   await waitOnExecutionContext(ctx);
   return respuesta;
+}
+
+const ALFABETO = "abcdefghijkmnpqrstuvwxyz23456789";
+
+/** Id válido (12 caracteres del alfabeto de la fábrica) distinto para cada número. */
+export function idPrueba(i: number): string {
+  let s = "";
+  let x = i;
+  do {
+    s = ALFABETO[x % 32] + s;
+    x = Math.floor(x / 32);
+  } while (x > 0);
+  return s.padStart(12, "a");
+}
+
+export function fila(i: number, cambios: Partial<FilaSetup> = {}): FilaSetup {
+  const id = idPrueba(i);
+  return {
+    id, activo: "xauusd", estilo: "intradia", estrategia: "rebote_rsi", direccion: "compra",
+    tendencia: "alcista", volatilidad: "normal", sesion: "londres", dificultad: "facil",
+    indicadores: '["RSI"]', reserva: 0, azar: azarDe(id), ...cambios,
+  };
+}
+
+export async function sembrarFilas(filas: FilaSetup[]): Promise<void> {
+  for (let i = 0; i < filas.length; i += 100) {
+    await env.DB.batch(filas.slice(i, i + 100).map((f) => env.DB.prepare(SQL_INSERTAR_SETUP).bind(...valoresFila(f))));
+  }
 }
