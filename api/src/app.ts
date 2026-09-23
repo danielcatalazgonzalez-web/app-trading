@@ -5,6 +5,7 @@ import { ErrorHttp, cabecerasCors, conCabeceras, ipDe, json } from "./http";
 import { limitar } from "./limites";
 import { registrarRechazo } from "./registro";
 import { crearSesion } from "./sesiones";
+import { entregarAntes } from "./setups";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -31,13 +32,19 @@ export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
   };
 }
 
+const RUTA_ANTES = /^\/sesiones\/([^/]+)\/setups\/([^/]+)\/antes$/;
+
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
-  switch (`${request.method} ${pathname}`) {
+  const antes = RUTA_ANTES.exec(pathname);
+  const ruta = antes ? "/sesiones/:sesion/setups/:setup/antes" : pathname;
+  switch (`${request.method} ${ruta}`) {
     case "GET /yo":
       return json(await autenticar(request, env, dependencias.claves));
     case "POST /sesiones":
       return crearSesion(request, env, await autenticar(request, env, dependencias.claves));
+    case "GET /sesiones/:sesion/setups/:setup/antes":
+      return entregarAntes(env, await autenticar(request, env, dependencias.claves), antes![1], antes![2]);
     default:
       throw new ErrorHttp(404, "No encontrado");
   }

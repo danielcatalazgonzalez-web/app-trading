@@ -4,6 +4,7 @@ import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { crearApp } from "../src/app";
 import type { Env } from "../src/env";
 import { type FilaSetup, SQL_INSERTAR_SETUP, azarDe, valoresFila } from "../src/catalogo";
+import type { SetupAntes, SetupDespues } from "@app/nucleo";
 
 const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
 const jwk = { ...(await exportJWK(publicKey)), kid: "clave-prueba", alg: "RS256", use: "sig" };
@@ -92,4 +93,42 @@ export async function sembrarFilas(filas: FilaSetup[]): Promise<void> {
   for (let i = 0; i < filas.length; i += 100) {
     await env.DB.batch(filas.slice(i, i + 100).map((f) => env.DB.prepare(SQL_INSERTAR_SETUP).bind(...valoresFila(f))));
   }
+}
+
+export async function gz(datos: unknown): Promise<ArrayBuffer> {
+  const flujo = new Blob([JSON.stringify(datos)]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Response(flujo).arrayBuffer();
+}
+
+export function antesDe(f: FilaSetup): SetupAntes {
+  return {
+    v: 1, id: f.id, activo: f.activo, nombre: "Prueba", familia: "metales",
+    estilo: f.estilo as SetupAntes["estilo"], estrategia: f.estrategia, direccion: f.direccion as "compra" | "venta",
+    unidad: "$", decimales: 2, stop: 2, objetivo: 2.4, ratio: 1.2, dia_semana: 1, hora_utc: "10:05",
+    etiquetas: { tendencia: "alcista", volatilidad: "normal", sesion: "londres", dificultad: "facil",
+                 puntos_dificultad: 0, indicadores: ["RSI"] },
+    velas: { M5: [[-300, -0.5, 1, -1, 0, 1]] },
+  };
+}
+
+export function despuesDe(f: FilaSetup, rCompra = 1.17, rVenta = -1.03): SetupDespues {
+  return {
+    v: 1, id: f.id, velas: { M5: [[0, 0, 3, -0.5, 2.4, 1]] },
+    compra: { r: rCompra, toca: "objetivo", minutos: 12 },
+    venta: { r: rVenta, toca: "stop", minutos: 12 },
+  };
+}
+
+export async function sembrarCompletos(filas: FilaSetup[]): Promise<void> {
+  await sembrarFilas(filas);
+  for (const f of filas) {
+    await env.SETUPS.put(`antes/${f.id}.json.gz`, await gz(antesDe(f)));
+    await env.SETUPS.put(`despues/${f.id}.json.gz`, await gz(despuesDe(f)));
+  }
+}
+
+export async function nuevaSesion(t: string, cuerpo: Record<string, unknown> = {}): Promise<{ id: string; setups: string[] }> {
+  const r = await pedir("POST", "/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 1, ...cuerpo } });
+  if (r.status !== 201) throw new Error(`No se pudo crear la sesión: ${r.status}`);
+  return r.json();
 }
