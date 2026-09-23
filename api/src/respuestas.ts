@@ -1,0 +1,50 @@
+import type { SetupDespues } from "@app/nucleo";
+import { z } from "zod";
+import { leerJsonGz } from "./almacen";
+import type { Usuario } from "./auth";
+import type { Env } from "./env";
+import { ErrorHttp, ID_SETUP, json, leerJson } from "./http";
+import { nivelDeSesion } from "./setups";
+
+export const DECISIONES: Record<1 | 2, readonly string[]> = {
+  1: ["entraria", "no_entraria", "dudo"],
+  2: ["compra", "venta", "no_operar"],
+};
+export const MAX_POR_MINUTO = 30;
+export const MAX_POR_DIA = 500;
+
+const PeticionRespuesta = z.strictObject({
+  sesion: z.uuid(),
+  setup: z.string().regex(ID_SETUP),
+  decision: z.string().max(20),
+});
+
+async function comprobarLimites(db: D1Database, usuarioId: string): Promise<void> {
+  const ahora = Date.now();
+  const contar = (desdeMs: number) => db.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ? AND creada > ?")
+    .bind(usuarioId, new Date(desdeMs).toISOString()).first<{ n: number }>();
+  const [minuto, dia] = await Promise.all([contar(ahora - 60_000), contar(ahora - 86_400_000)]);
+  if ((minuto?.n ?? 0) >= MAX_POR_MINUTO) {
+    throw new ErrorHttp(429, "Demasiadas respuestas seguidas; espera un minuto", { "Retry-After": "60" });
+  }
+  if ((dia?.n ?? 0) >= MAX_POR_DIA) {
+    throw new ErrorHttp(429, "Has llegado al límite de 500 respuestas al día", { "Retry-After": "3600" });
+  }
+}
+
+/** Guarda la respuesta (definitiva) y solo entonces devuelve el «después» con los resultados. */
+export async function responder(request: Request, env: Env, usuario: Usuario): Promise<Response> {
+  const datos = PeticionRespuesta.safeParse(await leerJson(request));
+  if (!datos.success) throw new ErrorHttp(400, "Petición no válida");
+  const { sesion, setup, decision } = datos.data;
+  const nivel = await nivelDeSesion(env.DB, usuario, sesion, setup);
+  if (!DECISIONES[nivel].includes(decision)) throw new ErrorHttp(400, "Decisión no válida para este nivel");
+  await comprobarLimites(env.DB, usuario.id);
+  const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
+  const resultado = await env.DB.prepare(
+    `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (sesion, setup) DO NOTHING`,
+  ).bind(usuario.id, sesion, setup, nivel, decision, despues.compra.r, despues.venta.r, new Date().toISOString()).run();
+  if (resultado.meta.changes === 0) throw new ErrorHttp(409, "Este setup ya está respondido");
+  return json(despues, 201);
+}

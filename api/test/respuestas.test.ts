@@ -1,0 +1,103 @@
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { despuesDe, fila, nuevaSesion, pedir, sembrarCompletos, sembrarFilas, token } from "./ayudas";
+
+async function preparar(i: number, activo: string, nivel: 1 | 2 = 1) {
+  const f = fila(i, { activo });
+  await sembrarCompletos([f]);
+  const sub = crypto.randomUUID();
+  const t = await token({ sub });
+  const s = await nuevaSesion(t, { nivel, filtros: { activos: [activo] } });
+  return { f, sub, t, s };
+}
+
+async function rellenar(sub: string, cuantas: number, haceMs: number) {
+  const creada = new Date(Date.now() - haceMs).toISOString();
+  for (let i = 0; i < cuantas; i += 100) {
+    await env.DB.batch(Array.from({ length: Math.min(100, cuantas - i) }, (_, j) => env.DB.prepare(
+      "INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, ?, 'relleno', 1, 'dudo', 0, 0, ?)",
+    ).bind(sub, `relleno-${sub}-${i + j}`, creada)));
+  }
+}
+
+describe("POST /respuestas", () => {
+  it("guarda la respuesta y solo entonces revela el resultado", async () => {
+    const { f, t, s } = await preparar(6000, "resp1");
+    const r = await pedir("POST", "/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "entraria" } });
+    expect(r.status).toBe(201);
+    expect(await r.json()).toEqual(despuesDe(f));
+    const guardada = await env.DB.prepare("SELECT decision, nivel, r_compra, r_venta FROM respuestas WHERE sesion = ? AND setup = ?")
+      .bind(s.id, f.id).first();
+    expect(guardada).toEqual({ decision: "entraria", nivel: 1, r_compra: 1.17, r_venta: -1.03 });
+  });
+
+  it("no se puede responder dos veces el mismo setup", async () => {
+    const { f, t, s } = await preparar(6100, "resp2");
+    const cuerpo = { sesion: s.id, setup: f.id, decision: "no_entraria" };
+    expect((await pedir("POST", "/respuestas", { token: t, cuerpo })).status).toBe(201);
+    const otra = await pedir("POST", "/respuestas", { token: t, cuerpo: { ...cuerpo, decision: "entraria" } });
+    expect(otra.status).toBe(409);
+  });
+
+  it("con dos respuestas a la vez (doble clic) solo se guarda una", async () => {
+    const { f, t, s } = await preparar(6150, "resp9");
+    const cuerpo = { sesion: s.id, setup: f.id, decision: "entraria" };
+    const estados = (await Promise.all([pedir("POST", "/respuestas", { token: t, cuerpo }),
+                                        pedir("POST", "/respuestas", { token: t, cuerpo })])).map((r) => r.status).sort();
+    expect(estados).toEqual([201, 409]);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE sesion = ?").bind(s.id).first<{ n: number }>();
+    expect(n?.n).toBe(1);
+  });
+
+  it("una decisión de otro nivel da 400", async () => {
+    const { f, t, s } = await preparar(6200, "resp3", 1);
+    const r = await pedir("POST", "/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "compra" } });
+    expect(r.status).toBe(400);
+    const nivel2 = await preparar(6250, "resp8", 2);
+    const ok = await pedir("POST", "/respuestas", { token: nivel2.t, cuerpo: { sesion: nivel2.s.id, setup: nivel2.f.id, decision: "venta" } });
+    expect(ok.status).toBe(201);
+  });
+
+  it.each([
+    ["sin sesión", { setup: "aaaaaaaaaaaa", decision: "dudo" }],
+    ["con un id de setup inválido", { sesion: "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f", setup: "X", decision: "dudo" }],
+    ["con campos de más", { sesion: "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f", setup: "aaaaaaaaaaaa", decision: "dudo", r: 5 }],
+  ])("una petición %s da 400", async (_nombre, cuerpo) => {
+    expect((await pedir("POST", "/respuestas", { token: await token(), cuerpo })).status).toBe(400);
+  });
+
+  it("otro usuario no puede responder en una sesión ajena", async () => {
+    const { f, s } = await preparar(6300, "resp4");
+    const r = await pedir("POST", "/respuestas", { token: await token(), cuerpo: { sesion: s.id, setup: f.id, decision: "dudo" } });
+    expect(r.status).toBe(404);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE sesion = ?").bind(s.id).first<{ n: number }>();
+    expect(n?.n).toBe(0);
+  });
+
+  it("si falta el fichero del resultado da 404 y no guarda nada", async () => {
+    const f = fila(6400, { activo: "resp5" });
+    await sembrarFilas([f]);   // en la base de datos, pero sin ficheros en R2
+    const t = await token();
+    const s = await nuevaSesion(t, { filtros: { activos: ["resp5"] } });
+    const r = await pedir("POST", "/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "dudo" } });
+    expect(r.status).toBe(404);
+    const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE sesion = ?").bind(s.id).first<{ n: number }>();
+    expect(n?.n).toBe(0);
+  });
+
+  it("más de 30 respuestas en un minuto da 429", async () => {
+    const { f, sub, t, s } = await preparar(6500, "resp6");
+    await rellenar(sub, 30, 10_000);
+    const r = await pedir("POST", "/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "dudo" } });
+    expect(r.status).toBe(429);
+    expect(r.headers.get("Retry-After")).toBe("60");
+  });
+
+  it("más de 500 respuestas en un día da 429", async () => {
+    const { f, sub, t, s } = await preparar(6600, "resp7");
+    await rellenar(sub, 500, 2 * 60 * 60 * 1000);
+    const r = await pedir("POST", "/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "dudo" } });
+    expect(r.status).toBe(429);
+    expect(r.headers.get("Retry-After")).toBe("3600");
+  });
+});

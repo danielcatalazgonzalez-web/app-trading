@@ -4,6 +4,7 @@ import type { Env } from "./env";
 import { ErrorHttp, cabecerasCors, conCabeceras, ipDe, json } from "./http";
 import { limitar } from "./limites";
 import { registrarRechazo } from "./registro";
+import { responder } from "./respuestas";
 import { crearSesion } from "./sesiones";
 import { entregarAntes } from "./setups";
 
@@ -45,6 +46,8 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return crearSesion(request, env, await autenticar(request, env, dependencias.claves));
     case "GET /sesiones/:sesion/setups/:setup/antes":
       return entregarAntes(env, await autenticar(request, env, dependencias.claves), antes![1], antes![2]);
+    case "POST /respuestas":
+      return responder(request, env, await autenticar(request, env, dependencias.claves));
     default:
       throw new ErrorHttp(404, "No encontrado");
   }
