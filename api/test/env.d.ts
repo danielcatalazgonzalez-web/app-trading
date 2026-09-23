@@ -7,5 +7,10 @@ declare namespace Cloudflare {
     FIREBASE_PROYECTO: string;
     ORIGEN_APP: string;
     TEST_MIGRATIONS: import("cloudflare:test").D1Migration[];
+    MUESTRA_REAL: {
+      filas: import("../src/catalogo").FilaSetup[];
+      antes: Record<string, import("@app/nucleo").SetupAntes>;
+      despues: Record<string, import("@app/nucleo").SetupDespues>;
+    };
   }
 }
