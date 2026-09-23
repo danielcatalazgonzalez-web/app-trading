@@ -62,3 +62,42 @@ export function veredictoNivel1(decisiones: { entro: boolean; r: number }[], rep
   const p = pNivel1(rs, k, sumaUsuario, repeticiones);
   return { estado: semaforo(ventaja, p), ventaja, p, n, operaciones: k };
 }
+
+export interface Operacion2 {
+  eleccion: "compra" | "venta" | null;   // null = no operar
+  rCompra: number;
+  rVenta: number;
+}
+
+/** Nivel 2: probabilidad de que elegir compra o venta al azar (50 %) sume al menos sumaUsuario. */
+export function pNivel2(ops: Operacion2[], sumaUsuario: number, repeticiones = REPETICIONES): number {
+  const m = ops.length;
+  const compra = Float64Array.from(ops, (o) => o.rCompra);
+  const venta = Float64Array.from(ops, (o) => o.rVenta);
+  const siguiente = mulberry32(SEMILLA);
+  let alcanzan = 0;
+  for (let i = 0; i < repeticiones; i++) {
+    let s = 0;
+    let bits = 0;
+    for (let j = 0; j < m; j++) {
+      if ((j & 31) === 0) bits = siguiente();   // 32 decisiones al azar por cada número
+      s += bits & 1 ? compra[j] : venta[j];
+      bits >>>= 1;
+    }
+    if (s >= sumaUsuario - TOLERANCIA) alcanzan++;
+  }
+  return alcanzan / repeticiones;
+}
+
+export function veredictoNivel2(decisiones: Operacion2[], repeticiones = REPETICIONES): Veredicto {
+  const n = decisiones.length;
+  const ops = decisiones.filter((d) => d.eleccion !== null);
+  if (n < MIN_DECISIONES || ops.length < MIN_OPERACIONES) {
+    return { estado: "datos_insuficientes", ventaja: null, p: null, n, operaciones: ops.length };
+  }
+  const sumaUsuario = suma(ops.map((o) => (o.eleccion === "compra" ? o.rCompra : o.rVenta)));
+  const referencia = suma(ops.map((o) => (o.rCompra + o.rVenta) / 2));
+  const ventaja = (sumaUsuario - referencia) / ops.length;
+  const p = pNivel2(ops, sumaUsuario, repeticiones);
+  return { estado: semaforo(ventaja, p), ventaja, p, n, operaciones: ops.length };
+}
