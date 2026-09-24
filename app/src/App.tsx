@@ -4,6 +4,7 @@ import { RouterProvider } from "react-router/dom";
 import { ProveedorAvisos } from "./componentes/Avisos";
 import { ProveedorPreferencias } from "./contexto/Preferencias";
 import { ProveedorCuenta } from "./cuenta/Cuenta";
+import { Entrenar } from "./pantallas/Entrenar";
 import { Inicio } from "./pantallas/Inicio";
 import { Legal } from "./pantallas/Legal";
 import { Marco } from "./pantallas/Marco";
@@ -16,6 +17,7 @@ export const RUTAS: RouteObject[] = [
     element: <Marco />,
     children: [
       { index: true, element: <Inicio /> },
+      { path: "entrenar", element: <Entrenar /> },
       { path: "legal", element: <Legal /> },
       { path: "*", element: <NoEncontrado /> },
     ],
