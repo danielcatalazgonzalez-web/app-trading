@@ -1,0 +1,80 @@
+/** Utilidades HTTP comunes: errores, JSON, CORS y validación de ids. */
+export const ID_SETUP = /^[a-z2-9]{12}$/;
+export const ID_SESION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const MAX_CUERPO = 10_000;   // bytes
+
+export class ErrorHttp extends Error {
+  estado: number;
+  cabeceras: Record<string, string>;
+  constructor(estado: number, mensaje: string, cabeceras: Record<string, string> = {}) {
+    super(mensaje);
+    this.estado = estado;
+    this.cabeceras = cabeceras;
+  }
+}
+
+export function json(datos: unknown, estado = 200, cabeceras: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(datos), {
+    status: estado,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...cabeceras },
+  });
+}
+
+export async function leerJson(request: Request): Promise<unknown> {
+  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_CUERPO) throw new ErrorHttp(413, "Petición demasiado grande");
+  const bytes = await leerHasta(request, MAX_CUERPO);
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new ErrorHttp(400, "Petición no válida");
+  }
+}
+
+/** Lee el cuerpo sin pasar de «maximo» bytes: si los supera, deja de leer y da 413 (nunca se carga entero). */
+async function leerHasta(request: Request, maximo: number): Promise<Uint8Array> {
+  if (!request.body) return new Uint8Array();
+  const lector = request.body.getReader();
+  const trozos: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maximo) {
+      await lector.cancel();
+      throw new ErrorHttp(413, "Petición demasiado grande");
+    }
+    trozos.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let posicion = 0;
+  for (const trozo of trozos) {
+    bytes.set(trozo, posicion);
+    posicion += trozo.byteLength;
+  }
+  return bytes;
+}
+
+export function cabecerasCors(request: Request, origenPermitido: string): Record<string, string> {
+  const origen = request.headers.get("Origin");
+  if (origen !== origenPermitido) return { Vary: "Origin" };
+  return {
+    "Access-Control-Allow-Origin": origen,
+    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+export function conCabeceras(respuesta: Response, cabeceras: Record<string, string>): Response {
+  const nueva = new Response(respuesta.body, respuesta);
+  const todas = { "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", ...cabeceras };
+  for (const [clave, valor] of Object.entries(todas)) nueva.headers.set(clave, valor);
+  return nueva;
+}
+
+/** IP de quien llama; Cloudflare la pone en esta cabecera. */
+export function ipDe(request: Request): string {
+  return request.headers.get("CF-Connecting-IP") ?? "desconocida";
+}
