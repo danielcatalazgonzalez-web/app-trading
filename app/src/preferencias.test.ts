@@ -24,7 +24,7 @@ describe("preferencias", () => {
       indicadoresExtra: [{ tipo: "ema", periodo: 30 }, { tipo: "ema", periodo: -1 }, { tipo: "raro" }],
     })));
     expect(p.modo).toBe("oscuro");
-    expect(p.temaGrafico).toBe("papel");
+    expect(p).not.toHaveProperty("temaGrafico");   // los temas de gráficos ya no existen: se ignora
     expect(p.aMano).toEqual({ sube: "#123456" });
     expect(p.graficos).toEqual({ intradia: ["M1", "M15", "H1"], swing: ["H4", "D1", "H1"] });
     expect(p.zonaHoraria).toBe("dispositivo");

@@ -5,10 +5,9 @@ import { ControlSegmentado } from "../componentes/ControlSegmentado";
 import { useModoOscuro, usePreferencias } from "../contexto/Preferencias";
 import { setupDeEjemplo } from "../graficos/ejemplo";
 import { Grafico } from "../graficos/Grafico";
-import { TEMAS_GRAFICO, coloresGrafico } from "../graficos/temas";
-import { type ColoresAMano, type ModoTema, TEMAS_GRAFICO_IDS, type TresGraficos } from "../preferencias";
+import { coloresGrafico } from "../graficos/temas";
+import type { ColoresAMano, ModoTema, TresGraficos } from "../preferencias";
 import { T } from "../textos";
-import { cn } from "../utilidades/cn";
 
 const TEMPORALIDADES: Temporalidad[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
 const INDICADORES_EJEMPLO: IndicadorGrafico[] = [{ tipo: "ema", periodo: 9 }, { tipo: "ema", periodo: 21 }];
@@ -34,7 +33,7 @@ function nombreActual(zona: string): string {
 export function Ajustes() {
   const { preferencias: p, cambiar } = usePreferencias();
   const oscuro = useModoOscuro();
-  const colores = useMemo(() => coloresGrafico(p.temaGrafico, p.aMano, oscuro), [p.temaGrafico, p.aMano, oscuro]);
+  const colores = useMemo(() => coloresGrafico(p.aMano, oscuro), [p.aMano, oscuro]);
   const ejemplo = useMemo(setupDeEjemplo, []);
   const zonas = useMemo(() => [...new Set(Intl.supportedValuesOf("timeZone").map(nombreActual))].sort(), []);
   const zonaDispositivo = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -53,26 +52,12 @@ export function Ajustes() {
         <h2 id="apariencia" className={titulo}>{T.ajustes.apariencia}</h2>
         <ControlSegmentado<ModoTema> etiqueta={T.ajustes.tema} id="modo" valor={p.modo} onCambiar={(modo) => cambiar({ modo })}
           opciones={[{ valor: "claro", etiqueta: T.ajustes.claro }, { valor: "oscuro", etiqueta: T.ajustes.oscuro }, { valor: "sistema", etiqueta: T.ajustes.sistema }]} />
+      </section>
 
-        <p className="text-sm font-bold">{T.ajustes.coloresGraficos}</p>
-        <div role="radiogroup" aria-label={T.ajustes.coloresGraficos} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {TEMAS_GRAFICO_IDS.map((id) => {
-            const c = TEMAS_GRAFICO[id][oscuro ? "oscuro" : "claro"];
-            return (
-              <button key={id} type="button" role="radio" aria-checked={p.temaGrafico === id} onClick={() => cambiar({ temaGrafico: id, aMano: {} })}
-                className={cn("flex flex-col gap-2 rounded-xl border bg-papel p-3 text-left text-xs font-semibold", p.temaGrafico === id ? "border-oro ring-2 ring-oro" : "border-linea")}>
-                <span className="flex h-6 overflow-hidden rounded-md" aria-hidden="true">
-                  {[c.fondo, c.sube, c.baja, c.acento].map((color) => <span key={color} className="flex-1" style={{ background: color }} />)}
-                </span>
-                {TEMAS_GRAFICO[id].nombre}
-              </button>
-            );
-          })}
-        </div>
-
-        <fieldset className="flex flex-col gap-3 rounded-xl border border-linea bg-papel p-4">
-          <legend className="px-1 text-sm font-bold">{T.ajustes.aMano}</legend>
-          <div className="grid grid-cols-2 gap-3">
+      <section aria-labelledby="colores" className="flex flex-col gap-4">
+        <h2 id="colores" className={titulo}>{T.ajustes.elegirColores}</h2>
+        <div className="flex flex-col gap-3 rounded-xl border border-linea bg-papel p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
             {CAMPOS.map((campo) => (
               <label key={campo} className="flex items-center justify-between gap-2 text-sm">
                 {T.ajustes[campo]}
@@ -81,8 +66,8 @@ export function Ajustes() {
               </label>
             ))}
           </div>
-          <Boton variante="fantasma" className="self-start" onClick={() => cambiar({ aMano: {} })}>{T.ajustes.volverAlTema}</Boton>
-        </fieldset>
+          <Boton variante="fantasma" className="self-start" onClick={() => cambiar({ aMano: {} })}>{T.ajustes.restablecer}</Boton>
+        </div>
         <Grafico antes={ejemplo} temporalidad="M5" despues={null} animar={false} saltar={0} toque={null} nivel={1}
           colores={colores} indicadores={INDICADORES_EJEMPLO} desfase={0} alto={220} etiqueta={T.ajustes.vistaPrevia} />
       </section>

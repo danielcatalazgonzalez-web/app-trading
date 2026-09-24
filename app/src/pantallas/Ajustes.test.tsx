@@ -15,16 +15,17 @@ describe("ajustes", () => {
     expect(guardadas().modo).toBe("oscuro");
   });
 
-  it("colores de los gráficos: un tema, a mano, y volver al tema; la vista previa cambia en directo", async () => {
+  it("colores de los gráficos: solo a mano, con «Restablecer»; la vista previa cambia en directo", async () => {
     renderizar("/ajustes");
-    await userEvent.click(await screen.findByRole("radio", { name: /Daltónicos/ }));
-    expect(guardadas().temaGrafico).toBe("daltonicos");
-    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#1f6fd1");
+    expect(await screen.findByRole("heading", { name: "Elegir colores de los gráficos" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Papel y oro|TradingView|Monocromo|Daltónicos/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#16866a");
     fireEvent.input(screen.getByLabelText("Velas que suben"), { target: { value: "#000000" } });
     expect(guardadas().aMano).toEqual({ sube: "#000000" });
     expect(screen.getByTestId("vista-previa")).toHaveTextContent("#000000");
-    await userEvent.click(screen.getByRole("button", { name: "Volver al tema" }));
+    await userEvent.click(screen.getByRole("button", { name: "Restablecer" }));
     expect(guardadas().aMano).toEqual({});
+    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#16866a");
   });
 
   it("gráficos por defecto y zona horaria", async () => {

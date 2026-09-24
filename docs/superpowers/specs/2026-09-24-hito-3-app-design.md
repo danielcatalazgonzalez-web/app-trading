@@ -28,6 +28,8 @@ Este documento cubre las dos partes. El plan de 3a se escribe ahora. El de 3b se
 | 2026-09-24 | **Estilo visual A:** el del artefacto «¿Tú entrarías?», con papel claro, tinta verde oscura y acento dorado, en modo claro y oscuro. | Da identidad propia a «¿Le ganas al azar?» y ya está probado con el artefacto. |
 | 2026-09-24 | **Fuentes:** Unbounded para titulares, sellos y veredicto; Archivo para el texto; JetBrains Mono para las cifras. Todas con licencia libre (OFL) y servidas desde la propia app. | El autor quería una letra de titulares con carácter, tipo FK Display, pero FK Display es de pago (desde 60 €). Servirlas desde la app evita que terceros vean a los usuarios. |
 | 2026-09-24 | **Colores de los gráficos personalizables en Ajustes → Apariencia:** cuatro temas (Papel y oro, TradingView, Monocromo, Daltónicos) o a mano. Nunca dentro del ejercicio. | Petición del autor: variedad sin ensuciar la pantalla del ejercicio. El tema para daltónicos cubre a 1 de cada 12 hombres. |
+| 2026-09-24 | **Colores de los gráficos solo a mano** (sustituye a la fila anterior): se quitan los cuatro temas y Ajustes ofrece «Elegir colores de los gráficos» (velas que suben, velas que bajan, fondo y cuadrícula) con «Restablecer», partiendo de Papel y oro. | Petición del autor al ver la app de 3a: las tarjetas de temas sobraban. Quien necesite colores para daltonismo puede elegir azul y naranja a mano. |
+| 2026-09-24 | **Flecha «Volver» en la cabecera** de todas las pantallas salvo Inicio y el Resumen. Ajustes vuelve a la pantalla de la que se vino (o a Inicio si se abrió directamente); las demás, a Inicio. | Petición del autor: instalada como app no hay botón «atrás» del navegador. Destinos fijos, para que la flecha nunca dé vueltas entre pantallas; el Resumen ya tiene sus botones. |
 | 2026-09-24 | **Filtros plegados en filas,** con panel desplegable, buscador y familias de activos. | Petición del autor: con 26 activos, los botones sueltos no caben. |
 | 2026-09-24 | **App y API en un único Worker de Cloudflare** y en la misma dirección (`/` y `/api/…`). Sustituye a «App PWA: Cloudflare Pages» del spec de fase 1. | Sin peticiones previas de permiso entre dominios, cada petición es más rápida y se gasta la mitad del plan gratuito. La política de seguridad puede limitarse a «solo mi dirección», y hay una sola cosa que publicar. |
 | 2026-09-24 | **Alta con Turnstile:** la API no responde a un usuario hasta que este pasa una vez la verificación antirrobots. | Impide fabricar cuentas anónimas sin límite para saltarse los límites por usuario (pendiente del hito 2). |
@@ -140,11 +142,12 @@ Mientras tanto se ve «Preparando tu cuenta…».
 | `/entrenar` | **Entrenar** | Nivel (control segmentado: «¿Entrarías?», donde ves la dirección, y «Dirección», donde decides tú), setups por sesión (10, 20 o 50; 20 por defecto), filtros (5.3), contador y «Empezar». |
 | `/sesion` | **Ejercicio y Resultado** | Ver 5.4 y 5.5. |
 | `/sesion/resumen` | **Resumen** | Ver 5.6. |
-| `/ajustes` | **Ajustes** | Apariencia: tema claro, oscuro o el del sistema, y los colores de los gráficos (6.6) con una vista previa en directo. Gráficos por defecto de cada estilo. Zona horaria: la del dispositivo, o una a elegir (con los nombres actuales, como `Asia/Kolkata`, aunque el navegador dé aún los antiguos). |
+| `/ajustes` | **Ajustes** | Apariencia: tema claro, oscuro o el del sistema. Elegir colores de los gráficos a mano (6.6), con una vista previa en directo. Gráficos por defecto de cada estilo. Zona horaria: la del dispositivo, o una a elegir (con los nombres actuales, como `Asia/Kolkata`, aunque el navegador dé aún los antiguos). |
 | `/legal` | **Legal** | Descargo, atribución de TradingView Lightweight Charts y licencias de las fuentes y librerías. Los textos legales completos llegan en el hito 9. |
 | cualquier otra | **No encontrado** | Mensaje y enlace a Inicio. |
 
 - **Descargo, siempre visible:** «Formación con datos históricos. No es asesoramiento financiero. Los resultados simulados no garantizan resultados reales.» Va en el pie de Inicio y de Entrenar, y en el Resumen.
+- **Flecha «Volver»** en la cabecera de todas las pantallas salvo Inicio y el Resumen: Ajustes vuelve a la pantalla anterior (o a Inicio si se abrió directamente) y las demás a Inicio.
 - **Todas las frases viven en `textos.ts`** (preparadas para traducir; en la fase 1 solo hay español).
 
 ### 5.3 Filtros
@@ -271,17 +274,16 @@ Mientras tanto se ve «Preparando tu cuenta…».
 - **`Espacio` o el botón «Saltar»** la completan al instante. Con «reducir movimiento» activado en el sistema, no hay animación.
 - **Al cambiar de pestaña** tras responder, esa temporalidad también muestra su «después».
 
-### 6.6 Temas y colores (Ajustes → Apariencia)
+### 6.6 Colores de los gráficos (Ajustes)
 
-| Tema | Fondo (claro) | Sube | Baja | Acento |
+- **Por defecto, Papel y oro** (los colores del artefacto), en claro y en oscuro:
+
+| Modo | Fondo | Sube | Baja | Acento |
 |---|---|---|---|---|
-| Papel y oro (por defecto) | `#ffffff` | `#16866a` | `#c0453a` | `#b07d12` |
-| TradingView | `#131722` (siempre oscuro) | `#26a69a` | `#ef5350` | `#2962ff` |
-| Monocromo | `#ffffff` | `#111111` | `#a0a0a0` | `#111111` |
-| Daltónicos | `#ffffff` | `#1f6fd1` | `#e07b12` | `#7a4bd1` |
+| Claro | `#ffffff` | `#16866a` | `#c0453a` | `#b07d12` |
+| Oscuro | `#151c19` | `#38be97` | `#e26c5e` | `#d8a93e` |
 
-- **Cada tema tiene su versión oscura** (salvo TradingView, que ya lo es), con los valores oscuros del artefacto para Papel y oro.
-- **«A mano»:** permite cambiar el color de las velas que suben y de las que bajan, el fondo y la cuadrícula, partiendo del tema elegido, y volver al tema con un toque.
+- **«Elegir colores de los gráficos»:** el usuario cambia a mano el color de las velas que suben y de las que bajan, el fondo y la cuadrícula; «Restablecer» vuelve a Papel y oro. *(Hasta el 24-09-2026 había además cuatro temas: Papel y oro, TradingView, Monocromo y Daltónicos. Se quitaron a petición del autor; ver la sección 2.)*
 - **Vista previa en directo** en la propia pantalla de Ajustes.
 - Se guarda en el dispositivo (`localStorage`). Cuando haya registro (hito 5), se guardará también en la cuenta.
 
@@ -591,7 +593,7 @@ Lo que haga el autor se hace con una guía paso a paso de Claude.
 
 ## 16. Cambios en el spec de fase 1
 
-- §4.4: los colores de los gráficos se personalizan en Ajustes (temas y a mano).
+- §4.4: los colores de los gráficos se personalizan en Ajustes, a mano (los temas se quitaron el 24-09-2026).
 - §4.15: el registro opcional y «Borrar mi cuenta» llegan en el hito 5.
 - §4.16: Pro incluirá también la descarga de sesiones enteras para usar sin conexión (gratis: 5 setups).
 - §6: app y API en un único Worker; se sustituye «App PWA: Cloudflare Pages».

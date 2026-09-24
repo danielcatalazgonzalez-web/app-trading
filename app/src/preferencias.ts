@@ -3,7 +3,6 @@ import {
 } from "@app/nucleo";
 
 export type ModoTema = "claro" | "oscuro" | "sistema";
-export type IdTemaGrafico = "papel" | "tradingview" | "monocromo" | "daltonicos";
 export interface ColoresAMano { sube?: string; baja?: string; fondo?: string; cuadricula?: string }
 export type TresGraficos = [Temporalidad, Temporalidad, Temporalidad];
 
@@ -20,7 +19,6 @@ export interface FiltrosElegidos {
 export interface Preferencias {
   v: 1;
   modo: ModoTema;
-  temaGrafico: IdTemaGrafico;
   aMano: ColoresAMano;
   graficos: { intradia: TresGraficos; swing: TresGraficos };
   zonaHoraria: string;          // "dispositivo" o una zona IANA
@@ -31,7 +29,6 @@ export interface Preferencias {
 }
 
 export const OPCIONES_INDICADOR: readonly OpcionIndicador[] = ["EMA", "RSI", "MACD", "Bollinger", "solo_precio"];
-export const TEMAS_GRAFICO_IDS: readonly IdTemaGrafico[] = ["papel", "tradingview", "monocromo", "daltonicos"];
 const MODOS: readonly ModoTema[] = ["claro", "oscuro", "sistema"];
 const TEMPORALIDADES: readonly Temporalidad[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
 const CLAVE = "preferencias";
@@ -40,7 +37,6 @@ const HEX = /^#[0-9a-f]{6}$/i;
 export const PREFERENCIAS_INICIALES: Preferencias = {
   v: 1,
   modo: "sistema",
-  temaGrafico: "papel",
   aMano: {},
   graficos: { intradia: ["M1", "M15", "H1"], swing: ["H1", "H4", "D1"] },
   zonaHoraria: "dispositivo",
@@ -105,7 +101,6 @@ export function leerPreferencias(almacen?: Pick<Storage, "getItem">): Preferenci
   return {
     v: 1,
     modo: uno(g.modo, MODOS, i.modo),
-    temaGrafico: uno(g.temaGrafico, TEMAS_GRAFICO_IDS, i.temaGrafico),
     aMano,
     graficos: { intradia: tres(graficos.intradia, i.graficos.intradia), swing: tres(graficos.swing, i.graficos.swing) },
     zonaHoraria: zonaValida(g.zonaHoraria) ? g.zonaHoraria : "dispositivo",

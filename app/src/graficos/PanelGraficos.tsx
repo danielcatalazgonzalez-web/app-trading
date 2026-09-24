@@ -20,8 +20,7 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
   const { preferencias, cambiar } = usePreferencias();
   const oscuro = useModoOscuro();
   const movil = useEsMovil();
-  const colores = useMemo(() => coloresGrafico(preferencias.temaGrafico, preferencias.aMano, oscuro),
-    [preferencias.temaGrafico, preferencias.aMano, oscuro]);
+  const colores = useMemo(() => coloresGrafico(preferencias.aMano, oscuro), [preferencias.aMano, oscuro]);
   const desfase = useMemo(() => desfaseMinutos(preferencias.zonaHoraria), [preferencias.zonaHoraria]);
   const tfs = preferencias.graficos[antes.estilo];
 
