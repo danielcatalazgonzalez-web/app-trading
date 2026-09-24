@@ -1,0 +1,68 @@
+import type { SetupAntes } from "@app/nucleo";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { ProveedorPreferencias } from "../contexto/Preferencias";
+import { simularPantalla } from "../test/preparar";
+import type { PropsGrafico } from "./Grafico";
+import { MenuIndicadores } from "./MenuIndicadores";
+import { PanelGraficos } from "./PanelGraficos";
+
+const { recibidos } = vi.hoisted(() => ({ recibidos: [] as PropsGrafico[] }));
+vi.mock("./Grafico", () => ({
+  Grafico: (p: PropsGrafico) => {
+    recibidos.push(p);
+    return <div data-testid="grafico">{p.temporalidad}</div>;
+  },
+}));
+
+const vela = (s: number, v = 0) => [s, 1, 2, 0, 1, v] as [number, number, number, number, number, number];
+const antes = (volumen = 0) => ({
+  id: "setup1", nombre: "Oro", estilo: "intradia", unidad: "$", decimales: 2, dia_semana: 0, hora_utc: "10:00",
+  direccion: "compra", stop: 2, objetivo: 3,
+  velas: { M1: [vela(-60, volumen)], M15: [vela(-900)], H1: [vela(-3600)], M5: [vela(-300)] },
+}) as unknown as SetupAntes;
+
+const ultimos = () => recibidos.slice(-3);
+
+describe("panel de tres gráficos", () => {
+  it("intradía: M1 grande con M15 y H1; cambiar la pestaña se recuerda", async () => {
+    recibidos.length = 0;
+    render(<ProveedorPreferencias><PanelGraficos antes={antes()} nivel={1} resultado={null} lado={null} animar={false} saltar={0} indicadores={[{ tipo: "ema", periodo: 9 }]} /></ProveedorPreferencias>);
+    expect(ultimos().map((p) => p.temporalidad)).toEqual(["M1", "M15", "H1"]);
+    await userEvent.click(screen.getByRole("group", { name: "Temporalidad del gráfico 1" }).querySelector("button:nth-child(2)")!);
+    expect(ultimos()[0].temporalidad).toBe("M5");
+    expect(JSON.parse(localStorage.getItem("preferencias")!).graficos.intradia[0]).toBe("M5");
+  });
+
+  it("los pequeños solo llevan los indicadores sobre el precio; sin volumen no hay panel de volumen", () => {
+    recibidos.length = 0;
+    render(<ProveedorPreferencias><PanelGraficos antes={antes(0)} nivel={1} resultado={null} lado={null} animar={false} saltar={0}
+      indicadores={[{ tipo: "ema", periodo: 9 }, { tipo: "rsi", periodo: 14 }, { tipo: "volumen" }]} /></ProveedorPreferencias>);
+    const [grande, pequeno] = ultimos();
+    expect(grande.indicadores.map((i) => i.tipo)).toEqual(["ema", "rsi"]);
+    expect(pequeno.indicadores.map((i) => i.tipo)).toEqual(["ema"]);
+    expect(grande.despues).toBeNull();
+  });
+
+  it("en el móvil, como mucho un panel de indicador en el gráfico grande (el último añadido)", () => {
+    simularPantalla({ movil: true });
+    recibidos.length = 0;
+    render(<ProveedorPreferencias><PanelGraficos antes={antes(5)} nivel={1} resultado={null} lado={null} animar={false} saltar={0}
+      indicadores={[{ tipo: "rsi", periodo: 14 }, { tipo: "macd", rapida: 12, lenta: 26, senal: 9 }]} /></ProveedorPreferencias>);
+    expect(ultimos()[0].indicadores.map((i) => i.tipo)).toEqual(["macd"]);
+  });
+});
+
+describe("menú de indicadores", () => {
+  it("muestra los activos, los quita y añade otros", async () => {
+    const onQuitar = vi.fn();
+    const onAnadir = vi.fn();
+    render(<ProveedorPreferencias><MenuIndicadores activos={[{ tipo: "ema", periodo: 9 }]} onQuitar={onQuitar} onAnadir={onAnadir} /></ProveedorPreferencias>);
+    await userEvent.click(screen.getByRole("button", { name: "Quitar EMA 9" }));
+    expect(onQuitar).toHaveBeenCalledWith({ tipo: "ema", periodo: 9 });
+    await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
+    await userEvent.click(await screen.findByRole("button", { name: "RSI 14" }));
+    expect(onAnadir).toHaveBeenCalledWith({ tipo: "rsi", periodo: 14 });
+  });
+});

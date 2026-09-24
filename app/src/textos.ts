@@ -33,4 +33,14 @@ export const T = {
     turnstile: "No hemos podido comprobar que no eres un robot. Inténtalo de nuevo.",
     error: "No se ha podido preparar tu cuenta. Inténtalo de nuevo.",
   },
+  graficos: {
+    temporalidad: (n: number) => `Temporalidad del gráfico ${n}`,
+    descripcion: (activo: string, tf: string) => `Gráfico de velas de ${activo} en ${tf}`,
+    sinVelas: "Sin velas en esta temporalidad",
+    indicadores: "Indicadores",
+    anadirIndicador: "+ Indicador",
+    quitar: (nombre: string) => `Quitar ${nombre}`,
+    objetivo: "Objetivo",
+    stop: "Stop",
+  },
 } as const;
