@@ -11,3 +11,9 @@ fabrica/salida/
 
 # Cloudflare: estado local del simulador
 .wrangler/
+
+# App: compilaciones y resultados de las pruebas del navegador
+app/dist/
+app/dist-local/
+app/test-results/
+app/playwright-report/

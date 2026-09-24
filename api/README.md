@@ -29,3 +29,15 @@ La app y la API comparten dirección: todo lo de la API va bajo `/api/`. Los err
 | `POST /api/respuestas` | Guarda la respuesta y devuelve el resultado |
 
 **Secretos:** en producción, `TURNSTILE_SECRETO` (se guarda con `wrangler secret put TURNSTILE_SECRETO`, nunca en el código).
+
+## Arranque local con la app (sin cuentas)
+
+    npm run dev:local -w @app/api   # API + app compilada (app/dist-local) en http://localhost:8787
+
+Usa `wrangler.local.jsonc`, cuya entrada `src/indice-local.ts` añade un «Google de mentira» (`POST /api/dev/token`) y un Turnstile que acepta el token `local`. **Solo existe en local:** producción usa `wrangler.jsonc` y `src/indice.ts`, y una prueba comprueba que ahí `/api/dev/token` no existe. Escucha también en la red de casa (`--ip 0.0.0.0`) para probar desde el móvil en `http://<ip-del-pc>:8787`.
+
+## Resumen del catálogo
+
+    npm run resumen -w @app/api   # escribe app/public/catalogo-resumen.json desde fabrica/salida
+
+Hay que repetirlo cada vez que cambie la salida de la fábrica.
