@@ -1,7 +1,7 @@
 {
   "name": "app-entrenamiento-trading",
   "private": true,
-  "workspaces": ["nucleo", "api"],
+  "workspaces": ["nucleo", "api", "app"],
   "scripts": {
     "test": "npm test --workspaces --if-present"
   }

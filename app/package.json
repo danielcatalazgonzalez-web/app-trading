@@ -1,0 +1,52 @@
+{
+  "name": "@app/app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --mode simulado",
+    "build": "tsc --noEmit && vite build",
+    "build:local": "vite build --mode simulado --outDir dist-local --emptyOutDir",
+    "test": "vitest run",
+    "tipos": "tsc --noEmit",
+    "e2e": "playwright test",
+    "capturas": "playwright test -c playwright.capturas.config.ts"
+  },
+  "dependencies": {
+    "@app/nucleo": "*",
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/unbounded": "^5.3.0",
+    "clsx": "^2.1.1",
+    "firebase": "^12.19.0",
+    "idb-keyval": "^6.3.0",
+    "lightweight-charts": "^5.2.1",
+    "lucide-react": "^1.48.0",
+    "motion": "^13.4.3",
+    "radix-ui": "^1.6.7",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-router": "^8.4.0",
+    "tailwind-merge": "^3.7.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
+    "@playwright/test": "^1.63.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.7",
+    "@types/node": "^26.6.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "fake-indexeddb": "^6.2.5",
+    "jsdom": "^30.1.1",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.1",
+    "vite-plugin-pwa": "^1.3.0",
+    "vitest": "^4.1.11"
+  }
+}

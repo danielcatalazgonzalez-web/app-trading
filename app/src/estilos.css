@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import "@fontsource-variable/unbounded";
+@import "@fontsource-variable/archivo";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* Tokens del artefacto «¿Tú entrarías?» (spec §7). Modo: .claro / .oscuro en <html>, o el del sistema. */
+:root {
+  --suelo: #eef1ef; --papel: #ffffff; --hundido: #e5eae7;
+  --tinta: #15201c; --tinta-2: #3f4b47; --gris: #6a7671; --linea: #d5dcd8;
+  --oro: #b07d12; --oro-suave: rgb(176 125 18 / 0.13);
+  --sube: #16866a; --sube-suave: #dff1ea; --baja: #c0453a; --baja-suave: #f8e4e1;
+  --aviso: #854f0b; --aviso-suave: #faeeda;
+  --sobre-color: #ffffff;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.claro) {
+    --suelo: #0e1311; --papel: #151c19; --hundido: #1b2420;
+    --tinta: #e4ebe7; --tinta-2: #b7c3be; --gris: #85948e; --linea: #25302c;
+    --oro: #d8a93e; --oro-suave: rgb(216 169 62 / 0.16);
+    --sube: #38be97; --sube-suave: #16302a; --baja: #e26c5e; --baja-suave: #3a1f1c;
+    --aviso: #fac775; --aviso-suave: #412402;
+    --sobre-color: #0e1311;
+    color-scheme: dark;
+  }
+}
+:root.oscuro {
+  --suelo: #0e1311; --papel: #151c19; --hundido: #1b2420;
+  --tinta: #e4ebe7; --tinta-2: #b7c3be; --gris: #85948e; --linea: #25302c;
+  --oro: #d8a93e; --oro-suave: rgb(216 169 62 / 0.16);
+  --sube: #38be97; --sube-suave: #16302a; --baja: #e26c5e; --baja-suave: #3a1f1c;
+  --aviso: #fac775; --aviso-suave: #412402;
+  --sobre-color: #0e1311;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-suelo: var(--suelo); --color-papel: var(--papel); --color-hundido: var(--hundido);
+  --color-tinta: var(--tinta); --color-tinta-2: var(--tinta-2); --color-gris: var(--gris); --color-linea: var(--linea);
+  --color-oro: var(--oro); --color-oro-suave: var(--oro-suave);
+  --color-sube: var(--sube); --color-sube-suave: var(--sube-suave);
+  --color-baja: var(--baja); --color-baja-suave: var(--baja-suave);
+  --color-aviso: var(--aviso); --color-aviso-suave: var(--aviso-suave);
+  --color-sobre-color: var(--sobre-color);
+  --font-titular: "Unbounded Variable", system-ui, sans-serif;
+  --font-texto: "Archivo Variable", system-ui, sans-serif;
+  --font-cifras: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+html, body { background: var(--suelo); color: var(--tinta); }
+body { margin: 0; font-family: var(--font-texto); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px; }
+.cifras { font-family: var(--font-cifras); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
