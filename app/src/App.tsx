@@ -8,6 +8,7 @@ import { Inicio } from "./pantallas/Inicio";
 import { Legal } from "./pantallas/Legal";
 import { Marco } from "./pantallas/Marco";
 import { NoEncontrado } from "./pantallas/NoEncontrado";
+import { ProveedorMotor } from "./sesion/ProveedorMotor";
 
 export const RUTAS: RouteObject[] = [
   {
@@ -27,7 +28,9 @@ export function App() {
     <ProveedorPreferencias>
       <ProveedorAvisos>
         <ProveedorCuenta>
-          <RouterProvider router={router} />
+          <ProveedorMotor>
+            <RouterProvider router={router} />
+          </ProveedorMotor>
         </ProveedorCuenta>
       </ProveedorAvisos>
     </ProveedorPreferencias>

@@ -7,6 +7,9 @@ import { RUTAS } from "../App";
 import { ProveedorAvisos } from "../componentes/Avisos";
 import { ProveedorPreferencias } from "../contexto/Preferencias";
 import { ProveedorCuenta } from "../cuenta/Cuenta";
+import { crearAlmacenDispositivo } from "../sesion/almacen";
+import { MotorSesion } from "../sesion/motor";
+import { ProveedorMotor } from "../sesion/ProveedorMotor";
 
 const accesoPrueba: Acceso = { iniciar: async () => {}, pase: async () => "pase", tokenTurnstile: async () => "local" };
 const nunca = () => new Promise<never>(() => {});
@@ -25,7 +28,9 @@ export function renderizar(ruta: string, { cliente = {} }: { cliente?: Partial<C
       <ProveedorPreferencias>
         <ProveedorAvisos>
           <ProveedorCuenta obtenerAcceso={async () => accesoPrueba} crearClienteCon={() => completo}>
-            <RouterProvider router={router} />
+            <ProveedorMotor crear={(c) => new MotorSesion({ cliente: c, almacen: crearAlmacenDispositivo(`prueba-${crypto.randomUUID()}`) })}>
+              <RouterProvider router={router} />
+            </ProveedorMotor>
           </ProveedorCuenta>
         </ProveedorAvisos>
       </ProveedorPreferencias>,

@@ -1,0 +1,277 @@
+import type { FiltrosSesion, SetupAntes } from "@app/nucleo";
+import { type Cliente, ErrorApi } from "../api/cliente";
+import type { Decision, Nivel } from "../api/tipos";
+import type { Almacen, EnvioPendiente, RespuestaGuardada, SesionGuardada } from "./tipos";
+
+/** Versión gratuita: como mucho 5 setups descargados sin responder (lo impone también la API). */
+export const MAX_DESCARGADOS = 5;
+export const ESPERAS_COLA = [1000, 2000, 4000, 8000, 16000, 30000];
+
+export type FaseMotor = "sin_sesion" | "creando" | "en_curso" | "terminada";
+
+export interface EstadoMotor {
+  cargado: boolean;                                 // ya se leyó lo guardado en el dispositivo
+  fase: FaseMotor;
+  sesion: SesionGuardada | null;
+  antes: Readonly<Record<string, SetupAntes>>;     // «antes» descargados de la sesión (los que quedan por ver)
+  errorCreacion: ErrorApi | null;
+  limiteDia: boolean;
+  sinConexion: boolean;
+  pendientes: number;                               // respuestas en la cola (de esta sesión o de anteriores)
+}
+
+export interface DependenciasMotor {
+  cliente: Cliente;
+  almacen: Almacen;
+  esperar?: (ms: number) => Promise<void>;
+}
+
+const faseDe = (s: SesionGuardada): FaseMotor => (s.indice >= s.ids.length ? "terminada" : "en_curso");
+
+/**
+ * Lógica de una sesión de entrenamiento, sin React: guarda todo en el dispositivo, mantiene descargados los
+ * 5 siguientes setups y envía las respuestas con una cola que sobrevive a cortes de red y a recargas.
+ */
+export class MotorSesion {
+  private estado: EstadoMotor = {
+    cargado: false, fase: "sin_sesion", sesion: null, antes: {}, errorCreacion: null,
+    limiteDia: false, sinConexion: false, pendientes: 0,
+  };
+  private readonly oyentes = new Set<(estado: EstadoMotor) => void>();
+  private readonly oyentesLlegada = new Set<(setup: string) => void>();
+  private cola: EnvioPendiente[] = [];
+  private enviando = false;
+  private precargando = false;
+  private repetirPrecarga = false;
+  private despertar: (() => void) | null = null;
+  private readonly esperar: (ms: number) => Promise<void>;
+
+  constructor(private readonly dep: DependenciasMotor) {
+    this.esperar = dep.esperar ?? ((ms) => new Promise<void>((listo) => setTimeout(listo, ms)));
+  }
+
+  obtener(): EstadoMotor {
+    return this.estado;
+  }
+
+  suscribir(oyente: (estado: EstadoMotor) => void): () => void {
+    this.oyentes.add(oyente);
+    return () => this.oyentes.delete(oyente);
+  }
+
+  /** Avisa cuando llega el resultado de un setup de la sesión en curso. */
+  alLlegar(oyente: (setup: string) => void): () => void {
+    this.oyentesLlegada.add(oyente);
+    return () => this.oyentesLlegada.delete(oyente);
+  }
+
+  private emitir(cambios: Partial<EstadoMotor>) {
+    this.estado = { ...this.estado, ...cambios };
+    for (const oyente of this.oyentes) oyente(this.estado);
+  }
+
+  /** Recupera del dispositivo la sesión en curso y la cola; reanuda envíos y descargas. */
+  async cargar(): Promise<void> {
+    const [sesion, cola] = await Promise.all([this.dep.almacen.leerSesion(), this.dep.almacen.leerCola()]);
+    this.cola = cola;
+    const antes: Record<string, SetupAntes> = {};
+    if (sesion) {
+      for (const id of sesion.ids.slice(sesion.indice)) {
+        const guardado = await this.dep.almacen.leerAntes(id);
+        if (guardado) antes[id] = guardado;
+      }
+    }
+    this.emitir({ cargado: true, sesion: sesion ?? null, antes, fase: sesion ? faseDe(sesion) : "sin_sesion", pendientes: cola.length });
+    void this.enviarCola();
+    void this.precargar();
+  }
+
+  async empezar(p: { nivel: Nivel; tamano: number; filtros: FiltrosSesion }): Promise<boolean> {
+    const anterior = this.estado.sesion;
+    this.emitir({ fase: "creando", errorCreacion: null });
+    try {
+      const creada = await this.dep.cliente.crearSesion({ tipo: "entrenamiento", ...p });
+      await this.descartar(anterior);
+      const sesion: SesionGuardada = {
+        id: creada.id, nivel: p.nivel, tamano: p.tamano, filtros: p.filtros, ids: creada.setups,
+        indice: 0, respuestas: {}, saltados: [], creada: new Date().toISOString(),
+      };
+      await this.dep.almacen.guardarSesion(sesion);
+      this.emitir({ sesion, antes: {}, fase: "en_curso", limiteDia: false });
+      void this.precargar();
+      return true;
+    } catch (e) {
+      const error = e instanceof ErrorApi ? e : new ErrorApi(0, "red", "No hay conexión con el servidor");
+      this.emitir({ fase: anterior ? faseDe(anterior) : "sin_sesion", errorCreacion: error });
+      return false;
+    }
+  }
+
+  actual(): string | null {
+    const s = this.estado.sesion;
+    return s && s.indice < s.ids.length ? s.ids[s.indice] : null;
+  }
+
+  /** Guarda la decisión del setup actual (solo la primera: un doble toque no cuenta) y la pone en la cola. */
+  async responder(decision: Decision): Promise<void> {
+    const s = this.estado.sesion;
+    const setup = this.actual();
+    if (!s || !setup || s.respuestas[setup]) return;
+    const sesion: SesionGuardada = { ...s, respuestas: { ...s.respuestas, [setup]: { decision, estado: "pendiente" } } };
+    this.cola = [...this.cola, { sesion: s.id, setup, decision }];
+    this.emitir({ sesion, pendientes: this.cola.length });   // antes de esperar a nada: así el segundo toque ya lo ve
+    await Promise.all([this.dep.almacen.guardarSesion(sesion), this.dep.almacen.guardarCola(this.cola)]);
+    void this.enviarCola();
+  }
+
+  /** Pasa al siguiente setup, saltando los que no se pudieron cargar. */
+  async siguiente(): Promise<void> {
+    const s = this.estado.sesion;
+    if (!s || s.indice >= s.ids.length) return;
+    let indice = s.indice + 1;
+    while (indice < s.ids.length && s.saltados.includes(s.ids[indice])) indice++;
+    const visto = s.ids[s.indice];
+    const antes = { ...this.estado.antes };
+    delete antes[visto];
+    const sesion = { ...s, indice };
+    this.emitir({ sesion, antes, fase: faseDe(sesion) });
+    await this.dep.almacen.guardarSesion(sesion);
+    await this.dep.almacen.borrarAntes([visto]);
+    void this.precargar();
+  }
+
+  /** Borra la sesión y sus gráficos del dispositivo. La cola de respuestas se conserva y se sigue enviando. */
+  async terminar(): Promise<void> {
+    await this.descartar(this.estado.sesion);
+    this.emitir({ sesion: null, antes: {}, fase: "sin_sesion", errorCreacion: null });
+  }
+
+  /** Reintenta ya los envíos y descargas pendientes (p. ej. al volver la conexión). */
+  reanudar(): void {
+    this.despertar?.();
+    void this.enviarCola();
+    void this.precargar();
+  }
+
+  private async descartar(sesion: SesionGuardada | null) {
+    if (!sesion) return;
+    await Promise.all([this.dep.almacen.borrarSesion(), this.dep.almacen.borrarAntes(sesion.ids)]);
+  }
+
+  private async dormir(ms: number): Promise<void> {
+    await Promise.race([this.esperar(ms), new Promise<void>((listo) => { this.despertar = listo; })]);
+    this.despertar = null;
+  }
+
+  private async enviarCola(): Promise<void> {
+    if (this.enviando) return;
+    this.enviando = true;
+    let fallos = 0;
+    try {
+      while (this.cola.length > 0 && !this.estado.limiteDia) {
+        const envio = this.cola[0];
+        try {
+          const resultado = await this.dep.cliente.responder(envio.sesion, envio.setup, envio.decision);
+          fallos = 0;
+          this.emitir({ sinConexion: false });
+          await this.quitarDeCola(envio, { estado: "enviada", resultado });
+          void this.precargar();
+        } catch (e) {
+          const error = e instanceof ErrorApi ? e : null;
+          if (error?.codigo === "limite_minuto") {
+            await this.dormir((error.reintentarEn ?? 60) * 1000);   // en silencio: el usuario sigue con otros setups
+            continue;
+          }
+          if (error?.codigo === "limite_dia") {
+            this.emitir({ limiteDia: true });
+            break;
+          }
+          if (!error || error.pasajero) {   // sin red, sin respuesta o servidor caído: esperar y reintentar
+            this.emitir({ sinConexion: true });
+            await this.dormir(ESPERAS_COLA[Math.min(fallos, ESPERAS_COLA.length - 1)]);
+            fallos++;
+            continue;
+          }
+          await this.quitarDeCola(envio, { estado: "fallida" });   // 400/404: ese setup no se puede resolver
+        }
+      }
+    } finally {
+      this.enviando = false;
+    }
+  }
+
+  private async quitarDeCola(envio: EnvioPendiente, cambio: Partial<RespuestaGuardada>) {
+    this.cola = this.cola.filter((x) => !(x.sesion === envio.sesion && x.setup === envio.setup));
+    await this.dep.almacen.guardarCola(this.cola);
+    const s = this.estado.sesion;
+    if (s && s.id === envio.sesion && s.respuestas[envio.setup]) {
+      const sesion = { ...s, respuestas: { ...s.respuestas, [envio.setup]: { ...s.respuestas[envio.setup], ...cambio } } };
+      this.emitir({ sesion, pendientes: this.cola.length });
+      await this.dep.almacen.guardarSesion(sesion);
+      if (cambio.estado === "enviada") for (const oyente of this.oyentesLlegada) oyente(envio.setup);
+    } else {
+      this.emitir({ pendientes: this.cola.length });
+    }
+  }
+
+  /** Mantiene descargados los setups de [actual, enviadas + 5): lo mismo que permite la API. */
+  private async precargar(): Promise<void> {
+    if (this.precargando) {
+      this.repetirPrecarga = true;
+      return;
+    }
+    this.precargando = true;
+    try {
+      do {
+        this.repetirPrecarga = false;
+        const s = this.estado.sesion;
+        if (!s) return;
+        const enviadas = Object.values(s.respuestas).filter((r) => r.estado === "enviada").length;
+        const limite = Math.min(s.ids.length, enviadas + MAX_DESCARGADOS);
+        for (let p = s.indice; p < limite; p++) {
+          const id = s.ids[p];
+          if (this.estado.antes[id] || this.estado.sesion?.saltados.includes(id)) continue;
+          const guardado = await this.dep.almacen.leerAntes(id);
+          if (guardado) {
+            this.emitir({ antes: { ...this.estado.antes, [id]: guardado } });
+            continue;
+          }
+          try {
+            const antes = await this.dep.cliente.antes(s.id, id);
+            if (this.estado.sesion?.id !== s.id) return;   // la sesión cambió mientras tanto
+            await this.dep.almacen.guardarAntes(id, antes);
+            this.emitir({ antes: { ...this.estado.antes, [id]: antes }, sinConexion: false });
+          } catch (e) {
+            const error = e instanceof ErrorApi ? e : null;
+            if (error?.codigo === "no_encontrado") {
+              await this.saltar(id);
+              continue;
+            }
+            if (error?.codigo === "limite_descargas") {
+              // El servidor cuenta menos respuestas que nosotros y nada queda por enviar: no se puede avanzar.
+              if (p === this.estado.sesion?.indice && this.cola.length === 0) this.emitir({ fase: "terminada" });
+            } else {
+              this.emitir({ sinConexion: true });
+            }
+            break;
+          }
+        }
+      } while (this.repetirPrecarga);
+    } finally {
+      this.precargando = false;
+    }
+  }
+
+  private async saltar(id: string) {
+    const s = this.estado.sesion;
+    if (!s || s.saltados.includes(id)) return;
+    let sesion: SesionGuardada = { ...s, saltados: [...s.saltados, id] };
+    if (s.ids[s.indice] === id && !s.respuestas[id]) {   // era el actual: al siguiente disponible
+      let indice = s.indice;
+      while (indice < s.ids.length && sesion.saltados.includes(s.ids[indice])) indice++;
+      sesion = { ...sesion, indice };
+    }
+    this.emitir({ sesion, fase: faseDe(sesion) });
+    await this.dep.almacen.guardarSesion(sesion);
+  }
+}

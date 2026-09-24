@@ -1,0 +1,37 @@
+import type { FiltrosSesion, SetupAntes } from "@app/nucleo";
+import type { Decision, Nivel, ResultadoSetup } from "../api/tipos";
+
+export interface RespuestaGuardada {
+  decision: Decision;
+  estado: "pendiente" | "enviada" | "fallida";   // fallida: el servidor no pudo resolver ese setup (400/404)
+  resultado?: ResultadoSetup;
+}
+
+export interface SesionGuardada {
+  id: string;
+  nivel: Nivel;
+  tamano: number;
+  filtros: FiltrosSesion;
+  ids: string[];
+  indice: number;                                 // setup que se está viendo
+  respuestas: Record<string, RespuestaGuardada>;
+  saltados: string[];                             // setups que no se pudieron cargar
+  creada: string;
+}
+
+export interface EnvioPendiente {
+  sesion: string;
+  setup: string;
+  decision: Decision;
+}
+
+export interface Almacen {
+  leerSesion(): Promise<SesionGuardada | undefined>;
+  guardarSesion(sesion: SesionGuardada): Promise<void>;
+  borrarSesion(): Promise<void>;
+  leerAntes(setup: string): Promise<SetupAntes | undefined>;
+  guardarAntes(setup: string, antes: SetupAntes): Promise<void>;
+  borrarAntes(setups: string[]): Promise<void>;
+  leerCola(): Promise<EnvioPendiente[]>;
+  guardarCola(cola: EnvioPendiente[]): Promise<void>;
+}
