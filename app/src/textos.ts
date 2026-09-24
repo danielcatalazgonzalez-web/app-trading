@@ -26,4 +26,11 @@ export const T = {
     detalleFuentes: "Unbounded, Archivo y JetBrains Mono: SIL Open Font License 1.1. React, React Router, Radix, Motion, Tailwind CSS, idb-keyval y Lucide: licencias MIT o ISC. Firebase y Lightweight Charts: Apache 2.0. Algunos detalles visuales están adaptados de Kokonut UI (MIT).",
     completo: "Los textos legales completos (aviso legal, privacidad y cookies) estarán aquí antes de abrir la app al público.",
   },
+  cuenta: {
+    preparando: "Preparando tu cuenta…",
+    sinConexion: "No hay conexión con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+    accesoCaido: "El servicio de acceso no responde. Inténtalo en un momento.",
+    turnstile: "No hemos podido comprobar que no eres un robot. Inténtalo de nuevo.",
+    error: "No se ha podido preparar tu cuenta. Inténtalo de nuevo.",
+  },
 } as const;

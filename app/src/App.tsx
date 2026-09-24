@@ -3,6 +3,7 @@ import { type RouteObject, createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { ProveedorAvisos } from "./componentes/Avisos";
 import { ProveedorPreferencias } from "./contexto/Preferencias";
+import { ProveedorCuenta } from "./cuenta/Cuenta";
 import { Inicio } from "./pantallas/Inicio";
 import { Legal } from "./pantallas/Legal";
 import { Marco } from "./pantallas/Marco";
@@ -25,7 +26,9 @@ export function App() {
   return (
     <ProveedorPreferencias>
       <ProveedorAvisos>
-        <RouterProvider router={router} />
+        <ProveedorCuenta>
+          <RouterProvider router={router} />
+        </ProveedorCuenta>
       </ProveedorAvisos>
     </ProveedorPreferencias>
   );

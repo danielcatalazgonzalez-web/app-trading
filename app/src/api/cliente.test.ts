@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { type Cliente, ErrorApi, crearCliente } from "./cliente";
+
+type Paso = Response | Error | "colgado";
+const respuesta = (estado: number, cuerpo?: unknown, cabeceras: Record<string, string> = {}) =>
+  new Response(cuerpo === undefined ? null : JSON.stringify(cuerpo), { status: estado, headers: { "Content-Type": "application/json", ...cabeceras } });
+
+function preparar(pasos: Paso[]): { cliente: Cliente; llamadas: { url: string; init: RequestInit }[]; esperas: number[]; pases: boolean[]; altas: () => number } {
+  const llamadas: { url: string; init: RequestInit }[] = [];
+  const esperas: number[] = [];
+  const pases: boolean[] = [];
+  let altas = 0;
+  const cliente = crearCliente({
+    pase: async (forzar) => { pases.push(forzar); return forzar ? "pase-nuevo" : "pase"; },
+    darDeAlta: async () => { altas++; },
+    esperar: async (ms) => { esperas.push(ms); },
+    tiempoMaximo: 20,
+    fetch: (async (url: string, init: RequestInit) => {
+      llamadas.push({ url, init });
+      const paso = pasos.shift();
+      if (paso === "colgado") {
+        return new Promise((_, rechazar) => init.signal!.addEventListener("abort", () => rechazar(new DOMException("abortado", "AbortError"))));
+      }
+      if (paso instanceof Error) throw paso;
+      return paso!;
+    }) as typeof fetch,
+  });
+  return { cliente, llamadas, esperas, pases, altas: () => altas };
+}
+
+const cabecera = (init: RequestInit, nombre: string) => (init.headers as Record<string, string>)[nombre];
+
+describe("cliente de la API", () => {
+  it("pide el «antes» con el pase y devuelve el documento", async () => {
+    const { cliente, llamadas } = preparar([respuesta(200, { id: "abc" })]);
+    expect(await cliente.antes("s1", "abc")).toEqual({ id: "abc" });
+    expect(llamadas[0].url).toBe("/api/sesiones/s1/setups/abc/antes");
+    expect(cabecera(llamadas[0].init, "Authorization")).toBe("Bearer pase");
+  });
+
+  it("reintenta un GET tras fallos de red, con esperas de 1 y 2 s", async () => {
+    const { cliente, esperas } = preparar([new TypeError("fallo"), new TypeError("fallo"), respuesta(200, { id: "abc" })]);
+    expect(await cliente.antes("s1", "abc")).toEqual({ id: "abc" });
+    expect(esperas).toEqual([1000, 2000]);
+  });
+
+  it("si el servidor no responde, tras 3 reintentos da «tiempo»", async () => {
+    const { cliente, esperas } = preparar(["colgado", "colgado", "colgado", "colgado"]);
+    await expect(cliente.antes("s1", "abc")).rejects.toMatchObject({ codigo: "tiempo", pasajero: true });
+    expect(esperas).toEqual([1000, 2000, 4000]);
+  });
+
+  it("un 500 también se reintenta", async () => {
+    const { cliente } = preparar([respuesta(500, { error: "Error interno", codigo: "interno" }), respuesta(200, { id: "abc" })]);
+    expect(await cliente.antes("s1", "abc")).toEqual({ id: "abc" });
+  });
+
+  it("ante un 401 renueva el pase una vez", async () => {
+    const { cliente, pases, llamadas } = preparar([respuesta(401, { error: "Token no válido", codigo: "token" }), respuesta(200, { id: "u", anonimo: true })]);
+    expect(await cliente.yo()).toEqual({ id: "u", anonimo: true });
+    expect(pases).toEqual([false, true]);
+    expect(cabecera(llamadas[1].init, "Authorization")).toBe("Bearer pase-nuevo");
+  });
+
+  it("ante «sin_alta» da de alta y repite", async () => {
+    const { cliente, altas } = preparar([respuesta(403, { error: "Falta dar de alta la cuenta", codigo: "sin_alta" }), respuesta(200, { id: "u", anonimo: true })]);
+    expect(await cliente.yo()).toEqual({ id: "u", anonimo: true });
+    expect(altas()).toBe(1);
+  });
+
+  it("responder: un 409 devuelve el resultado ya guardado", async () => {
+    const despues = { id: "abc", direccion: "compra" };
+    const { cliente, llamadas } = preparar([respuesta(409, { error: "Este setup ya está respondido", codigo: "respondido", decision: "dudo", despues })]);
+    expect(await cliente.responder("s1", "abc", "dudo")).toEqual(despues);
+    expect(JSON.parse(llamadas[0].init.body as string)).toEqual({ sesion: "s1", setup: "abc", decision: "dudo" });
+  });
+
+  it("responder no reintenta por su cuenta y trae el Retry-After", async () => {
+    const { cliente, llamadas } = preparar([respuesta(429, { error: "…", codigo: "limite_minuto" }, { "Retry-After": "40" })]);
+    const error = await cliente.responder("s1", "abc", "dudo").catch((e) => e);
+    expect(error).toBeInstanceOf(ErrorApi);
+    expect(error).toMatchObject({ estado: 429, codigo: "limite_minuto", reintentarEn: 40, pasajero: false });
+    expect(llamadas).toHaveLength(1);
+  });
+
+  it("crear sesión sin setups da «sin_setups» sin reintentar", async () => {
+    const { cliente, llamadas } = preparar([respuesta(422, { error: "Ningún setup cumple esos filtros", codigo: "sin_setups" })]);
+    await expect(cliente.crearSesion({ tipo: "entrenamiento", nivel: 1, tamano: 20, filtros: {} })).rejects.toMatchObject({ codigo: "sin_setups" });
+    expect(llamadas).toHaveLength(1);
+  });
+});
