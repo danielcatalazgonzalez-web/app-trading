@@ -140,7 +140,7 @@ Mientras tanto se ve «Preparando tu cuenta…».
 | `/entrenar` | **Entrenar** | Nivel (control segmentado: «¿Entrarías?», donde ves la dirección, y «Dirección», donde decides tú), setups por sesión (10, 20 o 50; 20 por defecto), filtros (5.3), contador y «Empezar». |
 | `/sesion` | **Ejercicio y Resultado** | Ver 5.4 y 5.5. |
 | `/sesion/resumen` | **Resumen** | Ver 5.6. |
-| `/ajustes` | **Ajustes** | Apariencia: tema claro, oscuro o el del sistema, y los colores de los gráficos (6.6) con una vista previa en directo. Gráficos por defecto de cada estilo. Zona horaria: la del dispositivo, o una a elegir. |
+| `/ajustes` | **Ajustes** | Apariencia: tema claro, oscuro o el del sistema, y los colores de los gráficos (6.6) con una vista previa en directo. Gráficos por defecto de cada estilo. Zona horaria: la del dispositivo, o una a elegir (con los nombres actuales, como `Asia/Kolkata`, aunque el navegador dé aún los antiguos). |
 | `/legal` | **Legal** | Descargo, atribución de TradingView Lightweight Charts y licencias de las fuentes y librerías. Los textos legales completos llegan en el hito 9. |
 | cualquier otra | **No encontrado** | Mensaje y enlace a Inicio. |
 
@@ -293,6 +293,7 @@ Mientras tanto se ve «Preparando tu cuenta…».
   - oro `#b07d12`, sube `#16866a`, baja `#c0453a`;
   - más sus valores oscuros.
   - Modo claro, oscuro o el del sistema, con Tailwind 4 y variables CSS.
+  - **Ajuste por contraste (ejecución de 3a, 24-09-2026):** con los valores del artefacto, varios textos del modo claro no llegaban a AA (entre 3,0:1 y 4,4:1 sobre suelo, hundido y los fondos suaves), y la prueba de accesibilidad fallaba. En claro, gris pasa a `#5f6a66`, sube a `#13755d` y baja a `#b34036`, y el texto dorado pequeño usa un *token* nuevo, oro texto `#88600e` (en oscuro, igual que oro). El oro `#b07d12` se mantiene en bordes, barras, foco y titulares grandes (desde 24 px basta 3:1). El modo oscuro y los temas de los gráficos (6.6) no cambian.
 - **Fuentes** (paquetes `@fontsource-variable`, servidas desde la app):
   - Unbounded en titulares, sellos, la R del resultado y el veredicto;
   - Archivo en el texto;
@@ -431,6 +432,8 @@ Mientras tanto se ve «Preparando tu cuenta…».
 - El riesgo de un estilo inyectado es mucho menor que el de un script, y los scripts siguen limitados a `'self'` y Turnstile.
 
 Si otra librería necesitara relajar la política, se hace el cambio mínimo y se anota aquí el motivo. La prueba de 12.3 falla ante cualquier bloqueo no previsto.
+
+**Fuentes sin `data:` (ejecución de 3a, 24-09-2026):** Vite incrustaba como `data:` los ficheros de fuente más pequeños, y `font-src 'self'` los bloqueaba (lo detectó la prueba de 12.3). No se relajó la política: la compilación ya no incrusta fuentes (`build.assetsInlineLimit` en `app/vite.config.ts`).
 
 ### 11.2 Alta y pases
 
