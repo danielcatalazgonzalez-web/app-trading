@@ -81,10 +81,10 @@ Worker de Cloudflare ─┬─ /            → ficheros de la app (servidos sin
 | Pieza | Elección |
 |---|---|
 | App | React 19 + TypeScript + Vite 8 |
-| Estilos y componentes | Tailwind CSS 4 + shadcn/ui (componentes accesibles que se copian al proyecto). Componentes y animaciones de Kokonut UI donde aporten. BKlit UI queda para los gráficos estadísticos de los hitos 5 y 7. |
+| Estilos y componentes | Tailwind CSS 4 + componentes al estilo shadcn/ui escritos en el proyecto sobre Radix (accesibles). De Kokonut UI se adaptan el texto con brillo de las esperas y el indicador deslizante de los controles. BKlit UI queda para los gráficos estadísticos de los hitos 5 y 7. |
 | Animaciones | Motion; se respeta «reducir movimiento» del sistema |
 | Rutas | React Router |
-| Peticiones y caché | TanStack Query: estados de carga y error, reintentos y caché en memoria |
+| Peticiones | Cliente propio con tiempo máximo, reintentos y códigos de error, más el «motor de sesión» (sección 8). TanStack Query no hacía falta (plan del 24-09-2026). |
 | Datos en el dispositivo | IndexedDB (`idb-keyval`) para la sesión, la cola y los setups precargados; `localStorage` solo para las preferencias |
 | Gráficos | TradingView Lightweight Charts 5 |
 | PWA | `vite-plugin-pwa` (Workbox): la app se puede instalar y abre sin conexión |
@@ -345,7 +345,7 @@ Mientras tanto se ve «Preparando tu cuenta…».
 
 - **Service worker (Workbox):** precarga el esqueleto de la app, las fuentes, los iconos y `catalogo-resumen.json`. La app abre al instante y sin conexión, y se renueva cuando se publica una versión nueva (aviso «Hay una versión nueva» con «Actualizar»).
 - **`/api/*` queda excluido del service worker,** y la API responde con `Cache-Control: no-store` (hito 2). Nada personal ni ningún setup queda en la caché del navegador.
-- **TanStack Query** guarda en memoria lo ya pedido durante la visita.
+- El resumen del catálogo se pide una vez por visita.
 
 ### 8.5 Resumen del catálogo
 
@@ -378,6 +378,7 @@ Mientras tanto se ve «Preparando tu cuenta…».
 | `interno` (500), red | «No hay conexión con el servidor» + «Reintentar» |
 
 - **Aviso fijo «Sin conexión»** cuando el navegador está desconectado o fallan las peticiones, con el número de respuestas por enviar.
+- **Abrir la app sin conexión:** si la cuenta ya se preparó alguna vez, la app abre igual y se sigue con lo descargado. La primera vez hace falta conexión (alta con Turnstile).
 - **Nunca se muestran detalles técnicos.** Los errores inesperados de la app se registran en la consola; Sentry llega en el hito 10.
 
 ## 10. Cambios en la API
@@ -415,13 +416,14 @@ Mientras tanto se ve «Preparando tu cuenta…».
   - `base-uri 'none'`
   - `form-action 'self'`
   - `frame-ancestors 'none'`
-  - `upgrade-insecure-requests`
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains`
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: DENY`
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`
 - `Cross-Origin-Opener-Policy: same-origin-allow-popups`, que deja sitio al acceso con Google del hito 5.
+
+**Sin `upgrade-insecure-requests`:** no hace falta, porque todo es de la propia dirección y HSTS ya obliga a HTTPS; además rompería la prueba desde el móvil por la wifi de casa, que va por http.
 
 **Por qué se permiten estilos en línea:**
 - Los paneles desplegables y los avisos de shadcn/ui (Radix y `react-remove-scroll`) inyectan etiquetas `<style>` al funcionar.
@@ -449,7 +451,7 @@ Si otra librería necesitara relajar la política, se hace el cambio mínimo y s
   - 1 hora de validez;
   - `firebase.sign_in_provider = "anonymous"`.
 - **Solo lo usa `api/wrangler.local.jsonc`.** `wrangler.jsonc` (producción) apunta a `src/indice.ts`, que no lo importa.
-- **En la app,** `acceso/local.ts` y la sustitución de Turnstile solo se incluyen cuando se compila en modo `local`. La compilación de producción usa `acceso/firebase.ts` y el Turnstile real.
+- **En la app,** `acceso/local.ts` y la sustitución de Turnstile solo se incluyen cuando se compila en modo `simulado` (no `local`: Vite carga `.env.local` en todos los modos). La compilación de producción usa `acceso/firebase.ts` y el Turnstile real.
 - **Pruebas** (12.2 y 12.3):
   - el Worker de producción responde 404 a `/api/dev/token`;
   - la app compilada para producción no contiene `dev/token` ni el acceso local.
@@ -473,7 +475,7 @@ Todas funcionan en local, sin cuentas; solo 11.3 (widget real) necesita internet
 ### 12.1 Núcleo
 
 - **Indicadores frente a la fábrica:**
-  - un script de la fábrica (`uv run python scripts/referencias_indicadores.py`) aplica `indicadores.py` a las velas de «antes» de 3 setups reales (uno por activo), en sus 7 temporalidades;
+  - un script de la fábrica (`uv run python scripts/referencias_indicadores.py`) aplica `indicadores.py` a las velas de «antes» de 3 setups reales (uno por activo), en 3 temporalidades (M5, H1 y D1);
   - escribe `nucleo/test/referencias/indicadores.json` (las últimas 200 velas de cada serie, menos de 1 MB), que se sube al repositorio;
   - el núcleo tiene que dar lo mismo, con una diferencia relativa menor que 1e-9.
 - **Estrategias:** el mismo script exporta ids, nombres, ratios e indicadores de `estrategias.py`, y el núcleo tiene que coincidir.
