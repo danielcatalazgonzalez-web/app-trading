@@ -6,11 +6,11 @@ import { ErrorHttp, ID_SESION, ID_SETUP, json } from "./http";
 
 /** Nivel de la sesión si es del usuario y contiene el setup; si no, 404 (sin revelar cuál de las dos falla). */
 export async function nivelDeSesion(db: D1Database, usuario: Usuario, sesion: string, setup: string): Promise<1 | 2> {
-  if (!ID_SESION.test(sesion) || !ID_SETUP.test(setup)) throw new ErrorHttp(404, "No encontrado");
+  if (!ID_SESION.test(sesion) || !ID_SETUP.test(setup)) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   const fila = await db.prepare(
     "SELECT s.nivel AS nivel FROM sesiones s JOIN sesion_setups ss ON ss.sesion = s.id WHERE s.id = ? AND s.usuario = ? AND ss.setup = ?",
   ).bind(sesion, usuario.id, setup).first<{ nivel: 1 | 2 }>();
-  if (!fila) throw new ErrorHttp(404, "No encontrado");
+  if (!fila) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   return fila.nivel;
 }
 

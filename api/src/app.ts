@@ -24,10 +24,10 @@ export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
       } catch (error) {
         if (error instanceof ErrorHttp) {
           registrarRechazo(request, error.estado, error.message);
-          return conCabeceras(json({ error: error.message }, error.estado, error.cabeceras), cors);
+          return conCabeceras(json({ error: error.message, codigo: error.codigo }, error.estado, error.cabeceras), cors);
         }
         console.error(error);
-        return conCabeceras(json({ error: "Error interno" }, 500), cors);
+        return conCabeceras(json({ error: "Error interno", codigo: "interno" }, 500), cors);
       }
     },
   };
@@ -37,9 +37,12 @@ const RUTA_ANTES = /^\/sesiones\/([^/]+)\/setups\/([^/]+)\/antes$/;
 
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
-  const antes = RUTA_ANTES.exec(pathname);
-  const ruta = antes ? "/sesiones/:sesion/setups/:setup/antes" : pathname;
-  switch (`${request.method} ${ruta}`) {
+  // La app y la API comparten dirección: la app en «/» y la API solo bajo «/api/».
+  if (!pathname.startsWith("/api/")) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  const ruta = pathname.slice("/api".length);
+  const antes = RUTA_ANTES.exec(ruta);
+  const clave = antes ? "/sesiones/:sesion/setups/:setup/antes" : ruta;
+  switch (`${request.method} ${clave}`) {
     case "GET /yo":
       return json(await autenticar(request, env, dependencias.claves));
     case "POST /sesiones":
@@ -49,6 +52,6 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
     case "POST /respuestas":
       return responder(request, env, await autenticar(request, env, dependencias.claves));
     default:
-      throw new ErrorHttp(404, "No encontrado");
+      throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   }
 }

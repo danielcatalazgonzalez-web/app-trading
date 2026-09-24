@@ -128,7 +128,7 @@ export async function sembrarCompletos(filas: FilaSetup[]): Promise<void> {
 }
 
 export async function nuevaSesion(t: string, cuerpo: Record<string, unknown> = {}): Promise<{ id: string; setups: string[] }> {
-  const r = await pedir("POST", "/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 1, ...cuerpo } });
+  const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 1, ...cuerpo } });
   if (r.status !== 201) throw new Error(`No se pudo crear la sesión: ${r.status}`);
   return r.json();
 }

@@ -84,16 +84,16 @@ async function comprobarLimiteSesiones(db: D1Database, usuarioId: string): Promi
     .bind(usuarioId, new Date(desdeMs).toISOString()).first<{ n: number }>();
   const [hora, dia] = await Promise.all([contar(ahora - 3_600_000), contar(ahora - 86_400_000)]);
   if ((hora?.n ?? 0) >= MAX_SESIONES_HORA) {
-    throw new ErrorHttp(429, "Has creado muchas sesiones seguidas; espera un rato", { "Retry-After": "3600" });
+    throw new ErrorHttp(429, "limite_sesiones", "Has creado muchas sesiones seguidas; espera un rato", { "Retry-After": "3600" });
   }
   if ((dia?.n ?? 0) >= MAX_SESIONES_DIA) {
-    throw new ErrorHttp(429, "Has llegado al límite de 100 sesiones al día", { "Retry-After": "3600" });
+    throw new ErrorHttp(429, "limite_sesiones", "Has llegado al límite de 100 sesiones al día", { "Retry-After": "3600" });
   }
 }
 
 export async function crearSesion(request: Request, env: Env, usuario: Usuario): Promise<Response> {
   const datos = PeticionSesion.safeParse(await leerJson(request));
-  if (!datos.success) throw new ErrorHttp(400, "Petición no válida");
+  if (!datos.success) throw new ErrorHttp(400, "peticion", "Petición no válida");
   await comprobarLimiteSesiones(env.DB, usuario.id);
   const { nivel, tamano, filtros } = datos.data;
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
@@ -106,6 +106,6 @@ export async function crearSesion(request: Request, env: Env, usuario: Usuario):
     ...ids.map((setup, orden) => env.DB.prepare("INSERT INTO sesion_setups (sesion, setup, orden) VALUES (?, ?, ?)")
       .bind(id, setup, orden)),
   ]);
-  if (ids.length === 0) throw new ErrorHttp(422, "Ningún setup cumple esos filtros");
+  if (ids.length === 0) throw new ErrorHttp(422, "sin_setups", "Ningún setup cumple esos filtros");
   return json({ id, setups: ids }, 201);
 }

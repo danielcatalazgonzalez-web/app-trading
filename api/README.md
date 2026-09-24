@@ -18,9 +18,11 @@ El estado local vive en `api/.wrangler/` (ignorado por git).
 
 ## Rutas
 
+La app y la API comparten dirección: todo lo de la API va bajo `/api/`. Los errores responden `{"error": "mensaje", "codigo": "…"}`; la app decide por el código (`peticion`, `token`, `sin_alta`, `turnstile`, `limite_descargas`, `no_encontrado`, `respondido`, `sin_setups`, `limite_ritmo`, `limite_sesiones`, `limite_minuto`, `limite_dia`, `interno`, `acceso_caido`).
+
 | Ruta | Qué hace |
 |---|---|
-| `GET /yo` | Usuario del token (`{id, anonimo}`) |
-| `POST /sesiones` | Crea una sesión de entrenamiento con filtros |
-| `GET /sesiones/:sesion/setups/:setup/antes` | Gráficos del setup (solo de la sesión propia) |
-| `POST /respuestas` | Guarda la respuesta y devuelve el resultado |
+| `GET /api/yo` | Usuario del token (`{id, anonimo}`) |
+| `POST /api/sesiones` | Crea una sesión de entrenamiento con filtros |
+| `GET /api/sesiones/:sesion/setups/:setup/antes` | Gráficos del setup (solo de la sesión propia) |
+| `POST /api/respuestas` | Guarda la respuesta y devuelve el resultado |

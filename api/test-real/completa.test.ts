@@ -19,13 +19,13 @@ it("hay una muestra real de al menos 10 setups", () => {
 
 it("recorrido completo de nivel 1 con setups reales", async () => {
   const t = await token();
-  const r = await pedir("POST", "/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 1, tamano: filas.length } });
+  const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 1, tamano: filas.length } });
   expect(r.status).toBe(201);
   const sesion = await r.json() as { id: string; setups: string[] };
   expect(new Set(sesion.setups)).toEqual(new Set(filas.map((f) => f.id)));
 
   for (const id of sesion.setups) {
-    const ra = await pedir("GET", `/sesiones/${sesion.id}/setups/${id}/antes`, { token: t });
+    const ra = await pedir("GET", `/api/sesiones/${sesion.id}/setups/${id}/antes`, { token: t });
     expect(ra.status).toBe(200);
     const doc = await ra.json() as { estilo: string; velas: Record<string, number[][]> };
     expect(Object.keys(doc.velas).sort()).toEqual(TEMPORALIDADES);
@@ -34,7 +34,7 @@ it("recorrido completo de nivel 1 con setups reales", async () => {
     expect(JSON.stringify(doc)).not.toMatch(/\d{4}-\d{2}-\d{2}/);  // sin fechas reales
     expect(doc).not.toHaveProperty("compra");
 
-    const rr = await pedir("POST", "/respuestas", { token: t, cuerpo: { sesion: sesion.id, setup: id, decision: "entraria" } });
+    const rr = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: sesion.id, setup: id, decision: "entraria" } });
     expect(rr.status).toBe(201);
     const resultado = await rr.json() as { compra: { r: number }; venta: { r: number } };
     expect(resultado.compra.r).toBe(despues[id].compra.r);
@@ -46,10 +46,10 @@ it("recorrido completo de nivel 1 con setups reales", async () => {
 
 it("en el nivel 2 los setups reales llegan sin dirección", async () => {
   const t = await token();
-  const r = await pedir("POST", "/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 2, tamano: 3 } });
+  const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 2, tamano: 3 } });
   const sesion = await r.json() as { id: string; setups: string[] };
   for (const id of sesion.setups) {
-    const doc = await (await pedir("GET", `/sesiones/${sesion.id}/setups/${id}/antes`, { token: t })).json();
+    const doc = await (await pedir("GET", `/api/sesiones/${sesion.id}/setups/${id}/antes`, { token: t })).json();
     expect(doc).not.toHaveProperty("direccion");
   }
 });

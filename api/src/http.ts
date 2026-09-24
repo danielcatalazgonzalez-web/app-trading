@@ -3,12 +3,19 @@ export const ID_SETUP = /^[a-z2-9]{12}$/;
 export const ID_SESION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const MAX_CUERPO = 10_000;   // bytes
 
+export type CodigoError =
+  | "peticion" | "token" | "sin_alta" | "turnstile" | "limite_descargas" | "no_encontrado" | "respondido"
+  | "sin_setups" | "limite_ritmo" | "limite_sesiones" | "limite_minuto" | "limite_dia" | "interno" | "acceso_caido";
+
+/** Error que se devuelve al cliente: estado HTTP, código estable (la app decide con él) y mensaje en español. */
 export class ErrorHttp extends Error {
   estado: number;
+  codigo: CodigoError;
   cabeceras: Record<string, string>;
-  constructor(estado: number, mensaje: string, cabeceras: Record<string, string> = {}) {
+  constructor(estado: number, codigo: CodigoError, mensaje: string, cabeceras: Record<string, string> = {}) {
     super(mensaje);
     this.estado = estado;
+    this.codigo = codigo;
     this.cabeceras = cabeceras;
   }
 }
@@ -21,12 +28,12 @@ export function json(datos: unknown, estado = 200, cabeceras: Record<string, str
 }
 
 export async function leerJson(request: Request): Promise<unknown> {
-  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_CUERPO) throw new ErrorHttp(413, "Petición demasiado grande");
+  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_CUERPO) throw new ErrorHttp(413, "peticion", "Petición demasiado grande");
   const bytes = await leerHasta(request, MAX_CUERPO);
   try {
     return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
-    throw new ErrorHttp(400, "Petición no válida");
+    throw new ErrorHttp(400, "peticion", "Petición no válida");
   }
 }
 
@@ -42,7 +49,7 @@ async function leerHasta(request: Request, maximo: number): Promise<Uint8Array> 
     total += value.byteLength;
     if (total > maximo) {
       await lector.cancel();
-      throw new ErrorHttp(413, "Petición demasiado grande");
+      throw new ErrorHttp(413, "peticion", "Petición demasiado grande");
     }
     trozos.push(value);
   }

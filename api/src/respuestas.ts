@@ -25,20 +25,20 @@ async function comprobarLimites(db: D1Database, usuarioId: string): Promise<void
     .bind(usuarioId, new Date(desdeMs).toISOString()).first<{ n: number }>();
   const [minuto, dia] = await Promise.all([contar(ahora - 60_000), contar(ahora - 86_400_000)]);
   if ((minuto?.n ?? 0) >= MAX_POR_MINUTO) {
-    throw new ErrorHttp(429, "Demasiadas respuestas seguidas; espera un minuto", { "Retry-After": "60" });
+    throw new ErrorHttp(429, "limite_minuto", "Demasiadas respuestas seguidas; espera un minuto", { "Retry-After": "60" });
   }
   if ((dia?.n ?? 0) >= MAX_POR_DIA) {
-    throw new ErrorHttp(429, "Has llegado al límite de 500 respuestas al día", { "Retry-After": "3600" });
+    throw new ErrorHttp(429, "limite_dia", "Has llegado al límite de 500 respuestas al día", { "Retry-After": "3600" });
   }
 }
 
 /** Guarda la respuesta (definitiva) y solo entonces devuelve el «después» con los resultados. */
 export async function responder(request: Request, env: Env, usuario: Usuario): Promise<Response> {
   const datos = PeticionRespuesta.safeParse(await leerJson(request));
-  if (!datos.success) throw new ErrorHttp(400, "Petición no válida");
+  if (!datos.success) throw new ErrorHttp(400, "peticion", "Petición no válida");
   const { sesion, setup, decision } = datos.data;
   const nivel = await nivelDeSesion(env.DB, usuario, sesion, setup);
-  if (!DECISIONES[nivel].includes(decision)) throw new ErrorHttp(400, "Decisión no válida para este nivel");
+  if (!DECISIONES[nivel].includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para este nivel");
   await comprobarLimites(env.DB, usuario.id);
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
   const resultado = await env.DB.prepare(
@@ -50,7 +50,7 @@ export async function responder(request: Request, env: Env, usuario: Usuario): P
     // devuelve lo guardado y el resultado, que ya se reveló la primera vez. La sesión es suya (nivelDeSesion).
     const previa = await env.DB.prepare("SELECT decision FROM respuestas WHERE sesion = ? AND setup = ?")
       .bind(sesion, setup).first<{ decision: string }>();
-    return json({ error: "Este setup ya está respondido", decision: previa?.decision, despues }, 409);
+    return json({ error: "Este setup ya está respondido", codigo: "respondido", decision: previa?.decision, despues }, 409);
   }
   return json(despues, 201);
 }

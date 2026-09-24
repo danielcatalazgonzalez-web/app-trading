@@ -32,7 +32,7 @@ export async function verificarToken(token: string, proyecto: string, claves: JW
 /** Usuario del token de la petición, con su límite de ritmo; lo da de alta la primera vez. */
 export async function autenticar(request: Request, env: Env, claves: JWTVerifyGetKey): Promise<Usuario> {
   const [tipo, token] = (request.headers.get("Authorization") ?? "").split(" ");
-  if (tipo !== "Bearer" || !token) throw new ErrorHttp(401, "Falta el token de sesión");
+  if (tipo !== "Bearer" || !token) throw new ErrorHttp(401, "token", "Falta el token de sesión");
   let usuario: Usuario;
   try {
     usuario = await verificarToken(token, env.FIREBASE_PROYECTO, claves);
@@ -40,9 +40,9 @@ export async function autenticar(request: Request, env: Env, claves: JWTVerifyGe
     // Sin claves de Google no es culpa del usuario: 503 para que la app no le cierre la sesión.
     if (sinClaves(error)) {
       console.error(error);
-      throw new ErrorHttp(503, "El servicio de acceso no responde; inténtalo en un momento");
+      throw new ErrorHttp(503, "acceso_caido", "El servicio de acceso no responde; inténtalo en un momento");
     }
-    throw new ErrorHttp(401, "Token no válido");
+    throw new ErrorHttp(401, "token", "Token no válido");
   }
   await limitar(env.LIMITE_USUARIO, `usuario:${usuario.id}`);
   await env.DB.prepare(SQL_ALTA_USUARIO).bind(usuario.id, usuario.anonimo ? 1 : 0, new Date().toISOString()).run();

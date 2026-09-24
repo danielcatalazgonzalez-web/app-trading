@@ -15,22 +15,22 @@ describe("POST /sesiones", () => {
     ["un filtro inventado", { ...cuerpoBase, filtros: { colores: ["rojo"] } }],
     ["un campo de más", { ...cuerpoBase, trampa: true }],
   ])("rechaza %s con 400", async (_nombre, cuerpo) => {
-    const r = await pedir("POST", "/sesiones", { token: await token(), cuerpo });
+    const r = await pedir("POST", "/api/sesiones", { token: await token(), cuerpo });
     expect(r.status).toBe(400);
   });
 
   it("rechaza un cuerpo que no es JSON con 400 y uno enorme con 413", async () => {
     const t = await token();
-    expect((await pedir("POST", "/sesiones", { token: t, cuerpoCrudo: "{no es json" })).status).toBe(400);
-    expect((await pedir("POST", "/sesiones", { token: t, cuerpoCrudo: "x".repeat(20_000) })).status).toBe(413);
-    expect((await pedir("POST", "/sesiones", { token: t, cuerpoCrudo: "€".repeat(4000) })).status).toBe(413);   // 12.000 bytes
+    expect((await pedir("POST", "/api/sesiones", { token: t, cuerpoCrudo: "{no es json" })).status).toBe(400);
+    expect((await pedir("POST", "/api/sesiones", { token: t, cuerpoCrudo: "x".repeat(20_000) })).status).toBe(413);
+    expect((await pedir("POST", "/api/sesiones", { token: t, cuerpoCrudo: "€".repeat(4000) })).status).toBe(413);   // 12.000 bytes
   });
 
   it("los intentos sin setups también cuentan para el tope de sesiones", async () => {
     const t = await token();
     const imposible = { token: t, cuerpo: { ...cuerpoBase, filtros: { activos: ["nohay"] } } };
-    for (let i = 0; i < 20; i++) expect((await pedir("POST", "/sesiones", imposible)).status).toBe(422);
-    expect((await pedir("POST", "/sesiones", imposible)).status).toBe(429);
+    for (let i = 0; i < 20; i++) expect((await pedir("POST", "/api/sesiones", imposible)).status).toBe(422);
+    expect((await pedir("POST", "/api/sesiones", imposible)).status).toBe(429);
   });
 
   it("apuntar un setup en una sesión escribe una sola fila (D1 cobra por fila escrita)", async () => {
@@ -45,7 +45,7 @@ describe("POST /sesiones", () => {
   });
 
   it("sin setups que cumplan los filtros da 422", async () => {
-    const r = await pedir("POST", "/sesiones", { token: await token(), cuerpo: { ...cuerpoBase, filtros: { activos: ["nohay"] } } });
+    const r = await pedir("POST", "/api/sesiones", { token: await token(), cuerpo: { ...cuerpoBase, filtros: { activos: ["nohay"] } } });
     expect(r.status).toBe(422);
   });
 
@@ -54,7 +54,7 @@ describe("POST /sesiones", () => {
       ...Array.from({ length: 30 }, (_, i) => fila(1000 + i, { activo: "reserva1", reserva: 1 })),
       ...Array.from({ length: 5 }, (_, i) => fila(1100 + i, { activo: "reserva1" })),
     ]);
-    const r = await pedir("POST", "/sesiones", { token: await token(), cuerpo: { ...cuerpoBase, tamano: 20, filtros: { activos: ["reserva1"] } } });
+    const r = await pedir("POST", "/api/sesiones", { token: await token(), cuerpo: { ...cuerpoBase, tamano: 20, filtros: { activos: ["reserva1"] } } });
     expect(r.status).toBe(201);
     const s = await r.json() as Sesion;
     expect(s.setups.sort()).toEqual(Array.from({ length: 5 }, (_, i) => fila(1100 + i).id).sort());
@@ -65,7 +65,7 @@ describe("POST /sesiones", () => {
       ...Array.from({ length: 20 }, (_, i) => fila(2000 + i, { activo: "filtro1", dificultad: "facil" })),
       ...Array.from({ length: 20 }, (_, i) => fila(2100 + i, { activo: "filtro1", dificultad: "dificil", estilo: "swing" })),
     ]);
-    const r = await pedir("POST", "/sesiones", { token: await token(), cuerpo: {
+    const r = await pedir("POST", "/api/sesiones", { token: await token(), cuerpo: {
       ...cuerpoBase, tamano: 50, filtros: { activos: ["filtro1"], dificultades: ["dificil"], estilos: ["swing"] } } });
     const s = await r.json() as Sesion;
     expect(s.setups).toHaveLength(20);
@@ -75,14 +75,14 @@ describe("POST /sesiones", () => {
   it("da prioridad a los setups que el usuario no ha respondido", async () => {
     const sub = crypto.randomUUID();
     const t = await token({ sub });
-    await pedir("GET", "/yo", { token: t });   // da de alta al usuario
+    await pedir("GET", "/api/yo", { token: t });   // da de alta al usuario
     const filas = Array.from({ length: 100 }, (_, i) => fila(3000 + i, { activo: "vistos1" }));
     await sembrarFilas(filas);
     const vistos = filas.slice(0, 60).map((f) => f.id);
     await env.DB.batch(vistos.map((id) => env.DB.prepare(
       "INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, 'previa', ?, 1, 'dudo', 0, 0, '2020-01-01T00:00:00.000Z')",
     ).bind(sub, id)));
-    const r = await pedir("POST", "/sesiones", { token: t, cuerpo: { ...cuerpoBase, tamano: 20, filtros: { activos: ["vistos1"] } } });
+    const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { ...cuerpoBase, tamano: 20, filtros: { activos: ["vistos1"] } } });
     const s = await r.json() as Sesion;
     expect(s.setups).toHaveLength(20);
     expect(s.setups.some((id) => vistos.includes(id))).toBe(false);
@@ -90,7 +90,7 @@ describe("POST /sesiones", () => {
 
   it("guarda la sesión, su nivel y el orden de los setups", async () => {
     await sembrarFilas(Array.from({ length: 5 }, (_, i) => fila(4000 + i, { activo: "guarda1" })));
-    const r = await pedir("POST", "/sesiones", { token: await token(), cuerpo: { tipo: "entrenamiento", nivel: 2, filtros: { activos: ["guarda1"] } } });
+    const r = await pedir("POST", "/api/sesiones", { token: await token(), cuerpo: { tipo: "entrenamiento", nivel: 2, filtros: { activos: ["guarda1"] } } });
     const s = await r.json() as Sesion;
     const sesion = await env.DB.prepare("SELECT nivel, tipo FROM sesiones WHERE id = ?").bind(s.id).first();
     expect(sesion).toEqual({ nivel: 2, tipo: "entrenamiento" });
@@ -104,15 +104,15 @@ describe("POST /sesiones", () => {
   ])("con %s da 429", async (_nombre, cuantas, haceMs, mensaje) => {
     const sub = crypto.randomUUID();
     const t = await token({ sub });
-    await pedir("GET", "/yo", { token: t });   // da de alta al usuario
+    await pedir("GET", "/api/yo", { token: t });   // da de alta al usuario
     const creada = new Date(Date.now() - haceMs).toISOString();
     await env.DB.batch(Array.from({ length: cuantas }, () => env.DB.prepare(
       "INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada) VALUES (?, ?, 'entrenamiento', 1, '{}', ?)",
     ).bind(crypto.randomUUID(), sub, creada)));
-    const r = await pedir("POST", "/sesiones", { token: t, cuerpo: cuerpoBase });
+    const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: cuerpoBase });
     expect(r.status).toBe(429);
     expect(r.headers.get("Retry-After")).toBe("3600");
-    expect(await r.json()).toEqual({ error: mensaje });
+    expect(await r.json()).toEqual({ error: mensaje, codigo: "limite_sesiones" });
   });
 });
 
