@@ -303,9 +303,8 @@ El diseño detallado se hace en el hito 2.
 ```
 fabrica/    Python: generación de setups
 app/        PWA en React
-api/        Cloudflare Worker
+api/        Cloudflare Worker, con las migraciones de D1 en api/migraciones
 nucleo/     TypeScript compartido: estadística, reglas y tipos
-supabase/   migraciones SQL y políticas de seguridad
 docs/       diseño y planes
 ```
 
@@ -313,8 +312,8 @@ docs/       diseño y planes
 
 ### 7.1 Ficheros del almacén
 
-- **`catalogo/{activo}-{estilo}.json.gz`** (público): lista de setups con su id y sus etiquetas, sin resultados.
-- **`antes/{id}.json.gz`** (público): activo, estilo, estrategia, dirección, distancias de stop y objetivo, día de la semana, hora (UTC) y etiquetas. Para cada temporalidad, 500 velas (apertura, máximo, mínimo, cierre y volumen). No incluye valores de indicadores: la app los calcula (4.4). Los indicadores que usan las estrategias y las etiquetas los calcula la fábrica internamente y no se exportan.
+- **`catalogo/{activo}-{estilo}.json.gz`** (se queda en el PC; el cargador lo pasa a la tabla `setups` de D1): lista de setups con su id y sus etiquetas, sin resultados.
+- **`antes/{id}.json.gz`** (privado; la API lo entrega solo para setups de una sesión del usuario): activo, estilo, estrategia, dirección, distancias de stop y objetivo, día de la semana, hora (UTC) y etiquetas. Para cada temporalidad, 500 velas (apertura, máximo, mínimo, cierre y volumen). No incluye valores de indicadores: la app los calcula (4.4). Los indicadores que usan las estrategias y las etiquetas los calcula la fábrica internamente y no se exportan.
 - **`despues/{id}.json.gz`** (privado): velas posteriores en todas las temporalidades hasta la resolución, más un margen de 20 velas de la temporalidad de entrada. Incluye el resultado de comprar y el de vender: R, qué tocó y minutos hasta resolverse.
 - **Ids imposibles de adivinar pero estables.** Se calculan con una clave secreta local (HMAC) a partir de activo, estilo, estrategia y momento. Así el mismo setup conserva su id cuando se regenera el catálogo con más activos o meses, y las respuestas guardadas no se rompen.
   - La clave vive en `fabrica/datos/secreto-ids.txt`, nunca se sube y hay que guardar una copia: si se pierde, cambian todos los ids.
@@ -353,7 +352,7 @@ docs/       diseño y planes
 
 1. **Entrenamiento:**
    1. La app pide una sesión con filtros y recibe un lote de ids.
-   2. Descarga sus «antes» del almacén público, dejando los 3 siguientes precargados.
+   2. Pide sus «antes» a la API, dejando los 3 siguientes precargados.
    3. El usuario responde y la API guarda la respuesta, lee el «después» privado y devuelve el resultado.
    4. La app anima las velas posteriores y muestra la explicación.
 2. **Examen:** igual, pero no se revela nada hasta terminar. Al terminar, la API calcula el veredicto y la revisión.
@@ -407,6 +406,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 - **Firebase Auth**, sin contraseñas propias: cuenta anónima, enlace mágico por email o Google. Los tokens caducan pronto y se renuevan solos, y la API los verifica con las claves públicas de Google.
 - **Turnstile** (anti-bots) al crear sesiones anónimas y al registrarse.
 - **Aislamiento en la API (decisión del 22-09-2026, sustituye a la seguridad por filas):** la app nunca habla con la base de datos. Cada consulta de la API lleva el id del usuario sacado del token verificado, y hay pruebas que comprueban que un usuario no puede leer ni escribir datos de otro.
+- **No se puede averiguar quién está registrado:** se activa la protección de Firebase contra la enumeración de emails (hito 3), y la API responde igual (404) si algo no existe o si es de otro usuario.
 - **No hay clave maestra de base de datos que proteger:** D1 solo es accesible desde el propio Worker. Los secretos que haya, como los de FCM, viven solo como secretos de Cloudflare, nunca en la app ni en GitHub.
 
 ### 11.3 Red y navegador
@@ -426,6 +426,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 - **Dependencias** con versiones fijadas y alertas automáticas de vulnerabilidades (Dependabot).
 - **Revisión de seguridad del código** antes del lanzamiento, con la lista OWASP Top 10, y en cada cambio importante.
 - **Repositorio privado.**
+- **Clave de Cloudflare para publicar** (la que usan las tareas de GitHub): solo con los permisos de Workers, Pages, D1 y R2 que necesita este proyecto, nunca la clave global de la cuenta (hito 3).
 
 ### 11.5 Cuentas de los servicios
 
@@ -445,7 +446,11 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 
 ### 11.7 Anotado para la fase 2
 
-- **Ficheros de «Analiza tu bot»:** tamaño máximo, solo formatos conocidos, nunca se ejecutan, se guardan cifrados y el usuario puede borrarlos.
+- **Ficheros de «Analiza tu bot»:** tamaño máximo, solo CSV (se rechaza cualquier otro tipo, mire la extensión o el contenido), nunca se ejecutan, se guardan cifrados y el usuario puede borrarlos.
+- **Pagos con Stripe:**
+  - la API comprueba la firma de cada aviso de Stripe (webhook) y descarta los repetidos, para que un pago nunca se aplique dos veces;
+  - los precios los fija el servidor con los ids de precio de Stripe; la app nunca envía importes;
+  - una sola suscripción activa por usuario, para evitar cobros duplicados.
 - **Certificado:** usa la reserva de setups nunca revelados y cualquiera puede verificarlo públicamente con un código.
 - **Reconocimiento de fechas:** 500 velas diarias son unos dos años de gráfico, y un movimiento famoso (por ejemplo, el desplome de marzo de 2020) podría reconocerse. En entrenamiento se acepta. Para el certificado, se limitará el histórico visible o se excluirán los periodos más famosos.
 
@@ -525,7 +530,8 @@ Cada hito termina con algo que se puede probar y enseñar.
    - tiempo máximo por petición con reintento, y aviso si la API no responde;
    - caché de la app y del catálogo (nunca de datos personales);
    - avisos de gasto en Cloudflare al activar R2, que pide tarjeta aunque sea gratis;
-   - elegir la librería de componentes y animaciones (candidatas del autor: Kokonut UI y BKlit UI) y capturas automáticas de cada pantalla para revisar la evolución visual.
+   - elegir la librería de componentes y animaciones (candidatas del autor: Kokonut UI y BKlit UI) y capturas automáticas de cada pantalla para revisar la evolución visual;
+   - al crear las cuentas de los servicios (lista del autor del 24-09-2026): protección de Firebase contra la enumeración de emails, clave de Cloudflare con permisos mínimos para publicar, y comprobar que ningún bucket de R2 ni carpeta de la web se puede listar ni leer desde fuera.
 4. **Gráficos de nivel TradingView:** catálogo completo de indicadores con editor y plantillas, herramientas de dibujo y tipos de gráfico.
 5. **Examen, revisión y progreso.** Las listas largas (historial) se paginan.
 6. **Reto diario y notificaciones.**
