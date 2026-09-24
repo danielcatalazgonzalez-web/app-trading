@@ -1,5 +1,5 @@
 import { ESTRATEGIAS, type IdEstrategia, type IndicadorGrafico, type SetupAntes } from "@app/nucleo";
-import { WifiOff } from "lucide-react";
+import { CalendarClock, WifiOff } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router";
@@ -122,8 +122,11 @@ export function Ejercicio() {
   if (estado.fase === "sin_sesion" || estado.fase === "creando") return <Navigate to="/entrenar" replace />;
   if (estado.fase === "terminada" || !s || !id) return <Navigate to="/sesion/resumen" replace />;
   if (!antes) {
+    // Nunca una carga sin fin: con el límite diario no llegarán más setups hoy; sin conexión, se puede reintentar ya.
+    if (estado.limiteDia) return <Vacio icono={CalendarClock} titulo={T.ejercicio.limiteDiaTitulo} texto={T.ejercicio.limiteDia} />;
     return estado.sinConexion
-      ? <Vacio icono={WifiOff} titulo={T.ejercicio.sinConexionTitulo} texto={T.ejercicio.sinConexionTexto} />
+      ? <Vacio icono={WifiOff} titulo={T.ejercicio.sinConexionTitulo} texto={T.ejercicio.sinConexionTexto}
+          accion={<Boton variante="tinta" onClick={() => motor.reanudar()}>{T.comun.reintentar}</Boton>} />
       : <Cargando forma="ejercicio" etiqueta={T.ejercicio.cargando} />;
   }
 

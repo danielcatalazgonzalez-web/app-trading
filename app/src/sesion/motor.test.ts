@@ -209,3 +209,72 @@ describe("motor de sesión", () => {
     expect(m.obtener().fase).toBe("terminada");
   });
 });
+
+describe("motor de sesión: casos de la revisión final", () => {
+  it("empezar otra sesión mientras se descarga un setup de la anterior: la nueva descarga los suyos", async () => {
+    const f = clienteFalso();
+    let soltar: () => void = () => {};
+    const puerta = new Promise<void>((r) => { soltar = r; });
+    const antesOriginal = f.cliente.antes;
+    f.cliente.antes = async (sesion, setup) => {
+      if (sesion === "s-1") await puerta;   // la descarga de la primera sesión se queda a medias
+      return antesOriginal(sesion, setup);
+    };
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    await m.empezar({ nivel: 2, tamano: 10, filtros: {} });
+    soltar();
+    await hasta(() => Object.keys(m.obtener().antes).length === 5);
+    expect(m.obtener().sesion?.id).toBe("s-2");
+  });
+
+  it.each([
+    ["el límite de ritmo (429)", new ErrorApi(429, "limite_ritmo", "…", 7), 7000],
+    ["un pase caducado (401)", new ErrorApi(401, "token", "…"), 1000],
+    ["el servicio de acceso caído (503)", new ErrorApi(503, "acceso_caido", "…"), 1000],
+  ])("una respuesta rechazada por %s no se pierde: se reintenta", async (_n, error, espera) => {
+    const f = clienteFalso();
+    const esperas: number[] = [];
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: async (ms) => { esperas.push(ms); } });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    f.erroresResponder.push(error);
+    await m.responder("dudo");
+    await hasta(() => m.obtener().sesion?.respuestas.setup0?.estado === "enviada");
+    expect(esperas).toContain(espera);
+  });
+
+  it("una respuesta que el servidor no puede resolver (400) queda como fallida", async () => {
+    const f = clienteFalso();
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    f.erroresResponder.push(new ErrorApi(400, "peticion", "…"));
+    await m.responder("dudo");
+    await hasta(() => m.obtener().sesion?.respuestas.setup0?.estado === "fallida");
+    expect(m.obtener().pendientes).toBe(0);
+  });
+
+  it("si falla la descarga del setup actual, se reintenta sola", async () => {
+    const f = clienteFalso();
+    let fallar = true;
+    const antesOriginal = f.cliente.antes;
+    f.cliente.antes = async (sesion, setup) => {
+      if (fallar && setup === "setup0") {
+        fallar = false;
+        throw RED;
+      }
+      return antesOriginal(sesion, setup);
+    };
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: async () => {} });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    await hasta(() => m.obtener().antes.setup0 !== undefined);
+    expect(m.obtener().sinConexion).toBe(false);
+  });
+
+  it("si los setups que faltan (404) agotan la ventana de 5, la sesión termina en vez de quedarse cargando", async () => {
+    const f = clienteFalso();
+    for (let i = 0; i < 5; i++) f.erroresAntes.set(`setup${i}`, new ErrorApi(404, "no_encontrado", "No encontrado"));
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    await hasta(() => m.obtener().fase === "terminada");
+  });
+});

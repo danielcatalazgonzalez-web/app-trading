@@ -85,14 +85,15 @@ export function esIndicadorGrafico(v: unknown): v is IndicadorGrafico {
 }
 
 /** Lee las preferencias; cualquier valor roto o desconocido vuelve a su valor inicial (nunca rompe la app). */
-export function leerPreferencias(almacen: Pick<Storage, "getItem"> = localStorage): Preferencias {
+export function leerPreferencias(almacen?: Pick<Storage, "getItem">): Preferencias {
   let g: Record<string, unknown> = {};
   try {
-    const texto = almacen.getItem(CLAVE);
+    // Dentro del try también el acceso a localStorage: con los datos del sitio bloqueados, leerlo ya lanza un error.
+    const texto = (almacen ?? localStorage).getItem(CLAVE);
     const valor: unknown = texto ? JSON.parse(texto) : {};
     if (valor && typeof valor === "object" && !Array.isArray(valor)) g = valor as Record<string, unknown>;
   } catch {
-    // JSON roto: valores iniciales
+    // JSON roto o almacenamiento bloqueado: valores iniciales
   }
   const i = PREFERENCIAS_INICIALES;
   const aMano = g.aMano && typeof g.aMano === "object"
@@ -123,9 +124,9 @@ export function leerPreferencias(almacen: Pick<Storage, "getItem"> = localStorag
   };
 }
 
-export function guardarPreferencias(p: Preferencias, almacen: Pick<Storage, "setItem"> = localStorage): void {
+export function guardarPreferencias(p: Preferencias, almacen?: Pick<Storage, "setItem">): void {
   try {
-    almacen.setItem(CLAVE, JSON.stringify(p));
+    (almacen ?? localStorage).setItem(CLAVE, JSON.stringify(p));
   } catch {
     // almacenamiento lleno o bloqueado: la preferencia vale para esta visita
   }

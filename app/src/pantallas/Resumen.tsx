@@ -46,7 +46,7 @@ export function Resumen() {
       {e.pendientes > 0 && <p className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.resumen.pendientes(e.pendientes)}</p>}
       <p className="border-l-2 border-oro pl-3 text-sm text-tinta-2">{T.resumen.veredicto}</p>
       <div className="flex flex-wrap gap-2">
-        <Boton variante="principal" onClick={otra}>{T.resumen.otra}</Boton>
+        <Boton variante="principal" onClick={otra} disabled={estado.fase === "creando"}>{T.resumen.otra}</Boton>
         <Boton onClick={() => salir("/entrenar")}>{T.resumen.cambiarFiltros}</Boton>
         <Boton variante="fantasma" onClick={() => salir("/")}>{T.resumen.inicio}</Boton>
       </div>

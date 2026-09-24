@@ -6,6 +6,8 @@ import type { Almacen, EnvioPendiente, RespuestaGuardada, SesionGuardada } from 
 /** Versión gratuita: como mucho 5 setups descargados sin responder (lo impone también la API). */
 export const MAX_DESCARGADOS = 5;
 export const ESPERAS_COLA = [1000, 2000, 4000, 8000, 16000, 30000];
+/** Errores con los que el servidor nunca aceptará esa respuesta: petición no válida o setup inexistente. */
+const ERRORES_DEFINITIVOS = ["peticion", "no_encontrado"];
 
 export type FaseMotor = "sin_sesion" | "creando" | "en_curso" | "terminada";
 
@@ -43,6 +45,8 @@ export class MotorSesion {
   private enviando = false;
   private precargando = false;
   private repetirPrecarga = false;
+  private reintentoProgramado = false;
+  private fallosDescarga = 0;
   private despertar: (() => void) | null = null;
   private readonly esperar: (ms: number) => Promise<void>;
 
@@ -91,7 +95,7 @@ export class MotorSesion {
     this.emitir({ fase: "creando", errorCreacion: null });
     try {
       const creada = await this.dep.cliente.crearSesion({ tipo: "entrenamiento", ...p });
-      await this.descartar(anterior);
+      await this.descartar(this.estado.sesion);   // la vigente ahora (otro «empezar» pudo crear una entretanto)
       const sesion: SesionGuardada = {
         id: creada.id, nivel: p.nivel, tamano: p.tamano, filtros: p.filtros, ids: creada.setups,
         indice: 0, respuestas: {}, saltados: [], creada: new Date().toISOString(),
@@ -178,7 +182,7 @@ export class MotorSesion {
           void this.precargar();
         } catch (e) {
           const error = e instanceof ErrorApi ? e : null;
-          if (error?.codigo === "limite_minuto") {
+          if (error?.codigo === "limite_minuto" || error?.codigo === "limite_ritmo") {
             await this.dormir((error.reintentarEn ?? 60) * 1000);   // en silencio: el usuario sigue con otros setups
             continue;
           }
@@ -186,13 +190,14 @@ export class MotorSesion {
             this.emitir({ limiteDia: true });
             break;
           }
-          if (!error || error.pasajero) {   // sin red, sin respuesta o servidor caído: esperar y reintentar
-            this.emitir({ sinConexion: true });
-            await this.dormir(ESPERAS_COLA[Math.min(fallos, ESPERAS_COLA.length - 1)]);
-            fallos++;
+          if (error && ERRORES_DEFINITIVOS.includes(error.codigo)) {
+            await this.quitarDeCola(envio, { estado: "fallida" });   // 400/404: ese setup no se puede resolver
             continue;
           }
-          await this.quitarDeCola(envio, { estado: "fallida" });   // 400/404: ese setup no se puede resolver
+          // Sin red, sin respuesta, servidor caído, pase o alta por rehacer…: la respuesta no se pierde, se reintenta.
+          if (!error || error.pasajero) this.emitir({ sinConexion: true });
+          await this.dormir(ESPERAS_COLA[Math.min(fallos, ESPERAS_COLA.length - 1)]);
+          fallos++;
         }
       }
     } finally {
@@ -238,7 +243,11 @@ export class MotorSesion {
           }
           try {
             const antes = await this.dep.cliente.antes(s.id, id);
-            if (this.estado.sesion?.id !== s.id) return;   // la sesión cambió mientras tanto
+            if (this.estado.sesion?.id !== s.id) {   // la sesión cambió mientras tanto: se descarta y se sigue con la nueva
+              this.repetirPrecarga = true;
+              break;
+            }
+            this.fallosDescarga = 0;
             await this.dep.almacen.guardarAntes(id, antes);
             this.emitir({ antes: { ...this.estado.antes, [id]: antes }, sinConexion: false });
           } catch (e) {
@@ -252,14 +261,39 @@ export class MotorSesion {
               if (p === this.estado.sesion?.indice && this.cola.length === 0) this.emitir({ fase: "terminada" });
             } else {
               this.emitir({ sinConexion: true });
+              this.programarPrecarga();
             }
             break;
           }
         }
+        this.terminarSiAtascada();
       } while (this.repetirPrecarga);
     } finally {
       this.precargando = false;
     }
+  }
+
+  /** Reintenta sola la descarga fallida, con esperas crecientes (no depende de que llegue una respuesta). */
+  private programarPrecarga() {
+    if (this.reintentoProgramado) return;
+    this.reintentoProgramado = true;
+    const espera = ESPERAS_COLA[Math.min(this.fallosDescarga, ESPERAS_COLA.length - 1)];
+    this.fallosDescarga++;
+    void this.esperar(espera).then(() => {
+      this.reintentoProgramado = false;
+      void this.precargar();
+    });
+  }
+
+  /**
+   * Los setups saltados (404) nunca se responden, así que ocupan la ventana de 5 para siempre. Si el actual queda
+   * fuera de ella y no hay nada por enviar que la amplíe, la sesión ya no puede avanzar: pasa al resumen (spec §8.2).
+   */
+  private terminarSiAtascada() {
+    const s = this.estado.sesion;
+    if (!s || s.indice >= s.ids.length || this.estado.antes[s.ids[s.indice]] || this.cola.length > 0) return;
+    const enviadas = Object.values(s.respuestas).filter((r) => r.estado === "enviada").length;
+    if (s.indice >= enviadas + MAX_DESCARGADOS) this.emitir({ fase: "terminada" });
   }
 
   private async saltar(id: string) {

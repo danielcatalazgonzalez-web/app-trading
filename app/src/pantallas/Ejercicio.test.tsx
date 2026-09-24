@@ -2,6 +2,7 @@ import { type EntradaCatalogo, type SetupAntes, construirResumen } from "@app/nu
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ErrorApi } from "../api/cliente";
 import type { ResultadoSetup } from "../api/tipos";
 import { renderizar } from "../test/renderizar";
 
@@ -62,5 +63,61 @@ describe("sesión de entrenamiento", () => {
   it("sin sesión, el ejercicio lleva a Entrenar", async () => {
     const { router } = renderizar("/sesion");
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/entrenar"));
+  });
+});
+
+describe("sesión: estados atascados (revisión final)", () => {
+  it("si no se puede descargar el setup, lo dice y ofrece «Reintentar»", async () => {
+    let fallos = 0;
+    renderizar("/entrenar", {
+      cliente: {
+        crearSesion: async () => ({ id: "s1", setups: IDS }),
+        antes: async (_s, setup) => {
+          if (fallos++ < 1) throw new ErrorApi(0, "red", "No hay conexión con el servidor");
+          return antesFalso(setup);
+        },
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByRole("heading", { name: "Sin conexión" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("COMPRA")).toBeInTheDocument();
+  });
+
+  it("con el límite diario, al acabarse los descargados lo dice en vez de quedarse cargando", async () => {
+    const seis = ["aaaaaaaaaaa2", "aaaaaaaaaaa3", "aaaaaaaaaaa4", "aaaaaaaaaaa5", "aaaaaaaaaaa6", "aaaaaaaaaaa7"];
+    renderizar("/entrenar", {
+      cliente: {
+        crearSesion: async () => ({ id: "s1", setups: seis }),
+        antes: async (_s, setup) => antesFalso(setup),
+        responder: async () => { throw new ErrorApi(429, "limite_dia", "…", 3600); },
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    for (let i = 0; i < 5; i++) {
+      await screen.findByText(`${i + 1} / 6`);
+      await userEvent.click(screen.getByRole("button", { name: /^Dudo/ }));
+      await userEvent.click(await screen.findByRole("button", { name: /Siguiente/ }));
+    }
+    expect(await screen.findByRole("heading", { name: "Límite de hoy" })).toBeInTheDocument();
+  });
+
+  it("«Otra sesión» no se puede pulsar dos veces mientras se crea", async () => {
+    let llamadas = 0;
+    renderizar("/entrenar", {
+      cliente: {
+        crearSesion: async () => (++llamadas === 1 ? { id: "s1", setups: [IDS[0]] } : new Promise<never>(() => {})),
+        antes: async (_s, setup) => antesFalso(setup),
+        responder: async (_s, setup) => resultadoFalso(setup),
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
+    await screen.findByText(/^Tocó el/);   // el resultado ya llegó (el botón del estado «pendiente» se sustituye)
+    await userEvent.click(screen.getByRole("button", { name: "Ver resumen →" }));
+    const otra = await screen.findByRole("button", { name: "Otra sesión" });
+    await userEvent.click(otra);
+    await userEvent.click(otra);
+    expect(llamadas).toBe(2);
   });
 });

@@ -43,4 +43,16 @@ describe("preferencias", () => {
     guardarPreferencias(p, almacenReal);
     expect(leerPreferencias(almacenReal)).toEqual(p);
   });
+
+  it("con el almacenamiento del navegador bloqueado, las iniciales, y guardar no rompe la app", () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new DOMException("bloqueado", "SecurityError"); } });
+    try {
+      expect(leerPreferencias()).toEqual(PREFERENCIAS_INICIALES);
+      expect(() => guardarPreferencias(PREFERENCIAS_INICIALES)).not.toThrow();
+    } finally {
+      if (original) Object.defineProperty(globalThis, "localStorage", original);
+      else delete (globalThis as { localStorage?: Storage }).localStorage;
+    }
+  });
 });
