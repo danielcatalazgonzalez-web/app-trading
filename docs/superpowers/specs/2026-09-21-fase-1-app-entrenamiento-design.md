@@ -119,6 +119,7 @@ Todas se calculan en la temporalidad de entrada. El setup ocurre al cierre de la
 - Velas japonesas, Heikin Ashi, barras, línea y área.
 - Cruz de precisión, zoom y desplazamiento hacia atrás por las velas del setup.
 - Tema claro y oscuro.
+- Colores de los gráficos personalizables en Ajustes: cuatro temas ya hechos (entre ellos uno para daltónicos) o a mano (decisión del 24-09-2026, hito 3).
 
 **Librería de gráficos: TradingView Lightweight Charts** (licencia Apache 2.0, gratuita y válida también para uso comercial y de pago). Los indicadores y las herramientas de dibujo se construyen encima.
 - **Se descartó TradingView Advanced Charts.** Trae más de 100 indicadores y 110 herramientas de dibujo, pero su licencia gratuita es solo para empresas, con la app pública y sin partes de pago. Eso choca con el Pro de la fase 2.
@@ -240,14 +241,14 @@ Mapa de tu ojo (4.10), historial de exámenes y retos, y racha.
 ### 4.15 Cuentas
 
 - **Primera apertura:** se crea una sesión anónima, sin datos personales, protegida con una verificación anti-bots invisible (Cloudflare Turnstile).
-- **Registro opcional:** con enlace mágico por email o con Google. Conserva todo el progreso anónimo. La app no gestiona contraseñas propias.
+- **Registro opcional** (hito 5): con enlace mágico por email o con Google. Conserva todo el progreso anónimo. La app no gestiona contraseñas propias.
 - **Preferencias guardadas:** gráficos por defecto, indicadores visibles, zona horaria y hora del aviso.
 - **«Borrar mi cuenta»** elimina todos sus datos.
 - Solo mayores de 18 años; se confirma al registrarse.
 
 ### 4.16 Pro: lista de espera
 
-- El botón «Pro» abre una pantalla con lo que incluirá: «Analiza tu bot», examen certificado y uso ilimitado.
+- El botón «Pro» abre una pantalla con lo que incluirá: «Analiza tu bot», examen certificado, uso ilimitado y descarga de sesiones enteras para usar sin conexión (la versión gratuita guarda como mucho 5 setups; decisión del 24-09-2026).
 - Formulario: email, plan de interés (mensual o anual), cuánto pagaría (5, 8 o 12 € al mes) y consentimiento. Se anuncia un «precio de fundador de por vida».
 - **No hay cobros en la fase 1.** Las respuestas sirven para fijar el precio en la fase 2.
 
@@ -298,6 +299,8 @@ Tampoco entran un lenguaje de scripts propio tipo Pine ni catálogos de indicado
 - La API sirve también los datos del catálogo que necesitan los filtros.
 
 El diseño detallado se hace en el hito 2.
+
+**App y API juntas (decisión del 24-09-2026):** un único Worker de Cloudflare sirve la app y la API en la misma dirección (`/` y `/api/…`), en lugar de Cloudflare Pages más un Worker aparte. Detalle en `2026-09-24-hito-3-app-design.md`.
 
 **Estructura del repositorio:**
 ```
@@ -375,14 +378,14 @@ docs/       diseño y planes
 
 ## 10. Qué pasa cuando algo falla
 
-- **Sin conexión:** se pueden seguir respondiendo los setups ya descargados. Las respuestas quedan en cola y los resultados se muestran al reconectar. Un aviso visible indica «Sin conexión».
+- **Sin conexión:** se pueden seguir respondiendo los setups ya descargados (como mucho 5 en la versión gratuita; más con Pro). Las respuestas quedan en cola y los resultados se muestran al reconectar. Un aviso visible indica «Sin conexión».
 - **Exámenes y retos a medias:** su estado vive en el servidor, así que se continúan desde cualquier dispositivo con la misma cuenta.
 - **API o base de datos caídas, o sin cuota:** la app muestra un mensaje claro, deja las respuestas en cola y reintenta con esperas crecientes. Cada servicio envía un aviso por email al acercarse a su límite gratuito.
 - **Setups defectuosos:**
   - La fábrica descarta los setups con más de 5 minutos seguidos sin velas en horario de mercado dentro de su ventana y los que tienen velas anómalas (una vela de 1 minuto con un rango de más de 10 veces el ATR de la temporalidad de entrada).
   - En intradía descarta además los que tendrían un cierre de mercado (fin de semana o festivo, más de 2 horas sin velas) dentro de sus 8 horas máximas. En swing los fines de semana son normales.
   - Los usuarios tienen el botón «Reportar setup». Con 3 reportes, el setup se oculta hasta revisarlo.
-- **Errores de la app y la API:** se registran automáticamente con Sentry (plan gratuito), sin datos personales.
+- **Errores de la app y la API:** se registran automáticamente con Sentry (plan gratuito, desde el hito 10), sin datos personales.
 - **Notificaciones rechazadas o token caducado:** se borra el token y la app no insiste.
 - **Fábrica:** si falla un activo, continúa con los demás y deja un informe. Sube primero los setups y el catálogo al final, de modo que nunca queda publicado un catálogo a medias.
 
@@ -525,7 +528,7 @@ Cada hito termina con algo que se puede probar y enseñar.
 
 1. **Fábrica con 3 activos** (oro, EUR/USD y Bitcoin): datos, temporalidades, indicadores, estrategias, resultados, etiquetas y exportación, con sus pruebas y la prueba antichivatos.
 2. **Núcleo, base de datos y API:** estadística frente al azar, respuestas con revelado seguro y aislamiento entre usuarios, con sus pruebas. Todo en local; diseño en `2026-09-22-hito-2-nucleo-bd-api-design.md`.
-3. **App: ejercicio y Entrenamiento:** gráficos con pestañas, filtros y niveles 1 y 2, con los indicadores básicos. Primera versión usable en la dirección gratuita. Requisitos añadidos el 23-09-2026 (lista de comprobación del autor):
+3. **App: ejercicio y Entrenamiento:** gráficos con pestañas, filtros y niveles 1 y 2, con los indicadores básicos. Primera versión usable en la dirección gratuita. Se divide en **3a** (la app completa, probada en local) y **3b** (cuentas y publicación); diseño en `2026-09-24-hito-3-app-design.md`. Requisitos añadidos el 23-09-2026 (lista de comprobación del autor):
    - pantallas de «cargando», «vacío» y error en cada vista;
    - tiempo máximo por petición con reintento, y aviso si la API no responde;
    - caché de la app y del catálogo (nunca de datos personales);
@@ -533,7 +536,7 @@ Cada hito termina con algo que se puede probar y enseñar.
    - elegir la librería de componentes y animaciones (candidatas del autor: Kokonut UI y BKlit UI) y capturas automáticas de cada pantalla para revisar la evolución visual;
    - al crear las cuentas de los servicios (lista del autor del 24-09-2026): protección de Firebase contra la enumeración de emails, clave de Cloudflare con permisos mínimos para publicar, y comprobar que ningún bucket de R2 ni carpeta de la web se puede listar ni leer desde fuera.
 4. **Gráficos de nivel TradingView:** catálogo completo de indicadores con editor y plantillas, herramientas de dibujo y tipos de gráfico.
-5. **Examen, revisión y progreso.** Las listas largas (historial) se paginan.
+5. **Examen, revisión y progreso.** Las listas largas (historial) se paginan. Incluye el registro opcional (Google o enlace por email), «Borrar mi cuenta» y guardar en la cuenta las preferencias, como los colores de los gráficos (decisión del 24-09-2026).
 6. **Reto diario y notificaciones.**
 7. **Reto de fondeo simulado.**
 8. **Fábrica con los 26 activos.**
@@ -542,9 +545,11 @@ Cada hito termina con algo que se puede probar y enseñar.
     - vigilancia gratuita de que la web y la API estén activas;
     - prueba de carga con usuarios simultáneos;
     - limpieza de dependencias sin usar y búsqueda de secretos en el historial antes de subir el código a GitHub;
-    - avisos por email de actividad sospechosa, a partir del registro de peticiones rechazadas.
+    - avisos por email de actividad sospechosa, a partir del registro de peticiones rechazadas;
+    - Sentry para los errores de la app y de la API (decisión del 24-09-2026).
 
 ## 17. Decisiones pendientes (no bloquean la fase 1)
 
 - **Nombre definitivo:** se decide antes de comprar el dominio. Hasta entonces se usa el provisional, «¿Tú entrarías?».
 - **Precio Pro:** se decide en la fase 2, con los datos de la lista de espera.
+- **Anuncios dentro de la app** para los usuarios gratuitos, con Pro sin anuncios: se decide en la fase 2. Implican un aviso de cookies más completo y cambios en la política de seguridad (propuesta del autor, 24-09-2026).
