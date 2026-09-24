@@ -1,0 +1,132 @@
+import {
+  DIFICULTADES, ESTILOS, type IndicadorGrafico, type OpcionIndicador, SESIONES, TENDENCIAS, type Temporalidad, VOLATILIDADES,
+} from "@app/nucleo";
+
+export type ModoTema = "claro" | "oscuro" | "sistema";
+export type IdTemaGrafico = "papel" | "tradingview" | "monocromo" | "daltonicos";
+export interface ColoresAMano { sube?: string; baja?: string; fondo?: string; cuadricula?: string }
+export type TresGraficos = [Temporalidad, Temporalidad, Temporalidad];
+
+export interface FiltrosElegidos {
+  activos: string[];
+  estilos: string[];
+  indicadores: OpcionIndicador[];
+  dificultades: string[];
+  tendencias: string[];
+  volatilidades: string[];
+  sesiones: string[];
+}
+
+export interface Preferencias {
+  v: 1;
+  modo: ModoTema;
+  temaGrafico: IdTemaGrafico;
+  aMano: ColoresAMano;
+  graficos: { intradia: TresGraficos; swing: TresGraficos };
+  zonaHoraria: string;          // "dispositivo" o una zona IANA
+  nivel: 1 | 2;
+  tamano: 10 | 20 | 50;
+  filtros: FiltrosElegidos;
+  indicadoresExtra: IndicadorGrafico[];   // añadidos con «+ Indicador»; se recuerdan entre setups
+}
+
+export const OPCIONES_INDICADOR: readonly OpcionIndicador[] = ["EMA", "RSI", "MACD", "Bollinger", "solo_precio"];
+export const TEMAS_GRAFICO_IDS: readonly IdTemaGrafico[] = ["papel", "tradingview", "monocromo", "daltonicos"];
+const MODOS: readonly ModoTema[] = ["claro", "oscuro", "sistema"];
+const TEMPORALIDADES: readonly Temporalidad[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
+const CLAVE = "preferencias";
+const HEX = /^#[0-9a-f]{6}$/i;
+
+export const PREFERENCIAS_INICIALES: Preferencias = {
+  v: 1,
+  modo: "sistema",
+  temaGrafico: "papel",
+  aMano: {},
+  graficos: { intradia: ["M1", "M15", "H1"], swing: ["H1", "H4", "D1"] },
+  zonaHoraria: "dispositivo",
+  nivel: 1,
+  tamano: 20,
+  filtros: { activos: [], estilos: [], indicadores: [], dificultades: [], tendencias: [], volatilidades: [], sesiones: [] },
+  indicadoresExtra: [],
+};
+
+const uno = <V extends string>(valor: unknown, validos: readonly V[], porDefecto: V): V =>
+  (validos as readonly unknown[]).includes(valor) ? (valor as V) : porDefecto;
+
+function lista<V extends string>(valor: unknown, esValido: (x: string) => boolean): V[] {
+  return Array.isArray(valor) ? (valor.filter((x) => typeof x === "string" && esValido(x)) as V[]) : [];
+}
+
+const tres = (valor: unknown, porDefecto: TresGraficos): TresGraficos =>
+  Array.isArray(valor) && valor.length === 3 && valor.every((t) => TEMPORALIDADES.includes(t)) ? (valor as TresGraficos) : porDefecto;
+
+function zonaValida(zona: unknown): zona is string {
+  if (zona === "dispositivo") return true;
+  if (typeof zona !== "string") return false;
+  try {
+    new Intl.DateTimeFormat("es", { timeZone: zona });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function esIndicadorGrafico(v: unknown): v is IndicadorGrafico {
+  if (!v || typeof v !== "object") return false;
+  const o = v as Record<string, unknown>;
+  const entero = (x: unknown) => typeof x === "number" && Number.isInteger(x) && x >= 1 && x <= 500;
+  switch (o.tipo) {
+    case "ema": case "sma": case "rsi": case "atr": return entero(o.periodo);
+    case "bollinger": return entero(o.periodo) && typeof o.desviaciones === "number" && o.desviaciones > 0 && o.desviaciones <= 5;
+    case "macd": return entero(o.rapida) && entero(o.lenta) && entero(o.senal);
+    case "volumen": return true;
+    default: return false;
+  }
+}
+
+/** Lee las preferencias; cualquier valor roto o desconocido vuelve a su valor inicial (nunca rompe la app). */
+export function leerPreferencias(almacen: Pick<Storage, "getItem"> = localStorage): Preferencias {
+  let g: Record<string, unknown> = {};
+  try {
+    const texto = almacen.getItem(CLAVE);
+    const valor: unknown = texto ? JSON.parse(texto) : {};
+    if (valor && typeof valor === "object" && !Array.isArray(valor)) g = valor as Record<string, unknown>;
+  } catch {
+    // JSON roto: valores iniciales
+  }
+  const i = PREFERENCIAS_INICIALES;
+  const aMano = g.aMano && typeof g.aMano === "object"
+    ? Object.fromEntries(Object.entries(g.aMano).filter(([k, v]) => ["sube", "baja", "fondo", "cuadricula"].includes(k) && typeof v === "string" && HEX.test(v)))
+    : {};
+  const graficos = (g.graficos ?? {}) as Record<string, unknown>;
+  const f = (g.filtros ?? {}) as Record<string, unknown>;
+  const en = (validos: readonly string[]) => (x: string) => validos.includes(x);
+  return {
+    v: 1,
+    modo: uno(g.modo, MODOS, i.modo),
+    temaGrafico: uno(g.temaGrafico, TEMAS_GRAFICO_IDS, i.temaGrafico),
+    aMano,
+    graficos: { intradia: tres(graficos.intradia, i.graficos.intradia), swing: tres(graficos.swing, i.graficos.swing) },
+    zonaHoraria: zonaValida(g.zonaHoraria) ? g.zonaHoraria : "dispositivo",
+    nivel: g.nivel === 2 ? 2 : 1,
+    tamano: g.tamano === 10 || g.tamano === 50 ? g.tamano : 20,
+    filtros: {
+      activos: lista(f.activos, (x) => /^[a-z0-9]{3,12}$/.test(x)),
+      estilos: lista(f.estilos, en(ESTILOS)),
+      indicadores: lista(f.indicadores, en(OPCIONES_INDICADOR)),
+      dificultades: lista(f.dificultades, en(DIFICULTADES)),
+      tendencias: lista(f.tendencias, en(TENDENCIAS)),
+      volatilidades: lista(f.volatilidades, en(VOLATILIDADES)),
+      sesiones: lista(f.sesiones, en(SESIONES)),
+    },
+    indicadoresExtra: Array.isArray(g.indicadoresExtra) ? g.indicadoresExtra.filter(esIndicadorGrafico) : [],
+  };
+}
+
+export function guardarPreferencias(p: Preferencias, almacen: Pick<Storage, "setItem"> = localStorage): void {
+  try {
+    almacen.setItem(CLAVE, JSON.stringify(p));
+  } catch {
+    // almacenamiento lleno o bloqueado: la preferencia vale para esta visita
+  }
+}

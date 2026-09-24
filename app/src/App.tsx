@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { type RouteObject, createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
+import { ProveedorAvisos } from "./componentes/Avisos";
+import { ProveedorPreferencias } from "./contexto/Preferencias";
 import { Inicio } from "./pantallas/Inicio";
 import { Legal } from "./pantallas/Legal";
 import { Marco } from "./pantallas/Marco";
@@ -20,5 +22,11 @@ export const RUTAS: RouteObject[] = [
 
 export function App() {
   const [router] = useState(() => createBrowserRouter(RUTAS));
-  return <RouterProvider router={router} />;
+  return (
+    <ProveedorPreferencias>
+      <ProveedorAvisos>
+        <RouterProvider router={router} />
+      </ProveedorAvisos>
+    </ProveedorPreferencias>
+  );
 }

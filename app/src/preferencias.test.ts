@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { PREFERENCIAS_INICIALES, guardarPreferencias, leerPreferencias } from "./preferencias";
+
+const almacen = (texto: string | null) => ({ getItem: () => texto });
+
+describe("preferencias", () => {
+  it("sin nada guardado, las iniciales", () => {
+    expect(leerPreferencias(almacen(null))).toEqual(PREFERENCIAS_INICIALES);
+    expect(PREFERENCIAS_INICIALES.graficos).toEqual({ intradia: ["M1", "M15", "H1"], swing: ["H1", "H4", "D1"] });
+    expect(PREFERENCIAS_INICIALES.tamano).toBe(20);
+  });
+
+  it("con JSON roto, las iniciales (nunca rompe la app)", () => {
+    expect(leerPreferencias(almacen("{roto"))).toEqual(PREFERENCIAS_INICIALES);
+    expect(leerPreferencias(almacen("[1,2]"))).toEqual(PREFERENCIAS_INICIALES);
+  });
+
+  it("los campos inválidos vuelven a su valor inicial y el resto se conserva", () => {
+    const p = leerPreferencias(almacen(JSON.stringify({
+      modo: "oscuro", temaGrafico: "inventado", aMano: { sube: "#123456", baja: "rojo" },
+      graficos: { intradia: ["M1", "X9", "H1"], swing: ["H4", "D1", "H1"] },
+      zonaHoraria: "Marte/Olympus", nivel: 2, tamano: 30,
+      filtros: { activos: ["xauusd", "MAL!"], estilos: ["swing", "otro"], indicadores: ["RSI", "Nada"] },
+      indicadoresExtra: [{ tipo: "ema", periodo: 30 }, { tipo: "ema", periodo: -1 }, { tipo: "raro" }],
+    })));
+    expect(p.modo).toBe("oscuro");
+    expect(p.temaGrafico).toBe("papel");
+    expect(p.aMano).toEqual({ sube: "#123456" });
+    expect(p.graficos).toEqual({ intradia: ["M1", "M15", "H1"], swing: ["H4", "D1", "H1"] });
+    expect(p.zonaHoraria).toBe("dispositivo");
+    expect(p.nivel).toBe(2);
+    expect(p.tamano).toBe(20);
+    expect(p.filtros.activos).toEqual(["xauusd"]);
+    expect(p.filtros.estilos).toEqual(["swing"]);
+    expect(p.filtros.indicadores).toEqual(["RSI"]);
+    expect(p.indicadoresExtra).toEqual([{ tipo: "ema", periodo: 30 }]);
+  });
+
+  it("lo guardado se lee igual", () => {
+    const datos = new Map<string, string>();
+    const almacenReal = { getItem: (k: string) => datos.get(k) ?? null, setItem: (k: string, v: string) => void datos.set(k, v) };
+    const p = { ...PREFERENCIAS_INICIALES, modo: "oscuro" as const, zonaHoraria: "Asia/Kolkata", tamano: 50 as const };
+    guardarPreferencias(p, almacenReal);
+    expect(leerPreferencias(almacenReal)).toEqual(p);
+  });
+});
