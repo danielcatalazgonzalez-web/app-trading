@@ -4,11 +4,13 @@ import { RouterProvider } from "react-router/dom";
 import { ProveedorAvisos } from "./componentes/Avisos";
 import { ProveedorPreferencias } from "./contexto/Preferencias";
 import { ProveedorCuenta } from "./cuenta/Cuenta";
+import { Ejercicio } from "./pantallas/Ejercicio";
 import { Entrenar } from "./pantallas/Entrenar";
 import { Inicio } from "./pantallas/Inicio";
 import { Legal } from "./pantallas/Legal";
 import { Marco } from "./pantallas/Marco";
 import { NoEncontrado } from "./pantallas/NoEncontrado";
+import { Resumen } from "./pantallas/Resumen";
 import { ProveedorMotor } from "./sesion/ProveedorMotor";
 
 export const RUTAS: RouteObject[] = [
@@ -18,6 +20,8 @@ export const RUTAS: RouteObject[] = [
     children: [
       { index: true, element: <Inicio /> },
       { path: "entrenar", element: <Entrenar /> },
+      { path: "sesion", element: <Ejercicio /> },
+      { path: "sesion/resumen", element: <Resumen /> },
       { path: "legal", element: <Legal /> },
       { path: "*", element: <NoEncontrado /> },
     ],
