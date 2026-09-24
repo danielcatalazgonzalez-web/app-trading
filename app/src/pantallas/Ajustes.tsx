@@ -1,0 +1,119 @@
+import type { IndicadorGrafico, Temporalidad } from "@app/nucleo";
+import { useMemo } from "react";
+import { Boton } from "../componentes/Boton";
+import { ControlSegmentado } from "../componentes/ControlSegmentado";
+import { useModoOscuro, usePreferencias } from "../contexto/Preferencias";
+import { setupDeEjemplo } from "../graficos/ejemplo";
+import { Grafico } from "../graficos/Grafico";
+import { TEMAS_GRAFICO, coloresGrafico } from "../graficos/temas";
+import { type ColoresAMano, type ModoTema, TEMAS_GRAFICO_IDS, type TresGraficos } from "../preferencias";
+import { T } from "../textos";
+import { cn } from "../utilidades/cn";
+
+const TEMPORALIDADES: Temporalidad[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
+const INDICADORES_EJEMPLO: IndicadorGrafico[] = [{ tipo: "ema", periodo: 9 }, { tipo: "ema", periodo: 21 }];
+const CAMPOS: (keyof ColoresAMano)[] = ["sube", "baja", "fondo", "cuadricula"];
+const titulo = "font-titular text-base font-bold";
+
+/** ICU (Chrome, Node) aún da algunos nombres antiguos de zona: se muestran los actuales si el navegador los acepta. */
+const NOMBRES_ACTUALES: Record<string, string> = {
+  "Asia/Calcutta": "Asia/Kolkata", "Asia/Saigon": "Asia/Ho_Chi_Minh", "Europe/Kiev": "Europe/Kyiv", "Asia/Katmandu": "Asia/Kathmandu",
+  "Asia/Rangoon": "Asia/Yangon", "Atlantic/Faeroe": "Atlantic/Faroe", "America/Godthab": "America/Nuuk",
+};
+function nombreActual(zona: string): string {
+  const actual = NOMBRES_ACTUALES[zona];
+  if (!actual) return zona;
+  try {
+    new Intl.DateTimeFormat("es", { timeZone: actual });
+    return actual;
+  } catch {
+    return zona;
+  }
+}
+
+export function Ajustes() {
+  const { preferencias: p, cambiar } = usePreferencias();
+  const oscuro = useModoOscuro();
+  const colores = useMemo(() => coloresGrafico(p.temaGrafico, p.aMano, oscuro), [p.temaGrafico, p.aMano, oscuro]);
+  const ejemplo = useMemo(setupDeEjemplo, []);
+  const zonas = useMemo(() => [...new Set(Intl.supportedValuesOf("timeZone").map(nombreActual))].sort(), []);
+  const zonaDispositivo = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  function cambiarGrafico(estilo: "intradia" | "swing", i: number, tf: Temporalidad) {
+    const nuevas = [...p.graficos[estilo]] as TresGraficos;
+    nuevas[i] = tf;
+    cambiar({ graficos: { ...p.graficos, [estilo]: nuevas } });
+  }
+
+  return (
+    <section className="flex max-w-2xl flex-col gap-8 py-6">
+      <h1 className="font-titular text-2xl font-bold">{T.ajustes.titulo}</h1>
+
+      <section aria-labelledby="apariencia" className="flex flex-col gap-4">
+        <h2 id="apariencia" className={titulo}>{T.ajustes.apariencia}</h2>
+        <ControlSegmentado<ModoTema> etiqueta={T.ajustes.tema} id="modo" valor={p.modo} onCambiar={(modo) => cambiar({ modo })}
+          opciones={[{ valor: "claro", etiqueta: T.ajustes.claro }, { valor: "oscuro", etiqueta: T.ajustes.oscuro }, { valor: "sistema", etiqueta: T.ajustes.sistema }]} />
+
+        <p className="text-sm font-bold">{T.ajustes.coloresGraficos}</p>
+        <div role="radiogroup" aria-label={T.ajustes.coloresGraficos} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {TEMAS_GRAFICO_IDS.map((id) => {
+            const c = TEMAS_GRAFICO[id][oscuro ? "oscuro" : "claro"];
+            return (
+              <button key={id} type="button" role="radio" aria-checked={p.temaGrafico === id} onClick={() => cambiar({ temaGrafico: id, aMano: {} })}
+                className={cn("flex flex-col gap-2 rounded-xl border bg-papel p-3 text-left text-xs font-semibold", p.temaGrafico === id ? "border-oro ring-2 ring-oro" : "border-linea")}>
+                <span className="flex h-6 overflow-hidden rounded-md" aria-hidden="true">
+                  {[c.fondo, c.sube, c.baja, c.acento].map((color) => <span key={color} className="flex-1" style={{ background: color }} />)}
+                </span>
+                {TEMAS_GRAFICO[id].nombre}
+              </button>
+            );
+          })}
+        </div>
+
+        <fieldset className="flex flex-col gap-3 rounded-xl border border-linea bg-papel p-4">
+          <legend className="px-1 text-sm font-bold">{T.ajustes.aMano}</legend>
+          <div className="grid grid-cols-2 gap-3">
+            {CAMPOS.map((campo) => (
+              <label key={campo} className="flex items-center justify-between gap-2 text-sm">
+                {T.ajustes[campo]}
+                <input type="color" value={colores[campo]} onChange={(e) => cambiar({ aMano: { ...p.aMano, [campo]: e.target.value } })}
+                  className="h-8 w-12 cursor-pointer rounded border border-linea bg-papel" />
+              </label>
+            ))}
+          </div>
+          <Boton variante="fantasma" className="self-start" onClick={() => cambiar({ aMano: {} })}>{T.ajustes.volverAlTema}</Boton>
+        </fieldset>
+        <Grafico antes={ejemplo} temporalidad="M5" despues={null} animar={false} saltar={0} toque={null} nivel={1}
+          colores={colores} indicadores={INDICADORES_EJEMPLO} desfase={0} alto={220} etiqueta={T.ajustes.vistaPrevia} />
+      </section>
+
+      <section aria-labelledby="graficos-defecto" className="flex flex-col gap-3">
+        <h2 id="graficos-defecto" className={titulo}>{T.ajustes.graficosDefecto}</h2>
+        {(["intradia", "swing"] as const).map((estilo) => (
+          <div key={estilo} className="grid grid-cols-3 gap-2">
+            {p.graficos[estilo].map((tf, i) => (
+              <label key={i} className="flex flex-col gap-1 text-xs text-gris">
+                {T.ajustes.grafico(T.filtros.estilos[estilo], i + 1)}
+                <select value={tf} onChange={(e) => cambiarGrafico(estilo, i, e.target.value as Temporalidad)}
+                  className="cifras rounded-lg border border-linea bg-papel px-2 py-2 text-sm text-tinta">
+                  {TEMPORALIDADES.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        ))}
+      </section>
+
+      {/* Sin aria-labelledby: el nombre «Zona horaria» ya lo lleva el desplegable (dos elementos con el mismo nombre confunden). */}
+      <section className="flex flex-col gap-2">
+        <h2 className={titulo}>{T.ajustes.zona}</h2>
+        <select aria-label={T.ajustes.zona} value={p.zonaHoraria} onChange={(e) => cambiar({ zonaHoraria: e.target.value })}
+          className="rounded-lg border border-linea bg-papel px-3 py-2 text-sm text-tinta">
+          <option value="dispositivo">{T.ajustes.zonaDispositivo(zonaDispositivo)}</option>
+          {zonas.map((z) => <option key={z} value={z}>{z}</option>)}
+        </select>
+        <p className="text-xs text-gris">{T.ajustes.zonaNota}</p>
+      </section>
+    </section>
+  );
+}

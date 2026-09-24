@@ -1,5 +1,7 @@
 import { Settings } from "lucide-react";
 import { Link, Outlet } from "react-router";
+import { AvisoConexion } from "../componentes/AvisoConexion";
+import { AvisoVersion } from "../componentes/AvisoVersion";
 import { T } from "../textos";
 
 export function Marco() {
@@ -13,6 +15,8 @@ export function Marco() {
           <Settings size={20} aria-hidden="true" />
         </Link>
       </header>
+      <div className="px-4"><AvisoConexion /></div>
+      <AvisoVersion />
       <main className="mx-auto max-w-6xl px-4 pb-36">
         <Outlet />
       </main>

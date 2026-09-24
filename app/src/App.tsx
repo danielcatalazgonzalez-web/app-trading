@@ -2,6 +2,7 @@ import { useState } from "react";
 import { type RouteObject, createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { ProveedorAvisos } from "./componentes/Avisos";
+import { Ajustes } from "./pantallas/Ajustes";
 import { ProveedorPreferencias } from "./contexto/Preferencias";
 import { ProveedorCuenta } from "./cuenta/Cuenta";
 import { Ejercicio } from "./pantallas/Ejercicio";
@@ -22,6 +23,7 @@ export const RUTAS: RouteObject[] = [
       { path: "entrenar", element: <Entrenar /> },
       { path: "sesion", element: <Ejercicio /> },
       { path: "sesion/resumen", element: <Resumen /> },
+      { path: "ajustes", element: <Ajustes /> },
       { path: "legal", element: <Legal /> },
       { path: "*", element: <NoEncontrado /> },
     ],

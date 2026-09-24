@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import "fake-indexeddb/auto";
 import { cleanup } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 
 afterEach(() => {
   cleanup();
@@ -22,3 +22,8 @@ export function simularPantalla({ movil = false, oscuro = false } = {}) {
 }
 simularPantalla();
 afterEach(() => simularPantalla());
+
+// El módulo virtual de vite-plugin-pwa no existe en las pruebas: sin versión nueva que ofrecer.
+vi.mock("virtual:pwa-register/react", () => ({
+  useRegisterSW: () => ({ needRefresh: [false, () => {}], offlineReady: [false, () => {}], updateServiceWorker: async () => {} }),
+}));
