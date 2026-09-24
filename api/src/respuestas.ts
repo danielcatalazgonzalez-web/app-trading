@@ -4,7 +4,7 @@ import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SETUP, json, leerJson } from "./http";
-import { nivelDeSesion } from "./setups";
+import { datosDeSesion } from "./setups";
 
 export const DECISIONES: Record<1 | 2, readonly string[]> = {
   1: ["entraria", "no_entraria", "dudo"],
@@ -21,14 +21,20 @@ const PeticionRespuesta = z.strictObject({
 
 async function comprobarLimites(db: D1Database, usuarioId: string): Promise<void> {
   const ahora = Date.now();
-  const contar = (desdeMs: number) => db.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ? AND creada > ?")
-    .bind(usuarioId, new Date(desdeMs).toISOString()).first<{ n: number }>();
-  const [minuto, dia] = await Promise.all([contar(ahora - 60_000), contar(ahora - 86_400_000)]);
+  const desde = (ms: number) => new Date(ahora - ms).toISOString();
+  const [minuto, dia] = await Promise.all([
+    db.prepare("SELECT COUNT(*) AS n, MIN(creada) AS primera FROM respuestas WHERE usuario = ? AND creada > ?")
+      .bind(usuarioId, desde(60_000)).first<{ n: number; primera: string | null }>(),
+    db.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ? AND creada > ?")
+      .bind(usuarioId, desde(86_400_000)).first<{ n: number }>(),
+  ]);
   if ((minuto?.n ?? 0) >= MAX_POR_MINUTO) {
-    throw new ErrorHttp(429, "limite_minuto", "Demasiadas respuestas seguidas; espera un minuto", { "Retry-After": "60" });
+    // Lo justo hasta que la más antigua de la ventana cumpla un minuto: la app espera en silencio y reenvía.
+    const espera = Math.max(1, Math.ceil((Date.parse(minuto!.primera!) + 60_000 - ahora) / 1000));
+    throw new ErrorHttp(429, "limite_minuto", "Demasiadas respuestas seguidas; espera un momento", { "Retry-After": String(espera) });
   }
   if ((dia?.n ?? 0) >= MAX_POR_DIA) {
-    throw new ErrorHttp(429, "limite_dia", "Has llegado al límite de 500 respuestas al día", { "Retry-After": "3600" });
+    throw new ErrorHttp(429, "limite_dia", "Has llegado al máximo de 500 setups de hoy", { "Retry-After": "3600" });
   }
 }
 
@@ -37,20 +43,21 @@ export async function responder(request: Request, env: Env, usuario: Usuario): P
   const datos = PeticionRespuesta.safeParse(await leerJson(request));
   if (!datos.success) throw new ErrorHttp(400, "peticion", "Petición no válida");
   const { sesion, setup, decision } = datos.data;
-  const nivel = await nivelDeSesion(env.DB, usuario, sesion, setup);
+  const { nivel, direccion } = await datosDeSesion(env.DB, usuario, sesion, setup);
   if (!DECISIONES[nivel].includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para este nivel");
   await comprobarLimites(env.DB, usuario.id);
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
-  const resultado = await env.DB.prepare(
+  const resultado = { ...despues, direccion };   // la dirección de la estrategia: en el nivel 2 la app la explica
+  const guardada = await env.DB.prepare(
     `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (sesion, setup) DO NOTHING`,
   ).bind(usuario.id, sesion, setup, nivel, decision, despues.compra.r, despues.venta.r, new Date().toISOString()).run();
-  if (resultado.meta.changes === 0) {
+  if (guardada.meta.changes === 0) {
     // Ya estaba respondido (p. ej. la app reintenta tras perder el 201): la respuesta no cambia, pero se
-    // devuelve lo guardado y el resultado, que ya se reveló la primera vez. La sesión es suya (nivelDeSesion).
+    // devuelve lo guardado y el resultado, que ya se reveló la primera vez. La sesión es suya (datosDeSesion).
     const previa = await env.DB.prepare("SELECT decision FROM respuestas WHERE sesion = ? AND setup = ?")
       .bind(sesion, setup).first<{ decision: string }>();
-    return json({ error: "Este setup ya está respondido", codigo: "respondido", decision: previa?.decision, despues }, 409);
+    return json({ error: "Este setup ya está respondido", codigo: "respondido", decision: previa?.decision, despues: resultado }, 409);
   }
-  return json(despues, 201);
+  return json(resultado, 201);
 }

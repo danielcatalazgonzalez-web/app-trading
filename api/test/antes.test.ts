@@ -48,6 +48,21 @@ describe("GET /sesiones/:sesion/setups/:setup/antes", () => {
     expect((await pedir("GET", `/api/sesiones/${crypto.randomUUID()}/setups/MAYUSCULAS1/antes`, { token: t })).status).toBe(404);
   });
 
+  it("no entrega más de 5 setups sin responder (lo que se puede usar sin conexión)", async () => {
+    const filas = Array.from({ length: 7 }, (_, i) => fila(5400 + i, { activo: "antes6" }));
+    await sembrarCompletos(filas);
+    const t = await token();
+    const s = await nuevaSesion(t, { tamano: 7, filtros: { activos: ["antes6"] } });
+    const antes = (i: number) => pedir("GET", `/api/sesiones/${s.id}/setups/${s.setups[i]}/antes`, { token: t });
+    for (let i = 0; i < 5; i++) expect((await antes(i)).status).toBe(200);
+    const sexto = await antes(5);
+    expect(sexto.status).toBe(403);
+    expect(await sexto.json()).toEqual({ error: "Responde los setups que ya tienes antes de descargar más", codigo: "limite_descargas" });
+    await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: s.setups[0], decision: "dudo" } });
+    expect((await antes(5)).status).toBe(200);
+    expect((await antes(6)).status).toBe(403);
+  });
+
   it("sin token da 401", async () => {
     expect((await pedir("GET", `/api/sesiones/${crypto.randomUUID()}/setups/aaaaaaaaaaaa/antes`)).status).toBe(401);
   });

@@ -25,7 +25,7 @@ describe("POST /respuestas", () => {
     const { f, t, s } = await preparar(6000, "resp1");
     const r = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "entraria" } });
     expect(r.status).toBe(201);
-    expect(await r.json()).toEqual(despuesDe(f));
+    expect(await r.json()).toEqual({ ...despuesDe(f), direccion: "compra" });
     const guardada = await env.DB.prepare("SELECT decision, nivel, r_compra, r_venta FROM respuestas WHERE sesion = ? AND setup = ?")
       .bind(s.id, f.id).first();
     expect(guardada).toEqual({ decision: "entraria", nivel: 1, r_compra: 1.17, r_venta: -1.03 });
@@ -38,7 +38,7 @@ describe("POST /respuestas", () => {
     const otra = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { ...cuerpo, decision: "entraria" } });
     expect(otra.status).toBe(409);
     // la app puede haber perdido el 201: el reintento recibe la decisión guardada y el resultado
-    expect(await otra.json()).toEqual({ error: "Este setup ya está respondido", codigo: "respondido", decision: "no_entraria", despues: despuesDe(f) });
+    expect(await otra.json()).toEqual({ error: "Este setup ya está respondido", codigo: "respondido", decision: "no_entraria", despues: { ...despuesDe(f), direccion: "compra" } });
   });
 
   it("con dos respuestas a la vez (doble clic) solo se guarda una", async () => {
@@ -89,10 +89,13 @@ describe("POST /respuestas", () => {
 
   it("más de 30 respuestas en un minuto da 429", async () => {
     const { f, sub, t, s } = await preparar(6500, "resp6");
-    await rellenar(sub, 30, 10_000);
+    await rellenar(sub, 30, 20_000);
     const r = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "dudo" } });
     expect(r.status).toBe(429);
-    expect(r.headers.get("Retry-After")).toBe("60");
+    const espera = Number(r.headers.get("Retry-After"));
+    expect(espera).toBeGreaterThanOrEqual(39);   // la más antigua tiene 20 s: faltan unos 40 para que salga de la ventana
+    expect(espera).toBeLessThanOrEqual(41);
+    expect((await r.json() as { codigo: string }).codigo).toBe("limite_minuto");
   });
 
   it("más de 500 respuestas en un día da 429", async () => {
@@ -101,5 +104,15 @@ describe("POST /respuestas", () => {
     const r = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "dudo" } });
     expect(r.status).toBe(429);
     expect(r.headers.get("Retry-After")).toBe("3600");
+  });
+
+  it("en el nivel 2 el resultado dice hacia dónde iba la estrategia", async () => {
+    const f = fila(6700, { activo: "resp10", direccion: "venta" });
+    await sembrarCompletos([f]);
+    const t = await token();
+    const s = await nuevaSesion(t, { nivel: 2, filtros: { activos: ["resp10"] } });
+    const r = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "compra" } });
+    expect(r.status).toBe(201);
+    expect((await r.json() as { direccion: string }).direccion).toBe("venta");
   });
 });
