@@ -19,7 +19,7 @@ export function PanelDesplegable({ titulo, abierto, onCambiar, disparador, child
             <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-linea" />
             <div className="mb-3 flex items-center justify-between">
               <Dialog.Title className="font-titular text-sm font-bold">{titulo}</Dialog.Title>
-              <Dialog.Close className="text-sm font-bold text-oro">{T.comun.listo}</Dialog.Close>
+              <Dialog.Close className="text-sm font-bold text-oro-texto">{T.comun.listo}</Dialog.Close>
             </div>
             {children}
           </Dialog.Content>
@@ -35,7 +35,7 @@ export function PanelDesplegable({ titulo, abierto, onCambiar, disparador, child
           className="z-50 max-h-[70vh] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-linea bg-papel p-4 text-tinta shadow-lg">
           <div className="mb-3 flex items-center justify-between">
             <p className="font-titular text-sm font-bold">{titulo}</p>
-            <Popover.Close className="text-sm font-bold text-oro">{T.comun.listo}</Popover.Close>
+            <Popover.Close className="text-sm font-bold text-oro-texto">{T.comun.listo}</Popover.Close>
           </div>
           {children}
         </Popover.Content>

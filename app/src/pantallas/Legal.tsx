@@ -11,7 +11,7 @@ export function Legal() {
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-bold uppercase tracking-wider text-gris">{T.legal.graficos}</h2>
-        <p>{T.legal.atribucion} <a className="text-oro underline" href="https://www.tradingview.com/" rel="noopener noreferrer" target="_blank">{T.legal.enlaceTradingView}</a></p>
+        <p>{T.legal.atribucion} <a className="text-oro-texto underline" href="https://www.tradingview.com/" rel="noopener noreferrer" target="_blank">{T.legal.enlaceTradingView}</a></p>
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-bold uppercase tracking-wider text-gris">{T.legal.fuentes}</h2>

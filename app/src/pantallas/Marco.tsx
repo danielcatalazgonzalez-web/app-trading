@@ -9,7 +9,7 @@ export function Marco() {
     <div className="min-h-dvh bg-suelo text-tinta">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <Link to="/" className="font-titular text-sm font-bold tracking-tight sm:text-base">
-          {T.marca.antes}<span className="text-oro">{T.marca.azar}</span>{T.marca.despues}
+          {T.marca.antes}<span className="text-oro-texto">{T.marca.azar}</span>{T.marca.despues}
         </Link>
         <Link to="/ajustes" aria-label={T.comun.ajustes} className="rounded-lg p-2 text-gris hover:bg-hundido hover:text-tinta">
           <Settings size={20} aria-hidden="true" />

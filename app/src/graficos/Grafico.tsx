@@ -149,7 +149,7 @@ export function Grafico(p: PropsGrafico) {
   }, [p.saltar]);   // solo cuando se pulsa «saltar»
 
   return (
-    <div role="img" aria-label={p.etiqueta} className="relative w-full overflow-hidden rounded-lg" style={{ height: p.alto, background: p.colores.fondo }}>
+    <div role="figure" aria-label={p.etiqueta} className="relative w-full overflow-hidden rounded-lg" style={{ height: p.alto, background: p.colores.fondo }}>
       {hayVelas ? <div ref={caja} className="absolute inset-0" /> : <p className="grid h-full place-items-center text-sm text-gris">{T.graficos.sinVelas}</p>}
     </div>
   );

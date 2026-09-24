@@ -33,6 +33,8 @@ export default defineConfig({
       },
     }),
   ],
+  // Las fuentes nunca se incrustan como data: (la CSP solo permite font-src 'self'); lo demás, como Vite decida.
+  build: { assetsInlineLimit: (archivo) => (/\.woff2?$/.test(archivo) ? false : undefined) },
   server: { port: 5173, proxy: { "/api": "http://localhost:8787" } },
   test: {
     environment: "jsdom",
