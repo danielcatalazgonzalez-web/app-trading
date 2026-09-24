@@ -1,6 +1,7 @@
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
+import { type JWTVerifyGetKey, SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
+import { SQL_ALTA } from "../src/auth";
 import { crearApp } from "../src/app";
 import type { Env } from "../src/env";
 import { type FilaSetup, SQL_INSERTAR_SETUP, azarDe, valoresFila } from "../src/catalogo";
@@ -10,7 +11,10 @@ const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: 
 const jwk = { ...(await exportJWK(publicKey)), kid: "clave-prueba", alg: "RS256", use: "sig" };
 export const clavesPrueba = createLocalJWKSet({ keys: [jwk] });
 export const otraClavePrivada = (await generateKeyPair("RS256")).privateKey;
-export const app = crearApp({ claves: clavesPrueba });
+/** Turnstile de prueba: solo vale el token «valido». */
+export const turnstilePrueba = async (t: string) => t === "valido";
+export const appConClaves = (claves: JWTVerifyGetKey) => crearApp({ claves, verificarTurnstile: turnstilePrueba });
+export const app = appConClaves(clavesPrueba);
 
 export interface OpcionesToken {
   sub?: string;
@@ -18,15 +22,21 @@ export interface OpcionesToken {
   caduca?: number;        // segundos desde 1970
   proveedor?: string;
   clave?: CryptoKey;
+  alta?: boolean;   // por defecto el usuario ya está dado de alta
 }
 
 export async function token(opciones: OpcionesToken = {}): Promise<string> {
   const proyecto = opciones.proyecto ?? env.FIREBASE_PROYECTO;
-  return new SignJWT({ firebase: { sign_in_provider: opciones.proveedor ?? "anonymous" } })
+  const sub = opciones.sub ?? crypto.randomUUID();
+  const proveedor = opciones.proveedor ?? "anonymous";
+  if (opciones.alta ?? true) {
+    await env.DB.prepare(SQL_ALTA).bind(sub, proveedor === "anonymous" ? 1 : 0, new Date().toISOString()).run();
+  }
+  return new SignJWT({ firebase: { sign_in_provider: proveedor } })
     .setProtectedHeader({ alg: "RS256", kid: "clave-prueba" })
     .setIssuer(`https://securetoken.google.com/${proyecto}`)
     .setAudience(proyecto)
-    .setSubject(opciones.sub ?? crypto.randomUUID())
+    .setSubject(sub)
     .setIssuedAt()
     .setExpirationTime(opciones.caduca ?? Math.floor(Date.now() / 1000) + 3600)
     .sign(opciones.clave ?? privateKey);

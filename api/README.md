@@ -22,7 +22,10 @@ La app y la API comparten dirección: todo lo de la API va bajo `/api/`. Los err
 
 | Ruta | Qué hace |
 |---|---|
+| `POST /api/alta` `{turnstile}` | Da de alta la cuenta tras pasar Turnstile (una vez por cuenta). Sin alta, el resto de rutas responde 403 `sin_alta` |
 | `GET /api/yo` | Usuario del token (`{id, anonimo}`) |
 | `POST /api/sesiones` | Crea una sesión de entrenamiento con filtros |
 | `GET /api/sesiones/:sesion/setups/:setup/antes` | Gráficos del setup (solo de la sesión propia) |
 | `POST /api/respuestas` | Guarda la respuesta y devuelve el resultado |
+
+**Secretos:** en producción, `TURNSTILE_SECRETO` (se guarda con `wrangler secret put TURNSTILE_SECRETO`, nunca en el código).

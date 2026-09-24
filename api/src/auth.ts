@@ -3,9 +3,8 @@ import type { Env } from "./env";
 import { ErrorHttp } from "./http";
 import { limitar } from "./limites";
 
-/** Alta del usuario; si ya existe con el mismo `anonimo` no escribe nada (D1 cobra por fila escrita). */
-export const SQL_ALTA_USUARIO = `INSERT INTO usuarios (id, anonimo, creado) VALUES (?, ?, ?)
-  ON CONFLICT (id) DO UPDATE SET anonimo = excluded.anonimo WHERE usuarios.anonimo <> excluded.anonimo`;
+/** Alta del usuario tras pasar Turnstile; si ya existía no escribe nada (D1 cobra por fila escrita). */
+export const SQL_ALTA = "INSERT INTO usuarios (id, anonimo, creado) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING";
 
 /** Claves públicas con las que Google firma los tokens de Firebase Auth. */
 export const URL_CLAVES = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
@@ -29,8 +28,12 @@ export async function verificarToken(token: string, proyecto: string, claves: JW
   return { id: payload.sub, anonimo: firebase?.sign_in_provider === "anonymous" };
 }
 
-/** Usuario del token de la petición, con su límite de ritmo; lo da de alta la primera vez. */
-export async function autenticar(request: Request, env: Env, claves: JWTVerifyGetKey): Promise<Usuario> {
+/**
+ * Usuario del token de la petición, con su límite de ritmo. Salvo en el alta, exige que ya esté dado de alta
+ * (lo que pasa tras Turnstile): así no se pueden fabricar cuentas sin límite para saltarse los límites.
+ */
+export async function autenticar(request: Request, env: Env, claves: JWTVerifyGetKey,
+                                 { exigirAlta = true }: { exigirAlta?: boolean } = {}): Promise<Usuario> {
   const [tipo, token] = (request.headers.get("Authorization") ?? "").split(" ");
   if (tipo !== "Bearer" || !token) throw new ErrorHttp(401, "token", "Falta el token de sesión");
   let usuario: Usuario;
@@ -45,7 +48,13 @@ export async function autenticar(request: Request, env: Env, claves: JWTVerifyGe
     throw new ErrorHttp(401, "token", "Token no válido");
   }
   await limitar(env.LIMITE_USUARIO, `usuario:${usuario.id}`);
-  await env.DB.prepare(SQL_ALTA_USUARIO).bind(usuario.id, usuario.anonimo ? 1 : 0, new Date().toISOString()).run();
+  if (!exigirAlta) return usuario;
+  const fila = await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(usuario.id).first<{ anonimo: number }>();
+  if (!fila) throw new ErrorHttp(403, "sin_alta", "Falta dar de alta la cuenta");
+  const anonimo = usuario.anonimo ? 1 : 0;
+  if (fila.anonimo !== anonimo) {
+    await env.DB.prepare("UPDATE usuarios SET anonimo = ? WHERE id = ?").bind(anonimo, usuario.id).run();
+  }
   return usuario;
 }
 

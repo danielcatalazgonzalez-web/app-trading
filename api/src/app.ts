@@ -1,4 +1,5 @@
 import type { JWTVerifyGetKey } from "jose";
+import { darDeAlta } from "./alta";
 import { autenticar } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, cabecerasCors, conCabeceras, ipDe, json } from "./http";
@@ -7,9 +8,11 @@ import { registrarRechazo } from "./registro";
 import { responder } from "./respuestas";
 import { crearSesion } from "./sesiones";
 import { entregarAntes } from "./setups";
+import type { VerificarTurnstile } from "./turnstile";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
+  verificarTurnstile: VerificarTurnstile;
 }
 
 export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
@@ -43,6 +46,8 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
   const antes = RUTA_ANTES.exec(ruta);
   const clave = antes ? "/sesiones/:sesion/setups/:setup/antes" : ruta;
   switch (`${request.method} ${clave}`) {
+    case "POST /alta":
+      return darDeAlta(request, env, dependencias);
     case "GET /yo":
       return json(await autenticar(request, env, dependencias.claves));
     case "POST /sesiones":

@@ -6,6 +6,7 @@ declare namespace Cloudflare {
     LIMITE_USUARIO: RateLimit;
     FIREBASE_PROYECTO: string;
     ORIGEN_APP: string;
+    TURNSTILE_SECRETO?: string;
     TEST_MIGRATIONS: import("cloudflare:test").D1Migration[];
     MUESTRA_REAL: {
       filas: import("../src/catalogo").FilaSetup[];
