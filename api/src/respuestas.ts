@@ -45,6 +45,12 @@ export async function responder(request: Request, env: Env, usuario: Usuario): P
     `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (sesion, setup) DO NOTHING`,
   ).bind(usuario.id, sesion, setup, nivel, decision, despues.compra.r, despues.venta.r, new Date().toISOString()).run();
-  if (resultado.meta.changes === 0) throw new ErrorHttp(409, "Este setup ya está respondido");
+  if (resultado.meta.changes === 0) {
+    // Ya estaba respondido (p. ej. la app reintenta tras perder el 201): la respuesta no cambia, pero se
+    // devuelve lo guardado y el resultado, que ya se reveló la primera vez. La sesión es suya (nivelDeSesion).
+    const previa = await env.DB.prepare("SELECT decision FROM respuestas WHERE sesion = ? AND setup = ?")
+      .bind(sesion, setup).first<{ decision: string }>();
+    return json({ error: "Este setup ya está respondido", decision: previa?.decision, despues }, 409);
+  }
   return json(despues, 201);
 }

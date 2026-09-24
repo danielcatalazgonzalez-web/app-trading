@@ -37,6 +37,8 @@ describe("POST /respuestas", () => {
     expect((await pedir("POST", "/respuestas", { token: t, cuerpo })).status).toBe(201);
     const otra = await pedir("POST", "/respuestas", { token: t, cuerpo: { ...cuerpo, decision: "entraria" } });
     expect(otra.status).toBe(409);
+    // la app puede haber perdido el 201: el reintento recibe la decisión guardada y el resultado
+    expect(await otra.json()).toEqual({ error: "Este setup ya está respondido", decision: "no_entraria", despues: despuesDe(f) });
   });
 
   it("con dos respuestas a la vez (doble clic) solo se guarda una", async () => {

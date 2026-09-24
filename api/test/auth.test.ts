@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
-import { errors } from "jose";
+import { createRemoteJWKSet, customFetch, errors } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { crearApp } from "../src/app";
-import { SQL_ALTA_USUARIO } from "../src/auth";
+import { SQL_ALTA_USUARIO, URL_CLAVES } from "../src/auth";
 import { limitadorLleno, otraClavePrivada, pedir, token } from "./ayudas";
 
 describe("autenticación", () => {
@@ -60,6 +60,16 @@ describe("autenticación", () => {
     const r = await pedir("GET", "/yo", { token: await token() }, sinRed);
     expect(r.status).toBe(503);
     expect(await r.json()).toEqual({ error: "El servicio de acceso no responde; inténtalo en un momento" });
+  });
+
+  it.each([
+    ["un error 503", () => new Response("", { status: 503 })],
+    ["una redirección", () => new Response(null, { status: 302, headers: { Location: "https://otro.example" } })],
+    ["algo que no es JSON", () => new Response("<html>caído</html>", { status: 200 })],
+  ])("si Google responde con %s da 503", async (_nombre, respuesta) => {
+    const claves = createRemoteJWKSet(new URL(URL_CLAVES), { [customFetch]: async () => respuesta() });
+    const r = await pedir("GET", "/yo", { token: await token() }, crearApp({ claves }));
+    expect(r.status).toBe(503);
   });
 
   it("demasiadas peticiones de un usuario dan 429 sin darlo de alta", async () => {

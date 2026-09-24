@@ -86,7 +86,7 @@ CREATE TABLE sesiones (
 CREATE TABLE sesion_setups (
   sesion TEXT NOT NULL REFERENCES sesiones(id), setup TEXT NOT NULL REFERENCES setups(id),
   orden INTEGER NOT NULL, PRIMARY KEY (sesion, setup)
-);
+) WITHOUT ROWID;   -- una fila escrita por setup en vez de dos
 CREATE INDEX sesiones_usuario_fecha ON sesiones (usuario, creada);
 
 CREATE TABLE respuestas (
@@ -101,11 +101,11 @@ CREATE INDEX respuestas_usuario_setup ON respuestas (usuario, setup);
 
 **Elegir setups sin recorrer el catálogo.** D1 cobra por fila leída, con 5 millones gratis al día. Un `ORDER BY RANDOM()` sobre 100.000 setups las agotaría con unas 50 sesiones diarias. Por eso:
 1. Se arranca en un punto al azar del índice `(reserva, azar)`: `azar >= inicio ORDER BY azar`, dando la vuelta al principio si hace falta.
-2. Se leen como mucho 90 candidatos que cumplan los filtros.
+2. Se leen como mucho 90 candidatos que cumplan los filtros, mirando **como mucho 1.000 filas del índice por tramo** (2.000 en total), pidan lo que pidan los filtros.
 3. Se quitan los ya respondidos por el usuario, usando el índice `(usuario, setup)`.
 4. Se completa con setups ya vistos solo si no hay bastantes nuevos.
 
-Una sesión lee del orden de un centenar de filas.
+Con filtros amplios, una sesión lee del orden de un centenar de filas; con filtros muy estrechos o imposibles, como mucho unas 2.000. **Precio de ese tope** (revisión final, 24-09-2026): con filtros muy estrechos la sesión puede salir más corta que lo pedido, o vacía (422), aunque haya más setups en otra parte del catálogo; como cada sesión empieza en un punto al azar, las siguientes sacan otros. Sin el tope, un filtro imposible leía el catálogo entero y una sola cuenta podía agotar las lecturas gratuitas del día en minutos.
 
 - **Resultados de las dos direcciones:** cada respuesta guarda los de compra y venta, así toda la estadística se calcula solo con la base de datos.
 - **Decisiones válidas:**
@@ -123,19 +123,19 @@ Todas las peticiones llevan `Authorization: Bearer <token de Firebase>`. Las res
 - `firebase.sign_in_provider = "anonymous"` marca al usuario como anónimo.
 - La primera petición de un usuario crea su fila en `usuarios`. Las siguientes no escriben nada salvo que cambie `anonimo` (D1 cobra por fila escrita).
 - Si falta el token o no es válido, la respuesta es 401. Si no se pueden obtener las claves de Google (fallo de red), la respuesta es **503**, para que la app no cierre la sesión del usuario por un problema pasajero.
-- **Cuerpo de las peticiones:** si no es JSON válido, la respuesta es 400; si pasa de 10 KB, 413.
+- **Cuerpo de las peticiones:** si no es JSON válido, la respuesta es 400; si pasa de 10.000 bytes, 413. El cuerpo se lee a trozos y se corta en cuanto pasa el límite: nunca se carga entero.
 
 | Petición | Qué hace | Errores |
 |---|---|---|
 | `GET /yo` | Devuelve `{id, anonimo}` del usuario del token, para que la app sepa con qué cuenta está. | 401 o 503, como arriba. |
 | `POST /sesiones` `{tipo: "entrenamiento", nivel: 1\|2, tamano?: 1–50 (20), filtros?: {activos, estilos, estrategias, dificultades, tendencias, volatilidades, sesiones}}` | Elige hasta `tamano` setups con `reserva = 0` que cumplan los filtros, primero los que el usuario no ha respondido nunca y al azar dentro de cada grupo. Guarda la sesión y el orden. Responde 201 con `{id, setups: [ids]}`. | 400 si la petición no es válida; 422 si ningún setup cumple los filtros. |
 | `GET /sesiones/:sesion/setups/:setup/antes` | Comprueba que la sesión es del usuario y que contiene el setup. Lee `antes/<id>.json.gz` de R2 y lo descomprime. **En nivel 2 quita `direccion`.** Responde 200 con el documento. | 404 si la sesión no existe o no es suya, o si el setup no está en ella (así no se revela nada). |
-| `POST /respuestas` `{sesion, setup, decision}` | Valida la decisión según el nivel de la sesión y aplica los límites. Lee `despues/<id>.json.gz` y guarda la respuesta con `r_compra` y `r_venta`. Responde 201 con el documento «después» completo. | 400 si la decisión no es válida; 404 como en la fila anterior; 409 si ya estaba respondida; 429 si se supera un límite, con `Retry-After`. |
+| `POST /respuestas` `{sesion, setup, decision}` | Valida la decisión según el nivel de la sesión y aplica los límites. Lee `despues/<id>.json.gz` y guarda la respuesta con `r_compra` y `r_venta`. Responde 201 con el documento «después» completo. | 400 si la decisión no es válida; 404 como en la fila anterior; 409 si ya estaba respondida, con la decisión guardada y el documento «después» (así, si la app perdió el 201 y reintenta, puede mostrar el resultado; en el examen del hito 5 habrá que decidirlo de nuevo); 429 si se supera un límite, con `Retry-After`. |
 
 - **Límites de ritmo** (todos responden 429 con `Retry-After`):
   - **Por IP:** 600 peticiones por minuto, antes de verificar el token. Frena a los robots sin cuenta antes de que gasten nada.
   - **Por usuario:** 120 peticiones por minuto en cualquier ruta.
-  - **Sesiones nuevas:** 20 por hora y 100 al día por usuario (cada una gasta unas 20 escrituras). Se cuentan con el índice `(usuario, creada)` de `sesiones`.
+  - **Sesiones nuevas:** 20 por hora y 100 al día por usuario (una sesión de 20 setups gasta unas 23 filas escritas; los intentos que no encuentran setups también cuentan, para que no salgan gratis). Se cuentan con el índice `(usuario, creada)` de `sesiones`.
   - **Respuestas:** 30 en 60 segundos y 500 en 24 horas por usuario. Se cuentan en `respuestas` con el índice `(usuario, creada)`.
   - Los límites por IP y por usuario usan el limitador de Cloudflare (gratuito, sin coste de base de datos). Es aproximado, lo que basta para frenar abusos.
 - **Registro de peticiones rechazadas:** cada 4xx (salvo 409 y 422, que son uso normal) deja una línea en el registro de Cloudflare con el estado, el motivo, el método, la ruta y la IP. **Nunca el token.** Servirá para los avisos de actividad sospechosa del hito 10.
@@ -189,7 +189,7 @@ Todas las peticiones llevan `Authorization: Bearer <token de Firebase>`. Las res
   - los límites por IP y por usuario → 429, el de IP antes de mirar el token;
   - más de 20 sesiones en una hora o 100 en un día → 429;
   - una petición rechazada queda registrada, sin el token.
-- **Prueba completa:** un script carga unos 200 setups reales de Bitcoin de `fabrica/salida` en el simulador y recorre crear sesión → «antes» → responder → «después», comprobando formatos y resultados.
+- **Prueba completa:** la prueba carga 30 setups reales (5 de cada catálogo: oro, EUR/USD y Bitcoin, intradía y swing) de `fabrica/salida` en el simulador y recorre crear sesión → «antes» → responder → «después», comprobando formatos y resultados.
 
 ## 9. Costes (planes gratuitos)
 

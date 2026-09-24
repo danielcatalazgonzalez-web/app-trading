@@ -4,8 +4,9 @@ import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
 
 export const MAX_CANDIDATOS = 90;   // D1 admite hasta 100 parámetros por consulta
+export const VENTANA = 1000;        // filas del índice que se miran como mucho en cada tramo, pidan lo que pidan los filtros
 export const MAX_SESIONES_HORA = 20;
-export const MAX_SESIONES_DIA = 100;   // cada sesión gasta unas 20 escrituras
+export const MAX_SESIONES_DIA = 100;   // cada sesión gasta unas 23 escrituras
 
 const lista = <T extends [string, ...string[]]>(valores: T) => z.array(z.enum(valores)).max(10).optional();
 const FiltrosEsquema = z.strictObject({
@@ -33,7 +34,9 @@ const COLUMNAS: Record<keyof Filtros, string> = {
 
 /**
  * Hasta `tamano` setups que cumplan los filtros, nunca de la reserva, empezando en un punto al azar del
- * índice (reserva, azar) y dando prioridad a los que el usuario no ha respondido. Lee pocas filas.
+ * índice (reserva, azar) y dando prioridad a los que el usuario no ha respondido.
+ * Cada tramo mira como mucho VENTANA filas del índice: con filtros muy estrechos la sesión sale más corta
+ * (o vacía), pero una petición nunca recorre todo el catálogo.
  */
 export async function elegirSetups(db: D1Database, usuarioId: string, filtros: Filtros, tamano: number,
                                    inicio: number): Promise<{ ids: string[]; filasLeidas: number }> {
@@ -47,15 +50,18 @@ export async function elegirSetups(db: D1Database, usuarioId: string, filtros: F
     }
   }
   const limite = Math.min(tamano * 4, MAX_CANDIDATOS);
+  // La subconsulta con LIMIT no se funde con la de fuera: primero se corta la ventana y después se filtra.
   const tramo = (operador: ">=" | "<", cuantos: number) => db.prepare(
-    `SELECT id FROM setups INDEXED BY setups_azar WHERE reserva = 0${condiciones.join("")}
-     AND azar ${operador} ? ORDER BY azar LIMIT ?`,
-  ).bind(...valores, inicio, cuantos).all<{ id: string }>();
+    `SELECT id FROM (
+       SELECT id, activo, estilo, estrategia, tendencia, volatilidad, sesion, dificultad, azar
+       FROM setups INDEXED BY setups_azar WHERE reserva = 0 AND azar ${operador} ? ORDER BY azar LIMIT ${VENTANA}
+     ) WHERE 1 = 1${condiciones.join("")} ORDER BY azar LIMIT ?`,
+  ).bind(inicio, ...valores, cuantos).all<{ id: string }>();
 
   const primero = await tramo(">=", limite);
   let filas = primero.results;
   let filasLeidas = primero.meta.rows_read ?? 0;
-  if (filas.length < limite) {   // se acabó el índice: se da la vuelta desde el principio
+  if (filas.length < limite) {   // no bastó con el primer tramo: se da la vuelta desde el principio
     const segundo = await tramo("<", limite - filas.length);
     filas = filas.concat(segundo.results);
     filasLeidas += segundo.meta.rows_read ?? 0;
@@ -92,13 +98,14 @@ export async function crearSesion(request: Request, env: Env, usuario: Usuario):
   const { nivel, tamano, filtros } = datos.data;
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
   const { ids } = await elegirSetups(env.DB, usuario.id, filtros, tamano, inicio);
-  if (ids.length === 0) throw new ErrorHttp(422, "Ningún setup cumple esos filtros");
   const id = crypto.randomUUID();
+  // También se guarda la sesión vacía: así los intentos sin setups cuentan para el tope y no salen gratis.
   await env.DB.batch([
     env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada) VALUES (?, ?, 'entrenamiento', ?, ?, ?)")
       .bind(id, usuario.id, nivel, JSON.stringify(filtros), new Date().toISOString()),
     ...ids.map((setup, orden) => env.DB.prepare("INSERT INTO sesion_setups (sesion, setup, orden) VALUES (?, ?, ?)")
       .bind(id, setup, orden)),
   ]);
+  if (ids.length === 0) throw new ErrorHttp(422, "Ningún setup cumple esos filtros");
   return json({ id, setups: ids }, 201);
 }

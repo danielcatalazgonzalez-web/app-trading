@@ -35,7 +35,7 @@ CREATE TABLE sesion_setups (
   setup TEXT NOT NULL REFERENCES setups(id),
   orden INTEGER NOT NULL,
   PRIMARY KEY (sesion, setup)
-);
+) WITHOUT ROWID;   -- una fila escrita por setup en vez de dos (D1 cobra por fila escrita)
 
 CREATE TABLE respuestas (
   id INTEGER PRIMARY KEY,

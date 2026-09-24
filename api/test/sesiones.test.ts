@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { elegirSetups } from "../src/sesiones";
+import { VENTANA, elegirSetups } from "../src/sesiones";
 import { fila, pedir, sembrarFilas, token } from "./ayudas";
 
 type Sesion = { id: string; setups: string[] };
@@ -23,6 +23,25 @@ describe("POST /sesiones", () => {
     const t = await token();
     expect((await pedir("POST", "/sesiones", { token: t, cuerpoCrudo: "{no es json" })).status).toBe(400);
     expect((await pedir("POST", "/sesiones", { token: t, cuerpoCrudo: "x".repeat(20_000) })).status).toBe(413);
+    expect((await pedir("POST", "/sesiones", { token: t, cuerpoCrudo: "€".repeat(4000) })).status).toBe(413);   // 12.000 bytes
+  });
+
+  it("los intentos sin setups también cuentan para el tope de sesiones", async () => {
+    const t = await token();
+    const imposible = { token: t, cuerpo: { ...cuerpoBase, filtros: { activos: ["nohay"] } } };
+    for (let i = 0; i < 20; i++) expect((await pedir("POST", "/sesiones", imposible)).status).toBe(422);
+    expect((await pedir("POST", "/sesiones", imposible)).status).toBe(429);
+  });
+
+  it("apuntar un setup en una sesión escribe una sola fila (D1 cobra por fila escrita)", async () => {
+    const f = fila(40_000, { activo: "escr1" });
+    await sembrarFilas([f]);
+    await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES ('escritor', 1, '2020-01-01') ON CONFLICT DO NOTHING").run();
+    const sesion = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada) VALUES (?, 'escritor', 'entrenamiento', 1, '{}', '2020-01-01')")
+      .bind(sesion).run();
+    const r = await env.DB.prepare("INSERT INTO sesion_setups (sesion, setup, orden) VALUES (?, ?, 0)").bind(sesion, f.id).run();
+    expect(r.meta.rows_written).toBe(1);
   });
 
   it("sin setups que cumplan los filtros da 422", async () => {
@@ -106,5 +125,16 @@ describe("elegirSetups", () => {
     expect(new Set(ids).size).toBe(20);
     expect(filasLeidas).toBeGreaterThan(0);   // D1 informa de verdad de las filas leídas
     expect(filasLeidas).toBeLessThan(1000);
+  });
+
+  it("con filtros que casi nada cumple tampoco recorre todo el catálogo", async () => {
+    const raros = Array.from({ length: 10 }, (_, i) => fila(30_000 + i, { activo: "raro1" }));
+    await sembrarFilas([...Array.from({ length: 3000 }, (_, i) => fila(20_000 + i, { activo: "comun1" })), ...raros]);
+    await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES ('lector2', 1, '2020-01-01') ON CONFLICT DO NOTHING").run();
+    for (const filtros of [{ activos: ["raro1"] }, { activos: ["noexiste"] }]) {
+      const { ids, filasLeidas } = await elegirSetups(env.DB, "lector2", filtros, 20, 123_456_789);
+      expect(ids.every((id) => raros.some((f) => f.id === id))).toBe(true);
+      expect(filasLeidas).toBeLessThanOrEqual(2 * VENTANA + 100);
+    }
   });
 });

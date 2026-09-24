@@ -38,7 +38,7 @@ export async function autenticar(request: Request, env: Env, claves: JWTVerifyGe
     usuario = await verificarToken(token, env.FIREBASE_PROYECTO, claves);
   } catch (error) {
     // Sin claves de Google no es culpa del usuario: 503 para que la app no le cierre la sesión.
-    if (error instanceof errors.JWKSTimeout || !(error instanceof errors.JOSEError)) {
+    if (sinClaves(error)) {
       console.error(error);
       throw new ErrorHttp(503, "El servicio de acceso no responde; inténtalo en un momento");
     }
@@ -47,4 +47,13 @@ export async function autenticar(request: Request, env: Env, claves: JWTVerifyGe
   await limitar(env.LIMITE_USUARIO, `usuario:${usuario.id}`);
   await env.DB.prepare(SQL_ALTA_USUARIO).bind(usuario.id, usuario.anonimo ? 1 : 0, new Date().toISOString()).run();
   return usuario;
+}
+
+/**
+ * Fallos al obtener las claves de Google (red, tiempo agotado, respuesta que no es 200 o no es un JWKS válido),
+ * que no son culpa del token. jose solo lanza el JOSEError genérico al descargar las claves.
+ */
+function sinClaves(error: unknown): boolean {
+  return !(error instanceof errors.JOSEError) || error instanceof errors.JWKSTimeout
+    || error instanceof errors.JWKSInvalid || error.code === "ERR_JOSE_GENERIC";
 }

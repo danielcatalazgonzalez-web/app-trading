@@ -21,13 +21,38 @@ export function json(datos: unknown, estado = 200, cabeceras: Record<string, str
 }
 
 export async function leerJson(request: Request): Promise<unknown> {
-  const texto = await request.text();
-  if (texto.length > MAX_CUERPO) throw new ErrorHttp(413, "Petición demasiado grande");
+  if (Number(request.headers.get("Content-Length") ?? 0) > MAX_CUERPO) throw new ErrorHttp(413, "Petición demasiado grande");
+  const bytes = await leerHasta(request, MAX_CUERPO);
   try {
-    return JSON.parse(texto);
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     throw new ErrorHttp(400, "Petición no válida");
   }
+}
+
+/** Lee el cuerpo sin pasar de «maximo» bytes: si los supera, deja de leer y da 413 (nunca se carga entero). */
+async function leerHasta(request: Request, maximo: number): Promise<Uint8Array> {
+  if (!request.body) return new Uint8Array();
+  const lector = request.body.getReader();
+  const trozos: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maximo) {
+      await lector.cancel();
+      throw new ErrorHttp(413, "Petición demasiado grande");
+    }
+    trozos.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let posicion = 0;
+  for (const trozo of trozos) {
+    bytes.set(trozo, posicion);
+    posicion += trozo.byteLength;
+  }
+  return bytes;
 }
 
 export function cabecerasCors(request: Request, origenPermitido: string): Record<string, string> {
