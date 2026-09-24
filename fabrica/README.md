@@ -54,3 +54,9 @@ Genera los setups de la app a partir del histórico de 1 minuto.
     - El EUR/USD abre el domingo a las 17:00 de Nueva York en el 99,3 % de las semanas.
   - **Frente a Binance:** PAXG en el oro y EUR/USDT en el EUR/USD, con diferencias medianas del 0,33 % y el 0,09 %. Es solo una referencia: esos pares se separan del precio real.
 - **Pendiente:** comparar con Dukascopy algunos setups de 2019 a 2021, cuando levante el bloqueo por exceso de peticiones.
+
+## Comparar un setup con TradingView
+
+    uv run fabrica auditar --id <id del setup>
+
+Imprime el activo, la fecha y hora reales (UTC) del cierre de la vela de señal, el símbolo que hay que abrir en TradingView y los precios de entrada, stop y objetivo. Sale del registro privado `salida/auditoria/setups.csv`, que nunca se sube. En la app, el id aparece en el pie del ejercicio.

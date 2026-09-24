@@ -1,10 +1,11 @@
-"""Órdenes de la fábrica: «descargar», «rellenar» y «generar»."""
+"""Órdenes de la fábrica: «descargar», «rellenar», «generar» y «auditar»."""
 import argparse
 import secrets
 from pathlib import Path
 
 import pandas as pd
 
+from fabrica.auditoria import ficha
 from fabrica.config import ACTIVOS, INICIO_DATOS, INICIO_SETUPS
 from fabrica.datos import CARPETA_DATOS, descargar, rellenar
 from fabrica.generar import CARPETA_SALIDA, generar
@@ -53,7 +54,14 @@ def main(argv: list[str] | None = None) -> None:
     g.add_argument("--secreto", default=str(CARPETA_DATOS.parent / "secreto-ids.txt"),
                    help="fichero con la clave de los ids (se crea si no existe)")
 
+    a = ordenes.add_parser("auditar", help="Muestra la fecha y los precios reales de un setup (para TradingView)")
+    a.add_argument("--id", required=True)
+    a.add_argument("--salida", default=str(CARPETA_SALIDA))
+
     args = parser.parse_args(argv)
+    if args.orden == "auditar":
+        _auditar(args.id, Path(args.salida))
+        return
     activos = _activos(args.activos, parser)
     if args.orden == "descargar":
         mes_actual = pd.Period(pd.Timestamp.now(tz="UTC").strftime("%Y-%m"), "M")
@@ -73,6 +81,19 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Dificultad: {informe['dificultad']}")
         for aviso in informe["avisos"]:
             print(f"AVISO: {aviso}")
+
+
+def _auditar(id_setup: str, salida: Path) -> None:
+    f = ficha(id_setup, salida)
+    momento = pd.Timestamp(f["momento_utc"])
+    print(f"Setup {f['id']} ({f['activo']}, {f['estilo']}, {f['estrategia']}, {f['direccion']})")
+    print(f"Momento del setup: {momento:%Y-%m-%d %H:%M} UTC (cierre de la vela de señal)")
+    print(f"En TradingView: {f['simbolo_tradingview']}")
+    print(f"Precio de entrada: {f['precio_entrada']}")
+    print(f"Stop: {f['stop']}")
+    print(f"Objetivo: {f['objetivo']}")
+    if f["reserva"]:
+        print("Atención: es un setup de la reserva (nunca se usa en la fase 1).")
 
 
 if __name__ == "__main__":
