@@ -1,7 +1,7 @@
 # Hito 3 — La app: ejercicio y Entrenamiento (documento de diseño)
 
 - **Fecha:** 2026-09-24
-- **Estado:** diseño aprobado en conversación; pendiente de revisión este documento
+- **Estado:** aprobado por el autor (24-09-2026)
 - **Parte de:** `docs/superpowers/specs/2026-09-21-fase-1-app-entrenamiento-design.md` (hito 3 de la sección 16). Se apoya en el hito 2 (`2026-09-22-hito-2-nucleo-bd-api-design.md`). Donde este documento y los anteriores difieran, manda este.
 
 ## 1. Objetivo
