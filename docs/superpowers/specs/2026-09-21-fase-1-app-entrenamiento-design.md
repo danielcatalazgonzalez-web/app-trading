@@ -41,11 +41,11 @@ Nace del artefacto «¿Tú entrarías?» (120 entradas reales del bot de oro del
 
 | Fase | Contenido |
 |---|---|
-| **1** | **Este documento.** App gratuita: catálogo de setups, ejercicios de nivel 1 y 2, modos Entrenamiento y Examen con revisión, reto de fondeo simulado (versión sencilla), reto diario con notificaciones, progreso, lista de espera Pro y preparación para anuncios. |
+| **1** | **Este documento.** App gratuita: catálogo de setups, ejercicios de nivel 1 y 2, modos Entrenamiento y Examen con revisión, reto de fondeo simulado (versión sencilla), reto diario con notificaciones, progreso, puntuación tipo ajedrez con rangos, rankings y competiciones (torneo semanal, ligas, fondeo competitivo y duelos; decisión del 26-09-2026, diseño en `2026-09-26-rangos-rankings-competiciones-design.md`), lista de espera Pro y preparación para anuncios. |
 | 2 | Pro: cobros (Stripe), «Analiza tu bot» (subir historial, informe, sugerencias de filtros validadas, test a ciegas privado) y examen certificado a prueba de trampas. |
 | 3 | Ejercicios avanzados: órdenes limit/stop, stop y objetivo propios, tamaño de posición libre, gestión vela a vela. Reto de fondeo completo. |
 | 4 | Aulas y empresas: grupos, paquetes asignados, panel del profesor, setups elegidos a mano. |
-| 5 | Apps en App Store y Google Play (mismo código), más idiomas, rankings y dificultad calculada por puntuación tipo ajedrez. |
+| 5 | Apps en App Store y Google Play (mismo código) y más idiomas. Los rankings y la dificultad por puntuación tipo ajedrez pasaron a la fase 1 (26-09-2026). |
 
 ## 4. Alcance de la fase 1
 
@@ -261,7 +261,7 @@ Mapa de tu ojo (4.10), historial de exámenes y retos, y racha.
 
 ## 5. Fuera de la fase 1
 
-Cobros, «Analiza tu bot», certificado, órdenes limit/stop, stop y objetivo propios, gestión de la operación, aulas, apps nativas, rankings, dificultad por puntuación, lecciones y otros idiomas. Los textos se preparan para traducción, pero solo habrá español.
+Cobros, «Analiza tu bot», certificado, órdenes limit/stop, stop y objetivo propios, gestión de la operación, aulas, apps nativas, lecciones y otros idiomas. Los textos se preparan para traducción, pero solo habrá español.
 
 Tampoco entran un lenguaje de scripts propio tipo Pine ni catálogos de indicadores de la comunidad. El catálogo de indicadores y de herramientas de dibujo crecerá por fases según lo que pidan los usuarios.
 
@@ -526,6 +526,8 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 
 Cada hito termina con algo que se puede probar y enseñar.
 
+**Renumeración (26-09-2026):** al añadir los hitos 8 y 9, los antiguos 8 (26 activos), 9 (bienvenida y textos legales) y 10 (cierre de seguridad y beta) pasan a ser 10, 11 y 12. Los documentos anteriores conservan la numeración antigua; manda esta lista.
+
 1. **Fábrica con 3 activos** (oro, EUR/USD y Bitcoin): datos, temporalidades, indicadores, estrategias, resultados, etiquetas y exportación, con sus pruebas y la prueba antichivatos.
 2. **Núcleo, base de datos y API:** estadística frente al azar, respuestas con revelado seguro y aislamiento entre usuarios, con sus pruebas. Todo en local; diseño en `2026-09-22-hito-2-nucleo-bd-api-design.md`.
 3. **App: ejercicio y Entrenamiento:** gráficos con pestañas, filtros y niveles 1 y 2, con los indicadores básicos. Primera versión usable en la dirección gratuita. Se divide en **3a** (la app completa, probada en local) y **3b** (cuentas y publicación); diseño en `2026-09-24-hito-3-app-design.md`. Requisitos añadidos el 23-09-2026 (lista de comprobación del autor):
@@ -536,12 +538,14 @@ Cada hito termina con algo que se puede probar y enseñar.
    - elegir la librería de componentes y animaciones (candidatas del autor: Kokonut UI y BKlit UI) y capturas automáticas de cada pantalla para revisar la evolución visual;
    - al crear las cuentas de los servicios (lista del autor del 24-09-2026): protección de Firebase contra la enumeración de emails, clave de Cloudflare con permisos mínimos para publicar, y comprobar que ningún bucket de R2 ni carpeta de la web se puede listar ni leer desde fuera.
 4. **Gráficos de nivel TradingView:** catálogo completo de indicadores con editor y plantillas, herramientas de dibujo y tipos de gráfico.
-5. **Examen, revisión y progreso.** Las listas largas (historial) se paginan. Incluye el registro opcional (Google o enlace por email), «Borrar mi cuenta» y guardar en la cuenta las preferencias, como los colores de los gráficos (decisión del 24-09-2026).
-6. **Reto diario y notificaciones.**
-7. **Reto de fondeo simulado.**
-8. **Fábrica con los 26 activos.**
-9. **Bienvenida, lista de espera Pro, cookies, píxeles y textos legales.**
-10. **Cierre de seguridad** (revisión, copias y 2FA) **y beta cerrada.** Incluye además:
+5. **Examen, revisión y progreso.** Las listas largas (historial) se paginan. Incluye el registro opcional (Google o enlace por email), «Borrar mi cuenta» y guardar en la cuenta las preferencias, como los colores de los gráficos (decisión del 24-09-2026). También la barra de navegación con Inicio, Entrenar y Perfil (decisión del 26-09-2026).
+6. **Reto diario y notificaciones.** Los setups del reto diario salen de la reserva de competiciones (decisión del 26-09-2026).
+7. **Reto de fondeo simulado.** Solo un reto abierto a la vez; se cierra solo tras 30 días sin jugarse (decisión del 26-09-2026).
+8. **Puntuación, rangos y rankings** (nuevo, 26-09-2026): puntuación tipo ajedrez, seis rangos, apodos y cuatro rankings. Diseño en `2026-09-26-rangos-rankings-competiciones-design.md`.
+9. **Competiciones** (nuevo, 26-09-2026): torneo semanal, ligas, fondeo competitivo, duelos y medallas. Mismo documento de diseño.
+10. **Fábrica con los 26 activos.**
+11. **Bienvenida, lista de espera Pro, cookies, píxeles y textos legales.** Incluye explicar los apodos públicos y las bases de las competiciones.
+12. **Cierre de seguridad** (revisión, copias y 2FA) **y beta cerrada.** Incluye además repetir con los datos de la beta la simulación que fija los cortes de los rangos, y:
     - vigilancia gratuita de que la web y la API estén activas;
     - prueba de carga con usuarios simultáneos;
     - limpieza de dependencias sin usar y búsqueda de secretos en el historial antes de subir el código a GitHub;
