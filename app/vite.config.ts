@@ -29,7 +29,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,woff2,svg,png,ico,json}"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//],   // la API nunca pasa por el service worker
+        // La API y el acceso de Firebase (/__/auth/*, reenviado por el Worker) nunca pasan por el service worker.
+        navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
       },
     }),
   ],

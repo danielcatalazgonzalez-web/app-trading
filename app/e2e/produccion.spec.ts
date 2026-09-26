@@ -35,3 +35,19 @@ test("la app ya abierta una vez abre sin conexión (PWA)", async ({ browser }, i
   await expect(page.getByRole("heading", { level: 1 })).toContainText("¿Le ganas al azar?");
   await context.close();
 });
+
+test("el service worker deja pasar /__/auth/* a la red (acceso con Google)", async ({ browser }, info) => {
+  test.skip(info.project.name !== "ordenador", "el service worker se prueba en Chromium");
+  const context = await browser.newContext({ serviceWorkers: "allow", baseURL: "http://localhost:8787" });
+  await comoRegistrado(context);
+  const page = await context.newPage();
+  await page.goto("/");
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();                                   // ya controlada por el service worker
+  // Sustituye al dominio de acceso de Firebase: solo llega aquí si el service worker no la ha respondido él.
+  await context.route("**/__/auth/**", (ruta) => ruta.fulfill({ contentType: "text/html; charset=utf-8", body: "<p>página de acceso</p>" }));
+  const respuesta = await page.goto("/__/auth/handler?apiKey=x");
+  expect(respuesta?.fromServiceWorker()).toBe(false);
+  await expect(page.locator("body")).toHaveText("página de acceso");
+  await context.close();
+});
