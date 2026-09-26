@@ -1,0 +1,51 @@
+/** Fusión de un invitado en una cuenta y borrado de la cuenta (spec del hito 5, §8.2 y §8.4). */
+import type { JWTVerifyGetKey } from "jose";
+import { z } from "zod";
+import { exigirRegistrado } from "./acceso";
+import { type Usuario, verificarToken } from "./auth";
+import type { Env } from "./env";
+import { ErrorHttp, json, leerJson } from "./http";
+
+const PeticionFusion = z.strictObject({ paseInvitado: z.string().min(10).max(4096) });
+const paseNoValido = () => new ErrorHttp(400, "pase_invitado", "El pase del invitado no es válido");
+
+/**
+ * Pasa a la cuenta lo jugado por el invitado de este dispositivo: sus respuestas (salvo las de setups que la
+ * cuenta ya tenía: cuenta la primera) y sus sesiones. Después borra al invitado. Todo en una sola transacción.
+ */
+export async function fusionar(request: Request, env: Env, usuario: Usuario, claves: JWTVerifyGetKey): Promise<Response> {
+  exigirRegistrado(usuario);
+  const datos = PeticionFusion.safeParse(await leerJson(request));
+  if (!datos.success) throw new ErrorHttp(400, "peticion", "Petición no válida");
+  let invitado: Usuario;
+  try {
+    invitado = await verificarToken(datos.data.paseInvitado, env.FIREBASE_PROYECTO, claves);
+  } catch {
+    throw paseNoValido();
+  }
+  if (!invitado.anonimo || invitado.id === usuario.id) throw paseNoValido();
+  if (!await env.DB.prepare("SELECT 1 AS si FROM usuarios WHERE id = ?").bind(invitado.id).first()) throw paseNoValido();
+  const movidas = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ?1 AND setup NOT IN (SELECT setup FROM respuestas WHERE usuario = ?2)",
+  ).bind(invitado.id, usuario.id).first<{ n: number }>();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE respuestas SET usuario = ?2 WHERE usuario = ?1 AND setup NOT IN (SELECT setup FROM respuestas WHERE usuario = ?2)")
+      .bind(invitado.id, usuario.id),
+    env.DB.prepare("DELETE FROM respuestas WHERE usuario = ?").bind(invitado.id),
+    env.DB.prepare("UPDATE sesiones SET usuario = ?2 WHERE usuario = ?1").bind(invitado.id, usuario.id),
+    env.DB.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ?").bind(usuario.id),
+    env.DB.prepare("DELETE FROM usuarios WHERE id = ?").bind(invitado.id),
+  ]);
+  return json({ movidas: movidas?.n ?? 0 });
+}
+
+/** Borra al momento todo lo del usuario (derecho de supresión); la cuenta de acceso la borra después la app. */
+export async function borrarCuenta(env: Env, usuario: Usuario): Promise<Response> {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM respuestas WHERE usuario = ?").bind(usuario.id),
+    env.DB.prepare("DELETE FROM sesion_setups WHERE sesion IN (SELECT id FROM sesiones WHERE usuario = ?)").bind(usuario.id),
+    env.DB.prepare("DELETE FROM sesiones WHERE usuario = ?").bind(usuario.id),
+    env.DB.prepare("DELETE FROM usuarios WHERE id = ?").bind(usuario.id),
+  ]);
+  return new Response(null, { status: 204 });
+}

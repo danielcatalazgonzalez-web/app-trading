@@ -1,0 +1,85 @@
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { decodificarSub, fila, idPrueba, nuevaSesion, pedir, responder, sembrarCompletos, token } from "./ayudas";
+
+describe("preferencias en la cuenta", () => {
+  it("hasta 8 KB, objeto JSON, solo registrados", async () => {
+    const t = await token();
+    expect(await (await pedir("GET", "/api/yo/preferencias", { token: t })).json()).toEqual({ preferencias: null });
+    expect((await pedir("PUT", "/api/yo/preferencias", { token: t, cuerpo: { preferencias: '{"modo":"claro"}' } })).status).toBe(204);
+    expect(await (await pedir("GET", "/api/yo/preferencias", { token: t })).json()).toEqual({ preferencias: '{"modo":"claro"}' });
+    expect((await pedir("PUT", "/api/yo/preferencias", { token: t, cuerpo: { preferencias: `{"x":"${"a".repeat(8190)}"}` } })).status).toBe(400);
+    expect((await pedir("PUT", "/api/yo/preferencias", { token: t, cuerpo: { preferencias: "[1]" } })).status).toBe(400);
+    expect((await pedir("PUT", "/api/yo/preferencias", { token: t, cuerpo: { preferencias: "{roto" } })).status).toBe(400);
+    const inv = await token({ proveedor: "anonymous" });
+    expect((await pedir("GET", "/api/yo/preferencias", { token: inv })).status).toBe(403);
+  });
+});
+
+describe("fusión de un invitado en una cuenta", () => {
+  it("la primera respuesta gana, las sesiones se mueven y el invitado desaparece (Review Focus 3)", async () => {
+    await sembrarCompletos(Array.from({ length: 20 }, (_, i) => fila(i + 1)));
+    const cuenta = await token();
+    const inv = await token({ proveedor: "anonymous" });
+    const idInv = decodificarSub(inv);
+    const sc = await nuevaSesion(cuenta, { tamano: 2 });
+    await responder(cuenta, sc.id, sc.setups[0], "entraria");
+    const x = sc.setups[0];
+    const y = [1, 2, 3, 4, 5].map((i) => idPrueba(i)).find((id) => id !== x && id !== sc.setups[1])!;
+    const g = crypto.randomUUID();
+    const ahora = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'entrenamiento', 1, '{}', ?, 2)").bind(g, idInv, ahora),
+      env.DB.prepare("INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, ?, ?, 1, 'no_entraria', 1.17, -1.03, ?)").bind(idInv, g, x, ahora),
+      env.DB.prepare("INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, ?, ?, 1, 'entraria', 1.17, -1.03, ?)").bind(idInv, g, y, ahora),
+    ]);
+    const r = await pedir("POST", "/api/cuenta/fusionar", { token: cuenta, cuerpo: { paseInvitado: inv } });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ movidas: 1 });
+    expect((await pedir("GET", "/api/yo", { token: inv })).status).toBe(403);   // sin_alta: ya no existe
+    expect(await (await pedir("GET", "/api/yo", { token: cuenta })).json()).toMatchObject({ respondidos: 2 });
+    const idCuenta = decodificarSub(cuenta);
+    expect(await env.DB.prepare("SELECT usuario FROM sesiones WHERE id = ?").bind(g).first()).toEqual({ usuario: idCuenta });
+    expect(await env.DB.prepare("SELECT decision FROM respuestas WHERE usuario = ? AND setup = ?").bind(idCuenta, x).first())
+      .toEqual({ decision: "entraria" });
+    expect(await env.DB.prepare("SELECT progreso_version FROM usuarios WHERE id = ?").bind(idCuenta).first()).toEqual({ progreso_version: 1 });
+  });
+
+  it.each([
+    ["un pase de registrado", () => token()],
+    ["un pase alterado", async () => `${await token({ proveedor: "anonymous" })}x`],
+    ["un invitado sin alta", () => token({ proveedor: "anonymous", alta: false })],
+  ])("fusión rechazada con %s → 400 pase_invitado", async (_nombre, crear) => {
+    const r = await pedir("POST", "/api/cuenta/fusionar", { token: await token(), cuerpo: { paseInvitado: await crear() } });
+    expect(r.status).toBe(400);
+    expect(await r.json()).toMatchObject({ codigo: "pase_invitado" });
+  });
+
+  it("un invitado no puede fusionar hacia sí mismo → 403 solo_registrados", async () => {
+    const inv = await token({ proveedor: "anonymous" });
+    const r = await pedir("POST", "/api/cuenta/fusionar", { token: inv, cuerpo: { paseInvitado: inv } });
+    expect(r.status).toBe(403);
+  });
+});
+
+describe("borrar la cuenta", () => {
+  it("se va todo lo del usuario y nada de otro", async () => {
+    await sembrarCompletos(Array.from({ length: 20 }, (_, i) => fila(i + 100)));
+    const a = await token();
+    const b = await token({ proveedor: "anonymous" });
+    for (const t of [a, b]) {
+      const s = await nuevaSesion(t, { tamano: 2 });
+      await responder(t, s.id, s.setups[0], "dudo");
+    }
+    const r = await pedir("DELETE", "/api/cuenta", { token: a });
+    expect(r.status).toBe(204);
+    expect((await pedir("GET", "/api/yo", { token: a })).status).toBe(403);
+    const idA = decodificarSub(a);
+    for (const [tabla, col] of [["respuestas", "usuario"], ["sesiones", "usuario"], ["usuarios", "id"]]) {
+      expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${tabla} WHERE ${col} = ?`).bind(idA).first()).toEqual({ n: 0 });
+    }
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM sesion_setups ss LEFT JOIN sesiones s ON s.id = ss.sesion WHERE s.id IS NULL").first())
+      .toEqual({ n: 0 });
+    expect(await (await pedir("GET", "/api/yo", { token: b })).json()).toMatchObject({ respondidos: 1 });   // el invitado también puede borrar, pero aquí no lo hizo
+  });
+});

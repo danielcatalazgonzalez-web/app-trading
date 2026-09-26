@@ -11,7 +11,8 @@ import { entregarAntes } from "./setups";
 import { examenActual, historialExamenes, terminarExamen, verResultado, verRevision } from "./examenes";
 import { decisionesReveladas } from "./progreso";
 import type { VerificarTurnstile } from "./turnstile";
-import { confirmarEdad, datosYo } from "./yo";
+import { confirmarEdad, datosYo, guardarPreferenciasCuenta, leerPreferenciasCuenta } from "./yo";
+import { borrarCuenta, fusionar } from "./cuenta";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -62,6 +63,14 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return datosYo(env, await autenticar(request, env, dependencias.claves));
     case "PUT /yo":
       return confirmarEdad(request, env, await autenticar(request, env, dependencias.claves));
+    case "GET /yo/preferencias":
+      return leerPreferenciasCuenta(env, await autenticar(request, env, dependencias.claves));
+    case "PUT /yo/preferencias":
+      return guardarPreferenciasCuenta(request, env, await autenticar(request, env, dependencias.claves));
+    case "POST /cuenta/fusionar":
+      return fusionar(request, env, await autenticar(request, env, dependencias.claves), dependencias.claves);
+    case "DELETE /cuenta":
+      return borrarCuenta(env, await autenticar(request, env, dependencias.claves));
     case "POST /sesiones":
       return crearSesion(request, env, await autenticar(request, env, dependencias.claves));
     case "GET /sesiones/:sesion/setups/:setup/antes":

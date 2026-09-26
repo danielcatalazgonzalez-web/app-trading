@@ -23,3 +23,30 @@ export async function confirmarEdad(request: Request, env: Env, usuario: Usuario
     .bind(new Date().toISOString(), usuario.id).run();
   return new Response(null, { status: 204 });
 }
+
+export const MAX_PREFERENCIAS = 8192;
+const PeticionPreferencias = z.strictObject({ preferencias: z.string().max(MAX_PREFERENCIAS) });
+
+export async function leerPreferenciasCuenta(env: Env, usuario: Usuario): Promise<Response> {
+  exigirRegistrado(usuario);
+  const fila = await env.DB.prepare("SELECT preferencias FROM usuarios WHERE id = ?").bind(usuario.id).first<{ preferencias: string | null }>();
+  return json({ preferencias: fila?.preferencias ?? null });
+}
+
+/** Guarda las preferencias tal cual (hasta 8 KB, un objeto JSON); la app las valida al leerlas. */
+export async function guardarPreferenciasCuenta(request: Request, env: Env, usuario: Usuario): Promise<Response> {
+  exigirRegistrado(usuario);
+  const datos = PeticionPreferencias.safeParse(await leerJson(request));
+  if (!datos.success || !esObjetoJson(datos.data.preferencias)) throw new ErrorHttp(400, "peticion", "Preferencias no válidas");
+  await env.DB.prepare("UPDATE usuarios SET preferencias = ? WHERE id = ?").bind(datos.data.preferencias, usuario.id).run();
+  return new Response(null, { status: 204 });
+}
+
+function esObjetoJson(texto: string): boolean {
+  try {
+    const valor: unknown = JSON.parse(texto);
+    return typeof valor === "object" && valor !== null && !Array.isArray(valor);
+  } catch {
+    return false;
+  }
+}
