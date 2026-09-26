@@ -1,7 +1,9 @@
 /**
  * Entrada SOLO LOCAL (api/wrangler.local.jsonc): la API de siempre más un «Google de mentira» que firma pases
  * con el mismo formato que Firebase, y un Turnstile que acepta el token «local». Así la app se prueba sin cuentas.
- * Producción usa src/indice.ts, que no importa este fichero (lo comprueba test/entradas.test.ts).
+ * Además imita las cuentas con email de Firebase (registro, entrar en una cuenta existente y olvidarla), para probar
+ * el registro y la fusión (spec del hito 5, §12). Producción usa src/indice.ts, que no importa este fichero
+ * (lo comprueba test/entradas.test.ts).
  */
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { z } from "zod";
@@ -9,7 +11,16 @@ import { crearApp } from "./app";
 import type { Env } from "./env";
 import { json, leerJson } from "./http";
 
-const PeticionPase = z.strictObject({ sub: z.string().regex(/^[a-z0-9-]{8,64}$/) });
+const PeticionPase = z.strictObject({
+  sub: z.string().regex(/^[a-z0-9-]{8,64}$/),
+  proveedor: z.enum(["anonymous", "google.com", "password"]).default("anonymous"),
+  email: z.email().max(200).optional(),
+});
+const PeticionCuenta = z.discriminatedUnion("accion", [
+  z.strictObject({ accion: z.literal("vincular"), email: z.email().max(200), sub: z.string().regex(/^[a-z0-9-]{8,64}$/) }),
+  z.strictObject({ accion: z.literal("entrar"), email: z.email().max(200) }),
+  z.strictObject({ accion: z.literal("olvidar"), email: z.email().max(200) }),
+]);
 
 // Workers no deja generar claves al cargar el módulo: se preparan en la primera petición.
 let preparado: Promise<{ app: ExportedHandler<Env>; clave: CryptoKey }> | undefined;
@@ -23,21 +34,48 @@ function preparar() {
   return preparado;
 }
 
+/** Dónde se guarda, en el R2 local, a qué cuenta (sub) pertenece cada email. */
+async function claveCuenta(email: string): Promise<string> {
+  const huella = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email.toLowerCase()));
+  return `dev-cuentas/${Array.from(new Uint8Array(huella), (b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
+async function cuentaPorEmail(env: Env, email: string): Promise<string | null> {
+  const objeto = await env.SETUPS.get(await claveCuenta(email));
+  return objeto ? await objeto.text() : null;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const { app, clave } = await preparar();
-    if (request.method === "POST" && new URL(request.url).pathname === "/api/dev/token") {
+    const { pathname } = new URL(request.url);
+    if (request.method === "POST" && pathname === "/api/dev/token") {
       const datos = PeticionPase.safeParse(await leerJson(request).catch(() => null));
       if (!datos.success) return json({ error: "Petición no válida", codigo: "peticion" }, 400);
-      const token = await new SignJWT({ firebase: { sign_in_provider: "anonymous" } })
+      const { sub, proveedor, email } = datos.data;
+      const token = await new SignJWT({ firebase: { sign_in_provider: proveedor }, ...(email ? { email } : {}) })
         .setProtectedHeader({ alg: "RS256", kid: "local" })
         .setIssuer(`https://securetoken.google.com/${env.FIREBASE_PROYECTO}`)
         .setAudience(env.FIREBASE_PROYECTO)
-        .setSubject(datos.data.sub)
+        .setSubject(sub)
         .setIssuedAt()
         .setExpirationTime("1h")
         .sign(clave);
       return json({ token });
+    }
+    if (request.method === "POST" && pathname === "/api/dev/cuenta") {
+      const datos = PeticionCuenta.safeParse(await leerJson(request).catch(() => null));
+      if (!datos.success) return json({ error: "Petición no válida", codigo: "peticion" }, 400);
+      const peticion = datos.data;
+      const existente = await cuentaPorEmail(env, peticion.email);
+      if (peticion.accion === "olvidar") {
+        await env.SETUPS.delete(await claveCuenta(peticion.email));
+        return json({ sub: null, existente: false });
+      }
+      if (existente) return json({ sub: existente, existente: true });
+      if (peticion.accion === "entrar") return json({ sub: null, existente: false });
+      await env.SETUPS.put(await claveCuenta(peticion.email), peticion.sub);
+      return json({ sub: peticion.sub, existente: false });
     }
     return app.fetch!(request, env, ctx);
   },

@@ -29,3 +29,28 @@ describe("entradas del Worker", () => {
     expect((await pedir("POST", "/api/dev/token", { cuerpo: { sub: "X!" } }, local)).status).toBe(400);
   });
 });
+
+describe("Google de mentira: registro y cuentas por email (solo local)", () => {
+  it("firma pases con otro proveedor y email", async () => {
+    const sub = `local-${crypto.randomUUID()}`;
+    const { token } = await (await pedir("POST", "/api/dev/token", { cuerpo: { sub, proveedor: "google.com", email: "a@prueba.local" } }, local)).json() as { token: string };
+    await pedir("POST", "/api/alta", { token, cuerpo: { turnstile: "local" } }, local);
+    expect(await (await pedir("GET", "/api/yo", { token }, local)).json()).toMatchObject({ id: sub, anonimo: false });
+  });
+
+  it("vincular, entrar y olvidar un email", async () => {
+    const email = `${crypto.randomUUID()}@prueba.local`;
+    const cuenta = (cuerpo: unknown) => pedir("POST", "/api/dev/cuenta", { cuerpo }, local).then((r) => r.json());
+    expect(await cuenta({ accion: "entrar", email })).toEqual({ sub: null, existente: false });
+    expect(await cuenta({ accion: "vincular", email, sub: "primero-123" })).toEqual({ sub: "primero-123", existente: false });
+    expect(await cuenta({ accion: "vincular", email, sub: "segundo-456" })).toEqual({ sub: "primero-123", existente: true });
+    expect(await cuenta({ accion: "entrar", email })).toEqual({ sub: "primero-123", existente: true });
+    expect(await cuenta({ accion: "olvidar", email })).toEqual({ sub: null, existente: false });
+    expect(await cuenta({ accion: "entrar", email })).toEqual({ sub: null, existente: false });
+  });
+
+  it("producción no tiene /api/dev/cuenta", async () => {
+    const r = await pedir("POST", "/api/dev/cuenta", { cuerpo: { accion: "entrar", email: "a@prueba.local" } }, produccion);
+    expect(r.status).toBe(404);
+  });
+});

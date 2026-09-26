@@ -49,6 +49,7 @@ export interface OpcionesPeticion {
   origen?: string;
   ip?: string;                // por defecto, una distinta en cada petición (así no salta el límite por IP)
   entorno?: Partial<Env>;     // para sustituir bindings, p. ej. un limitador lleno
+  cabeceras?: Record<string, string>;
 }
 
 const ipAlAzar = () => `10.${Array.from(crypto.getRandomValues(new Uint8Array(3))).join(".")}`;
@@ -64,6 +65,7 @@ export async function pedir(metodo: string, ruta: string, opciones: OpcionesPeti
   if (opciones.token) cabeceras.set("Authorization", `Bearer ${opciones.token}`);
   if (opciones.origen) cabeceras.set("Origin", opciones.origen);
   cabeceras.set("CF-Connecting-IP", opciones.ip ?? ipAlAzar());
+  for (const [clave, valor] of Object.entries(opciones.cabeceras ?? {})) cabeceras.set(clave, valor);
   let cuerpo: string | undefined = opciones.cuerpoCrudo;
   if (opciones.cuerpo !== undefined) {
     cabeceras.set("Content-Type", "application/json");

@@ -10,6 +10,7 @@ import { crearSesion } from "./sesiones";
 import { entregarAntes } from "./setups";
 import { examenActual, historialExamenes, terminarExamen, verResultado, verRevision } from "./examenes";
 import { decisionesReveladas } from "./progreso";
+import { reenviarAuth } from "./proxy-auth";
 import type { VerificarTurnstile } from "./turnstile";
 import { confirmarEdad, datosYo, guardarPreferenciasCuenta, leerPreferenciasCuenta } from "./yo";
 import { borrarCuenta, fusionar } from "./cuenta";
@@ -17,6 +18,7 @@ import { borrarCuenta, fusionar } from "./cuenta";
 export interface Dependencias {
   claves: JWTVerifyGetKey;
   verificarTurnstile: VerificarTurnstile;
+  fetchExterno?: typeof fetch;   // para el reenvío de /__/auth; las pruebas lo sustituyen
 }
 
 export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
@@ -27,6 +29,9 @@ export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
       try {
         // Primero el límite por IP: frena a los robots antes de verificar tokens o tocar la base de datos.
         await limitar(env.LIMITE_IP, `ip:${ipDe(request)}`);
+        if (new URL(request.url).pathname.startsWith("/__/auth/")) {
+          return await reenviarAuth(request, env, dependencias.fetchExterno ?? ((r) => fetch(r)));
+        }
         return conCabeceras(await enrutar(request, env, dependencias), cors);
       } catch (error) {
         if (error instanceof ErrorHttp) {
