@@ -1,0 +1,46 @@
+import { type DecisionRevelada, construirResumen } from "@app/nucleo";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderizar } from "../test/renderizar";
+
+const resumen = construirResumen([], [{ id: "xauusd", nombre: "Oro", familia: "metales", unidad: "$" }, { id: "eurusd", nombre: "EUR/USD", familia: "divisas", unidad: "pips" }]);
+beforeEach(() => vi.stubGlobal("fetch", async () => Response.json(resumen)));
+afterEach(() => vi.unstubAllGlobals());
+
+let n = 0;
+// Cada prueba, su usuario: la copia local del progreso es por usuario y fake-indexeddb dura todo el fichero.
+const registrado = async () => ({ id: crypto.randomUUID(), anonimo: false, respondidos: 0, mayorEdad: true });
+const dec = (activo: string, entro: boolean, r: number): DecisionRevelada => ({
+  id: ++n, setup: `s${n}`, nivel: 1, decision: entro ? "entraria" : "no_entraria", direccion: "compra", rCompra: r, rVenta: -r,
+  categorias: { activo, estrategia: "rebote_rsi", tendencia: "alcista", volatilidad: "normal", sesion: "londres", dificultad: "facil" },
+});
+
+describe("progreso", () => {
+  it("mapa con celdas y «Faltan N decisiones»", async () => {
+    const decisiones = [
+      ...Array.from({ length: 25 }, (_, i) => dec("xauusd", i % 2 === 0, i % 3 ? 1.2 : -1)),
+      ...Array.from({ length: 5 }, () => dec("eurusd", true, -1)),
+    ];
+    renderizar("/progreso", { cliente: { yo: registrado, decisiones: async () => ({ decisiones, siguiente: null, version: 0 }) } });
+    const activos = await screen.findByRole("region", { name: "Activo" });
+    expect(within(activos).getByText("EUR/USD")).toBeInTheDocument();
+    expect(within(activos).getByText("Faltan 15 decisiones")).toBeInTheDocument();
+    expect(within(activos).getByText("Oro")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Con todo lo que has jugado" })).getByText("30 decisiones")).toBeInTheDocument();
+  });
+
+  it("nivel 2: su propio mapa", async () => {
+    renderizar("/progreso", { cliente: { yo: registrado, decisiones: async () => ({ decisiones: [dec("xauusd", true, 1)], siguiente: null, version: 0 }) } });
+    await within(await screen.findByRole("region", { name: "Con todo lo que has jugado" })).findByText("1 decisiones");
+    await userEvent.click(screen.getByRole("radio", { name: /Nivel 2/ }));
+    expect(await screen.findByText("0 decisiones")).toBeInTheDocument();
+  });
+
+  it("invitado: candado con «Crea tu cuenta gratis», sin pedir nada", async () => {
+    const decisiones = vi.fn();
+    renderizar("/progreso", { cliente: { decisiones, yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
+    expect(await screen.findByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
+    expect(decisiones).not.toHaveBeenCalled();
+  });
+});

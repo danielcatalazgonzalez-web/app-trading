@@ -19,6 +19,11 @@ export function filtrosParaPracticar(c: Pick<CategoriaVentaja, "dimension" | "va
 
 /** «Activo: Oro», «Estrategia: Rebote de RSI», «Dificultad: Difícil»… */
 export function etiquetaCategoria(dimension: Dimension, valor: string, nombresActivos: Record<string, string>): string {
+  return `${T.dimensiones[dimension]}: ${etiquetaValor(dimension, valor, nombresActivos)}`;
+}
+
+/** Solo el valor legible: «Oro», «Rebote de RSI», «Difícil»… */
+export function etiquetaValor(dimension: Dimension, valor: string, nombresActivos: Record<string, string>): string {
   const valores: Record<Dimension, string | undefined> = {
     activo: nombresActivos[valor],
     estrategia: ESTRATEGIAS[valor as IdEstrategia]?.nombre,
@@ -27,5 +32,5 @@ export function etiquetaCategoria(dimension: Dimension, valor: string, nombresAc
     sesion: T.filtros.sesiones[valor],
     dificultad: T.filtros.dificultades[valor],
   };
-  return `${T.dimensiones[dimension]}: ${valores[dimension] ?? valor}`;
+  return valores[dimension] ?? valor;
 }

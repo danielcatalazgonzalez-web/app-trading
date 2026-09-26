@@ -8,6 +8,7 @@ import { T } from "../textos";
 const ContextoCliente = createContext<Cliente | null>(null);
 
 export interface EstadoCuenta {
+  id: string;
   anonimo: boolean;
   email: string | null;
   nombre: string | null;
@@ -130,6 +131,7 @@ function CuentaLista({ cliente, acceso, yoInicial, children }: { cliente: Client
     const datos = acceso.datos();
     return {
       estado: {
+        id: yo?.id ?? "",
         anonimo: yo?.anonimo ?? datos.anonimo, email: datos.email, nombre: datos.nombre,
         respondidos: yo?.respondidos ?? 0, mayorEdad: yo?.mayorEdad ?? false,
       },
