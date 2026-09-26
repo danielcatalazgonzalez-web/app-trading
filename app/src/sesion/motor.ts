@@ -1,6 +1,6 @@
 import type { FiltrosSesion, SetupAntes } from "@app/nucleo";
 import { type Cliente, ErrorApi } from "../api/cliente";
-import type { Decision, Nivel } from "../api/tipos";
+import type { Decision, Nivel, ExamenActual } from "../api/tipos";
 import type { Almacen, EnvioPendiente, RespuestaGuardada, SesionGuardada } from "./tipos";
 
 /** Versión gratuita: como mucho 5 setups descargados sin responder (lo impone también la API). */
@@ -51,6 +51,7 @@ export class MotorSesion {
   private fallosDescarga = 0;
   private despertar: (() => void) | null = null;
   private readonly esperar: (ms: number) => Promise<void>;
+  private esperandoCambio: (() => void)[] = [];
 
   constructor(private readonly dep: DependenciasMotor) {
     this.esperar = dep.esperar ?? ((ms) => new Promise<void>((listo) => setTimeout(listo, ms)));
@@ -74,11 +75,20 @@ export class MotorSesion {
   private emitir(cambios: Partial<EstadoMotor>) {
     this.estado = { ...this.estado, ...cambios };
     for (const oyente of this.oyentes) oyente(this.estado);
+    const esperando = this.esperandoCambio;
+    this.esperandoCambio = [];
+    for (const avisar of esperando) avisar();
+  }
+
+  /** Se resuelve con el siguiente cambio de estado (para esperar a la cola sin sondear). */
+  private siguienteCambio(): Promise<void> {
+    return new Promise((listo) => this.esperandoCambio.push(listo));
   }
 
   /** Recupera del dispositivo la sesión en curso y la cola; reanuda envíos y descargas. */
   async cargar(): Promise<void> {
-    const [sesion, cola] = await Promise.all([this.dep.almacen.leerSesion(), this.dep.almacen.leerCola()]);
+    const [guardada, cola] = await Promise.all([this.dep.almacen.leerSesion(), this.dep.almacen.leerCola()]);
+    const sesion = guardada && { ...guardada, tipo: guardada.tipo ?? "entrenamiento" };
     this.cola = cola;
     const antes: Record<string, SetupAntes> = {};
     if (sesion) {
@@ -92,14 +102,15 @@ export class MotorSesion {
     void this.precargar();
   }
 
-  async empezar(p: { nivel: Nivel; tamano: number; filtros: FiltrosSesion }): Promise<boolean> {
+  async empezar(p: { tipo?: SesionGuardada["tipo"]; nivel: Nivel; tamano: number; filtros: FiltrosSesion }): Promise<boolean> {
     const anterior = this.estado.sesion;
+    const tipo = p.tipo ?? "entrenamiento";
     this.emitir({ fase: "creando", errorCreacion: null });
     try {
-      const creada = await this.dep.cliente.crearSesion({ tipo: "entrenamiento", ...p });
+      const creada = await this.dep.cliente.crearSesion({ tipo, nivel: p.nivel, tamano: p.tamano, filtros: p.filtros });
       await this.descartar(this.estado.sesion);   // la vigente ahora (otro «empezar» pudo crear una entretanto)
       const sesion: SesionGuardada = {
-        id: creada.id, nivel: p.nivel, tamano: p.tamano, filtros: p.filtros, ids: creada.setups,
+        id: creada.id, tipo, nivel: p.nivel, tamano: p.tamano, filtros: p.filtros, ids: creada.setups,
         indice: 0, respuestas: {}, saltados: [], creada: new Date().toISOString(),
       };
       await this.dep.almacen.guardarSesion(sesion);
@@ -111,6 +122,38 @@ export class MotorSesion {
       this.emitir({ fase: anterior ? faseDe(anterior) : "sin_sesion", errorCreacion: error });
       return false;
     }
+  }
+
+  /** Sigue en este dispositivo un examen abierto en el servidor, en el primer setup sin responder. */
+  async continuarExamen(e: ExamenActual): Promise<void> {
+    await this.descartar(this.estado.sesion);
+    const primero = e.setups.findIndex((id) => !e.respondidos.includes(id));
+    const sesion: SesionGuardada = {
+      id: e.id, tipo: "examen", nivel: e.nivel, tamano: e.tamano, filtros: e.filtros, ids: e.setups,
+      indice: primero === -1 ? e.setups.length : primero, respuestas: {}, saltados: [], creada: new Date().toISOString(),
+    };
+    await this.dep.almacen.guardarSesion(sesion);
+    this.emitir({ sesion, antes: {}, fase: faseDe(sesion), errorCreacion: null });
+    void this.precargar();
+  }
+
+  /**
+   * Cierra el examen en curso: antes espera a que salgan todas sus respuestas de la cola (para que la revisión las
+   * incluya); sin conexión lanza el error de red y el examen sigue abierto. Devuelve el id del examen.
+   */
+  async terminarExamen(): Promise<string> {
+    const s = this.estado.sesion;
+    if (!s || s.tipo !== "examen") throw new Error("No hay ningún examen en curso");
+    while (this.cola.some((e) => e.sesion === s.id)) {
+      if (this.estado.sinConexion) throw new ErrorApi(0, "red", "No hay conexión con el servidor");
+      const cambio = this.siguienteCambio();
+      void this.enviarCola();
+      await cambio;
+    }
+    await this.dep.cliente.terminarExamen(s.id);
+    await this.descartar(s);
+    this.emitir({ sesion: null, antes: {}, fase: "sin_sesion" });
+    return s.id;
   }
 
   actual(): string | null {

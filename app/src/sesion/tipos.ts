@@ -9,6 +9,7 @@ export interface RespuestaGuardada {
 
 export interface SesionGuardada {
   id: string;
+  tipo: "entrenamiento" | "examen";               // las guardadas antes del hito 5 no lo traen: entrenamiento
   nivel: Nivel;
   tamano: number;
   filtros: FiltrosSesion;

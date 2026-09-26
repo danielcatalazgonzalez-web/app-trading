@@ -1,5 +1,5 @@
 import { type EntradaCatalogo, type SetupAntes, construirResumen } from "@app/nucleo";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
@@ -149,5 +149,44 @@ describe("animación del resultado y «Quitar animaciones» del móvil", () => {
     await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
     await screen.findByText(/^Tocó el/);
     expect(screen.getByRole("button", { name: "Saltar animación" })).toBeInTheDocument();
+  });
+});
+
+describe("ejercicio en modo examen", () => {
+  it("sin resultado entre setups; «Terminar ahora» confirma y lleva a la revisión", async () => {
+    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen", tamanoExamen: 30 }));
+    const terminarExamen = vi.fn(async () => ({ id: "e1" }) as never);
+    const { router } = renderizar("/entrenar", {
+      cliente: {
+        crearSesion: async () => ({ id: "e1", setups: IDS }),
+        antes: async (_s, setup) => antesFalso(setup),
+        responder: async () => ({ ok: true as const }),
+        terminarExamen,
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText("Examen · 1 / 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Entraría/ }));
+    expect(await screen.findByText("Examen · 2 / 2")).toBeInTheDocument();
+    expect(screen.queryByText(/^Tocó el/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Terminar ahora" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Terminar el examen" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/examenes/e1"));
+    expect(terminarExamen).toHaveBeenCalledWith("e1");
+  });
+
+  it("al responder el último, se cierra solo y lleva a la revisión", async () => {
+    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen", tamanoExamen: 30 }));
+    const { router } = renderizar("/entrenar", {
+      cliente: {
+        crearSesion: async () => ({ id: "e1", setups: [IDS[0]] }),
+        antes: async (_s, setup) => antesFalso(setup),
+        responder: async () => ({ ok: true as const }),
+        terminarExamen: async () => ({ id: "e1" }) as never,
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/examenes/e1"));
   });
 });

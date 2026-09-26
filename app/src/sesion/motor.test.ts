@@ -153,6 +153,60 @@ describe("motor de sesión", () => {
     expect(m.obtener().pendientes).toBe(0);
   });
 
+  it("examen: la respuesta no trae resultado y la sesión sigue", async () => {
+    const f = clienteFalso();
+    const pedidas: unknown[] = [];
+    const cliente = { ...f.cliente, crearSesion: async (p: unknown) => { pedidas.push(p); return { id: "e1", setups: ["a", "b"] }; },
+                      responder: async () => ({ ok: true as const }) };
+    const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ tipo: "examen", nivel: 1, tamano: 30, filtros: {} });
+    expect(pedidas[0]).toMatchObject({ tipo: "examen", tamano: 30 });
+    expect(m.obtener().sesion?.tipo).toBe("examen");
+    await m.responder("entraria");
+    await hasta(() => m.obtener().sesion?.respuestas.a?.estado === "enviada");
+    expect(m.obtener().sesion!.respuestas.a).toEqual({ decision: "entraria", estado: "enviada" });
+  });
+
+  it("terminarExamen espera a que la cola se vacíe antes de cerrar (Review Focus 1)", async () => {
+    const f = clienteFalso();
+    const orden: string[] = [];
+    let soltar!: () => void;
+    const cliente = {
+      ...f.cliente,
+      crearSesion: async () => ({ id: "e1", setups: ["a"] }),
+      responder: () => new Promise<{ ok: true }>((listo) => { soltar = () => { orden.push("respuesta"); listo({ ok: true }); }; }),
+      terminarExamen: async () => { orden.push("terminar"); return {} as never; },
+    };
+    const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ tipo: "examen", nivel: 1, tamano: 30, filtros: {} });
+    await m.responder("dudo");
+    const cerrando = m.terminarExamen();
+    await pausa();
+    soltar();
+    expect(await cerrando).toBe("e1");
+    expect(orden).toEqual(["respuesta", "terminar"]);
+    expect(m.obtener().fase).toBe("sin_sesion");
+  });
+
+  it("terminarExamen sin conexión lo dice (no se queda esperando)", async () => {
+    const f = clienteFalso();
+    f.fallarSiempre(new ErrorApi(0, "red", "No hay conexión con el servidor"));
+    const cliente = { ...f.cliente, crearSesion: async () => ({ id: "e1", setups: ["a"] }) };
+    const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ tipo: "examen", nivel: 1, tamano: 30, filtros: {} });
+    await m.responder("dudo");
+    await expect(m.terminarExamen()).rejects.toMatchObject({ codigo: "red" });
+  });
+
+  it("continuarExamen rehace la sesión en el primer setup sin responder", async () => {
+    const f = clienteFalso();
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.continuarExamen({ id: "e1", nivel: 1, tamano: 30, filtros: {}, setups: ["a", "b", "c"], respondidos: ["a"] });
+    expect(m.obtener().sesion).toMatchObject({ id: "e1", tipo: "examen", ids: ["a", "b", "c"], indice: 1 });
+    expect(m.actual()).toBe("b");
+    expect(m.obtener().fase).toBe("en_curso");
+  });
+
   it("un setup que no existe (404) se salta", async () => {
     const f = clienteFalso();
     f.erroresAntes.set("setup1", new ErrorApi(404, "no_encontrado", "No encontrado"));

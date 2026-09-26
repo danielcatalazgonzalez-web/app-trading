@@ -115,3 +115,29 @@ describe("Entrenar para el invitado", () => {
     expect(screen.getByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
   });
 });
+
+describe("Entrenar en modo examen", () => {
+  it("elegir Examen cambia los tamaños a 30, 60 y 100 y crea un examen", async () => {
+    const crearSesion = vi.fn(async () => ({ id: "e1", setups: ["aaaaaaaaaaa2"] }));
+    renderizar("/entrenar", { cliente: { crearSesion } });
+    await userEvent.click(await screen.findByRole("radio", { name: /Examen/ }));
+    expect(screen.getByRole("radio", { name: "60" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "50" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "60" }));
+    await userEvent.click(screen.getByRole("button", { name: /Empezar/ }));
+    expect(crearSesion).toHaveBeenCalledWith(expect.objectContaining({ tipo: "examen", tamano: 60 }));
+    expect(JSON.parse(localStorage.getItem("preferencias")!)).toMatchObject({ modoSesion: "examen", tamanoExamen: 60 });
+  });
+
+  it("para el invitado, Examen lleva candado", async () => {
+    renderizar("/entrenar", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
+    expect(await screen.findByRole("radio", { name: /Examen/ })).toHaveAccessibleDescription(/Regístrate gratis/);
+  });
+
+  it("sin setups suficientes para el examen lo dice", async () => {
+    renderizar("/entrenar", { cliente: { crearSesion: async () => { throw new ErrorApi(422, "sin_setups", "…"); } } });
+    await userEvent.click(await screen.findByRole("radio", { name: /Examen/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText(/No hay suficientes setups que no hayas visto/)).toBeInTheDocument();
+  });
+});

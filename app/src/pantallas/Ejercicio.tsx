@@ -1,7 +1,8 @@
 import { ESTRATEGIAS, type IdEstrategia, type IndicadorGrafico, type SetupAntes } from "@app/nucleo";
 import { CalendarClock, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Navigate } from "react-router";
+import { Dialog } from "radix-ui";
+import { Navigate, useNavigate } from "react-router";
 import type { Decision, Nivel } from "../api/tipos";
 import { useAvisar } from "../componentes/Avisos";
 import { BarraDecision } from "../componentes/BarraDecision";
@@ -22,8 +23,8 @@ import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 
-function Cabecera({ antes, nivel, posicion, total, pendientes, zona }: {
-  antes: SetupAntes; nivel: Nivel; posicion: number; total: number; pendientes: number; zona: string;
+function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen }: {
+  antes: SetupAntes; nivel: Nivel; posicion: number; total: number; pendientes: number; zona: string; examen: boolean;
 }) {
   const hora = textoHora(tiempoVela(momentoSetup(antes.dia_semana, antes.hora_utc), 0, desfaseMinutos(zona)));
   const estrategia = ESTRATEGIAS[antes.estrategia as IdEstrategia]?.nombre ?? antes.estrategia;
@@ -31,7 +32,7 @@ function Cabecera({ antes, nivel, posicion, total, pendientes, zona }: {
   return (
     <header className="flex flex-col gap-2">
       <div className="cifras flex justify-between text-xs text-gris">
-        <span>{posicion} / {total}</span>
+        <span>{examen ? T.examen.cabecera(posicion, total) : `${posicion} / ${total}`}</span>
         {pendientes > 0 && <span>{T.ejercicio.porLlegar(pendientes)}</span>}
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-hundido">
@@ -74,6 +75,9 @@ export function Ejercicio() {
   const [saltar, setSaltar] = useState(0);
   const [animados, setAnimados] = useState<ReadonlySet<string>>(new Set());
   const [quitados, setQuitados] = useState<{ setup: string; claves: string[] }>({ setup: "", claves: [] });
+  const [confirmar, setConfirmar] = useState(false);
+  const [cierre, setCierre] = useState<"cerrando" | "error" | null>(null);
+  const navegar = useNavigate();
 
   const s = estado.sesion;
   const id = motor.actual();
@@ -103,7 +107,28 @@ export function Ejercicio() {
     return lista;
   }, [antes, quitados, preferencias.indicadoresExtra]);
 
-  const decidir = useCallback((d: Decision) => void motor.responder(d), [motor]);
+  // En un examen no hay resultado que ver: al decidir se pasa directamente al siguiente setup.
+  const decidir = useCallback(async (d: Decision) => {
+    await motor.responder(d);
+    if (motor.obtener().sesion?.tipo === "examen") await motor.siguiente();
+  }, [motor]);
+
+  const cerrarExamen = useCallback(async () => {
+    setConfirmar(false);
+    setCierre("cerrando");
+    try {
+      const idExamen = await motor.terminarExamen();
+      navegar(`/examenes/${idExamen}`, { replace: true });
+    } catch {
+      setCierre("error");
+    }
+  }, [motor, navegar]);
+
+  // Respondido el último setup del examen, se cierra solo y se va a la revisión.
+  const examenAcabado = s?.tipo === "examen" && estado.fase === "terminada";
+  useEffect(() => {
+    if (examenAcabado && cierre === null) void cerrarExamen();
+  }, [examenAcabado, cierre, cerrarExamen]);
   const siguiente = useCallback(() => void motor.siguiente(), [motor]);
 
   useEffect(() => {
@@ -122,6 +147,12 @@ export function Ejercicio() {
   }, [respuesta, siguiente]);
 
   if (!estado.cargado) return <Cargando forma="ejercicio" etiqueta={T.ejercicio.cargando} />;
+  // Mientras se cierra el examen el motor ya no tiene sesión: esta pantalla manda hasta ir a la revisión.
+  if (cierre === "cerrando" || (examenAcabado && cierre === null)) return <Cargando etiqueta={T.examen.cerrando} />;
+  if (cierre === "error") {
+    return <Vacio icono={WifiOff} titulo={T.ejercicio.sinConexionTitulo} texto={T.examen.errorCerrar}
+      accion={<Boton variante="tinta" onClick={() => void cerrarExamen()}>{T.comun.reintentar}</Boton>} />;
+  }
   if (estado.fase === "sin_sesion" || estado.fase === "creando") return <Navigate to="/entrenar" replace />;
   if (estado.fase === "terminada" || !s || !id) return <Navigate to="/sesion/resumen" replace />;
   if (!antes) {
@@ -154,7 +185,26 @@ export function Ejercicio() {
 
   return (
     <section className="flex flex-col gap-4 py-4">
-      <Cabecera antes={antes} nivel={s.nivel} posicion={s.indice + 1} total={s.ids.length} pendientes={estado.pendientes} zona={preferencias.zonaHoraria} />
+      <Cabecera antes={antes} nivel={s.nivel} posicion={s.indice + 1} total={s.ids.length} pendientes={estado.pendientes} zona={preferencias.zonaHoraria}
+        examen={s.tipo === "examen"} />
+      {s.tipo === "examen" && (
+        <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
+          <Dialog.Trigger asChild>
+            <Boton variante="fantasma" className="self-end">{T.examen.terminarAhora}</Boton>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
+            <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
+              <Dialog.Title className="font-titular text-2xl leading-none">{T.examen.confirmarTitulo}</Dialog.Title>
+              <Dialog.Description className="text-sm text-tinta-2">{T.examen.confirmarTexto}</Dialog.Description>
+              <div className="flex flex-wrap gap-2">
+                <Boton variante="principal" onClick={() => void cerrarExamen()}>{T.examen.confirmar}</Boton>
+                <Dialog.Close asChild><Boton variante="secundario">{T.examen.seguir}</Boton></Dialog.Close>
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      )}
       {estado.limiteDia && <p role="status" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.ejercicio.limiteDia}</p>}
       {estado.limiteInvitado && (
         <div role="status" className="flex flex-col gap-2 rounded-xl bg-hundido p-4 text-sm">

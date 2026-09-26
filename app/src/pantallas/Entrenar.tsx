@@ -75,6 +75,7 @@ export function Entrenar() {
   const cambiarFiltros = (cambios: Partial<FiltrosElegidos>) => cambiar({ filtros: { ...f, ...cambios } });
   const unaSiInvitado = <V extends string>(nuevo: V[], viejo: V[]) => (invitado ? unaOpcion(nuevo, viejo) : nuevo);
   const nivel = invitado ? 1 : preferencias.nivel;
+  const modo = invitado ? "entrenamiento" : preferencias.modoSesion;
   const tamano = invitado ? Math.min(preferencias.tamano, quedan) : preferencias.tamano;
   const sinPrueba = invitado && (quedan === 0 || estado.limiteInvitado || estado.errorCreacion?.codigo === "limite_invitado");
   const filtrosSesion = aFiltrosSesion(f);
@@ -89,7 +90,8 @@ export function Entrenar() {
   );
 
   async function empezar() {
-    if (await motor.empezar({ nivel, tamano, filtros: filtrosSesion })) navegar("/sesion");
+    const tamanoSesion = modo === "examen" ? preferencias.tamanoExamen : tamano;
+    if (await motor.empezar({ tipo: modo, nivel, tamano: tamanoSesion, filtros: filtrosSesion })) navegar("/sesion");
   }
 
   return (
@@ -98,6 +100,10 @@ export function Entrenar() {
 
       {invitado && <p className="text-sm text-tinta-2">{T.invitado.quedan(quedan)}</p>}
 
+      <ControlSegmentado etiqueta={T.examen.modo} id="modo" valor={modo} onCambiar={(modoSesion) => cambiar({ modoSesion })}
+        opciones={[{ valor: "entrenamiento", etiqueta: T.examen.entrenamiento, detalle: T.examen.entrenamientoDetalle },
+          { valor: "examen", etiqueta: T.examen.examen, detalle: T.examen.examenDetalle, bloqueada: invitado ? T.candados.examen : undefined }]} />
+
       <ControlSegmentado etiqueta={T.entrenar.nivel} id="nivel" valor={String(nivel) as "1" | "2"}
         onCambiar={(v) => cambiar({ nivel: v === "2" ? 2 : 1 })}
         opciones={[{ valor: "1", etiqueta: T.entrenar.nivel1, detalle: T.entrenar.nivel1Detalle },
@@ -105,9 +111,15 @@ export function Entrenar() {
 
       <div className="flex flex-col gap-2">
         <p className="text-xs text-gris">{T.entrenar.tamano}</p>
-        <ControlSegmentado etiqueta={T.entrenar.tamano} id="tamano" valor={String(preferencias.tamano) as "10" | "20" | "50"}
-          onCambiar={(v) => cambiar({ tamano: Number(v) as 10 | 20 | 50 })}
-          opciones={[{ valor: "10", etiqueta: "10" }, { valor: "20", etiqueta: "20" }, { valor: "50", etiqueta: "50" }]} />
+        {modo === "examen" ? (
+          <ControlSegmentado etiqueta={T.entrenar.tamano} id="tamano-examen" valor={String(preferencias.tamanoExamen) as "30" | "60" | "100"}
+            onCambiar={(v) => cambiar({ tamanoExamen: Number(v) as 30 | 60 | 100 })}
+            opciones={[{ valor: "30", etiqueta: "30" }, { valor: "60", etiqueta: "60" }, { valor: "100", etiqueta: "100" }]} />
+        ) : (
+          <ControlSegmentado etiqueta={T.entrenar.tamano} id="tamano" valor={String(preferencias.tamano) as "10" | "20" | "50"}
+            onCambiar={(v) => cambiar({ tamano: Number(v) as 10 | 20 | 50 })}
+            opciones={[{ valor: "10", etiqueta: "10" }, { valor: "20", etiqueta: "20" }, { valor: "50", etiqueta: "50" }]} />
+        )}
       </div>
 
       <div className="divide-y divide-linea rounded-xl border border-linea bg-papel">
@@ -155,9 +167,12 @@ export function Entrenar() {
         {sesionPuedeSalirCorta(n, resumen.total, preferencias.tamano) && <span className="block">{T.entrenar.corta}</span>}
       </p>
 
-      {error?.codigo === "sin_setups" && <Vacio icono={FilterX} titulo={T.entrenar.sinSetupsTitulo} texto={T.entrenar.sinSetupsTexto} />}
+      {error?.codigo === "sin_setups" && (modo === "examen"
+        ? <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.examen.sinSetups}</p>
+        : <Vacio icono={FilterX} titulo={T.entrenar.sinSetupsTitulo} texto={T.entrenar.sinSetupsTexto} />)}
+      {error?.codigo === "examen_abierto" && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.examen.abierto}</p>}
       {error?.codigo === "limite_sesiones" && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.entrenar.limiteSesiones(Math.max(1, Math.ceil((error.reintentarEn ?? 60) / 60)))}</p>}
-      {error && error.codigo !== "sin_setups" && error.codigo !== "limite_sesiones" && <p role="alert" className="rounded-lg bg-baja-suave p-3 text-sm text-baja">{T.entrenar.errorCrear}</p>}
+      {error && !["sin_setups", "limite_sesiones", "examen_abierto", "limite_invitado"].includes(error.codigo) && <p role="alert" className="rounded-lg bg-baja-suave p-3 text-sm text-baja">{T.entrenar.errorCrear}</p>}
       {estado.fase === "en_curso" && <p className="text-xs text-gris">{T.entrenar.aMedias}</p>}
 
       {sinPrueba ? (
@@ -165,7 +180,7 @@ export function Entrenar() {
           accion={<Boton variante="principal" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>} />
       ) : n > 0 && (
         <Boton variante="principal" onClick={empezar} aria-busy={estado.fase === "creando"} disabled={estado.fase === "creando"}>
-          {estado.fase === "creando" ? T.entrenar.creando : T.entrenar.empezar(tamano)}
+          {estado.fase === "creando" ? T.entrenar.creando : modo === "examen" ? T.examen.empezar(preferencias.tamanoExamen) : T.entrenar.empezar(tamano)}
         </Boton>
       )}
       <Descargo />

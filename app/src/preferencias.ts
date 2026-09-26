@@ -3,7 +3,9 @@ import {
 } from "@app/nucleo";
 
 export type ModoTema = "claro" | "oscuro" | "sistema";
-export type ModoAnimacion = "sistema" | "siempre";   // «sistema»: sin animar si el móvil pide menos animaciones
+export type ModoAnimacion = "sistema" | "siempre";
+export type ModoSesion = "entrenamiento" | "examen";
+export type TamanoExamen = 30 | 60 | 100;   // «sistema»: sin animar si el móvil pide menos animaciones
 export interface ColoresAMano { sube?: string; baja?: string; fondo?: string; cuadricula?: string }
 export type TresGraficos = [Temporalidad, Temporalidad, Temporalidad];
 
@@ -27,6 +29,8 @@ export interface Preferencias {
   zonaHoraria: string;          // "dispositivo" o una zona IANA
   nivel: 1 | 2;
   tamano: 10 | 20 | 50;
+  modoSesion: ModoSesion;
+  tamanoExamen: TamanoExamen;
   filtros: FiltrosElegidos;
   indicadoresExtra: IndicadorGrafico[];   // añadidos con «+ Indicador»; se recuerdan entre setups
 }
@@ -48,6 +52,8 @@ export const PREFERENCIAS_INICIALES: Preferencias = {
   zonaHoraria: "dispositivo",
   nivel: 1,
   tamano: 20,
+  modoSesion: "entrenamiento",
+  tamanoExamen: 30,
   filtros: { activos: [], estilos: [], indicadores: [], dificultades: [], tendencias: [], volatilidades: [], sesiones: [] },
   indicadoresExtra: [],
 };
@@ -114,6 +120,8 @@ export function leerPreferencias(almacen?: Pick<Storage, "getItem">): Preferenci
     zonaHoraria: zonaValida(g.zonaHoraria) ? g.zonaHoraria : "dispositivo",
     nivel: g.nivel === 2 ? 2 : 1,
     tamano: g.tamano === 10 || g.tamano === 50 ? g.tamano : 20,
+    modoSesion: g.modoSesion === "examen" ? "examen" : "entrenamiento",
+    tamanoExamen: g.tamanoExamen === 60 || g.tamanoExamen === 100 ? g.tamanoExamen : 30,
     filtros: {
       activos: lista(f.activos, (x) => /^[a-z0-9]{3,12}$/.test(x)),
       estilos: lista(f.estilos, en(ESTILOS)),
