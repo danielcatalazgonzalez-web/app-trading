@@ -528,6 +528,8 @@ Cada hito termina con algo que se puede probar y enseñar.
 
 **Renumeración (26-09-2026):** al añadir los hitos 8 y 9, los antiguos 8 (26 activos), 9 (bienvenida y textos legales) y 10 (cierre de seguridad y beta) pasan a ser 10, 11 y 12. Los documentos anteriores conservan la numeración antigua; manda esta lista.
 
+**Orden de construcción (26-09-2026, decisión del autor):** la app se termina entera en local antes de publicar. Se construye en este orden: **5 → 7 → 6 → 8 → 9 → 4 → 10 → 11**. Después va **3b** (cuentas y publicación) y, por último, la beta (12). Primero lo de juego, porque es lo que más interesa al autor y nada de ello depende del hito 4. Lo que exige una dirección https o servicios reales se construye y se prueba en local con los sustitutos, y se comprueba de verdad en 3b: instalar la app en el móvil, las notificaciones (en iPhone, solo con la app instalada) y el acceso real con Google o por email.
+
 1. **Fábrica con 3 activos** (oro, EUR/USD y Bitcoin): datos, temporalidades, indicadores, estrategias, resultados, etiquetas y exportación, con sus pruebas y la prueba antichivatos.
 2. **Núcleo, base de datos y API:** estadística frente al azar, respuestas con revelado seguro y aislamiento entre usuarios, con sus pruebas. Todo en local; diseño en `2026-09-22-hito-2-nucleo-bd-api-design.md`.
 3. **App: ejercicio y Entrenamiento:** gráficos con pestañas, filtros y niveles 1 y 2, con los indicadores básicos. Primera versión usable en la dirección gratuita. Se divide en **3a** (la app completa, probada en local) y **3b** (cuentas y publicación); diseño en `2026-09-24-hito-3-app-design.md`. Requisitos añadidos el 23-09-2026 (lista de comprobación del autor):
