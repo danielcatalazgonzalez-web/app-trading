@@ -8,7 +8,8 @@ import { registrarRechazo } from "./registro";
 import { responder } from "./respuestas";
 import { crearSesion } from "./sesiones";
 import { entregarAntes } from "./setups";
-import { examenActual, terminarExamen, verRevision } from "./examenes";
+import { examenActual, historialExamenes, terminarExamen, verResultado, verRevision } from "./examenes";
+import { decisionesReveladas } from "./progreso";
 import type { VerificarTurnstile } from "./turnstile";
 import { confirmarEdad, datosYo } from "./yo";
 
@@ -40,6 +41,7 @@ export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
 
 const RUTA_ANTES = /^\/sesiones\/([^/]+)\/setups\/([^/]+)\/antes$/;
 const RUTA_SESION = /^\/sesiones\/([^/]+)\/(terminar|revision)$/;
+const RUTA_RESULTADO = /^\/sesiones\/([^/]+)\/setups\/([^/]+)\/resultado$/;
 
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -48,7 +50,11 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
   const ruta = pathname.slice("/api".length);
   const antes = RUTA_ANTES.exec(ruta);
   const deSesion = RUTA_SESION.exec(ruta);
-  const clave = antes ? "/sesiones/:sesion/setups/:setup/antes" : deSesion ? `/sesiones/:sesion/${deSesion[2]}` : ruta;
+  const resultado = RUTA_RESULTADO.exec(ruta);
+  const clave = antes ? "/sesiones/:sesion/setups/:setup/antes"
+    : resultado ? "/sesiones/:sesion/setups/:setup/resultado"
+    : deSesion ? `/sesiones/:sesion/${deSesion[2]}` : ruta;
+  const parametros = new URL(request.url).searchParams;
   switch (`${request.method} ${clave}`) {
     case "POST /alta":
       return darDeAlta(request, env, dependencias);
@@ -68,6 +74,12 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return terminarExamen(env, await autenticar(request, env, dependencias.claves), deSesion![1]);
     case "GET /sesiones/:sesion/revision":
       return verRevision(env, await autenticar(request, env, dependencias.claves), deSesion![1]);
+    case "GET /sesiones/:sesion/setups/:setup/resultado":
+      return verResultado(env, await autenticar(request, env, dependencias.claves), resultado![1], resultado![2]);
+    case "GET /examenes":
+      return historialExamenes(env, await autenticar(request, env, dependencias.claves), parametros.get("antes"));
+    case "GET /progreso/decisiones":
+      return decisionesReveladas(env, await autenticar(request, env, dependencias.claves), Math.max(0, Number(parametros.get("desde")) || 0));
     default:
       throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   }

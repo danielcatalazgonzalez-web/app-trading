@@ -2,11 +2,14 @@
  * Examen (spec del hito 5, §5 y §6): setups nunca vistos, sin resultados hasta cerrar, revisión con el núcleo
  * y posición frente a los exámenes completos del mismo tamaño y nivel.
  */
-import { type DecisionRevelada, type RevisionExamen, construirRevision, percentil } from "@app/nucleo";
+import { type DecisionRevelada, type RevisionExamen, type SetupDespues, construirRevision, percentil } from "@app/nucleo";
+import { exigirRegistrado } from "./acceso";
+import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SESION, json } from "./http";
 import { type Filtros, MAX_CANDIDATOS, VENTANA, comprobarLimiteSesiones } from "./sesiones";
+import { datosDeSesion } from "./setups";
 
 export const MAX_TRAMOS_EXAMEN = 6;   // como mucho 6 × VENTANA filas del índice por examen
 
@@ -79,7 +82,7 @@ export async function crearExamen(env: Env, usuario: Usuario, p: { nivel: 1 | 2;
   return json({ id, setups: ids }, 201);
 }
 
-interface FilaDecision {
+export interface FilaDecision {
   id: number; setup: string; nivel: 1 | 2; decision: string; r_compra: number; r_venta: number; creada: string;
   direccion: "compra" | "venta"; activo: string; estrategia: string; tendencia: string; volatilidad: string; sesion: string; dificultad: string;
 }
@@ -160,4 +163,30 @@ export async function examenActual(env: Env, usuario: Usuario): Promise<Response
   ]);
   return json({ id: s.id, nivel: s.nivel, tamano: s.tamano, filtros: JSON.parse(s.filtros),
                 setups: setups.results.map((f) => f.setup), respondidos: respondidos.results.map((f) => f.setup) });
+}
+
+/** Resultado de un setup para el repaso: solo si lo respondió y, en un examen, con el examen ya cerrado. */
+export async function verResultado(env: Env, usuario: Usuario, sesion: string, setup: string): Promise<Response> {
+  const datos = await datosDeSesion(env.DB, usuario, sesion, setup);
+  const respondido = await env.DB.prepare("SELECT 1 AS si FROM respuestas WHERE sesion = ? AND setup = ?").bind(sesion, setup).first();
+  if (!respondido || (datos.tipo === "examen" && datos.estado !== "terminada")) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
+  return json({ ...despues, direccion: datos.direccion });
+}
+
+export const PAGINA_EXAMENES = 20;
+
+/** Historial de exámenes del usuario, del más reciente al más antiguo, de 20 en 20. */
+export async function historialExamenes(env: Env, usuario: Usuario, antes: string | null): Promise<Response> {
+  exigirRegistrado(usuario);
+  const { results } = await env.DB.prepare(
+    `SELECT id, creada, nivel, tamano, estado, completa, revision, (SELECT COUNT(*) FROM respuestas r WHERE r.sesion = s.id) AS respondidas
+     FROM sesiones s WHERE usuario = ? AND tipo = 'examen' AND (?2 IS NULL OR creada < ?2)
+     ORDER BY creada DESC LIMIT ${PAGINA_EXAMENES}`,
+  ).bind(usuario.id, antes).all<{ id: string; creada: string; nivel: number; tamano: number; estado: string; completa: number; revision: string | null; respondidas: number }>();
+  return json(results.map((f) => {
+    const v = f.revision ? (JSON.parse(f.revision) as RevisionExamen).veredicto : null;
+    return { id: f.id, creada: f.creada, nivel: f.nivel, tamano: f.tamano, estado: f.estado, completa: f.completa === 1,
+             respondidas: f.respondidas, veredicto: v ? { estado: v.estado, ventaja: v.ventaja, p: v.p } : null };
+  }));
 }
