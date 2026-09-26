@@ -1,4 +1,17 @@
-import { type Page, expect } from "@playwright/test";
+import { type BrowserContext, type Page, expect } from "@playwright/test";
+
+/** Fija el tema de la app (claro u oscuro) en todas las páginas del contexto, conservando las demás preferencias. */
+export async function fijarModo(context: BrowserContext, modo: "claro" | "oscuro") {
+  await context.addInitScript((m) => {
+    let p: Record<string, unknown> = {};
+    try {
+      p = JSON.parse(localStorage.getItem("preferencias") ?? "{}");
+    } catch {
+      // preferencias rotas: se sustituyen
+    }
+    localStorage.setItem("preferencias", JSON.stringify({ ...p, modo: m }));
+  }, modo);
+}
 
 /** Abre Entrenar, elige nivel y tamaño, y empieza (sin filtros). */
 export async function empezar(page: Page, { nivel = 1, tamano = 10 }: { nivel?: 1 | 2; tamano?: 10 | 20 | 50 } = {}) {

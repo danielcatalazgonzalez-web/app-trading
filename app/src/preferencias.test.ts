@@ -8,6 +8,7 @@ describe("preferencias", () => {
     expect(leerPreferencias(almacen(null))).toEqual(PREFERENCIAS_INICIALES);
     expect(PREFERENCIAS_INICIALES.graficos).toEqual({ intradia: ["M1", "M15", "H1"], swing: ["H1", "H4", "D1"] });
     expect(PREFERENCIAS_INICIALES.tamano).toBe(20);
+    expect(PREFERENCIAS_INICIALES.modo).toBe("oscuro");               // petición del autor: la app, en negro por defecto
     expect(PREFERENCIAS_INICIALES.cuadricula).toBe(false);          // petición del autor: la cuadrícula molesta
     expect(PREFERENCIAS_INICIALES.animacion).toBe("sistema");       // respeta «Quitar animaciones» del móvil
   });

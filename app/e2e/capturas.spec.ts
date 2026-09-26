@@ -1,10 +1,11 @@
 import path from "node:path";
 import { type Page, expect, test } from "@playwright/test";
-import { empezar } from "./ayudas";
+import { empezar, fijarModo } from "./ayudas";
 
 const CARPETA = path.resolve(import.meta.dirname, "../../docs/capturas/hito-3");
 
 test("capturas de cada pantalla @capturas", async ({ page, context }, info) => {
+  await fijarModo(context, info.project.name.endsWith("claro") ? "claro" : "oscuro");
   const foto = (nombre: string, p: Page = page) => p.screenshot({ path: path.join(CARPETA, `${nombre}-${info.project.name}.png`), fullPage: true });
 
   await page.goto("/");

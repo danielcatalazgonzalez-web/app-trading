@@ -17,7 +17,7 @@ export default defineConfig({
         description: "Entrena tu criterio de trader con setups reales y compáralo con el azar.",
         lang: "es",
         theme_color: "#0a0a0a",
-        background_color: "#fafafa",
+        background_color: "#0a0a0a",
         display: "standalone",
         start_url: "/",
         icons: [

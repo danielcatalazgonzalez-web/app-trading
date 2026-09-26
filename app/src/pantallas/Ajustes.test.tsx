@@ -8,24 +8,27 @@ vi.mock("../graficos/Grafico", () => ({ Grafico: (p: { colores: { sube: string }
 const guardadas = () => JSON.parse(localStorage.getItem("preferencias")!);
 
 describe("ajustes", () => {
-  it("tema de la app: oscuro a mano", async () => {
+  it("tema de la app: oscuro por defecto; claro a mano", async () => {
     renderizar("/ajustes");
-    await userEvent.click(await screen.findByRole("radio", { name: "Oscuro" }));
+    expect(await screen.findByRole("radio", { name: "Oscuro" })).toBeChecked();
     expect(document.documentElement).toHaveClass("oscuro");
-    expect(guardadas().modo).toBe("oscuro");
+    await userEvent.click(screen.getByRole("radio", { name: "Claro" }));
+    expect(document.documentElement).toHaveClass("claro");
+    expect(document.documentElement).not.toHaveClass("oscuro");
+    expect(guardadas().modo).toBe("claro");
   });
 
   it("colores de los gráficos: solo a mano, con «Restablecer»; la vista previa cambia en directo", async () => {
     renderizar("/ajustes");
     expect(await screen.findByRole("heading", { name: "Elegir colores de los gráficos" })).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /Papel y oro|TradingView|Monocromo|Daltónicos/ })).not.toBeInTheDocument();
-    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#3f7d63");
+    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#6fb393");   // oscuro por defecto: el verde del modo oscuro
     fireEvent.input(screen.getByLabelText("Velas que suben"), { target: { value: "#000000" } });
     expect(guardadas().aMano).toEqual({ sube: "#000000" });
     expect(screen.getByTestId("vista-previa")).toHaveTextContent("#000000");
     await userEvent.click(screen.getByRole("button", { name: "Restablecer" }));
     expect(guardadas().aMano).toEqual({});
-    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#3f7d63");
+    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#6fb393");
   });
 
   it("cuadrícula: quitada por defecto y sin su color; al activarla se guarda y aparece su color", async () => {

@@ -40,7 +40,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 export const PREFERENCIAS_INICIALES: Preferencias = {
   v: 1,
-  modo: "sistema",
+  modo: "oscuro",               // petición del autor (26-09-2026): la app, en negro por defecto
   aMano: {},
   cuadricula: false,
   animacion: "sistema",
