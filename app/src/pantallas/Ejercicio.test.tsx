@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
 import type { ResultadoSetup } from "../api/tipos";
+import { simularPantalla } from "../test/preparar";
 import { renderizar } from "../test/renderizar";
 
 vi.mock("../graficos/PanelGraficos", () => ({ PanelGraficos: () => <div data-testid="graficos" /> }));
@@ -119,5 +120,34 @@ describe("sesión: estados atascados (revisión final)", () => {
     await userEvent.click(otra);
     await userEvent.click(otra);
     expect(llamadas).toBe(2);
+  });
+});
+
+describe("animación del resultado y «Quitar animaciones» del móvil", () => {
+  const unSetup = (): Parameters<typeof renderizar>[1] => ({
+    cliente: {
+      crearSesion: async () => ({ id: "s1", setups: [IDS[0]] }),
+      antes: async (_s, setup) => antesFalso(setup),
+      responder: async (_s, setup) => resultadoFalso(setup),
+    },
+  });
+
+  it("si el móvil pide menos animaciones, el resultado sale de golpe (sin «Saltar animación»)", async () => {
+    simularPantalla({ sinAnimaciones: true });
+    renderizar("/entrenar", unSetup());
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
+    await screen.findByText(/^Tocó el/);
+    expect(screen.queryByRole("button", { name: "Saltar animación" })).not.toBeInTheDocument();
+  });
+
+  it("con «Animación del resultado: Siempre» en Ajustes, se anima aunque el móvil pida menos animaciones", async () => {
+    simularPantalla({ sinAnimaciones: true });
+    localStorage.setItem("preferencias", JSON.stringify({ animacion: "siempre" }));
+    renderizar("/entrenar", unSetup());
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
+    await screen.findByText(/^Tocó el/);
+    expect(screen.getByRole("button", { name: "Saltar animación" })).toBeInTheDocument();
   });
 });

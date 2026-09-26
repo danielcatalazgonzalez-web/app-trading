@@ -57,7 +57,7 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
       <Grafico key={`${antes.id}-${i}-${tfs[i]}`} antes={antes} temporalidad={tfs[i]}
         despues={resultado ? resultado.velas[tfs[i]] ?? [] : null}
         animar={i === 0 && animar} saltar={saltar} alTerminarAnimacion={i === 0 ? alTerminarAnimacion : undefined}
-        toque={toque} nivel={nivel} colores={colores} indicadores={i === 0 ? grande : pequenos} desfase={desfase} alto={alto}
+        toque={toque} nivel={nivel} colores={colores} cuadricula={preferencias.cuadricula} indicadores={i === 0 ? grande : pequenos} desfase={desfase} alto={alto}
         etiqueta={T.graficos.descripcion(antes.nombre, tfs[i])} />
     </figure>
   );

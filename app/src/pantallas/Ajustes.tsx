@@ -1,4 +1,5 @@
 import type { IndicadorGrafico, Temporalidad } from "@app/nucleo";
+import { Switch } from "radix-ui";
 import { useMemo } from "react";
 import { Boton } from "../componentes/Boton";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
@@ -6,7 +7,7 @@ import { useModoOscuro, usePreferencias } from "../contexto/Preferencias";
 import { setupDeEjemplo } from "../graficos/ejemplo";
 import { Grafico } from "../graficos/Grafico";
 import { coloresGrafico } from "../graficos/temas";
-import type { ColoresAMano, ModoTema, TresGraficos } from "../preferencias";
+import type { ColoresAMano, ModoAnimacion, ModoTema, TresGraficos } from "../preferencias";
 import { T } from "../textos";
 
 const TEMPORALIDADES: Temporalidad[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
@@ -52,13 +53,26 @@ export function Ajustes() {
         <h2 id="apariencia" className={titulo}>{T.ajustes.apariencia}</h2>
         <ControlSegmentado<ModoTema> etiqueta={T.ajustes.tema} id="modo" valor={p.modo} onCambiar={(modo) => cambiar({ modo })}
           opciones={[{ valor: "claro", etiqueta: T.ajustes.claro }, { valor: "oscuro", etiqueta: T.ajustes.oscuro }, { valor: "sistema", etiqueta: T.ajustes.sistema }]} />
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-bold">{T.ajustes.animacion}</p>
+          <ControlSegmentado<ModoAnimacion> etiqueta={T.ajustes.animacion} id="animacion" valor={p.animacion} onCambiar={(animacion) => cambiar({ animacion })}
+            opciones={[{ valor: "sistema", etiqueta: T.ajustes.animacionSistema }, { valor: "siempre", etiqueta: T.ajustes.animacionSiempre }]} />
+          <p className="text-xs text-gris">{T.ajustes.animacionNota}</p>
+        </div>
       </section>
 
       <section aria-labelledby="colores" className="flex flex-col gap-4">
         <h2 id="colores" className={titulo}>{T.ajustes.elegirColores}</h2>
         <div className="flex flex-col gap-3 rounded-xl border border-linea bg-papel p-4">
+          <div className="flex items-center justify-between gap-2 text-sm">
+            <label htmlFor="cuadricula">{T.ajustes.mostrarCuadricula}</label>
+            <Switch.Root id="cuadricula" checked={p.cuadricula} onCheckedChange={(cuadricula) => cambiar({ cuadricula })}
+              className="relative h-6 w-11 shrink-0 cursor-pointer rounded-full border border-linea bg-hundido transition-colors data-[state=checked]:bg-tinta">
+              <Switch.Thumb className="block h-5 w-5 translate-x-0.5 rounded-full bg-papel shadow transition-transform data-[state=checked]:translate-x-[1.3rem]" />
+            </Switch.Root>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            {CAMPOS.map((campo) => (
+            {CAMPOS.filter((campo) => campo !== "cuadricula" || p.cuadricula).map((campo) => (
               <label key={campo} className="flex items-center justify-between gap-2 text-sm">
                 {T.ajustes[campo]}
                 <input type="color" value={colores[campo]} onChange={(e) => cambiar({ aMano: { ...p.aMano, [campo]: e.target.value } })}
@@ -69,7 +83,7 @@ export function Ajustes() {
           <Boton variante="fantasma" className="self-start" onClick={() => cambiar({ aMano: {} })}>{T.ajustes.restablecer}</Boton>
         </div>
         <Grafico antes={ejemplo} temporalidad="M5" despues={null} animar={false} saltar={0} toque={null} nivel={1}
-          colores={colores} indicadores={INDICADORES_EJEMPLO} desfase={0} alto={220} etiqueta={T.ajustes.vistaPrevia} />
+          colores={colores} cuadricula={p.cuadricula} indicadores={INDICADORES_EJEMPLO} desfase={0} alto={220} etiqueta={T.ajustes.vistaPrevia} />
       </section>
 
       <section aria-labelledby="graficos-defecto" className="flex flex-col gap-3">

@@ -24,6 +24,7 @@ export interface PropsGrafico {
   toque: ToqueResultado | null;
   nivel: 1 | 2;
   colores: ColoresGrafico;
+  cuadricula: boolean;
   indicadores: IndicadorGrafico[];
   desfase: number;                 // minutos que se suman a UTC (zona del usuario)
   alto: number;
@@ -50,7 +51,7 @@ export function Grafico(p: PropsGrafico) {
         background: { type: ColorType.Solid, color: c.fondo }, textColor: c.texto,
         fontFamily: "'JetBrains Mono Variable', monospace", fontSize: 11, attributionLogo: true,
       },
-      grid: { vertLines: { color: c.cuadricula }, horzLines: { color: c.cuadricula } },
+      grid: { vertLines: { color: c.cuadricula, visible: p.cuadricula }, horzLines: { color: c.cuadricula, visible: p.cuadricula } },
       crosshair: { mode: CrosshairMode.Normal },
       handleScroll: { vertTouchDrag: false },       // en el móvil, arrastrar en vertical mueve la página
       rightPriceScale: { borderColor: c.cuadricula },
@@ -113,7 +114,7 @@ export function Grafico(p: PropsGrafico) {
       chart.remove();
       serieVelas.current = null;
     };
-  }, [p.antes, p.temporalidad, despuesVisible, p.despues, p.indicadores, p.nivel, p.colores, p.desfase, p.toque, p.alto]);
+  }, [p.antes, p.temporalidad, despuesVisible, p.despues, p.indicadores, p.nivel, p.colores, p.cuadricula, p.desfase, p.toque, p.alto]);
 
   // Animación del resultado: el «después» entra vela a vela en unos 3 s.
   useEffect(() => {

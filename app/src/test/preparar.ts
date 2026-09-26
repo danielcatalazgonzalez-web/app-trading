@@ -12,10 +12,10 @@ afterEach(() => {
 // En las pruebas, las animaciones de Motion terminan al instante.
 MotionGlobalConfig.skipAnimations = true;
 
-/** jsdom no trae matchMedia: por defecto, pantalla de ordenador y modo claro. */
-export function simularPantalla({ movil = false, oscuro = false } = {}) {
+/** jsdom no trae matchMedia: por defecto, pantalla de ordenador, modo claro y animaciones del sistema activadas. */
+export function simularPantalla({ movil = false, oscuro = false, sinAnimaciones = false } = {}) {
   window.matchMedia = ((consulta: string) => ({
-    matches: (consulta.includes("max-width") && movil) || (consulta.includes("dark") && oscuro),
+    matches: (consulta.includes("max-width") && movil) || (consulta.includes("dark") && oscuro) || (consulta.includes("reduced-motion") && sinAnimaciones),
     media: consulta, onchange: null,
     addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
   })) as typeof window.matchMedia;

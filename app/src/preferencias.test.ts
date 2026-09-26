@@ -8,6 +8,17 @@ describe("preferencias", () => {
     expect(leerPreferencias(almacen(null))).toEqual(PREFERENCIAS_INICIALES);
     expect(PREFERENCIAS_INICIALES.graficos).toEqual({ intradia: ["M1", "M15", "H1"], swing: ["H1", "H4", "D1"] });
     expect(PREFERENCIAS_INICIALES.tamano).toBe(20);
+    expect(PREFERENCIAS_INICIALES.cuadricula).toBe(false);          // petición del autor: la cuadrícula molesta
+    expect(PREFERENCIAS_INICIALES.animacion).toBe("sistema");       // respeta «Quitar animaciones» del móvil
+  });
+
+  it("cuadrícula y animación: valores inválidos vuelven a los iniciales; los válidos se conservan", () => {
+    const mal = leerPreferencias(almacen(JSON.stringify({ cuadricula: "sí", animacion: "nunca" })));
+    expect(mal.cuadricula).toBe(false);
+    expect(mal.animacion).toBe("sistema");
+    const bien = leerPreferencias(almacen(JSON.stringify({ cuadricula: true, animacion: "siempre" })));
+    expect(bien.cuadricula).toBe(true);
+    expect(bien.animacion).toBe("siempre");
   });
 
   it("con JSON roto, las iniciales (nunca rompe la app)", () => {

@@ -45,6 +45,16 @@ describe("panel de tres gráficos", () => {
     expect(grande.despues).toBeNull();
   });
 
+  it("la cuadrícula va quitada salvo que se active en Ajustes", () => {
+    recibidos.length = 0;
+    const { unmount } = render(<ProveedorPreferencias><PanelGraficos antes={antes()} nivel={1} resultado={null} lado={null} animar={false} saltar={0} indicadores={[]} /></ProveedorPreferencias>);
+    expect(ultimos().map((p) => p.cuadricula)).toEqual([false, false, false]);
+    unmount();
+    localStorage.setItem("preferencias", JSON.stringify({ cuadricula: true }));
+    render(<ProveedorPreferencias><PanelGraficos antes={antes()} nivel={1} resultado={null} lado={null} animar={false} saltar={0} indicadores={[]} /></ProveedorPreferencias>);
+    expect(ultimos().map((p) => p.cuadricula)).toEqual([true, true, true]);
+  });
+
   it("en el móvil, como mucho un panel de indicador en el gráfico grande (el último añadido)", () => {
     simularPantalla({ movil: true });
     recibidos.length = 0;

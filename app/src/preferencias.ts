@@ -3,6 +3,7 @@ import {
 } from "@app/nucleo";
 
 export type ModoTema = "claro" | "oscuro" | "sistema";
+export type ModoAnimacion = "sistema" | "siempre";   // «sistema»: sin animar si el móvil pide menos animaciones
 export interface ColoresAMano { sube?: string; baja?: string; fondo?: string; cuadricula?: string }
 export type TresGraficos = [Temporalidad, Temporalidad, Temporalidad];
 
@@ -20,6 +21,8 @@ export interface Preferencias {
   v: 1;
   modo: ModoTema;
   aMano: ColoresAMano;
+  cuadricula: boolean;
+  animacion: ModoAnimacion;
   graficos: { intradia: TresGraficos; swing: TresGraficos };
   zonaHoraria: string;          // "dispositivo" o una zona IANA
   nivel: 1 | 2;
@@ -30,6 +33,7 @@ export interface Preferencias {
 
 export const OPCIONES_INDICADOR: readonly OpcionIndicador[] = ["EMA", "RSI", "MACD", "Bollinger", "solo_precio"];
 const MODOS: readonly ModoTema[] = ["claro", "oscuro", "sistema"];
+const ANIMACIONES: readonly ModoAnimacion[] = ["sistema", "siempre"];
 const TEMPORALIDADES: readonly Temporalidad[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
 const CLAVE = "preferencias";
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -38,6 +42,8 @@ export const PREFERENCIAS_INICIALES: Preferencias = {
   v: 1,
   modo: "sistema",
   aMano: {},
+  cuadricula: false,
+  animacion: "sistema",
   graficos: { intradia: ["M1", "M15", "H1"], swing: ["H1", "H4", "D1"] },
   zonaHoraria: "dispositivo",
   nivel: 1,
@@ -102,6 +108,8 @@ export function leerPreferencias(almacen?: Pick<Storage, "getItem">): Preferenci
     v: 1,
     modo: uno(g.modo, MODOS, i.modo),
     aMano,
+    cuadricula: g.cuadricula === true,
+    animacion: uno(g.animacion, ANIMACIONES, i.animacion),
     graficos: { intradia: tres(graficos.intradia, i.graficos.intradia), swing: tres(graficos.swing, i.graficos.swing) },
     zonaHoraria: zonaValida(g.zonaHoraria) ? g.zonaHoraria : "dispositivo",
     nivel: g.nivel === 2 ? 2 : 1,

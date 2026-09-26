@@ -38,6 +38,12 @@ export function useMediaQuery(consulta: string): boolean {
 
 export const useEsMovil = () => useMediaQuery("(max-width: 767px)");
 
+/** Sin animar el resultado si el móvil pide menos animaciones, salvo que Ajustes diga «Siempre». */
+export function useSinAnimarResultado(): boolean {
+  const sistema = useMediaQuery("(prefers-reduced-motion: reduce)");
+  return sistema && usePreferencias().preferencias.animacion !== "siempre";
+}
+
 /** ¿Se ve en oscuro? (elegido a mano, o el del sistema) */
 export function useModoOscuro(): boolean {
   const { preferencias } = usePreferencias();

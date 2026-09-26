@@ -1,6 +1,5 @@
 import { ESTRATEGIAS, type IdEstrategia, type IndicadorGrafico, type SetupAntes } from "@app/nucleo";
 import { CalendarClock, WifiOff } from "lucide-react";
-import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router";
 import type { Decision, Nivel } from "../api/tipos";
@@ -9,7 +8,7 @@ import { BarraDecision } from "../componentes/BarraDecision";
 import { Boton } from "../componentes/Boton";
 import { Cargando, Vacio } from "../componentes/Estados";
 import { TarjetaResultado } from "../componentes/TarjetaResultado";
-import { usePreferencias } from "../contexto/Preferencias";
+import { usePreferencias, useSinAnimarResultado } from "../contexto/Preferencias";
 import { explicar } from "../explicacion";
 import { claveIndicador } from "../graficos/datos";
 import { formatearDistancia, formatearNumero, formatearR } from "../graficos/formato";
@@ -67,7 +66,7 @@ export function Ejercicio() {
   const { motor, estado } = useMotor();
   const { preferencias, cambiar } = usePreferencias();
   const avisar = useAvisar();
-  const reducir = useReducedMotion();
+  const reducir = useSinAnimarResultado();
   const [saltar, setSaltar] = useState(0);
   const [animados, setAnimados] = useState<ReadonlySet<string>>(new Set());
   const [quitados, setQuitados] = useState<{ setup: string; claves: string[] }>({ setup: "", claves: [] });

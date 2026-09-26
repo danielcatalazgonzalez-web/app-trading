@@ -29,6 +29,9 @@ Este documento cubre las dos partes. El plan de 3a se escribe ahora. El de 3b se
 | 2026-09-24 | **Fuentes:** Unbounded para titulares, sellos y veredicto; Archivo para el texto; JetBrains Mono para las cifras. Todas con licencia libre (OFL) y servidas desde la propia app. | El autor quería una letra de titulares con carácter, tipo FK Display, pero FK Display es de pago (desde 60 €). Servirlas desde la app evita que terceros vean a los usuarios. |
 | 2026-09-24 | **Colores de los gráficos personalizables en Ajustes → Apariencia:** cuatro temas (Papel y oro, TradingView, Monocromo, Daltónicos) o a mano. Nunca dentro del ejercicio. | Petición del autor: variedad sin ensuciar la pantalla del ejercicio. El tema para daltónicos cubre a 1 de cada 12 hombres. |
 | 2026-09-24 | **Colores de los gráficos solo a mano** (sustituye a la fila anterior): se quitan los cuatro temas y Ajustes ofrece «Elegir colores de los gráficos» (velas que suben, velas que bajan, fondo y cuadrícula) con «Restablecer», partiendo de Papel y oro. | Petición del autor al ver la app de 3a: las tarjetas de temas sobraban. Quien necesite colores para daltonismo puede elegir azul y naranja a mano. |
+| 2026-09-26 | **Cuadrícula de los gráficos quitada por defecto,** con el interruptor «Mostrar cuadrícula» en Ajustes (su color solo aparece si está activada). | Petición del autor al probar 3a: la cuadrícula molesta. |
+| 2026-09-26 | **«Animación del resultado: Según el móvil / Siempre»** en Ajustes. Con «Según el móvil», si el sistema pide menos animaciones, el resultado aparece de golpe. | El autor vio el resultado «súper rápido» en su móvil, que tiene activado «Quitar animaciones». La app lo respetaba a propósito; ahora cada uno puede elegir. |
+| 2026-09-26 | **Inicio enseña «Próximamente»:** tarjetas sin activar de Reto diario, Cuenta de fondeo, Examen, Rankings y Competiciones, con «Llega pronto». Cada una pasa a ser un acceso de verdad cuando llega su hito. | Petición del autor: Inicio estaba muy vacío. |
 | 2026-09-24 | **Flecha «Volver» en la cabecera** de todas las pantallas salvo Inicio y el Resumen. Ajustes vuelve a la pantalla de la que se vino (o a Inicio si se abrió directamente); las demás, a Inicio. | Petición del autor: instalada como app no hay botón «atrás» del navegador. Destinos fijos, para que la flecha nunca dé vueltas entre pantallas; el Resumen ya tiene sus botones. |
 | 2026-09-24 | **Filtros plegados en filas,** con panel desplegable, buscador y familias de activos. | Petición del autor: con 26 activos, los botones sueltos no caben. |
 | 2026-09-24 | **App y API en un único Worker de Cloudflare** y en la misma dirección (`/` y `/api/…`). Sustituye a «App PWA: Cloudflare Pages» del spec de fase 1. | Sin peticiones previas de permiso entre dominios, cada petición es más rápida y se gasta la mitad del plan gratuito. La política de seguridad puede limitarse a «solo mi dirección», y hay una sola cosa que publicar. |
@@ -138,11 +141,11 @@ Mientras tanto se ve «Preparando tu cuenta…».
 
 | Ruta | Pantalla | Contenido |
 |---|---|---|
-| `/` | **Inicio** | Titular «¿Le ganas al azar?», botón «Entrenar», «Continuar sesión» si hay una a medias, y enlaces a Ajustes y Legal. El reto diario y la racha llegan en el hito 6. |
+| `/` | **Inicio** | Titular «¿Le ganas al azar?», botón «Entrenar», «Continuar sesión» si hay una a medias, la sección «Próximamente» (tarjetas sin activar de lo que llega en los hitos 5 a 9) y enlaces a Ajustes y Legal. El reto diario y la racha llegan en el hito 6. |
 | `/entrenar` | **Entrenar** | Nivel (control segmentado: «¿Entrarías?», donde ves la dirección, y «Dirección», donde decides tú), setups por sesión (10, 20 o 50; 20 por defecto), filtros (5.3), contador y «Empezar». |
 | `/sesion` | **Ejercicio y Resultado** | Ver 5.4 y 5.5. |
 | `/sesion/resumen` | **Resumen** | Ver 5.6. |
-| `/ajustes` | **Ajustes** | Apariencia: tema claro, oscuro o el del sistema. Elegir colores de los gráficos a mano (6.6), con una vista previa en directo. Gráficos por defecto de cada estilo. Zona horaria: la del dispositivo, o una a elegir (con los nombres actuales, como `Asia/Kolkata`, aunque el navegador dé aún los antiguos). |
+| `/ajustes` | **Ajustes** | Apariencia: tema claro, oscuro o el del sistema, y «Animación del resultado» (según el móvil o siempre). Elegir colores de los gráficos a mano (6.6), con «Mostrar cuadrícula» (quitada por defecto) y una vista previa en directo. Gráficos por defecto de cada estilo. Zona horaria: la del dispositivo, o una a elegir (con los nombres actuales, como `Asia/Kolkata`, aunque el navegador dé aún los antiguos). |
 | `/legal` | **Legal** | Descargo, atribución de TradingView Lightweight Charts y licencias de las fuentes y librerías. Los textos legales completos llegan en el hito 9. |
 | cualquier otra | **No encontrado** | Mensaje y enlace a Inicio. |
 
@@ -271,7 +274,7 @@ Mientras tanto se ve «Preparando tu cuenta…».
 
 - **Tras responder,** las velas del «después» de la temporalidad del gráfico grande se añaden de una en una en unos 3 segundos en total, sea cual sea su número. Llevan una zona sombreada desde la entrada.
 - **Temporalidades superiores:** la primera vela del «después» comparte hora con la última del «antes» (la vela a medio formar), así que la sustituye; es lo que hace `update()` de la librería.
-- **`Espacio` o el botón «Saltar»** la completan al instante. Con «reducir movimiento» activado en el sistema, no hay animación.
+- **`Espacio` o el botón «Saltar»** la completan al instante. Con «reducir movimiento» activado en el sistema, no hay animación, salvo que en Ajustes se elija «Animación del resultado: Siempre».
 - **Al cambiar de pestaña** tras responder, esa temporalidad también muestra su «después».
 
 ### 6.6 Colores de los gráficos (Ajustes)
@@ -283,7 +286,7 @@ Mientras tanto se ve «Preparando tu cuenta…».
 | Claro | `#ffffff` | `#16866a` | `#c0453a` | `#b07d12` |
 | Oscuro | `#151c19` | `#38be97` | `#e26c5e` | `#d8a93e` |
 
-- **«Elegir colores de los gráficos»:** el usuario cambia a mano el color de las velas que suben y de las que bajan, el fondo y la cuadrícula; «Restablecer» vuelve a Papel y oro. *(Hasta el 24-09-2026 había además cuatro temas: Papel y oro, TradingView, Monocromo y Daltónicos. Se quitaron a petición del autor; ver la sección 2.)*
+- **«Elegir colores de los gráficos»:** el usuario cambia a mano el color de las velas que suben y de las que bajan, el fondo y la cuadrícula; «Restablecer» vuelve a Papel y oro. La cuadrícula va quitada por defecto y se activa con «Mostrar cuadrícula». *(Hasta el 24-09-2026 había además cuatro temas: Papel y oro, TradingView, Monocromo y Daltónicos. Se quitaron a petición del autor; ver la sección 2.)*
 - **Vista previa en directo** en la propia pantalla de Ajustes.
 - Se guarda en el dispositivo (`localStorage`). Cuando haya registro (hito 5), se guardará también en la cuenta.
 

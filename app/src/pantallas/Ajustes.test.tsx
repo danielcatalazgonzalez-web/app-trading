@@ -28,6 +28,24 @@ describe("ajustes", () => {
     expect(screen.getByTestId("vista-previa")).toHaveTextContent("#16866a");
   });
 
+  it("cuadrícula: quitada por defecto y sin su color; al activarla se guarda y aparece su color", async () => {
+    renderizar("/ajustes");
+    const interruptor = await screen.findByRole("switch", { name: "Mostrar cuadrícula" });
+    expect(interruptor).not.toBeChecked();
+    expect(screen.queryByLabelText("Cuadrícula")).not.toBeInTheDocument();
+    await userEvent.click(interruptor);
+    expect(interruptor).toBeChecked();
+    expect(guardadas().cuadricula).toBe(true);
+    expect(screen.getByLabelText("Cuadrícula")).toBeInTheDocument();
+  });
+
+  it("animación del resultado: «Según el móvil» por defecto, o «Siempre»", async () => {
+    renderizar("/ajustes");
+    expect(await screen.findByRole("radio", { name: "Según el móvil" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Siempre" }));
+    expect(guardadas().animacion).toBe("siempre");
+  });
+
   it("gráficos por defecto y zona horaria", async () => {
     renderizar("/ajustes");
     await userEvent.selectOptions(await screen.findByLabelText("Swing, gráfico 1"), "M30");
