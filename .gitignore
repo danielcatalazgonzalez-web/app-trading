@@ -17,3 +17,8 @@ app/dist/
 app/dist-local/
 app/test-results/
 app/playwright-report/
+
+# Secretos: claves de Cloudflare y Turnstile, variables locales (nunca se suben)
+api/.env.publicar
+.env*.local
+.dev.vars
