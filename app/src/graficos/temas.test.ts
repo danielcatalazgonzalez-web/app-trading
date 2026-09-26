@@ -13,8 +13,9 @@ describe("colores de los gráficos", () => {
       expect(modo.lineas.length).toBeGreaterThanOrEqual(4);
     }
   });
-  it("por defecto, los de Papel y oro (el artefacto)", () => {
-    expect(coloresGrafico({}, false)).toMatchObject({ fondo: "#ffffff", sube: "#16866a", baja: "#c0453a", acento: "#b07d12" });
+  it("por defecto, los del estilo editorial: fondo blanco, verde y rojo apagados y acento en tinta", () => {
+    expect(coloresGrafico({}, false)).toMatchObject({ fondo: "#ffffff", sube: "#3f7d63", baja: "#a8534a", acento: "#0a0a0a" });
+    expect(coloresGrafico({}, true)).toMatchObject({ fondo: "#141414", sube: "#6fb393", baja: "#d27b70", acento: "#f5f5f5" });
     expect(coloresGrafico({}, true)).toEqual(COLORES_GRAFICO.oscuro);
   });
   it("los colores elegidos a mano mandan", () => {

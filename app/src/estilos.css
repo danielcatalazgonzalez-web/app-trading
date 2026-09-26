@@ -1,60 +1,65 @@
 @import "tailwindcss";
-@import "@fontsource-variable/unbounded";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
 @import "@fontsource-variable/archivo";
 @import "@fontsource-variable/jetbrains-mono";
 
 /*
- * Tokens del artefacto «¿Tú entrarías?» (spec §7). Modo: .claro / .oscuro en <html>, o el del sistema.
- * En claro, gris, sube y baja van un poco más oscuros que en el artefacto, y el texto dorado usa --oro-texto:
- * así todo texto llega al contraste AA (4,5:1) sobre suelo, hundido y los fondos suaves. El oro vivo queda para
- * bordes, barras, foco y titulares grandes (a partir de 24 px basta 3:1).
+ * Estilo editorial (26-09-2026, sustituye a «Papel y oro»): blancos, negros y grises, con titulares en
+ * Instrument Serif. El único color es el semántico (sube, baja y aviso), en tonos apagados. El acento es la
+ * propia tinta. Todo texto llega al contraste AA (4,5:1) sobre suelo, papel, hundido y los fondos suaves.
  */
 :root {
-  --suelo: #eef1ef; --papel: #ffffff; --hundido: #e5eae7;
-  --tinta: #15201c; --tinta-2: #3f4b47; --gris: #5f6a66; --linea: #d5dcd8;
-  --oro: #b07d12; --oro-texto: #88600e; --oro-suave: rgb(176 125 18 / 0.13);
-  --sube: #13755d; --sube-suave: #dff1ea; --baja: #b34036; --baja-suave: #f8e4e1;
-  --aviso: #854f0b; --aviso-suave: #faeeda;
+  --suelo: #fafafa; --papel: #ffffff; --hundido: #f1f1f1;
+  --tinta: #0a0a0a; --tinta-2: #3d3d3d; --gris: #6b6b6b; --linea: #e6e6e6;
+  --acento: #0a0a0a; --acento-texto: #0a0a0a; --acento-suave: rgb(10 10 10 / 0.06);
+  --sube: #2f6b53; --sube-suave: #e9f1ed; --baja: #9a4a42; --baja-suave: #f6eae8;
+  --aviso: #7a5a1e; --aviso-suave: #f5efe3;
   --sobre-color: #ffffff;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not(.claro) {
-    --suelo: #0e1311; --papel: #151c19; --hundido: #1b2420;
-    --tinta: #e4ebe7; --tinta-2: #b7c3be; --gris: #85948e; --linea: #25302c;
-    --oro: #d8a93e; --oro-texto: #d8a93e; --oro-suave: rgb(216 169 62 / 0.16);
-    --sube: #38be97; --sube-suave: #16302a; --baja: #e26c5e; --baja-suave: #3a1f1c;
-    --aviso: #fac775; --aviso-suave: #412402;
-    --sobre-color: #0e1311;
+    --suelo: #0a0a0a; --papel: #141414; --hundido: #1e1e1e;
+    --tinta: #f5f5f5; --tinta-2: #c9c9c9; --gris: #8f8f8f; --linea: #262626;
+    --acento: #f5f5f5; --acento-texto: #f5f5f5; --acento-suave: rgb(245 245 245 / 0.08);
+    --sube: #7fc4a5; --sube-suave: #15231d; --baja: #e08a80; --baja-suave: #2a1716;
+    --aviso: #d9b574; --aviso-suave: #2a2213;
+    --sobre-color: #0a0a0a;
     color-scheme: dark;
   }
 }
 :root.oscuro {
-  --suelo: #0e1311; --papel: #151c19; --hundido: #1b2420;
-  --tinta: #e4ebe7; --tinta-2: #b7c3be; --gris: #85948e; --linea: #25302c;
-  --oro: #d8a93e; --oro-texto: #d8a93e; --oro-suave: rgb(216 169 62 / 0.16);
-  --sube: #38be97; --sube-suave: #16302a; --baja: #e26c5e; --baja-suave: #3a1f1c;
-  --aviso: #fac775; --aviso-suave: #412402;
-  --sobre-color: #0e1311;
+  --suelo: #0a0a0a; --papel: #141414; --hundido: #1e1e1e;
+  --tinta: #f5f5f5; --tinta-2: #c9c9c9; --gris: #8f8f8f; --linea: #262626;
+  --acento: #f5f5f5; --acento-texto: #f5f5f5; --acento-suave: rgb(245 245 245 / 0.08);
+  --sube: #7fc4a5; --sube-suave: #15231d; --baja: #e08a80; --baja-suave: #2a1716;
+  --aviso: #d9b574; --aviso-suave: #2a2213;
+  --sobre-color: #0a0a0a;
   color-scheme: dark;
 }
 
 @theme inline {
   --color-suelo: var(--suelo); --color-papel: var(--papel); --color-hundido: var(--hundido);
   --color-tinta: var(--tinta); --color-tinta-2: var(--tinta-2); --color-gris: var(--gris); --color-linea: var(--linea);
-  --color-oro: var(--oro); --color-oro-texto: var(--oro-texto); --color-oro-suave: var(--oro-suave);
+  --color-acento: var(--acento); --color-acento-texto: var(--acento-texto); --color-acento-suave: var(--acento-suave);
   --color-sube: var(--sube); --color-sube-suave: var(--sube-suave);
   --color-baja: var(--baja); --color-baja-suave: var(--baja-suave);
   --color-aviso: var(--aviso); --color-aviso-suave: var(--aviso-suave);
   --color-sobre-color: var(--sobre-color);
-  --font-titular: "Unbounded Variable", system-ui, sans-serif;
+  --font-titular: "Instrument Serif", Georgia, serif;
   --font-texto: "Archivo Variable", system-ui, sans-serif;
   --font-cifras: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 
 html, body { background: var(--suelo); color: var(--tinta); }
+html { font-synthesis-weight: none; }   /* Instrument Serif solo tiene un peso: nunca negrita falsa */
 body { margin: 0; font-family: var(--font-texto); -webkit-font-smoothing: antialiased; }
-:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+/* Rótulo editorial: los títulos pequeños de sección, en mayúsculas espaciadas. */
+@utility etiqueta {
+  font-family: var(--font-texto); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gris);
+}
 .cifras { font-family: var(--font-cifras); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

@@ -27,8 +27,8 @@ export function Cargando({ etiqueta, forma = "lista" }: { etiqueta: string; form
 export function Vacio({ icono: Icono, titulo, texto, accion }: { icono: LucideIcon; titulo: string; texto: string; accion?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 py-10 text-center">
-      <Icono size={28} className="text-oro" aria-hidden="true" />
-      <h2 className="font-titular text-base font-bold">{titulo}</h2>
+      <Icono size={28} className="text-gris" aria-hidden="true" />
+      <h2 className="font-titular text-2xl">{titulo}</h2>
       <p className="max-w-sm text-sm text-tinta-2">{texto}</p>
       {accion}
     </div>
@@ -38,7 +38,7 @@ export function Vacio({ icono: Icono, titulo, texto, accion }: { icono: LucideIc
 export function ErrorVista({ titulo, mensaje, onReintentar }: { titulo?: string; mensaje: string; onReintentar: () => void }) {
   return (
     <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
-      {titulo && <h2 className="font-titular text-base font-bold">{titulo}</h2>}
+      {titulo && <h2 className="font-titular text-2xl">{titulo}</h2>}
       <p className="max-w-sm text-sm text-tinta-2">{mensaje}</p>
       <Boton variante="tinta" onClick={onReintentar}>{T.comun.reintentar}</Boton>
     </div>

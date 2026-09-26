@@ -18,8 +18,8 @@ export function PanelDesplegable({ titulo, abierto, onCambiar, disparador, child
             className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-papel p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-tinta">
             <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-linea" />
             <div className="mb-3 flex items-center justify-between">
-              <Dialog.Title className="font-titular text-sm font-bold">{titulo}</Dialog.Title>
-              <Dialog.Close className="text-sm font-bold text-oro-texto">{T.comun.listo}</Dialog.Close>
+              <Dialog.Title className="etiqueta">{titulo}</Dialog.Title>
+              <Dialog.Close className="text-sm font-bold text-acento-texto">{T.comun.listo}</Dialog.Close>
             </div>
             {children}
           </Dialog.Content>
@@ -34,8 +34,8 @@ export function PanelDesplegable({ titulo, abierto, onCambiar, disparador, child
         <Popover.Content align="start" sideOffset={6} aria-label={titulo}
           className="z-50 max-h-[70vh] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-linea bg-papel p-4 text-tinta shadow-lg">
           <div className="mb-3 flex items-center justify-between">
-            <p className="font-titular text-sm font-bold">{titulo}</p>
-            <Popover.Close className="text-sm font-bold text-oro-texto">{T.comun.listo}</Popover.Close>
+            <p className="etiqueta">{titulo}</p>
+            <Popover.Close className="text-sm font-bold text-acento-texto">{T.comun.listo}</Popover.Close>
           </div>
           {children}
         </Popover.Content>

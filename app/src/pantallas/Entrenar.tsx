@@ -72,7 +72,7 @@ export function Entrenar() {
 
   return (
     <section className="flex max-w-xl flex-col gap-5 py-6">
-      <h1 className="font-titular text-2xl font-bold">{T.entrenar.titulo}</h1>
+      <h1 className="font-titular text-4xl">{T.entrenar.titulo}</h1>
 
       <ControlSegmentado etiqueta={T.entrenar.nivel} id="nivel" valor={String(preferencias.nivel) as "1" | "2"}
         onCambiar={(v) => cambiar({ nivel: v === "2" ? 2 : 1 })}
@@ -96,7 +96,7 @@ export function Entrenar() {
               </Etiqueta>
             ))}
             {panel("activos", T.filtros.activos,
-              <button type="button" aria-label={T.filtros.anadirActivo} className="rounded-full border border-dashed border-oro px-2.5 py-0.5 text-sm font-bold text-oro-texto">+</button>,
+              <button type="button" aria-label={T.filtros.anadirActivo} className="rounded-full border border-dashed border-acento px-2.5 py-0.5 text-sm font-bold text-acento-texto">+</button>,
               <PanelActivos activos={resumen.activos} elegidos={f.activos} onCambiar={(activos) => cambiarFiltros({ activos })} />)}
           </div>
         </div>

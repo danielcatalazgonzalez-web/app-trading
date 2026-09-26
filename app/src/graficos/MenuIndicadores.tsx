@@ -29,7 +29,7 @@ export function MenuIndicadores({ activos, onQuitar, onAnadir }: {
         </Etiqueta>
       ))}
       <PanelDesplegable titulo={T.graficos.indicadores} abierto={abierto} onCambiar={setAbierto}
-        disparador={<button type="button" className="rounded-full border border-dashed border-oro px-3 py-1 text-xs font-bold text-oro-texto">{T.graficos.anadirIndicador}</button>}>
+        disparador={<button type="button" className="rounded-full border border-dashed border-acento px-3 py-1 text-xs font-bold text-acento-texto">{T.graficos.anadirIndicador}</button>}>
         <div className="flex flex-wrap gap-2">
           {INDICADORES_BASICOS.map((i) => {
             const activo = claves.has(claveIndicador(i));

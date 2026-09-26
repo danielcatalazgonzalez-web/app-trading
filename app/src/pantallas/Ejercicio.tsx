@@ -33,11 +33,11 @@ function Cabecera({ antes, nivel, posicion, total, pendientes, zona }: {
         {pendientes > 0 && <span>{T.ejercicio.porLlegar(pendientes)}</span>}
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-hundido">
-        <div className="h-full rounded-full bg-oro transition-[width]" style={{ width: `${(posicion / total) * 100}%` }} />
+        <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${(posicion / total) * 100}%` }} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {nivel === 1 && antes.direccion && (
-          <span className={cn("rounded-lg px-3 py-1.5 font-titular text-lg font-bold", antes.direccion === "compra" ? "bg-sube-suave text-sube" : "bg-baja-suave text-baja")}>
+          <span className={cn("rounded-full px-3 py-1 font-titular text-xl", antes.direccion === "compra" ? "bg-sube-suave text-sube" : "bg-baja-suave text-baja")}>
             {antes.direccion === "compra" ? T.ejercicio.compra : T.ejercicio.venta}
           </span>
         )}

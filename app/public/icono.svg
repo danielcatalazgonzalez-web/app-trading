@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#15201c"/>
-  <line x1="176" y1="112" x2="176" y2="400" stroke="#38be97" stroke-width="16" stroke-linecap="round"/>
-  <rect x="136" y="168" width="80" height="176" rx="12" fill="#38be97"/>
-  <line x1="336" y1="96" x2="336" y2="360" stroke="#e26c5e" stroke-width="16" stroke-linecap="round"/>
-  <rect x="296" y="136" width="80" height="152" rx="12" fill="#e26c5e"/>
-  <rect x="278" y="118" width="116" height="188" rx="18" fill="none" stroke="#d8a93e" stroke-width="14"/>
+  <rect width="512" height="512" rx="112" fill="#0a0a0a"/>
+  <line x1="176" y1="112" x2="176" y2="400" stroke="#f5f5f5" stroke-width="16" stroke-linecap="round"/>
+  <rect x="136" y="168" width="80" height="176" rx="12" fill="#f5f5f5"/>
+  <line x1="336" y1="96" x2="336" y2="360" stroke="#8f8f8f" stroke-width="16" stroke-linecap="round"/>
+  <rect x="296" y="136" width="80" height="152" rx="12" fill="#8f8f8f"/>
+  <rect x="278" y="118" width="116" height="188" rx="18" fill="none" stroke="#f5f5f5" stroke-width="10"/>
 </svg>

@@ -26,6 +26,7 @@ Este documento cubre las dos partes. El plan de 3a se escribe ahora. El de 3b se
 |---|---|---|
 | 2026-09-24 | **Hito 3 en dos partes:** 3a (local) y 3b (publicación). | La app se ve y se corrige antes de crear cuentas o poner la tarjeta que pide Cloudflare para activar R2. |
 | 2026-09-24 | **Estilo visual A:** el del artefacto «¿Tú entrarías?», con papel claro, tinta verde oscura y acento dorado, en modo claro y oscuro. | Da identidad propia a «¿Le ganas al azar?» y ya está probado con el artefacto. |
+| 2026-09-26 | **Estilo editorial** (sustituye al estilo A y a Unbounded): blancos, negros y grises; el acento es la propia tinta; titulares en Instrument Serif (OFL), con «azar» en cursiva gris; botones negros en forma de píldora; rótulos de sección en mayúsculas espaciadas. El único color es el semántico (sube, baja, aviso), en tonos apagados, y las velas por defecto van en verde y rojo apagados, personalizables en Ajustes. | Petición del autor: colores más atractivos y minimalistas, «lujoso». Eligió la variante «Editorial» entre tres monocromas, y las velas apagadas. |
 | 2026-09-24 | **Fuentes:** Unbounded para titulares, sellos y veredicto; Archivo para el texto; JetBrains Mono para las cifras. Todas con licencia libre (OFL) y servidas desde la propia app. | El autor quería una letra de titulares con carácter, tipo FK Display, pero FK Display es de pago (desde 60 €). Servirlas desde la app evita que terceros vean a los usuarios. |
 | 2026-09-24 | **Colores de los gráficos personalizables en Ajustes → Apariencia:** cuatro temas (Papel y oro, TradingView, Monocromo, Daltónicos) o a mano. Nunca dentro del ejercicio. | Petición del autor: variedad sin ensuciar la pantalla del ejercicio. El tema para daltónicos cubre a 1 de cada 12 hombres. |
 | 2026-09-24 | **Colores de los gráficos solo a mano** (sustituye a la fila anterior): se quitan los cuatro temas y Ajustes ofrece «Elegir colores de los gráficos» (velas que suben, velas que bajan, fondo y cuadrícula) con «Restablecer», partiendo de Papel y oro. | Petición del autor al ver la app de 3a: las tarjetas de temas sobraban. Quien necesite colores para daltonismo puede elegir azul y naranja a mano. |
@@ -279,20 +280,21 @@ Mientras tanto se ve «Preparando tu cuenta…».
 
 ### 6.6 Colores de los gráficos (Ajustes)
 
-- **Por defecto, Papel y oro** (los colores del artefacto), en claro y en oscuro:
+- **Por defecto, los del estilo editorial** (desde el 26-09-2026; antes, Papel y oro), en claro y en oscuro. Los indicadores van en negro (o blanco), gris, azul apagado y bronce apagado:
 
 | Modo | Fondo | Sube | Baja | Acento |
 |---|---|---|---|---|
-| Claro | `#ffffff` | `#16866a` | `#c0453a` | `#b07d12` |
-| Oscuro | `#151c19` | `#38be97` | `#e26c5e` | `#d8a93e` |
+| Claro | `#ffffff` | `#3f7d63` | `#a8534a` | `#0a0a0a` |
+| Oscuro | `#141414` | `#6fb393` | `#d27b70` | `#f5f5f5` |
 
-- **«Elegir colores de los gráficos»:** el usuario cambia a mano el color de las velas que suben y de las que bajan, el fondo y la cuadrícula; «Restablecer» vuelve a Papel y oro. La cuadrícula va quitada por defecto y se activa con «Mostrar cuadrícula». *(Hasta el 24-09-2026 había además cuatro temas: Papel y oro, TradingView, Monocromo y Daltónicos. Se quitaron a petición del autor; ver la sección 2.)*
+- **«Elegir colores de los gráficos»:** el usuario cambia a mano el color de las velas que suben y de las que bajan, el fondo y la cuadrícula; «Restablecer» vuelve a los colores por defecto. La cuadrícula va quitada por defecto y se activa con «Mostrar cuadrícula». *(Hasta el 24-09-2026 había además cuatro temas: Papel y oro, TradingView, Monocromo y Daltónicos. Se quitaron a petición del autor; ver la sección 2.)*
 - **Vista previa en directo** en la propia pantalla de Ajustes.
 - Se guarda en el dispositivo (`localStorage`). Cuando haya registro (hito 5), se guardará también en la cuenta.
 
 ## 7. Diseño visual
 
-- **Colores de la interfaz:** los *tokens* del artefacto en `:root`:
+- **Estilo editorial (26-09-2026; sustituye a lo que sigue en este punto y al de fuentes):** *tokens* en `:root`: suelo `#fafafa`, papel `#ffffff`, hundido `#f1f1f1`, tinta `#0a0a0a`, tinta 2 `#3d3d3d`, gris `#6b6b6b`, línea `#e6e6e6`, acento = tinta (el *token* «oro» pasa a llamarse «acento»), sube `#2f6b53`, baja `#9a4a42`, aviso `#7a5a1e`; en oscuro, suelo `#0a0a0a`, papel `#141414`, tinta `#f5f5f5`, gris `#8f8f8f`, sube `#7fc4a5`, baja `#e08a80`. Titulares en Instrument Serif (un solo peso; la app nunca simula la negrita), texto en Archivo y cifras en JetBrains Mono. Todo el texto cumple AA (lo comprueba la prueba de accesibilidad). El icono de la app pasa a negro con velas blanca y gris.
+- **Colores de la interfaz (hasta el 26-09-2026):** los *tokens* del artefacto en `:root`:
   - suelo `#eef1ef`, papel `#ffffff`, hundido `#e5eae7`;
   - tinta `#15201c`, tinta 2 `#3f4b47`, gris `#6a7671`, línea `#d5dcd8`;
   - oro `#b07d12`, sube `#16866a`, baja `#c0453a`;
@@ -314,7 +316,7 @@ Mientras tanto se ve «Preparando tu cuenta…».
   - **Error:** qué pasó, qué hacer y «Reintentar».
 - **Accesibilidad:**
   - contraste AA;
-  - foco visible dorado;
+  - foco visible (en tinta desde el 26-09-2026);
   - todo usable con teclado;
   - botones con nombre;
   - `aria-live` para el resultado y los avisos.

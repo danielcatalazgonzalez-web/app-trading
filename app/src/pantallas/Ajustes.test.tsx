@@ -19,13 +19,13 @@ describe("ajustes", () => {
     renderizar("/ajustes");
     expect(await screen.findByRole("heading", { name: "Elegir colores de los gráficos" })).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /Papel y oro|TradingView|Monocromo|Daltónicos/ })).not.toBeInTheDocument();
-    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#16866a");
+    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#3f7d63");
     fireEvent.input(screen.getByLabelText("Velas que suben"), { target: { value: "#000000" } });
     expect(guardadas().aMano).toEqual({ sube: "#000000" });
     expect(screen.getByTestId("vista-previa")).toHaveTextContent("#000000");
     await userEvent.click(screen.getByRole("button", { name: "Restablecer" }));
     expect(guardadas().aMano).toEqual({});
-    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#16866a");
+    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#3f7d63");
   });
 
   it("cuadrícula: quitada por defecto y sin su color; al activarla se guarda y aparece su color", async () => {

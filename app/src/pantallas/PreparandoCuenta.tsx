@@ -9,8 +9,8 @@ export function PreparandoCuenta({ error, onReintentar, refTurnstile }: {
 }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-suelo px-6 text-center text-tinta">
-      <p className="font-titular text-2xl font-bold">
-        {T.marca.antes}<span className="text-oro">{T.marca.azar}</span>{T.marca.despues}
+      <p className="font-titular text-4xl">
+        {T.marca.antes}<span className="italic text-gris">{T.marca.azar}</span>{T.marca.despues}
       </p>
       {error ? (
         <div role="alert" className="flex flex-col items-center gap-3">

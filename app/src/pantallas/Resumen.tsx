@@ -11,7 +11,7 @@ function Cifra({ titulo, valor }: { titulo: string; valor: string }) {
   return (
     <div className="rounded-xl bg-hundido p-4">
       <p className="text-xs text-gris">{titulo}</p>
-      <p className="font-titular text-2xl font-bold">{valor}</p>
+      <p className="font-titular text-4xl">{valor}</p>
     </div>
   );
 }
@@ -35,7 +35,7 @@ export function Resumen() {
 
   return (
     <section className="flex max-w-xl flex-col gap-5 py-6">
-      <h1 className="font-titular text-2xl font-bold">{T.resumen.titulo}</h1>
+      <h1 className="font-titular text-4xl">{T.resumen.titulo}</h1>
       <div className="grid grid-cols-2 gap-3">
         <Cifra titulo={T.resumen.decisiones} valor={String(e.decisiones)} />
         <Cifra titulo={s.nivel === 1 ? T.resumen.entraste : T.resumen.operaste} valor={String(e.operaciones)} />
@@ -44,7 +44,7 @@ export function Resumen() {
       </div>
       {s.nivel === 1 && <p className="text-sm text-tinta-2">{T.resumen.descartadas(e.descartadasGanadoras, e.descartadasPerdedoras)}</p>}
       {e.pendientes > 0 && <p className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.resumen.pendientes(e.pendientes)}</p>}
-      <p className="border-l-2 border-oro pl-3 text-sm text-tinta-2">{T.resumen.veredicto}</p>
+      <p className="border-l-2 border-acento pl-3 text-sm text-tinta-2">{T.resumen.veredicto}</p>
       <div className="flex flex-wrap gap-2">
         <Boton variante="principal" onClick={otra} disabled={estado.fase === "creando"}>{T.resumen.otra}</Boton>
         <Boton onClick={() => salir("/entrenar")}>{T.resumen.cambiarFiltros}</Boton>

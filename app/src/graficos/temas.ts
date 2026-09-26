@@ -10,10 +10,13 @@ export interface ColoresGrafico {
   lineas: string[];     // colores de los indicadores, en orden
 }
 
-/** Los de «Papel y oro» (el artefacto), en claro y en oscuro. El usuario los cambia a mano en Ajustes. */
+/**
+ * Los del estilo editorial, en claro y en oscuro: velas en verde y rojo apagados, acento en tinta e indicadores
+ * en negro, gris y dos tonos sobrios que se distinguen entre sí. El usuario los cambia a mano en Ajustes.
+ */
 export const COLORES_GRAFICO: { claro: ColoresGrafico; oscuro: ColoresGrafico } = {
-  claro: { fondo: "#ffffff", cuadricula: "#eef1ef", texto: "#6a7671", sube: "#16866a", baja: "#c0453a", acento: "#b07d12", lineas: ["#b07d12", "#2f6db5", "#8656c0", "#3f4b47"] },
-  oscuro: { fondo: "#151c19", cuadricula: "#1b2420", texto: "#85948e", sube: "#38be97", baja: "#e26c5e", acento: "#d8a93e", lineas: ["#d8a93e", "#6fa0e6", "#b18ae8", "#b7c3be"] },
+  claro: { fondo: "#ffffff", cuadricula: "#f1f1f1", texto: "#6b6b6b", sube: "#3f7d63", baja: "#a8534a", acento: "#0a0a0a", lineas: ["#0a0a0a", "#8a8a8a", "#5b7bb5", "#a07c4a"] },
+  oscuro: { fondo: "#141414", cuadricula: "#1e1e1e", texto: "#8f8f8f", sube: "#6fb393", baja: "#d27b70", acento: "#f5f5f5", lineas: ["#f5f5f5", "#8f8f8f", "#8fa9dd", "#c9a877"] },
 };
 
 export function coloresGrafico(aMano: ColoresAMano, oscuro: boolean): ColoresGrafico {

@@ -5,12 +5,12 @@ import { cn } from "../utilidades/cn";
 export type VarianteBoton = "principal" | "secundario" | "tinta" | "fantasma";
 
 const VARIANTES: Record<VarianteBoton, string> = {
-  principal: "bg-sube text-sobre-color hover:brightness-105",
+  principal: "bg-tinta text-suelo hover:bg-tinta-2",
   secundario: "border border-linea bg-papel text-tinta hover:bg-hundido",
   tinta: "bg-tinta text-suelo hover:brightness-110",
   fantasma: "text-gris hover:bg-hundido hover:text-tinta",
 };
-const BASE = "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50";
+const BASE = "inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50";
 
 export function Boton({ variante = "secundario", className, ...resto }: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: VarianteBoton }) {
   return <button type="button" className={cn(BASE, VARIANTES[variante], className)} {...resto} />;

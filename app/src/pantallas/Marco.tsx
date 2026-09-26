@@ -19,8 +19,8 @@ export function Marco() {
               <ArrowLeft size={20} aria-hidden="true" />
             </button>
           )}
-          <Link to="/" className="font-titular text-sm font-bold tracking-tight sm:text-base">
-            {T.marca.antes}<span className="text-oro-texto">{T.marca.azar}</span>{T.marca.despues}
+          <Link to="/" className="font-titular text-xl leading-none sm:text-2xl">
+            {T.marca.antes}<span className="italic text-gris">{T.marca.azar}</span>{T.marca.despues}
           </Link>
         </div>
         <Link to="/ajustes" aria-label={T.comun.ajustes} className="rounded-lg p-2 text-gris hover:bg-hundido hover:text-tinta">

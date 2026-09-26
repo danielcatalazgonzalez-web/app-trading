@@ -13,7 +13,7 @@ import { T } from "../textos";
 const TEMPORALIDADES: Temporalidad[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
 const INDICADORES_EJEMPLO: IndicadorGrafico[] = [{ tipo: "ema", periodo: 9 }, { tipo: "ema", periodo: 21 }];
 const CAMPOS: (keyof ColoresAMano)[] = ["sube", "baja", "fondo", "cuadricula"];
-const titulo = "font-titular text-base font-bold";
+const titulo = "etiqueta";
 
 /** ICU (Chrome, Node) aún da algunos nombres antiguos de zona: se muestran los actuales si el navegador los acepta. */
 const NOMBRES_ACTUALES: Record<string, string> = {
@@ -47,7 +47,7 @@ export function Ajustes() {
 
   return (
     <section className="flex max-w-2xl flex-col gap-8 py-6">
-      <h1 className="font-titular text-2xl font-bold">{T.ajustes.titulo}</h1>
+      <h1 className="font-titular text-4xl">{T.ajustes.titulo}</h1>
 
       <section aria-labelledby="apariencia" className="flex flex-col gap-4">
         <h2 id="apariencia" className={titulo}>{T.ajustes.apariencia}</h2>

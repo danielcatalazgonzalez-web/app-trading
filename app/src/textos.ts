@@ -33,7 +33,7 @@ export const T = {
     atribucion: "Los gráficos usan TradingView Lightweight Charts™ (licencia Apache 2.0), © TradingView, Inc.",
     enlaceTradingView: "Visitar tradingview.com",
     fuentes: "Fuentes y librerías",
-    detalleFuentes: "Unbounded, Archivo y JetBrains Mono: SIL Open Font License 1.1. React, React Router, Radix, Motion, Tailwind CSS, idb-keyval y Lucide: licencias MIT o ISC. Firebase y Lightweight Charts: Apache 2.0. Algunos detalles visuales están adaptados de Kokonut UI (MIT).",
+    detalleFuentes: "Instrument Serif, Archivo y JetBrains Mono: SIL Open Font License 1.1. React, React Router, Radix, Motion, Tailwind CSS, idb-keyval y Lucide: licencias MIT o ISC. Firebase y Lightweight Charts: Apache 2.0. Algunos detalles visuales están adaptados de Kokonut UI (MIT).",
     completo: "Los textos legales completos (aviso legal, privacidad y cookies) estarán aquí antes de abrir la app al público.",
   },
   cuenta: {
