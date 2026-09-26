@@ -8,6 +8,13 @@ import { ErrorHttp, ID_SESION, ID_SETUP, json } from "./http";
 export const MAX_DESCARGADOS = 5;
 
 export interface DatosSetupSesion {
+  id: string;
+  usuario: string;
+  tipo: "entrenamiento" | "examen";
+  estado: "en_curso" | "terminada";
+  tamano: number;
+  revision: string | null;
+  total: number;                    // setups de la sesión
   nivel: 1 | 2;
   orden: number;
   respondidas: number;
@@ -18,8 +25,10 @@ export interface DatosSetupSesion {
 export async function datosDeSesion(db: D1Database, usuario: Usuario, sesion: string, setup: string): Promise<DatosSetupSesion> {
   if (!ID_SESION.test(sesion) || !ID_SETUP.test(setup)) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   const fila = await db.prepare(
-    `SELECT s.nivel AS nivel, ss.orden AS orden, st.direccion AS direccion,
-            (SELECT COUNT(*) FROM respuestas r WHERE r.sesion = s.id) AS respondidas
+    `SELECT s.id AS id, s.usuario AS usuario, s.tipo AS tipo, s.estado AS estado, s.tamano AS tamano, s.revision AS revision,
+            s.nivel AS nivel, ss.orden AS orden, st.direccion AS direccion,
+            (SELECT COUNT(*) FROM respuestas r WHERE r.sesion = s.id) AS respondidas,
+            (SELECT COUNT(*) FROM sesion_setups x WHERE x.sesion = s.id) AS total
      FROM sesiones s
      JOIN sesion_setups ss ON ss.sesion = s.id
      JOIN setups st ON st.id = ss.setup

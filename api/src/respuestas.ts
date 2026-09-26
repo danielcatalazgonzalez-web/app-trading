@@ -5,6 +5,7 @@ import { comprobarLimiteInvitado } from "./acceso";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SETUP, json, leerJson } from "./http";
+import { cerrarExamen } from "./examenes";
 import { datosDeSesion } from "./setups";
 
 export const DECISIONES: Record<1 | 2, readonly string[]> = {
@@ -44,8 +45,11 @@ export async function responder(request: Request, env: Env, usuario: Usuario): P
   const datos = PeticionRespuesta.safeParse(await leerJson(request));
   if (!datos.success) throw new ErrorHttp(400, "peticion", "Petición no válida");
   const { sesion, setup, decision } = datos.data;
-  const { nivel, direccion } = await datosDeSesion(env.DB, usuario, sesion, setup);
+  const datosSesion = await datosDeSesion(env.DB, usuario, sesion, setup);
+  const { nivel, direccion } = datosSesion;
   if (!DECISIONES[nivel].includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para este nivel");
+  const examen = datosSesion.tipo === "examen";
+  if (examen && datosSesion.estado === "terminada") throw new ErrorHttp(409, "examen_cerrado", "Este examen ya está cerrado");
   await comprobarLimites(env.DB, usuario.id);
   await comprobarLimiteInvitado(env.DB, usuario);
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
@@ -54,6 +58,12 @@ export async function responder(request: Request, env: Env, usuario: Usuario): P
     `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (sesion, setup) DO NOTHING`,
   ).bind(usuario.id, sesion, setup, nivel, decision, despues.compra.r, despues.venta.r, new Date().toISOString()).run();
+  if (examen) {
+    // En un examen no sale nada del resultado hasta cerrarlo, ni siquiera al repetir la respuesta.
+    if (guardada.meta.changes === 0) return json({ error: "Este setup ya está respondido", codigo: "respondido" }, 409);
+    if (datosSesion.respondidas + 1 >= datosSesion.total) await cerrarExamen(env.DB, datosSesion);
+    return json({ ok: true }, 201);
+  }
   if (guardada.meta.changes === 0) {
     // Ya estaba respondido (p. ej. la app reintenta tras perder el 201): la respuesta no cambia, pero se
     // devuelve lo guardado y el resultado, que ya se reveló la primera vez. La sesión es suya (datosDeSesion).

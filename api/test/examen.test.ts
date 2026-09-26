@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { fila, nuevaSesion, pedir, responder, sembrarCompletos, token } from "./ayudas";
+
+describe("examen", () => {
+  it("crea un examen solo con setups no vistos y responde sin resultado", async () => {
+    await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 1)));
+    const t = await token();
+    const previa = await nuevaSesion(t, { tamano: 5 });
+    for (const s of previa.setups) await responder(t, previa.id, s, "dudo");
+    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30 });
+    expect(e.setups).toHaveLength(30);
+    expect(e.setups.some((s) => previa.setups.includes(s))).toBe(false);
+    const r = await responder(t, e.id, e.setups[0], "entraria");
+    expect(r.status).toBe(201);
+    expect(await r.json()).toEqual({ ok: true });
+    const repetida = await responder(t, e.id, e.setups[0], "entraria");
+    expect(repetida.status).toBe(409);
+    expect(JSON.stringify(await repetida.json())).not.toMatch(/"(compra|venta)":\{|"toca"|despues/);
+    const antes = await pedir("GET", `/api/sesiones/${e.id}/setups/${e.setups[1]}/antes`, { token: t });
+    expect(JSON.stringify(await antes.json())).not.toMatch(/"(compra|venta)":\{|"toca"/);
+  });
+
+  it("sin setups suficientes: 422 con disponibles y no queda ningún examen abierto", async () => {
+    await sembrarCompletos(Array.from({ length: 10 }, (_, i) => fila(i + 200, { activo: "eurusd" })));
+    const t = await token();
+    const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen", nivel: 1, tamano: 30, filtros: { activos: ["eurusd"] } } });
+    expect(r.status).toBe(422);
+    expect(await r.json()).toMatchObject({ codigo: "sin_setups", disponibles: 10 });
+    expect((await pedir("GET", "/api/sesiones/actual", { token: t })).status).toBe(204);
+  });
+
+  it("un solo examen abierto; al responder el último se cierra solo; terminar es idempotente", async () => {
+    await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 300)));
+    const t = await token();
+    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30 });
+    const actual = await (await pedir("GET", "/api/sesiones/actual", { token: t })).json();
+    expect(actual).toMatchObject({ id: e.id, nivel: 1, tamano: 30, setups: e.setups, respondidos: [] });
+    const otro = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen", nivel: 1, tamano: 30 } });
+    expect(otro.status).toBe(409);
+    expect(await otro.json()).toMatchObject({ codigo: "examen_abierto" });
+    for (const s of e.setups) expect((await responder(t, e.id, s, "entraria")).status).toBe(201);
+    expect((await pedir("GET", "/api/sesiones/actual", { token: t })).status).toBe(204);   // se cerró solo
+    const r1 = await (await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: t })).json();
+    const r2 = await (await pedir("GET", `/api/sesiones/${e.id}/revision`, { token: t })).json();
+    expect(r1).toMatchObject({ id: e.id, respondidas: 30, completa: true, posicion: { percentil: null, comparables: 0 } });
+    expect(r2.veredicto).toEqual(r1.veredicto);
+    expect(r1.setups).toHaveLength(30);
+  });
+
+  it("«Terminar ahora» con 5 respuestas: incompleto y datos insuficientes; responder después → examen_cerrado", async () => {
+    await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 400)));
+    const t = await token();
+    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30 });
+    for (const s of e.setups.slice(0, 5)) await responder(t, e.id, s, "dudo");
+    const rev = await (await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: t })).json();
+    expect(rev).toMatchObject({ respondidas: 5, completa: false, veredicto: { estado: "datos_insuficientes" }, dudas: { total: 5 } });
+    const r = await responder(t, e.id, e.setups[6], "dudo");
+    expect(r.status).toBe(409);
+    expect(await r.json()).toMatchObject({ codigo: "examen_cerrado" });
+    expect((await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: t })).status).toBe(200);
+  });
+
+  it("la revisión de un examen abierto o ajeno no existe (404)", async () => {
+    await sembrarCompletos(Array.from({ length: 40 }, (_, i) => fila(i + 600)));
+    const t = await token();
+    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30 });
+    expect((await pedir("GET", `/api/sesiones/${e.id}/revision`, { token: t })).status).toBe(404);
+    expect((await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: await token() })).status).toBe(404);
+  });
+});

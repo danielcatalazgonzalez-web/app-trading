@@ -8,6 +8,7 @@ import { registrarRechazo } from "./registro";
 import { responder } from "./respuestas";
 import { crearSesion } from "./sesiones";
 import { entregarAntes } from "./setups";
+import { examenActual, terminarExamen, verRevision } from "./examenes";
 import type { VerificarTurnstile } from "./turnstile";
 import { confirmarEdad, datosYo } from "./yo";
 
@@ -28,7 +29,7 @@ export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
       } catch (error) {
         if (error instanceof ErrorHttp) {
           registrarRechazo(request, error.estado, error.message);
-          return conCabeceras(json({ error: error.message, codigo: error.codigo }, error.estado, error.cabeceras), cors);
+          return conCabeceras(json({ ...error.extra, error: error.message, codigo: error.codigo }, error.estado, error.cabeceras), cors);
         }
         console.error(error);
         return conCabeceras(json({ error: "Error interno", codigo: "interno" }, 500), cors);
@@ -38,6 +39,7 @@ export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
 }
 
 const RUTA_ANTES = /^\/sesiones\/([^/]+)\/setups\/([^/]+)\/antes$/;
+const RUTA_SESION = /^\/sesiones\/([^/]+)\/(terminar|revision)$/;
 
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -45,7 +47,8 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
   if (!pathname.startsWith("/api/")) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   const ruta = pathname.slice("/api".length);
   const antes = RUTA_ANTES.exec(ruta);
-  const clave = antes ? "/sesiones/:sesion/setups/:setup/antes" : ruta;
+  const deSesion = RUTA_SESION.exec(ruta);
+  const clave = antes ? "/sesiones/:sesion/setups/:setup/antes" : deSesion ? `/sesiones/:sesion/${deSesion[2]}` : ruta;
   switch (`${request.method} ${clave}`) {
     case "POST /alta":
       return darDeAlta(request, env, dependencias);
@@ -59,6 +62,12 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return entregarAntes(env, await autenticar(request, env, dependencias.claves), antes![1], antes![2]);
     case "POST /respuestas":
       return responder(request, env, await autenticar(request, env, dependencias.claves));
+    case "GET /sesiones/actual":
+      return examenActual(env, await autenticar(request, env, dependencias.claves));
+    case "POST /sesiones/:sesion/terminar":
+      return terminarExamen(env, await autenticar(request, env, dependencias.claves), deSesion![1]);
+    case "GET /sesiones/:sesion/revision":
+      return verRevision(env, await autenticar(request, env, dependencias.claves), deSesion![1]);
     default:
       throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   }

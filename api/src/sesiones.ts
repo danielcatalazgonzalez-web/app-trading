@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { contarRespondidas, tamanoPermitido } from "./acceso";
+import { crearExamen } from "./examenes";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
@@ -88,7 +89,7 @@ export async function elegirSetups(db: D1Database, usuarioId: string, filtros: F
   return { ids: ordenados.slice(0, tamano), filasLeidas };
 }
 
-async function comprobarLimiteSesiones(db: D1Database, usuarioId: string): Promise<void> {
+export async function comprobarLimiteSesiones(db: D1Database, usuarioId: string): Promise<void> {
   const ahora = Date.now();
   const contar = (desdeMs: number) => db.prepare("SELECT COUNT(*) AS n FROM sesiones WHERE usuario = ? AND creada > ?")
     .bind(usuarioId, new Date(desdeMs).toISOString()).first<{ n: number }>();
@@ -106,7 +107,7 @@ export async function crearSesion(request: Request, env: Env, usuario: Usuario):
   if (!datos.success) throw new ErrorHttp(400, "peticion", "Petición no válida");
   const peticion = datos.data;
   const tamano = tamanoPermitido(peticion, usuario, usuario.anonimo ? await contarRespondidas(env.DB, usuario.id) : 0);
-  if (peticion.tipo === "examen") throw new ErrorHttp(400, "peticion", "El examen llega en la tarea 4");   // provisional
+  if (peticion.tipo === "examen") return crearExamen(env, usuario, { ...peticion, tamano });
   await comprobarLimiteSesiones(env.DB, usuario.id);
   const { nivel, filtros } = peticion;
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
@@ -114,8 +115,8 @@ export async function crearSesion(request: Request, env: Env, usuario: Usuario):
   const id = crypto.randomUUID();
   // También se guarda la sesión vacía: así los intentos sin setups cuentan para el tope y no salen gratis.
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada) VALUES (?, ?, 'entrenamiento', ?, ?, ?)")
-      .bind(id, usuario.id, nivel, JSON.stringify(filtros), new Date().toISOString()),
+    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'entrenamiento', ?, ?, ?, ?)")
+      .bind(id, usuario.id, nivel, JSON.stringify(filtros), new Date().toISOString(), tamano),
     ...ids.map((setup, orden) => env.DB.prepare("INSERT INTO sesion_setups (sesion, setup, orden) VALUES (?, ?, ?)")
       .bind(id, setup, orden)),
   ]);

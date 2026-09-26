@@ -13,11 +13,14 @@ export class ErrorHttp extends Error {
   estado: number;
   codigo: CodigoError;
   cabeceras: Record<string, string>;
-  constructor(estado: number, codigo: CodigoError, mensaje: string, cabeceras: Record<string, string> = {}) {
+  extra: Record<string, unknown>;   // datos que acompañan al error (p. ej. «disponibles» en sin_setups)
+  constructor(estado: number, codigo: CodigoError, mensaje: string, cabeceras: Record<string, string> = {},
+              extra: Record<string, unknown> = {}) {
     super(mensaje);
     this.estado = estado;
     this.codigo = codigo;
     this.cabeceras = cabeceras;
+    this.extra = extra;
   }
 }
 
