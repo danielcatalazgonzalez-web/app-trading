@@ -212,7 +212,7 @@ Fácil = 0 puntos · Media = 1 · Difícil = 2–3. Si al generar el catálogo a
 - **Reglas:** objetivo +10 %; pérdida máxima diaria del 5 % del saldo al inicio del día; pérdida máxima total del 10 % del capital inicial.
 - **Periodo:** el usuario elige estilo y de 1 a 3 activos. El servidor elige al azar un periodo real de 30 días naturales, que queda oculto, priorizando el que tenga menos setups ya vistos por el usuario.
 - **Orden:** los setups del periodo aparecen en orden cronológico, con un máximo de 5 por día de trading. Si hay más, se eligen 5 al azar sin alterar el orden.
-- **Decisión en cada setup:** No entrar, o Entrar con un riesgo del 0,5 %, 1 % o 2 % del saldo actual. Resultado = R × riesgo × saldo.
+- **Decisión en cada setup:** No entrar, o Entrar con un riesgo del 0,25 %, 0,5 %, 1 % o 2 % del saldo actual (el 0,25 % se añadió el 26-09-2026). Resultado = R × riesgo × saldo.
 - Las operaciones se resuelven una a una; en esta fase no se tienen en cuenta los solapes.
 - **Final:** el reto termina al alcanzar el objetivo (superado), al romper un límite (no superado) o al acabar el periodo sin llegar (no superado, sin romper reglas).
 - Se puede pausar y continuar otro día, desde cualquier dispositivo con la misma cuenta.
@@ -543,7 +543,7 @@ Cada hito termina con algo que se puede probar y enseñar.
 4. **Gráficos de nivel TradingView:** catálogo completo de indicadores con editor y plantillas, herramientas de dibujo y tipos de gráfico.
 5. **Examen, revisión y progreso.** Las listas largas (historial) se paginan. Incluye el registro opcional (Google o enlace por email), «Borrar mi cuenta» y guardar en la cuenta las preferencias, como los colores de los gráficos (decisión del 24-09-2026). También la barra de navegación con Inicio, Entrenar y Perfil (decisión del 26-09-2026).
 6. **Reto diario y notificaciones.** Los setups del reto diario salen de la reserva de competiciones (decisión del 26-09-2026).
-7. **Reto de fondeo simulado.** Solo un reto abierto a la vez; se cierra solo tras 30 días sin jugarse (decisión del 26-09-2026).
+7. **Reto de fondeo simulado.** Solo un reto abierto a la vez; se cierra solo tras 30 días sin jugarse (decisión del 26-09-2026). Diseño en `2026-09-26-hito-7-reto-fondeo-design.md`, que concreta la §4.12.
 8. **Puntuación, rangos y rankings** (nuevo, 26-09-2026): puntuación tipo ajedrez, seis rangos, apodos y cuatro rankings. Diseño en `2026-09-26-rangos-rankings-competiciones-design.md`.
 9. **Competiciones** (nuevo, 26-09-2026): torneo semanal, ligas, fondeo competitivo, duelos y medallas. Mismo documento de diseño.
 10. **Fábrica con los 26 activos.**

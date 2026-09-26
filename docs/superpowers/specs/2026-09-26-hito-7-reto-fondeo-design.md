@@ -1,0 +1,139 @@
+# Hito 7 — Reto de fondeo simulado (documento de diseño)
+
+- **Fecha:** 2026-09-26
+- **Estado:** pendiente de revisión por el autor
+- **Parte de:** `docs/superpowers/specs/2026-09-21-fase-1-app-entrenamiento-design.md` (hito 7 de §16; segundo del orden 5 → 7 → 6 → 8 → 9 → 4 → 10 → 11). Amplía y concreta su §4.12. Se apoya en el hito 5 (`2026-09-26-hito-5-examen-progreso-cuentas-design.md`) y lo usarán el hito 8 (ranking de fondeo) y el 9 (fondeo competitivo), según `2026-09-26-rangos-rankings-competiciones-design.md`. Donde este documento y los anteriores difieran, manda este.
+
+## 1. Objetivo
+
+Una cuenta de fondeo simulada, como las de las empresas que financian a traders: capital virtual, reglas de pérdida y un objetivo. Se juega sobre un **mes real** de mercado, que no se revela hasta el final, con los setups en su orden cronológico. El usuario decide en cada setup si entra y cuánto arriesga. Al terminar ve cuánto habría ganado o perdido ese mes y la revisión de sus decisiones.
+
+**Éxito:** un usuario registrado puede empezar un reto, jugarlo en varias sesiones y dispositivos, abandonarlo o terminarlo, y ver el final con el mes, la curva del saldo y la revisión. Todo lo que cuenta lo calcula el servidor, y en ningún momento la app recibe algo que le permita saber de antemano cómo acaba un setup.
+
+## 2. Decisiones
+
+| Fecha | Decisión | Por qué |
+|---|---|---|
+| 2026-09-26 | **Solo registrados.** El invitado ve la tarjeta con candado y «Regístrate gratis para desbloquear». | El reto es largo, se guarda en la cuenta y contará para el ranking. |
+| 2026-09-26 | **Abandonar = no superado**, con el % que llevaba. Cerrarse solo por 30 días sin jugar, igual. | Nadie esquiva el ranking abandonando lo que va mal. Abandonar equivale a no entrar en lo que queda. |
+| 2026-09-26 | **Tras decidir, como en Entrenar:** la proyección del «después», el resultado en R y en $, y el saldo nuevo. | Se aprende de cada setup. |
+| 2026-09-26 | **El reto no tiene setups ya vistos** (respondidos en cualquier modo). El mes elegido es el que menos tiene. | Justo para el ranking: quien ha jugado mucho no puede reconocerlos. |
+| 2026-09-26 | **Al terminar se revela el mes:** «Del 14 de marzo al 12 de abril de 2023 · Oro y EUR/USD». Durante el reto, solo «Día 7 de 22». | Da realismo al «habrías ganado X $». |
+| 2026-09-26 | **El servidor lleva el reto** (enfoque A): elige el mes y fija la lista al crearlo, y aplica las reglas en cada decisión. | Lo más seguro para el ranking; los meses no se precalculan porque los vistos cambian con cada usuario. |
+| 2026-09-26 | **Riesgo por setup: No entrar, 0,25 %, 0,5 %, 1 % o 2 %** del saldo actual. Cambia la §4.12 (0,5, 1 o 2 %). | Botones rápidos, también con teclado; el tope del 2 % evita que el reto sea una lotería. El tamaño libre sigue en la fase 3. |
+| 2026-09-26 | **Saltar solapes:** del mismo activo, un setup solo entra si empieza después de que se cierre la operación anterior; y el «después» que se enseña se recorta en el inicio del siguiente setup de ese activo. | Si no, el «después» de uno enseñaría el futuro del siguiente. Con la regla, un activo da unos 60 setups al mes en intradía y 28 en swing (medido con los datos reales); con el «después» entero serían 19 y 10. |
+| 2026-09-26 | **Entrenar, el examen y los retos nunca sacan setups de tu examen o tu reto abiertos.** | Evita ver en Entrenar cómo acaba un setup y encontrárselo después (resuelve también un menor del hito 5). |
+| 2026-09-26 | **El día del reto es el día UTC del setup.** | Sencillo y sin ambigüedad; el límite diario y los 5 por día usan ese día. |
+| 2026-09-26 | **Sin conexión no se juega el reto.** No hay cola de respuestas. | El saldo decide los $ de cada operación y el final; lo calcula el servidor. |
+
+## 3. Alcance
+
+**Incluye:** la fecha y el cierre de cada setup en la base de datos (privados), las reglas en el núcleo, la API del reto, la migración 0003, las pantallas (configurar, jugar, final e historial), la tarjeta de Inicio, las decisiones del reto en Progreso y la exclusión de setups de exámenes y retos abiertos.
+
+**No incluye:** el ranking de fondeo (hito 8), el fondeo competitivo con los mismos setups para todos (hito 9), stop, objetivo o tamaño de posición libres (fase 3) y los solapes entre operaciones (una operación se resuelve entera antes de la siguiente).
+
+## 4. Reglas del reto (núcleo)
+
+- **Capital inicial:** 10.000, 25.000, 50.000, 100.000 o 200.000 $.
+- **Estado:** capital, saldo, saldo al empezar el día, día en curso (fecha UTC) y posición en la lista. Los importes se guardan en **céntimos enteros**.
+- **Decisión en cada setup:**
+  - **No entrar:** el saldo no cambia.
+  - **Entrar con 0,25, 0,5, 1 o 2 %:** cambio = redondeo(R × riesgo × saldo) en céntimos. R es la de la dirección de la estrategia (como en el nivel 1). El riesgo es un % del saldo del momento, así que el resultado se acumula.
+- **Cambio de día:** si el setup es de un día UTC posterior al del anterior, antes de aplicarlo el saldo al empezar el día pasa a ser el saldo actual.
+- **Comprobaciones tras cada operación, en este orden:**
+  1. saldo ≤ 90 % del capital → **no superado, límite total**;
+  2. saldo ≤ 95 % del saldo al empezar el día → **no superado, límite diario**;
+  3. saldo ≥ 110 % del capital → **superado**.
+- **Otros finales:** sin más setups → **no superado, se acabó el mes**; abandonar o 30 días sin jugar → **no superado, abandonado**.
+- **% final** = (saldo ÷ capital − 1) × 100, con dos decimales. Se guarda con la fecha de cierre (para el ranking del hito 8).
+- **Para la revisión y el progreso:** entrar con cualquier riesgo es «Entraría» y no entrar es «No entraría», de nivel 1.
+- **Funciones del núcleo:** `aplicarDecision(estado, { riesgo, r, dia })` devuelve el estado nuevo y el final si lo hay; `construirListaReto(candidatos, vistos, semilla)` hace la lista de la §5; `recorteDespues(setup, siguienteMismoActivo)` da los segundos del «después» que se pueden enseñar.
+
+## 5. El mes y la lista de setups (servidor)
+
+- **Datos privados por setup:** `momento` (fecha y hora UTC) y `cierre` (minutos hasta que se cierra la operación en la dirección de la estrategia). La fábrica los exporta en `privado/tiempos.json` y la carga los mete en D1. Nunca aparecen en ninguna respuesta de la API ni en los ficheros públicos.
+- **Crear un reto:** capital, estilo (intradía o swing) y de 1 a 3 activos.
+- **Candidatos:** 12 inicios al azar entre la primera fecha de los setups públicos de esos activos y estilo y la última menos 30 días. Cada candidato es una ventana de 30 días naturales.
+- **Lista de cada candidato,** con `construirListaReto`:
+  1. setups públicos (no de la reserva) de esos activos y estilo en la ventana, por `momento`;
+  2. quita los ya vistos (respondidos en cualquier modo) y los de tu examen abierto;
+  3. del mismo activo, salta el que empieza antes de `momento + cierre` del último que se quedó;
+  4. como mucho 5 por día UTC: si hay más, se quedan 5 al azar sin cambiar el orden.
+- **Elección:** entre los candidatos con **20 setups o más** en su lista, el que tenía menos setups ya vistos; si empatan, uno al azar. Si ninguno llega a 20: 422 `sin_meses`, «No quedan meses con setups sin ver para esos activos; prueba con otros».
+- **Se guarda:** la lista en `sesion_setups` (con su orden), la ventana (para revelarla al final) y el estado inicial.
+- **Un reto abierto a la vez** (409 `reto_abierto`). Crear un reto cuenta para el tope de sesiones (20 por hora, 100 al día). Si no hay mes posible, el intento cuenta igual, como en el examen.
+- **Inactividad:** al pedir el reto abierto o al crear otro, si la última jugada (o la creación) es de hace más de 30 días, se cierra como abandonado, con fecha de cierre = última jugada + 30 días.
+
+## 6. Contra los chivatazos
+
+- **Solo el setup que toca:** el «antes» de un setup del reto se entrega solo si es el siguiente sin responder. El de más adelante enseñaría en su gráfico cómo acabó el actual. La app nunca recibe la lista.
+- **«Después» recortado:** tras decidir, se enseñan solo las velas que se cierran antes de que empiece el siguiente setup del mismo activo en la lista (si lo hay). Las del resto de activos, enteras.
+- **Nada de fechas:** la app ve «Día 7 de 22 · 3 de 5 hoy», nunca la fecha, hasta que el reto termina.
+- **Exclusión:** `elegirSetups` (Entrenar), `elegirNoVistos` (examen) y la creación del reto descartan los setups de los exámenes y retos abiertos del usuario.
+
+## 7. API
+
+Todas las rutas son solo para registrados (403 `solo_registrados`).
+
+- **`POST /api/fondeo`** `{ capital, estilo, activos }` → 201 `EstadoReto`. Errores: 400, 409 `reto_abierto`, 422 `sin_meses`, 429 `limite_sesiones`.
+- **`GET /api/fondeo/actual`** → 200 `EstadoReto` o 204 (tras cerrar por inactividad si toca).
+- **`EstadoReto`:** `{ id, capital, estilo, activos, saldo, saldoInicioDia, dia, dias, hoy, hoyTotal, respondidos, total, setupActual }` (importes en céntimos; `setupActual` es el id del setup que toca).
+- **`GET /api/sesiones/:id/setups/:s/antes`** (la de siempre): en un reto, 404 si `:s` no es el que toca.
+- **`POST /api/respuestas`** `{ sesion, setup, decision: "entraria" | "no_entraria", riesgo? }` en un reto:
+  - `riesgo` (0.25, 0.5, 1 o 2) es obligatorio al entrar y no se admite al no entrar (400);
+  - 409 `fuera_de_turno` si no es el setup que toca; 409 `reto_cerrado` si ya terminó;
+  - responde `{ despues (recortado), r, cambio, reto: EstadoReto, final? }`, con `final = { motivo, pct }` si el reto terminó;
+  - la misma respuesta repetida (409 `respondido`) devuelve lo mismo, sin volver a cobrar;
+  - el avance es condicional (`UPDATE … WHERE respondidos = ?`): de dos dispositivos a la vez, solo cuenta uno.
+- **`POST /api/fondeo/:id/abandonar`** → 200 `{ final }` (idempotente).
+- **`GET /api/fondeo/:id`** → el final: capital, activos, estilo, ventana (`desde`, `hasta`), motivo, %, saldo final, curva (saldo tras cada operación) y la revisión del núcleo (`construirRevision`) con el riesgo y el cambio en $ de cada setup. 404 mientras está abierto.
+- **`GET /api/fondeo?antes=<fecha>`** → historial de 20 en 20: fecha, capital, activos, estilo, estado, motivo y %.
+
+## 8. Base de datos y datos de la fábrica
+
+- **Migración 0003:**
+  - `setups` gana `momento TEXT` y `cierre INTEGER` (nulos hasta cargarlos), con el índice `setups_fondeo (activo, estilo, momento)`;
+  - `sesiones` admite `tipo = 'fondeo'`; se reconstruye junto con `sesion_setups`, como en la 0002, y se prueba con los datos locales reales;
+  - tabla nueva `retos_fondeo`: `sesion` (clave, a `sesiones`), `usuario`, `capital`, `estilo`, `activos` (JSON), `saldo`, `saldo_dia`, `dia`, `respondidos`, `desde`, `hasta`, `ultima`, `motivo`, `pct`, `terminada`;
+  - `respuestas` gana `riesgo REAL` (nulo fuera del reto).
+- **Fábrica:** `generar` escribe además `privado/tiempos.json` (`{ v: 1, setups: { id: [momento, cierre] } }`), de todos los setups, también los de la reserva (los usará el hito 9). La prueba antichivatos sigue comprobando que los ficheros públicos no llevan la fecha.
+- **Carga:** un script nuevo lee `tiempos.json` y rellena `momento` y `cierre` en D1 por lotes. Los setups sin esos datos no entran en ningún reto.
+
+## 9. Pantallas
+
+- **Inicio:** la tarjeta «Cuenta de fondeo» deja de ser «Próximamente» y pasa a ser **«Reto de fondeo»**. Con un reto abierto: «Continuar reto · 10.420 $ · Día 7 de 22». Para el invitado, con candado.
+- **Configurar (`/fondeo`):** capital en chips, estilo, de 1 a 3 activos y un recuadro con las reglas (objetivo +10 %, límite diario 5 %, total 10 %, riesgo de 0,25 a 2 % y «el mes es real y no sabrás cuál hasta el final»). «Empezar reto». Si ya hay uno abierto, se muestra ese con «Continuar» y «Abandonar».
+- **Jugar (`/fondeo/jugar`):** el ejercicio de siempre (gráfico, pestañas, indicadores) con:
+  - arriba, el saldo, el resultado del día, una barra hacia el +10 % con los dos límites marcados, y «Día 7 de 22 · 3 de 5 hoy»;
+  - abajo, «No entrar» en una fila y «0,25 % · 0,5 % · 1 % · 2 %» en otra, cada uno con sus $; teclado N, 1, 2, 3 y 4;
+  - tras decidir, la proyección del «después» recortado, «+2,0 R · +200 $ · Saldo 10.200 $» y «Siguiente» (Intro o →); si el reto termina, «Ver el resultado»;
+  - en el menú, «Abandonar reto» con confirmación;
+  - sin conexión, los botones se desactivan con «Sin conexión» y el setup se queda.
+- **Final (`/fondeo/:id`):** «Superado» o «No superado» y el motivo; el mes revelado; «Si hubieras operado así ese mes, habrías ganado (o perdido) X $ (±Y %)»; la curva del saldo con las líneas del objetivo y los límites; la revisión como la del examen (veredicto frente al azar si hay datos, puntos fuertes y débiles, lista de setups con decisión, riesgo, R y $, y repaso); y el aviso «En real influyen además la psicología y la ejecución».
+- **Historial (`/fondeos`)**, desde Perfil: «Retos de fondeo», con fecha, capital, activos, estado y %. Al tocar uno se abre su final (o el reto, si está abierto).
+- **Progreso:** las decisiones del reto cuentan como nivel 1, como las de Entrenar.
+- Estados de «cargando», vacío y error en cada pantalla, como en el resto de la app.
+
+## 10. Errores y casos raros
+
+- **Invitado:** 403 `solo_registrados` en la API; candado en la app.
+- **Segundo reto:** 409 `reto_abierto`; la app lleva al que ya existe.
+- **Sin mes posible:** 422 `sin_meses`, con el mensaje de la §5.
+- **Respuesta repetida tras perder la conexión:** mismo resultado y mismo saldo.
+- **Dos dispositivos a la vez:** solo cuenta una decisión; el otro recibe 409 y recarga el estado.
+- **Pedir un setup que no toca o de un reto cerrado:** 404 o 409, sin revelar nada.
+- **Recargar a mitad:** se sigue en el setup que toca; el resultado del anterior se ve en el final.
+- **CPU:** crear un reto lee unas 12 × 130 filas y hace cálculos lineales; cada decisión trabaja con un solo setup. Cabe en los 10 ms del plan gratuito.
+
+## 11. Pruebas
+
+- **Núcleo:** interés compuesto y céntimos, cambio de día, cada límite justo en el borde y a un céntimo, el orden de las comprobaciones, el objetivo, el % final; la lista (orden, vistos, solapes por `cierre`, 5 por día sin cambiar el orden, mínimo de 20) y el recorte del «después».
+- **API:** crear (mes con menos vistos, 403, 409, 422, 429), solo el «antes» del que toca, el «después» recortado, que `momento` y `cierre` no salen en ninguna respuesta, riesgo obligatorio y válido, respuesta repetida sin doble cobro, avance condicional, cada final (objetivo, límite diario, límite total, fin del mes, abandono e inactividad), historial, y que Entrenar y el examen no sacan setups de un reto o examen abiertos. La migración 0003 con los datos locales reales.
+- **Fábrica:** `tiempos.json` con todos los setups y la prueba antichivatos.
+- **App:** configurar, jugar con ratón y teclado, «Sin conexión», abandonar, el final, el historial, la tarjeta de Inicio y el candado del invitado.
+- **Navegador (ordenador y móvil):** empezar un reto, jugar varios setups, recargar a mitad, abandonar y ver el final; accesibilidad con axe en las pantallas nuevas; capturas en `docs/capturas/hito-7/`.
+
+## 12. En local
+
+- El servidor local carga `tiempos.json` como el resto del catálogo, así que el reto se prueba con los meses reales.
+- Todo lo demás, igual que en el hito 5: cuentas simuladas y el mismo Worker.
