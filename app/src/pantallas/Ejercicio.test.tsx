@@ -61,6 +61,34 @@ describe("sesión de entrenamiento", () => {
     expect(responder.mock.calls.map((c) => c[2])).toEqual(["entraria", "no_entraria"]);
   });
 
+  it("invitado que se queda sin setups de prueba a mitad: aviso con «Crea tu cuenta gratis», sin error ni botones", async () => {
+    renderizar("/entrenar", {
+      cliente: {
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 14, mayorEdad: false }),
+        crearSesion: async () => ({ id: "s1", setups: IDS }),
+        antes: async (_s, setup) => antesFalso(setup),
+        responder: async () => {
+          throw new ErrorApi(403, "limite_invitado", "Has usado tus 15 setups de prueba");
+        },
+      },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText("COMPRA")).toBeInTheDocument();
+    await userEvent.keyboard("s");
+    expect(await screen.findByText("Has usado tus 15 setups de prueba")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
+    expect(screen.queryByText(/No se ha podido resolver/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Tu decisión" })).not.toBeInTheDocument();
+  });
+
+  it("el ejercicio no enseña el identificador del setup", async () => {
+    renderizar("/entrenar", { cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup) } });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText("COMPRA")).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(IDS[0]))).not.toBeInTheDocument();
+  });
+
   it("sin sesión, el ejercicio lleva a Entrenar", async () => {
     const { router } = renderizar("/sesion");
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/entrenar"));

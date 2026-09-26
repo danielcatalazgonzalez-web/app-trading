@@ -132,14 +132,17 @@ describe("motor de sesión", () => {
     expect(f.llamadas.responder).toEqual(["setup0"]);
   });
 
-  it("el invitado que llega a 15 (403 limite_invitado): la respuesta falla sin reintentos y se indica", async () => {
+  it("el invitado que llega a 15 (403 limite_invitado): el setup vuelve a quedar sin responder, sin reintentos", async () => {
     const f = clienteFalso();
-    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    const almacen = almacenMemoria();
+    const m = new MotorSesion({ cliente: f.cliente, almacen, esperar: esperarNunca });
     await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
     f.erroresResponder.push(new ErrorApi(403, "limite_invitado", "Has usado tus 15 setups de prueba"));
     await m.responder("dudo");
     await hasta(() => m.obtener().limiteInvitado);
-    expect(m.obtener().sesion?.respuestas.setup0?.estado).toBe("fallida");
+    await hasta(() => !m.obtener().sesion?.respuestas.setup0);   // al registrarse se podrá responder
+    expect((await almacen.leerSesion())?.respuestas.setup0).toBeUndefined();
+    expect(m.obtener().pendientes).toBe(0);
     expect(f.llamadas.responder).toEqual(["setup0"]);
   });
 

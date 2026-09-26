@@ -11,6 +11,7 @@ import { Cargando, Vacio } from "../componentes/Estados";
 import { TarjetaResultado } from "../componentes/TarjetaResultado";
 import { usePreferencias, useSinAnimarResultado } from "../contexto/Preferencias";
 import { useCuenta } from "../cuenta/Cuenta";
+import { quedanInvitado } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { explicar } from "../explicacion";
 import { claveIndicador } from "../graficos/datos";
@@ -168,6 +169,8 @@ export function Ejercicio() {
       : <Cargando forma="ejercicio" etiqueta={T.ejercicio.cargando} />;
   }
 
+  // El invitado sin setups de prueba no puede responder más: en vez de los botones, el aviso para crear la cuenta.
+  const sinPrueba = cuenta.anonimo && (estado.limiteInvitado || quedanInvitado(cuenta.respondidos) === 0);
   const resultado = respuesta?.estado === "enviada" ? respuesta.resultado ?? null : null;
   const lado = resultado && respuesta ? ladoDelResultado(s.nivel, respuesta.decision, resultado) : null;
   const animar = !!resultado && !reducir && !animados.has(id);
@@ -210,13 +213,6 @@ export function Ejercicio() {
         </Dialog.Root>
       )}
       {estado.limiteDia && <p role="status" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.ejercicio.limiteDia}</p>}
-      {estado.limiteInvitado && (
-        <div role="status" className="flex flex-col gap-2 rounded-xl bg-hundido p-4 text-sm">
-          <p className="font-bold">{T.candados.limiteTitulo}</p>
-          <p className="text-tinta-2">{T.candados.limiteTexto}</p>
-          <Boton variante="principal" className="self-start" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>
-        </div>
-      )}
       <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} bloqueado={cuenta.anonimo} />
       <PanelGraficos antes={antes} nivel={s.nivel} resultado={resultado} lado={lado} animar={animar} saltar={saltar} indicadores={indicadores}
         alTerminarAnimacion={() => setAnimados((a) => new Set(a).add(id))} />
@@ -231,8 +227,14 @@ export function Ejercicio() {
       )}
       {respuesta?.estado === "pendiente" && <div className="flex flex-col gap-3 rounded-xl bg-aviso-suave p-4 text-sm text-aviso">{T.resultado.pendiente}{botonSiguiente}</div>}
       {respuesta?.estado === "fallida" && <div className="flex flex-col gap-3 rounded-xl bg-hundido p-4 text-sm">{T.resultado.fallida}{botonSiguiente}</div>}
-      <p className="cifras text-[11px] text-gris">{T.ejercicio.setup(id)}</p>
-      {!respuesta && <BarraDecision nivel={s.nivel} onDecidir={decidir} />}
+      {sinPrueba && !respuesta && (
+        <div role="status" className="flex flex-col gap-2 rounded-xl bg-hundido p-4 text-sm">
+          <p className="font-bold">{T.candados.limiteTitulo}</p>
+          <p className="text-tinta-2">{T.candados.limiteTexto}</p>
+          <Boton variante="principal" className="self-start" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>
+        </div>
+      )}
+      {!respuesta && !sinPrueba && <BarraDecision nivel={s.nivel} onDecidir={decidir} />}
     </section>
   );
 }

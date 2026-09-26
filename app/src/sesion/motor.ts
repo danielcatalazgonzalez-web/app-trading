@@ -241,7 +241,12 @@ export class MotorSesion {
             this.emitir({ limiteDia: true });
             break;
           }
-          if (error?.codigo === "limite_invitado") this.emitir({ limiteInvitado: true });
+          if (error?.codigo === "limite_invitado") {
+            // No es un fallo del setup: el invitado ya no puede responder más. Queda sin responder para después de registrarse.
+            this.emitir({ limiteInvitado: true });
+            await this.quitarDeCola(envio, null);
+            continue;
+          }
           if (error?.codigo === "examen_cerrado") this.emitir({ examenCerrado: true });
           if (error && ERRORES_DEFINITIVOS.includes(error.codigo)) {
             await this.quitarDeCola(envio, { estado: "fallida" });   // 400/404: ese setup no se puede resolver
@@ -258,15 +263,19 @@ export class MotorSesion {
     }
   }
 
-  private async quitarDeCola(envio: EnvioPendiente, cambio: Partial<RespuestaGuardada>) {
+  /** Saca el envío de la cola y aplica el cambio a su respuesta guardada (con `null`, la respuesta se borra). */
+  private async quitarDeCola(envio: EnvioPendiente, cambio: Partial<RespuestaGuardada> | null) {
     this.cola = this.cola.filter((x) => !(x.sesion === envio.sesion && x.setup === envio.setup));
     await this.dep.almacen.guardarCola(this.cola);
     const s = this.estado.sesion;
     if (s && s.id === envio.sesion && s.respuestas[envio.setup]) {
-      const sesion = { ...s, respuestas: { ...s.respuestas, [envio.setup]: { ...s.respuestas[envio.setup], ...cambio } } };
+      const respuestas = { ...s.respuestas };
+      if (cambio) respuestas[envio.setup] = { ...respuestas[envio.setup], ...cambio };
+      else delete respuestas[envio.setup];
+      const sesion = { ...s, respuestas };
       this.emitir({ sesion, pendientes: this.cola.length });
       await this.dep.almacen.guardarSesion(sesion);
-      if (cambio.estado === "enviada") for (const oyente of this.oyentesLlegada) oyente(envio.setup);
+      if (cambio?.estado === "enviada") for (const oyente of this.oyentesLlegada) oyente(envio.setup);
     } else {
       this.emitir({ pendientes: this.cola.length });
     }

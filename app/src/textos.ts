@@ -274,7 +274,6 @@ export const T = {
     sinConexionTexto: "No se ha podido descargar el siguiente setup. Se volverá a intentar solo; lo que ya respondiste se enviará en cuanto vuelva la conexión.",
     limiteDiaTitulo: "Límite de hoy",
     limiteDia: "Has llegado al máximo de 500 setups de hoy. Mañana puedes seguir.",
-    setup: (id: string) => `Setup ${id}`,
     ambosLados: "a ambos lados",
     ratio: (r: number) => `ratio 1:${String(r).replace(".", ",")}`,
     compra: "COMPRA", venta: "VENTA",
