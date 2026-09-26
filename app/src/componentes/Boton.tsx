@@ -2,13 +2,14 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Link, type LinkProps } from "react-router";
 import { cn } from "../utilidades/cn";
 
-export type VarianteBoton = "principal" | "secundario" | "tinta" | "fantasma";
+export type VarianteBoton = "principal" | "secundario" | "tinta" | "fantasma" | "enlace";
 
 const VARIANTES: Record<VarianteBoton, string> = {
   principal: "bg-tinta text-suelo hover:bg-tinta-2",
   secundario: "border border-linea bg-papel text-tinta hover:bg-hundido",
   tinta: "bg-tinta text-suelo hover:brightness-110",
   fantasma: "text-gris hover:bg-hundido hover:text-tinta",
+  enlace: "text-gris hover:text-tinta",                  // solo se ilumina el texto, sin recuadro
 };
 const BASE = "inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50";
 

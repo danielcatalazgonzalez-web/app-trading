@@ -16,7 +16,7 @@ export interface ColoresGrafico {
  */
 export const COLORES_GRAFICO: { claro: ColoresGrafico; oscuro: ColoresGrafico } = {
   claro: { fondo: "#ffffff", cuadricula: "#f1f1f1", texto: "#6b6b6b", sube: "#3f7d63", baja: "#a8534a", acento: "#0a0a0a", lineas: ["#0a0a0a", "#8a8a8a", "#5b7bb5", "#a07c4a"] },
-  oscuro: { fondo: "#141414", cuadricula: "#1e1e1e", texto: "#8f8f8f", sube: "#6fb393", baja: "#d27b70", acento: "#f5f5f5", lineas: ["#f5f5f5", "#8f8f8f", "#8fa9dd", "#c9a877"] },
+  oscuro: { fondo: "#0c0c0c", cuadricula: "#171717", texto: "#9e9e9e", sube: "#6fb393", baja: "#d27b70", acento: "#fafafa", lineas: ["#fafafa", "#9e9e9e", "#8fa9dd", "#c9a877"] },
 };
 
 export function coloresGrafico(aMano: ColoresAMano, oscuro: boolean): ColoresGrafico {

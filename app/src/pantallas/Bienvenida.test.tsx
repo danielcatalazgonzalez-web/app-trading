@@ -14,6 +14,13 @@ describe("bienvenida", () => {
     expect(localStorage.getItem("bienvenida-vista")).toBe("1");
   });
 
+  it("«Entrar sin cuenta» al pasar el ratón solo ilumina el texto: sin recuadro de fondo", async () => {
+    renderizar("/bienvenida", { bienvenida: true });
+    const boton = await screen.findByRole("button", { name: "Entrar sin cuenta →" });
+    expect(boton.className).toMatch(/hover:text-tinta/);
+    expect(boton.className).not.toMatch(/hover:bg-/);
+  });
+
   it("vista una vez, / ya no redirige", async () => {
     const { router } = renderizar("/");
     await screen.findByRole("heading", { level: 1 });

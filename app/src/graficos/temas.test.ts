@@ -15,7 +15,7 @@ describe("colores de los gráficos", () => {
   });
   it("por defecto, los del estilo editorial: fondo blanco, verde y rojo apagados y acento en tinta", () => {
     expect(coloresGrafico({}, false)).toMatchObject({ fondo: "#ffffff", sube: "#3f7d63", baja: "#a8534a", acento: "#0a0a0a" });
-    expect(coloresGrafico({}, true)).toMatchObject({ fondo: "#141414", sube: "#6fb393", baja: "#d27b70", acento: "#f5f5f5" });
+    expect(coloresGrafico({}, true)).toMatchObject({ fondo: "#0c0c0c", cuadricula: "#171717", texto: "#9e9e9e", sube: "#6fb393", baja: "#d27b70", acento: "#fafafa" });
     expect(coloresGrafico({}, true)).toEqual(COLORES_GRAFICO.oscuro);
   });
   it("los colores elegidos a mano mandan", () => {

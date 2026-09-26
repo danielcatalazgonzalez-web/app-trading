@@ -35,7 +35,7 @@ export function Bienvenida() {
       <section aria-labelledby="invitado" className="flex flex-col gap-2 rounded-2xl border border-linea bg-papel p-5">
         <h2 id="invitado" className="font-titular text-xl leading-none">{T.bienvenida.invitadoTitulo}</h2>
         <p className="text-sm text-gris">{T.bienvenida.invitadoTexto}</p>
-        <Boton variante="fantasma" className="self-start px-0" onClick={comoInvitado}>{T.bienvenida.entrarSinCuenta}</Boton>
+        <Boton variante="enlace" className="self-start px-0" onClick={comoInvitado}>{T.bienvenida.entrarSinCuenta}</Boton>
       </section>
       <p className="text-center text-sm text-gris">
         {T.bienvenida.yaTienes}{" "}
