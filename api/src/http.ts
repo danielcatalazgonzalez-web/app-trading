@@ -5,7 +5,8 @@ export const MAX_CUERPO = 10_000;   // bytes
 
 export type CodigoError =
   | "peticion" | "token" | "sin_alta" | "turnstile" | "limite_descargas" | "no_encontrado" | "respondido"
-  | "sin_setups" | "limite_ritmo" | "limite_sesiones" | "limite_minuto" | "limite_dia" | "interno" | "acceso_caido";
+  | "sin_setups" | "limite_ritmo" | "limite_sesiones" | "limite_minuto" | "limite_dia" | "interno" | "acceso_caido"
+  | "solo_registrados" | "limite_invitado" | "examen_abierto" | "examen_cerrado" | "pase_invitado";
 
 /** Error que se devuelve al cliente: estado HTTP, código estable (la app decide con él) y mensaje en español. */
 export class ErrorHttp extends Error {
@@ -68,7 +69,7 @@ export function cabecerasCors(request: Request, origenPermitido: string): Record
   return {
     "Access-Control-Allow-Origin": origen,
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };

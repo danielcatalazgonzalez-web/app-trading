@@ -142,3 +142,9 @@ export async function nuevaSesion(t: string, cuerpo: Record<string, unknown> = {
   if (r.status !== 201) throw new Error(`No se pudo crear la sesión: ${r.status}`);
   return r.json();
 }
+
+/** El «sub» (id de usuario) de un pase de prueba, sin verificar la firma. */
+export function decodificarSub(t: string): string {
+  const cuerpo = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return (JSON.parse(atob(cuerpo)) as { sub: string }).sub;
+}
