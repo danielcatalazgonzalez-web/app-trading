@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderizar } from "../test/renderizar";
@@ -29,6 +29,7 @@ describe("avisos de la app", () => {
       cliente: { crearSesion: async () => ({ id: "s1", setups: ["aaaaaaaaaaa2", "aaaaaaaaaaa3"] }) },
     });
     await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/sesion"));   // la sesión ya está creada
     await act(() => router.navigate("/"));
     expect(await screen.findByRole("link", { name: "Continuar sesión (1 / 2)" })).toHaveAttribute("href", "/sesion");
   });
