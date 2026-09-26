@@ -69,8 +69,11 @@ export async function crearExamen(env: Env, usuario: Usuario, p: { nivel: 1 | 2;
   await comprobarLimiteSesiones(env.DB, usuario.id);
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
   const ids = await elegirNoVistos(env.DB, usuario.id, p.filtros, p.tamano, inicio);
-  // Sin setups suficientes no se guarda nada: un examen vacío bloquearía los siguientes.
+  // Sin setups suficientes no se crea el examen (uno vacío bloquearía los siguientes), pero el intento se apunta
+  // como una sesión de entrenamiento vacía y ya terminada: así cuenta para el tope y buscar no sale gratis.
   if (ids.length < p.tamano) {
+    await env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, estado) VALUES (?, ?, 'entrenamiento', ?, ?, ?, 'terminada')")
+      .bind(crypto.randomUUID(), usuario.id, p.nivel, JSON.stringify(p.filtros), new Date().toISOString()).run();
     throw new ErrorHttp(422, "sin_setups", "No hay suficientes setups sin ver con esos filtros", {}, { disponibles: ids.length });
   }
   const id = crypto.randomUUID();

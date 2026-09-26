@@ -29,6 +29,19 @@ describe("examen", () => {
     expect((await pedir("GET", "/api/sesiones/actual", { token: t })).status).toBe(204);
   });
 
+  it("los intentos sin setups suficientes cuentan para el tope: el 21.º en una hora da 429", async () => {
+    await sembrarCompletos(Array.from({ length: 10 }, (_, i) => fila(i + 250, { activo: "gbpusd" })));
+    const t = await token();
+    const intento = () => pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen", nivel: 1, tamano: 30, filtros: { activos: ["gbpusd"] } } });
+    for (let i = 0; i < 20; i++) expect((await intento()).status).toBe(422);
+    const r = await intento();
+    expect(r.status).toBe(429);
+    expect(await r.json()).toMatchObject({ codigo: "limite_sesiones" });
+    // Ni examen abierto ni exámenes fantasma en el historial.
+    expect((await pedir("GET", "/api/sesiones/actual", { token: t })).status).toBe(204);
+    expect(await (await pedir("GET", "/api/examenes", { token: t })).json()).toEqual([]);
+  });
+
   it("un solo examen abierto; al responder el último se cierra solo; terminar es idempotente", async () => {
     await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 300)));
     const t = await token();
