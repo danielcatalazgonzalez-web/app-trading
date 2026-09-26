@@ -146,12 +146,12 @@ Mientras tanto se ve «Preparando tu cuenta…».
 
 | Ruta | Pantalla | Contenido |
 |---|---|---|
-| `/` | **Inicio** | Titular «¿Le ganas al azar?», botón «Entrenar», «Continuar sesión» si hay una a medias, la sección «Próximamente» (tarjetas sin activar de lo que llega en los hitos 5 a 9) y enlaces a Ajustes y Legal. El reto diario y la racha llegan en el hito 6. |
+| `/` | **Inicio** | Titular «¿Le ganas al azar?», botón «Entrenar», «Continuar sesión» o «Continuar examen» si hay algo a medias, la tarjeta «Haz un examen» (desde el hito 5) y la sección «Próximamente» (tarjetas sin activar de lo que llega en los hitos 6 a 9). Desde el hito 5, Ajustes y Legal están en Perfil, con la barra Inicio · Entrenar · Perfil. El reto diario y la racha llegan en el hito 6. |
 | `/entrenar` | **Entrenar** | Nivel (control segmentado: «¿Entrarías?», donde ves la dirección, y «Dirección», donde decides tú), setups por sesión (10, 20 o 50; 20 por defecto), filtros (5.3), contador y «Empezar». |
 | `/sesion` | **Ejercicio y Resultado** | Ver 5.4 y 5.5. |
 | `/sesion/resumen` | **Resumen** | Ver 5.6. |
-| `/ajustes` | **Ajustes** | Apariencia: tema claro, oscuro (por defecto desde el 26-09-2026) o el del sistema, y «Animación del resultado» (según el móvil o siempre). Elegir colores de los gráficos a mano (6.6), con «Mostrar cuadrícula» (quitada por defecto) y una vista previa en directo. Gráficos por defecto de cada estilo. Zona horaria: la del dispositivo, o una a elegir (con los nombres actuales, como `Asia/Kolkata`, aunque el navegador dé aún los antiguos). |
-| `/legal` | **Legal** | Descargo, atribución de TradingView Lightweight Charts y licencias de las fuentes y librerías. Los textos legales completos llegan en el hito 9. |
+| `/ajustes` | **Ajustes** (desde el hito 5, se abre desde Perfil) | Apariencia: tema claro, oscuro (por defecto desde el 26-09-2026) o el del sistema, y «Animación del resultado» (según el móvil o siempre). Elegir colores de los gráficos a mano (6.6), con «Mostrar cuadrícula» (quitada por defecto) y una vista previa en directo. Gráficos por defecto de cada estilo. Zona horaria: la del dispositivo, o una a elegir (con los nombres actuales, como `Asia/Kolkata`, aunque el navegador dé aún los antiguos). |
+| `/legal` | **Legal** (desde el hito 5, se abre desde Perfil) | Descargo, atribución de TradingView Lightweight Charts y licencias de las fuentes y librerías. Los textos legales completos llegan en el hito 9. |
 | cualquier otra | **No encontrado** | Mensaje y enlace a Inicio. |
 
 - **Descargo, siempre visible:** «Formación con datos históricos. No es asesoramiento financiero. Los resultados simulados no garantizan resultados reales.» Va en el pie de Inicio y de Entrenar, y en el Resumen.

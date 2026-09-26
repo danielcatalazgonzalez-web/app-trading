@@ -1,7 +1,7 @@
 # Hito 5 — Examen, revisión, progreso y cuentas (documento de diseño)
 
 - **Fecha:** 2026-09-26
-- **Estado:** borrador para revisión del autor
+- **Estado:** aprobado por el autor (26-09-2026) y ejecutado en la rama `hito-5` (decisiones de la ejecución en la sección 17)
 - **Parte de:** `docs/superpowers/specs/2026-09-21-fase-1-app-entrenamiento-design.md` (hito 5 de §16; es el primero del nuevo orden 5 → 7 → 6 → 8 → 9 → 4 → 10 → 11). Se apoya en los hitos 2 y 3 (`2026-09-22-hito-2-nucleo-bd-api-design.md` y `2026-09-24-hito-3-app-design.md`). Donde este documento y los anteriores difieran, manda este.
 
 ## 1. Objetivo
@@ -338,3 +338,15 @@ Funciones nuevas, puras y con pruebas:
   - un examen con su revisión;
   - el borrado de una cuenta de prueba.
 - Las capturas están en `docs/capturas/hito-5/`.
+
+## 17. Decisiones tomadas al ejecutar (26-09-2026)
+
+- **La cuenta anónima vinculada cuenta como registrada aunque el pase aún diga «anonymous».** Tras vincular Google o un email, el servidor mira también las identidades del pase (una cuenta anónima no tiene ninguna), y la app renueva el pase al registrarse.
+- **Preferencias en la cuenta:** se traen de la cuenta una sola vez por dispositivo, al entrar o al registrarse. Después mandan las del dispositivo y se suben a los 2 s de cada cambio. Así, recargar nunca pisa un cambio reciente, y si cambias algo mientras llegan las de la cuenta, gana tu cambio. (Lo encontró la prueba de extremo a extremo en el móvil.)
+- **En un examen, un setup ya respondido pasa solo al siguiente,** también tras recargar justo después de responder. Es el único camino, así que nunca se salta uno dos veces.
+- **El Examen deja de ser «Próximamente» en Inicio:** es la tarjeta «Haz un examen» (con candado para el invitado).
+- **Contador del invitado:** «9 de 15» en la cabecera (no en la bienvenida ni dentro de un ejercicio), y la frase completa en Entrenar y Perfil.
+- **Borrar la cuenta:** primero los datos del servidor. Si Firebase exige haber entrado hace poco, con Google se vuelve a pedir y se repite; con email se explica que los datos ya están borrados y que hay que entrar otra vez para quitar también el acceso.
+- **Cerrar sesión y borrar dejan el dispositivo como nuevo** (almacenamiento local y las dos bases de datos del navegador).
+- **`percentil(debajo, iguales, total)`:** la API cuenta en SQL y el núcleo no necesita la lista de ventajas.
+- **Migración 0002:** reconstruye también `sesion_setups` (que apunta a `sesiones`); si no, D1 rechaza la migración con datos reales. El índice `(usuario, setup)` ya existía desde la 0001.

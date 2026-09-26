@@ -242,6 +242,7 @@ Mapa de tu ojo (4.10), historial de exámenes y retos, y racha.
 
 - **Primera apertura:** se crea una sesión anónima, sin datos personales, protegida con una verificación anti-bots invisible (Cloudflare Turnstile).
 - **Registro opcional** (hito 5): con enlace mágico por email o con Google. Conserva todo el progreso anónimo. La app no gestiona contraseñas propias.
+- **Invitado y registrado (26-09-2026, diseño del hito 5):** la primera vez, una bienvenida ofrece crear la cuenta gratis o probar como invitado. El invitado tiene 15 setups de prueba en total, solo nivel 1 y filtros básicos (una opción en activo, estilo y dificultad, sin «Difícil»); examen, progreso, rankings y competiciones son para registrados. Si se entra en una cuenta existente desde un dispositivo donde se jugó como invitado, lo jugado allí se suma a la cuenta (cuenta la primera respuesta a cada setup).
 - **Preferencias guardadas:** gráficos por defecto, indicadores visibles, zona horaria y hora del aviso.
 - **«Borrar mi cuenta»** elimina todos sus datos.
 - Solo mayores de 18 años; se confirma al registrarse.

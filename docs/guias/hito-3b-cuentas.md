@@ -75,9 +75,13 @@ Si no la tienes ya: https://myaccount.google.com/security → **Verificación en
 3. **Google Analytics: desactívalo** (no hace falta y así no se recogen datos).
 4. El plan es **Spark** (gratuito, sin tarjeta): no cambies nada.
 
-### 2.3 Solo acceso anónimo
+### 2.3 Métodos de acceso: anónimo, Google y enlace por email
 1. Menú izquierdo → **Compilación** (Build) → **Authentication** → **Comenzar**.
-2. Pestaña **Método de acceso** → **Anónimo** → **Habilitar** → **Guardar**. No actives ningún otro.
+2. Pestaña **Método de acceso**. Activa estos tres y ninguno más:
+   - **Anónimo** → **Habilitar** → **Guardar** (el invitado).
+   - **Google** → **Habilitar**, elige tu email de asistencia → **Guardar** (registro con Google).
+   - **Correo electrónico/contraseña** → activa **solo** «**Vínculo de correo electrónico (acceso sin contraseña)**» y deja desactivado «Correo electrónico/contraseña» → **Guardar** (registro con un enlace por email; la app nunca usa contraseñas).
+3. Pestaña **Plantillas** → arriba, el idioma de las plantillas: **Español**. Así el correo con el enlace llega en español.
 
 ### 2.4 Protección y dominio autorizado
 1. En **Authentication** → pestaña **Configuración**:
