@@ -7,7 +7,8 @@ import type { Almacen, EnvioPendiente, RespuestaGuardada, SesionGuardada } from 
 export const MAX_DESCARGADOS = 5;
 export const ESPERAS_COLA = [1000, 2000, 4000, 8000, 16000, 30000];
 /** Errores con los que el servidor nunca aceptará esa respuesta: petición no válida o setup inexistente. */
-const ERRORES_DEFINITIVOS = ["peticion", "no_encontrado"];
+// Respuestas que no se pueden resolver nunca: se marcan como fallidas y no se reintentan.
+const ERRORES_DEFINITIVOS = ["peticion", "no_encontrado", "examen_cerrado", "limite_invitado"];
 
 export type FaseMotor = "sin_sesion" | "creando" | "en_curso" | "terminada";
 
@@ -18,6 +19,7 @@ export interface EstadoMotor {
   antes: Readonly<Record<string, SetupAntes>>;     // «antes» descargados de la sesión (los que quedan por ver)
   errorCreacion: ErrorApi | null;
   limiteDia: boolean;
+  limiteInvitado: boolean;                          // el invitado ya usó sus 15 setups de prueba
   sinConexion: boolean;
   pendientes: number;                               // respuestas en la cola (de esta sesión o de anteriores)
 }
@@ -37,7 +39,7 @@ const faseDe = (s: SesionGuardada): FaseMotor => (s.indice >= s.ids.length ? "te
 export class MotorSesion {
   private estado: EstadoMotor = {
     cargado: false, fase: "sin_sesion", sesion: null, antes: {}, errorCreacion: null,
-    limiteDia: false, sinConexion: false, pendientes: 0,
+    limiteDia: false, limiteInvitado: false, sinConexion: false, pendientes: 0,
   };
   private readonly oyentes = new Set<(estado: EstadoMotor) => void>();
   private readonly oyentesLlegada = new Set<(setup: string) => void>();
@@ -191,6 +193,7 @@ export class MotorSesion {
             this.emitir({ limiteDia: true });
             break;
           }
+          if (error?.codigo === "limite_invitado") this.emitir({ limiteInvitado: true });
           if (error && ERRORES_DEFINITIVOS.includes(error.codigo)) {
             await this.quitarDeCola(envio, { estado: "fallida" });   // 400/404: ese setup no se puede resolver
             continue;

@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { AvisoConexion } from "../componentes/AvisoConexion";
 import { AvisoVersion } from "../componentes/AvisoVersion";
 import { BarraNavegacion } from "../componentes/BarraNavegacion";
+import { ContadorInvitado } from "../cuenta/ContadorInvitado";
 import { ProveedorRegistro } from "../cuenta/PanelRegistro";
 import { SincronizarPreferencias } from "../cuenta/SincronizarPreferencias";
 import { destinoVolver } from "../navegacion";
@@ -30,7 +31,10 @@ export function Marco() {
             {T.marca.antes}<span className="italic text-gris">{T.marca.azar}</span>{T.marca.despues}
           </Link>
         </div>
-        {conBarra && <BarraNavegacion />}
+        <div className="flex items-center gap-2">
+          <ContadorInvitado />
+          {conBarra && <BarraNavegacion />}
+        </div>
       </header>
       <div className="px-4"><AvisoConexion /></div>
       <AvisoVersion />

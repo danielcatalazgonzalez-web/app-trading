@@ -132,6 +132,27 @@ describe("motor de sesión", () => {
     expect(f.llamadas.responder).toEqual(["setup0"]);
   });
 
+  it("el invitado que llega a 15 (403 limite_invitado): la respuesta falla sin reintentos y se indica", async () => {
+    const f = clienteFalso();
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    f.erroresResponder.push(new ErrorApi(403, "limite_invitado", "Has usado tus 15 setups de prueba"));
+    await m.responder("dudo");
+    await hasta(() => m.obtener().limiteInvitado);
+    expect(m.obtener().sesion?.respuestas.setup0?.estado).toBe("fallida");
+    expect(f.llamadas.responder).toEqual(["setup0"]);
+  });
+
+  it("responder a un examen ya cerrado (409 examen_cerrado) no se reintenta", async () => {
+    const f = clienteFalso();
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    f.erroresResponder.push(new ErrorApi(409, "examen_cerrado", "Este examen ya está cerrado"));
+    await m.responder("dudo");
+    await hasta(() => m.obtener().sesion?.respuestas.setup0?.estado === "fallida");
+    expect(m.obtener().pendientes).toBe(0);
+  });
+
   it("un setup que no existe (404) se salta", async () => {
     const f = clienteFalso();
     f.erroresAntes.set("setup1", new ErrorApi(404, "no_encontrado", "No encontrado"));

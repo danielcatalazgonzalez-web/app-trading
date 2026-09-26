@@ -27,6 +27,16 @@ export const T = {
     motivoHistorial: "Regístrate gratis para hacer exámenes",
   },
   marcador: "Esta pantalla está en construcción.",
+  candados: {
+    nivel2: "Regístrate gratis para usar el nivel 2",
+    indicadores: "Regístrate gratis para filtrar por indicadores",
+    avanzados: "Regístrate gratis para usar los filtros avanzados",
+    dificil: "Regístrate gratis para la dificultad «Difícil»",
+    anadirIndicador: "Regístrate gratis para añadir indicadores",
+    avanzadosTitulo: "Tendencia, volatilidad y sesión",
+    limiteTitulo: "Has usado tus 15 setups de prueba",
+    limiteTexto: "Crea tu cuenta gratis para seguir entrenando: lo que has jugado se conserva.",
+  },
   bienvenida: {
     crearTitulo: "Crea tu cuenta gratis",
     ventajas: [

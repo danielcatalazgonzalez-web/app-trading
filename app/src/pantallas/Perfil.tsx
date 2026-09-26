@@ -4,10 +4,9 @@ import { Link } from "react-router";
 import { Boton } from "../componentes/Boton";
 import { Candado, IconoCandado } from "../componentes/Candado";
 import { useCuenta } from "../cuenta/Cuenta";
+import { quedanInvitado } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { T } from "../textos";
-
-const MAX_INVITADO = 15;
 
 function Fila({ a, children, candado }: { a: string; children: ReactNode; candado?: string }) {
   const enlace = (
@@ -37,7 +36,7 @@ export function Perfil() {
         <p className="etiqueta">{invitado ? T.perfil.invitado : T.perfil.tuCuenta}</p>
         {invitado ? (
           <>
-            <p className="text-tinta-2">{T.invitado.quedan(Math.max(0, MAX_INVITADO - estado.respondidos))}</p>
+            <p className="text-tinta-2">{T.invitado.quedan(quedanInvitado(estado.respondidos))}</p>
             <Boton variante="principal" className="self-start" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>
           </>
         ) : (

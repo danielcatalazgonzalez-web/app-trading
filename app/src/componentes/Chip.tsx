@@ -1,11 +1,12 @@
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "../utilidades/cn";
 
-/** Opción que se activa o desactiva (dentro de los paneles de filtros). */
-export function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: ReactNode }) {
+/** Opción que se activa o desactiva (dentro de los paneles de filtros). Reenvía el resto de props (p. ej. un candado). */
+export function Chip({ activo, onClick, children, ...resto }: { activo: boolean; onClick: () => void; children: ReactNode }
+  & Omit<ComponentPropsWithRef<"button">, "onClick" | "children">) {
   return (
-    <button type="button" aria-pressed={activo} onClick={onClick}
+    <button type="button" aria-pressed={activo} onClick={onClick} {...resto}
       className={cn("rounded-full border px-3 py-1.5 text-sm transition",
         activo ? "border-tinta bg-tinta text-suelo" : "border-linea bg-papel text-tinta hover:border-gris")}>
       {children}

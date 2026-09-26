@@ -65,6 +65,15 @@ describe("panel de tres gráficos", () => {
 });
 
 describe("menú de indicadores", () => {
+  it("bloqueado (invitado): «+ Indicador» con candado y sin abrir el panel", async () => {
+    const onAnadir = vi.fn();
+    render(<ProveedorPreferencias><MenuIndicadores bloqueado activos={[]} onQuitar={() => {}} onAnadir={onAnadir} /></ProveedorPreferencias>);
+    const boton = screen.getByRole("button", { name: /Indicador/ });
+    expect(boton).toHaveAccessibleDescription(/Regístrate gratis/);
+    await userEvent.click(boton);
+    expect(screen.queryByRole("button", { name: "RSI 14" })).not.toBeInTheDocument();
+  });
+
   it("muestra los activos, los quita y añade otros", async () => {
     const onQuitar = vi.fn();
     const onAnadir = vi.fn();

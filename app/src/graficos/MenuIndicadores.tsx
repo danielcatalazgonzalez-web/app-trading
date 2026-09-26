@@ -1,5 +1,6 @@
 import type { IndicadorGrafico } from "@app/nucleo";
 import { useState } from "react";
+import { Candado, IconoCandado } from "../componentes/Candado";
 import { Chip, Etiqueta } from "../componentes/Chip";
 import { PanelDesplegable } from "../componentes/PanelDesplegable";
 import { T } from "../textos";
@@ -16,8 +17,9 @@ export const INDICADORES_BASICOS: IndicadorGrafico[] = [
   { tipo: "volumen" },
 ];
 
-export function MenuIndicadores({ activos, onQuitar, onAnadir }: {
-  activos: IndicadorGrafico[]; onQuitar: (i: IndicadorGrafico) => void; onAnadir: (i: IndicadorGrafico) => void;
+/** `bloqueado` (invitado): se ven los indicadores de la estrategia, pero «+ Indicador» lleva candado. */
+export function MenuIndicadores({ activos, onQuitar, onAnadir, bloqueado = false }: {
+  activos: IndicadorGrafico[]; onQuitar: (i: IndicadorGrafico) => void; onAnadir: (i: IndicadorGrafico) => void; bloqueado?: boolean;
 }) {
   const [abierto, setAbierto] = useState(false);
   const claves = new Set(activos.map(claveIndicador));
@@ -28,6 +30,13 @@ export function MenuIndicadores({ activos, onQuitar, onAnadir }: {
           {nombreIndicador(i)}
         </Etiqueta>
       ))}
+      {bloqueado ? (
+        <Candado motivo={T.candados.anadirIndicador}>
+          <button type="button" className="flex items-center gap-1 rounded-full border border-dashed border-acento px-3 py-1 text-xs font-bold text-acento-texto">
+            {T.graficos.anadirIndicador}<IconoCandado />
+          </button>
+        </Candado>
+      ) : (
       <PanelDesplegable titulo={T.graficos.indicadores} abierto={abierto} onCambiar={setAbierto}
         disparador={<button type="button" className="rounded-full border border-dashed border-acento px-3 py-1 text-xs font-bold text-acento-texto">{T.graficos.anadirIndicador}</button>}>
         <div className="flex flex-wrap gap-2">
@@ -41,6 +50,7 @@ export function MenuIndicadores({ activos, onQuitar, onAnadir }: {
           })}
         </div>
       </PanelDesplegable>
+      )}
     </div>
   );
 }

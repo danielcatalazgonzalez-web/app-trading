@@ -66,3 +66,52 @@ describe("pantalla Entrenar", () => {
     expect(within(aviso.parentElement!).getByText(/Quita alguno/)).toBeInTheDocument();
   });
 });
+
+describe("Entrenar para el invitado", () => {
+  const comoInvitado = (respondidos = 0, extra: Record<string, unknown> = {}) => ({
+    cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos, mayorEdad: false }), ...extra },
+    acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+  });
+
+  it("nivel 2 con candado (abre el registro con su motivo) y contador", async () => {
+    renderizar("/entrenar", comoInvitado(6));
+    expect(await screen.findByText("Te quedan 9 de 15 setups de prueba")).toBeInTheDocument();
+    const nivel2 = screen.getByRole("radio", { name: /Dirección/ });
+    expect(nivel2).toHaveAccessibleDescription(/Regístrate gratis/);
+    await userEvent.click(nivel2);
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Regístrate gratis para usar el nivel 2");
+    expect(JSON.parse(localStorage.getItem("preferencias") ?? "{}").nivel ?? 1).toBe(1);
+  });
+
+  it("elegir otro estilo sustituye al anterior (una opción por filtro)", async () => {
+    renderizar("/entrenar", comoInvitado(0));
+    await userEvent.click(await screen.findByRole("button", { name: /Estilo/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Intradía" }));
+    await userEvent.click(screen.getByRole("button", { name: "Swing" }));
+    expect(JSON.parse(localStorage.getItem("preferencias")!).filtros.estilos).toEqual(["swing"]);
+  });
+
+  it("filtros avanzados, indicadores y «Difícil» con candado", async () => {
+    renderizar("/entrenar", comoInvitado(0));
+    expect(await screen.findByRole("button", { name: /Indicadores/ })).toHaveAccessibleDescription(/Regístrate gratis/);
+    await userEvent.click(screen.getByRole("button", { name: /Más filtros/ }));
+    expect(await screen.findByRole("button", { name: /Difícil/ })).toHaveAccessibleDescription(/Regístrate gratis/);
+    expect(screen.queryByRole("button", { name: "Alcista" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Tendencia, volatilidad y sesión/ })).toHaveAccessibleDescription(/Regístrate gratis/);
+  });
+
+  it("empezar manda nivel 1 y los filtros recortados aunque hubiera otros guardados", async () => {
+    localStorage.setItem("preferencias", JSON.stringify({ nivel: 2, filtros: { estilos: ["intradia", "swing"], tendencias: ["alcista"] } }));
+    const crearSesion = vi.fn(async () => ({ id: "s1", setups: ["aaaaaaaaaaa2"] }));
+    renderizar("/entrenar", comoInvitado(0, { crearSesion }));
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(crearSesion).toHaveBeenCalledWith(expect.objectContaining({ tipo: "entrenamiento", nivel: 1, filtros: { estilos: ["intradia"] } }));
+  });
+
+  it("con 15: «Has usado tus 15 setups de prueba» en vez de «Empezar»", async () => {
+    renderizar("/entrenar", comoInvitado(15));
+    expect(await screen.findByRole("heading", { name: "Has usado tus 15 setups de prueba" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Empezar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
+  });
+});

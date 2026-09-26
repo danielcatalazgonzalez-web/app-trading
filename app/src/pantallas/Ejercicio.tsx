@@ -9,6 +9,8 @@ import { Boton } from "../componentes/Boton";
 import { Cargando, Vacio } from "../componentes/Estados";
 import { TarjetaResultado } from "../componentes/TarjetaResultado";
 import { usePreferencias, useSinAnimarResultado } from "../contexto/Preferencias";
+import { useCuenta } from "../cuenta/Cuenta";
+import { useRegistro } from "../cuenta/registro-contexto";
 import { explicar } from "../explicacion";
 import { claveIndicador } from "../graficos/datos";
 import { formatearDistancia, formatearNumero, formatearR } from "../graficos/formato";
@@ -64,6 +66,8 @@ function Cabecera({ antes, nivel, posicion, total, pendientes, zona }: {
 
 export function Ejercicio() {
   const { motor, estado } = useMotor();
+  const { estado: cuenta } = useCuenta();
+  const { abrir } = useRegistro();
   const { preferencias, cambiar } = usePreferencias();
   const avisar = useAvisar();
   const reducir = useSinAnimarResultado();
@@ -152,7 +156,14 @@ export function Ejercicio() {
     <section className="flex flex-col gap-4 py-4">
       <Cabecera antes={antes} nivel={s.nivel} posicion={s.indice + 1} total={s.ids.length} pendientes={estado.pendientes} zona={preferencias.zonaHoraria} />
       {estado.limiteDia && <p role="status" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.ejercicio.limiteDia}</p>}
-      <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} />
+      {estado.limiteInvitado && (
+        <div role="status" className="flex flex-col gap-2 rounded-xl bg-hundido p-4 text-sm">
+          <p className="font-bold">{T.candados.limiteTitulo}</p>
+          <p className="text-tinta-2">{T.candados.limiteTexto}</p>
+          <Boton variante="principal" className="self-start" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>
+        </div>
+      )}
+      <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} bloqueado={cuenta.anonimo} />
       <PanelGraficos antes={antes} nivel={s.nivel} resultado={resultado} lado={lado} animar={animar} saltar={saltar} indicadores={indicadores}
         alTerminarAnimacion={() => setAnimados((a) => new Set(a).add(id))} />
       {resultado && respuesta && (

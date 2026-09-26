@@ -8,9 +8,13 @@ import { Boton } from "../componentes/Boton";
 import { Chip, Etiqueta } from "../componentes/Chip";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
 import { Descargo } from "../componentes/Descargo";
+import { Candado, IconoCandado } from "../componentes/Candado";
 import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
 import { PanelDesplegable } from "../componentes/PanelDesplegable";
 import { usePreferencias } from "../contexto/Preferencias";
+import { useCuenta } from "../cuenta/Cuenta";
+import { limitarFiltrosInvitado, quedanInvitado, unaOpcion } from "../cuenta/invitado";
+import { useRegistro } from "../cuenta/registro-contexto";
 import { type FiltrosElegidos, OPCIONES_INDICADOR } from "../preferencias";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
@@ -19,24 +23,33 @@ import { PanelActivos } from "./PanelActivos";
 type Panel = "activos" | "estilo" | "indicadores" | "mas";
 const alternar = <V extends string>(lista: V[], v: V): V[] => (lista.includes(v) ? lista.filter((x) => x !== v) : [...lista, v]);
 
-function Grupo<V extends string>({ titulo, valores, elegidos, etiquetas, onCambiar }: {
+function Grupo<V extends string>({ titulo, valores, elegidos, etiquetas, onCambiar, bloqueados = {} }: {
   titulo?: string; valores: readonly V[]; elegidos: V[]; etiquetas: Record<string, string>; onCambiar: (v: V[]) => void;
+  bloqueados?: Partial<Record<V, string>>;   // valor → motivo del candado (invitado)
 }) {
   return (
     <section className="flex flex-col gap-2">
       {titulo && <h3 className="text-sm font-bold">{titulo}</h3>}
       <div className="flex flex-wrap gap-2">
-        {valores.map((v) => <Chip key={v} activo={elegidos.includes(v)} onClick={() => onCambiar(alternar(elegidos, v))}>{etiquetas[v] ?? v}</Chip>)}
+        {valores.map((v) => {
+          const motivo = bloqueados[v];
+          const chip = (
+            <Chip key={v} activo={!motivo && elegidos.includes(v)} onClick={() => onCambiar(alternar(elegidos, v))}>
+              <span className="flex items-center gap-1">{etiquetas[v] ?? v}{motivo && <IconoCandado />}</span>
+            </Chip>
+          );
+          return motivo ? <Candado key={v} motivo={motivo}>{chip}</Candado> : chip;
+        })}
       </div>
     </section>
   );
 }
 
 /** Fila plegada de un filtro. Reenvía las props del disparador del panel (Radix `asChild`: clic, ref y aria). */
-function Fila({ titulo, resumen, ...resto }: { titulo: string; resumen: string } & ComponentPropsWithRef<"button">): ReactElement {
+function Fila({ titulo, resumen, candado, ...resto }: { titulo: string; resumen: string; candado?: boolean } & ComponentPropsWithRef<"button">): ReactElement {
   return (
     <button type="button" {...resto} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm hover:bg-hundido">
-      <span className="text-gris">{titulo}</span>
+      <span className="flex items-center gap-1 text-gris">{titulo}{candado && <IconoCandado />}</span>
       <span className="truncate font-semibold">{resumen} ›</span>
     </button>
   );
@@ -45,6 +58,10 @@ function Fila({ titulo, resumen, ...resto }: { titulo: string; resumen: string }
 export function Entrenar() {
   const { preferencias, cambiar } = usePreferencias();
   const { motor, estado } = useMotor();
+  const { estado: cuenta } = useCuenta();
+  const { abrir } = useRegistro();
+  const invitado = cuenta.anonimo;
+  const quedan = quedanInvitado(cuenta.respondidos);
   const navegar = useNavigate();
   const catalogo = useResumenCatalogo();
   const [abierto, setAbierto] = useState<Panel | null>(null);
@@ -53,8 +70,13 @@ export function Entrenar() {
   if (catalogo.estado === "error") return <ErrorVista mensaje={T.entrenar.errorCatalogo} onReintentar={catalogo.reintentar} />;
 
   const { resumen } = catalogo;
-  const f = preferencias.filtros;
+  // El invitado ve y usa los filtros recortados (una opción por filtro básico), aunque haya otros guardados.
+  const f = invitado ? limitarFiltrosInvitado(preferencias.filtros) : preferencias.filtros;
   const cambiarFiltros = (cambios: Partial<FiltrosElegidos>) => cambiar({ filtros: { ...f, ...cambios } });
+  const unaSiInvitado = <V extends string>(nuevo: V[], viejo: V[]) => (invitado ? unaOpcion(nuevo, viejo) : nuevo);
+  const nivel = invitado ? 1 : preferencias.nivel;
+  const tamano = invitado ? Math.min(preferencias.tamano, quedan) : preferencias.tamano;
+  const sinPrueba = invitado && (quedan === 0 || estado.limiteInvitado || estado.errorCreacion?.codigo === "limite_invitado");
   const filtrosSesion = aFiltrosSesion(f);
   const n = contarSetups(resumen, filtrosSesion);
   const nombres = Object.fromEntries(resumen.activos.map((a) => [a.id, a.nombre]));
@@ -67,16 +89,19 @@ export function Entrenar() {
   );
 
   async function empezar() {
-    if (await motor.empezar({ nivel: preferencias.nivel, tamano: preferencias.tamano, filtros: filtrosSesion })) navegar("/sesion");
+    if (await motor.empezar({ nivel, tamano, filtros: filtrosSesion })) navegar("/sesion");
   }
 
   return (
     <section className="flex max-w-xl flex-col gap-5 py-6">
       <h1 className="font-titular text-4xl">{T.entrenar.titulo}</h1>
 
-      <ControlSegmentado etiqueta={T.entrenar.nivel} id="nivel" valor={String(preferencias.nivel) as "1" | "2"}
+      {invitado && <p className="text-sm text-tinta-2">{T.invitado.quedan(quedan)}</p>}
+
+      <ControlSegmentado etiqueta={T.entrenar.nivel} id="nivel" valor={String(nivel) as "1" | "2"}
         onCambiar={(v) => cambiar({ nivel: v === "2" ? 2 : 1 })}
-        opciones={[{ valor: "1", etiqueta: T.entrenar.nivel1, detalle: T.entrenar.nivel1Detalle }, { valor: "2", etiqueta: T.entrenar.nivel2, detalle: T.entrenar.nivel2Detalle }]} />
+        opciones={[{ valor: "1", etiqueta: T.entrenar.nivel1, detalle: T.entrenar.nivel1Detalle },
+          { valor: "2", etiqueta: T.entrenar.nivel2, detalle: T.entrenar.nivel2Detalle, bloqueada: invitado ? T.candados.nivel2 : undefined }]} />
 
       <div className="flex flex-col gap-2">
         <p className="text-xs text-gris">{T.entrenar.tamano}</p>
@@ -97,20 +122,32 @@ export function Entrenar() {
             ))}
             {panel("activos", T.filtros.activos,
               <button type="button" aria-label={T.filtros.anadirActivo} className="rounded-full border border-dashed border-acento px-2.5 py-0.5 text-sm font-bold text-acento-texto">+</button>,
-              <PanelActivos activos={resumen.activos} elegidos={f.activos} onCambiar={(activos) => cambiarFiltros({ activos })} />)}
+              <PanelActivos activos={resumen.activos} elegidos={f.activos} onCambiar={(activos) => cambiarFiltros({ activos: unaSiInvitado(activos, f.activos) })} />)}
           </div>
         </div>
         {panel("estilo", T.filtros.estilo, <Fila titulo={T.filtros.estilo} resumen={resumirValores(f.estilos, T.filtros.estilos, T.filtros.todos)} />,
-          <Grupo valores={ESTILOS} elegidos={f.estilos} etiquetas={T.filtros.estilos} onCambiar={(estilos) => cambiarFiltros({ estilos })} />)}
-        {panel("indicadores", T.filtros.indicadores, <Fila titulo={T.filtros.indicadores} resumen={resumirValores(f.indicadores, T.filtros.opcionesIndicador, T.filtros.todos)} />,
-          <Grupo valores={OPCIONES_INDICADOR} elegidos={f.indicadores} etiquetas={T.filtros.opcionesIndicador} onCambiar={(indicadores) => cambiarFiltros({ indicadores })} />)}
+          <Grupo valores={ESTILOS} elegidos={f.estilos} etiquetas={T.filtros.estilos} onCambiar={(estilos) => cambiarFiltros({ estilos: unaSiInvitado(estilos, f.estilos) })} />)}
+        {invitado
+          ? <Candado motivo={T.candados.indicadores}><Fila titulo={T.filtros.indicadores} resumen={T.filtros.todos} candado /></Candado>
+          : panel("indicadores", T.filtros.indicadores, <Fila titulo={T.filtros.indicadores} resumen={resumirValores(f.indicadores, T.filtros.opcionesIndicador, T.filtros.todos)} />,
+            <Grupo valores={OPCIONES_INDICADOR} elegidos={f.indicadores} etiquetas={T.filtros.opcionesIndicador} onCambiar={(indicadores) => cambiarFiltros({ indicadores })} />)}
         {panel("mas", T.filtros.mas, <Fila titulo={T.filtros.mas} resumen={masElegidos ? T.filtros.elegidos(masElegidos) : T.filtros.ninguno} />,
+          invitado ? (
+            <div className="flex flex-col gap-4">
+              <Grupo titulo={T.filtros.dificultad} valores={DIFICULTADES} elegidos={f.dificultades} etiquetas={T.filtros.dificultades}
+                bloqueados={{ dificil: T.candados.dificil }} onCambiar={(dificultades) => cambiarFiltros({ dificultades: unaOpcion(dificultades, f.dificultades) })} />
+              <Candado motivo={T.candados.avanzados}>
+                <Fila titulo={T.candados.avanzadosTitulo} resumen={T.filtros.ninguno} candado />
+              </Candado>
+            </div>
+          ) : (
           <div className="flex flex-col gap-4">
             <Grupo titulo={T.filtros.dificultad} valores={DIFICULTADES} elegidos={f.dificultades} etiquetas={T.filtros.dificultades} onCambiar={(dificultades) => cambiarFiltros({ dificultades })} />
             <Grupo titulo={T.filtros.tendencia} valores={TENDENCIAS} elegidos={f.tendencias} etiquetas={T.filtros.tendencias} onCambiar={(tendencias) => cambiarFiltros({ tendencias })} />
             <Grupo titulo={T.filtros.volatilidad} valores={VOLATILIDADES} elegidos={f.volatilidades} etiquetas={T.filtros.volatilidades} onCambiar={(volatilidades) => cambiarFiltros({ volatilidades })} />
             <Grupo titulo={T.filtros.sesion} valores={SESIONES} elegidos={f.sesiones} etiquetas={T.filtros.sesiones} onCambiar={(sesiones) => cambiarFiltros({ sesiones })} />
-          </div>)}
+          </div>
+          ))}
       </div>
 
       <p aria-live="polite" className="text-center text-sm text-gris">
@@ -123,9 +160,12 @@ export function Entrenar() {
       {error && error.codigo !== "sin_setups" && error.codigo !== "limite_sesiones" && <p role="alert" className="rounded-lg bg-baja-suave p-3 text-sm text-baja">{T.entrenar.errorCrear}</p>}
       {estado.fase === "en_curso" && <p className="text-xs text-gris">{T.entrenar.aMedias}</p>}
 
-      {n > 0 && (
+      {sinPrueba ? (
+        <Vacio icono={FilterX} titulo={T.candados.limiteTitulo} texto={T.candados.limiteTexto}
+          accion={<Boton variante="principal" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>} />
+      ) : n > 0 && (
         <Boton variante="principal" onClick={empezar} aria-busy={estado.fase === "creando"} disabled={estado.fase === "creando"}>
-          {estado.fase === "creando" ? T.entrenar.creando : T.entrenar.empezar(preferencias.tamano)}
+          {estado.fase === "creando" ? T.entrenar.creando : T.entrenar.empezar(tamano)}
         </Boton>
       )}
       <Descargo />
