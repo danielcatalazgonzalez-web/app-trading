@@ -20,6 +20,7 @@ export interface EstadoMotor {
   errorCreacion: ErrorApi | null;
   limiteDia: boolean;
   limiteInvitado: boolean;                          // el invitado ya usó sus 15 setups de prueba
+  examenCerrado: boolean;                           // el examen en curso ya está cerrado en el servidor (p. ej. desde otro dispositivo)
   sinConexion: boolean;
   pendientes: number;                               // respuestas en la cola (de esta sesión o de anteriores)
 }
@@ -31,6 +32,9 @@ export interface DependenciasMotor {
 }
 
 const faseDe = (s: SesionGuardada): FaseMotor => (s.indice >= s.ids.length ? "terminada" : "en_curso");
+/** Respuestas que el servidor ya tiene de esta sesión (las de antes, en otro dispositivo, más las enviadas desde aquí). */
+const enviadasDe = (s: SesionGuardada) =>
+  (s.respondidasPrevias ?? 0) + Object.values(s.respuestas).filter((r) => r.estado === "enviada").length;
 
 /**
  * Lógica de una sesión de entrenamiento, sin React: guarda todo en el dispositivo, mantiene descargados los
@@ -39,7 +43,7 @@ const faseDe = (s: SesionGuardada): FaseMotor => (s.indice >= s.ids.length ? "te
 export class MotorSesion {
   private estado: EstadoMotor = {
     cargado: false, fase: "sin_sesion", sesion: null, antes: {}, errorCreacion: null,
-    limiteDia: false, limiteInvitado: false, sinConexion: false, pendientes: 0,
+    limiteDia: false, limiteInvitado: false, examenCerrado: false, sinConexion: false, pendientes: 0,
   };
   private readonly oyentes = new Set<(estado: EstadoMotor) => void>();
   private readonly oyentesLlegada = new Set<(setup: string) => void>();
@@ -114,7 +118,7 @@ export class MotorSesion {
         indice: 0, respuestas: {}, saltados: [], creada: new Date().toISOString(),
       };
       await this.dep.almacen.guardarSesion(sesion);
-      this.emitir({ sesion, antes: {}, fase: "en_curso", limiteDia: false });
+      this.emitir({ sesion, antes: {}, fase: "en_curso", limiteDia: false, examenCerrado: false });
       void this.precargar();
       return true;
     } catch (e) {
@@ -131,9 +135,10 @@ export class MotorSesion {
     const sesion: SesionGuardada = {
       id: e.id, tipo: "examen", nivel: e.nivel, tamano: e.tamano, filtros: e.filtros, ids: e.setups,
       indice: primero === -1 ? e.setups.length : primero, respuestas: {}, saltados: [], creada: new Date().toISOString(),
+      respondidasPrevias: e.respondidos.length,
     };
     await this.dep.almacen.guardarSesion(sesion);
-    this.emitir({ sesion, antes: {}, fase: faseDe(sesion), errorCreacion: null });
+    this.emitir({ sesion, antes: {}, fase: faseDe(sesion), errorCreacion: null, examenCerrado: false });
     void this.precargar();
   }
 
@@ -152,7 +157,7 @@ export class MotorSesion {
     }
     await this.dep.cliente.terminarExamen(s.id);
     await this.descartar(s);
-    this.emitir({ sesion: null, antes: {}, fase: "sin_sesion" });
+    this.emitir({ sesion: null, antes: {}, fase: "sin_sesion", examenCerrado: false });
     return s.id;
   }
 
@@ -237,6 +242,7 @@ export class MotorSesion {
             break;
           }
           if (error?.codigo === "limite_invitado") this.emitir({ limiteInvitado: true });
+          if (error?.codigo === "examen_cerrado") this.emitir({ examenCerrado: true });
           if (error && ERRORES_DEFINITIVOS.includes(error.codigo)) {
             await this.quitarDeCola(envio, { estado: "fallida" });   // 400/404: ese setup no se puede resolver
             continue;
@@ -278,8 +284,7 @@ export class MotorSesion {
         this.repetirPrecarga = false;
         const s = this.estado.sesion;
         if (!s) return;
-        const enviadas = Object.values(s.respuestas).filter((r) => r.estado === "enviada").length;
-        const limite = Math.min(s.ids.length, enviadas + MAX_DESCARGADOS);
+        const limite = Math.min(s.ids.length, enviadasDe(s) + MAX_DESCARGADOS);
         for (let p = s.indice; p < limite; p++) {
           const id = s.ids[p];
           if (this.estado.antes[id] || this.estado.sesion?.saltados.includes(id)) continue;
@@ -339,8 +344,7 @@ export class MotorSesion {
   private terminarSiAtascada() {
     const s = this.estado.sesion;
     if (!s || s.indice >= s.ids.length || this.estado.antes[s.ids[s.indice]] || this.cola.length > 0) return;
-    const enviadas = Object.values(s.respuestas).filter((r) => r.estado === "enviada").length;
-    if (s.indice >= enviadas + MAX_DESCARGADOS) this.emitir({ fase: "terminada" });
+    if (s.indice >= enviadasDe(s) + MAX_DESCARGADOS) this.emitir({ fase: "terminada" });
   }
 
   private async saltar(id: string) {

@@ -207,6 +207,26 @@ describe("motor de sesión", () => {
     expect(m.obtener().fase).toBe("en_curso");
   });
 
+  it("continuarExamen con 12 respondidas en el servidor descarga los siguientes y no da el examen por terminado (revisión final)", async () => {
+    const f = clienteFalso({ setups: 30 });
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    const setups = Array.from({ length: 30 }, (_, i) => `setup${i}`);
+    await m.continuarExamen({ id: "e1", nivel: 1, tamano: 30, filtros: {}, setups, respondidos: setups.slice(0, 12) });
+    await hasta(() => f.llamadas.antes.length >= 5);
+    expect(f.llamadas.antes.slice(0, 5)).toEqual(["setup12", "setup13", "setup14", "setup15", "setup16"]);
+    expect(m.obtener().fase).toBe("en_curso");
+  });
+
+  it("si el examen ya está cerrado en el servidor (409 examen_cerrado), lo indica para ir a su revisión", async () => {
+    const f = clienteFalso();
+    const cliente = { ...f.cliente, crearSesion: async () => ({ id: "e1", setups: ["a", "b"] }) };
+    const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ tipo: "examen", nivel: 1, tamano: 30, filtros: {} });
+    f.erroresResponder.push(new ErrorApi(409, "examen_cerrado", "Este examen ya está cerrado"));
+    await m.responder("dudo");
+    await hasta(() => m.obtener().examenCerrado);
+  });
+
   it("un setup que no existe (404) se salta", async () => {
     const f = clienteFalso();
     f.erroresAntes.set("setup1", new ErrorApi(404, "no_encontrado", "No encontrado"));

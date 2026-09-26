@@ -140,8 +140,11 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
       const { estado, datos } = await pedir<RespuestaApi | { despues?: ResultadoSetup }>(
         "POST", "/api/respuestas", { sesion, setup, decision }, 0, [409]);
       if (estado !== 409) return datos as RespuestaApi;
-      const { despues } = datos as { despues?: ResultadoSetup };
-      return despues ?? { ok: true };
+      const { despues, codigo, error } = datos as { despues?: ResultadoSetup; codigo?: string; error?: string };
+      if (despues) return despues;
+      // Solo «ya respondido» es un éxito; con el examen ya cerrado la respuesta no cuenta y hay que saberlo.
+      if (codigo === "respondido") return { ok: true };
+      throw new ErrorApi(409, codigo ?? "desconocido", error ?? "Error inesperado");
     },
     confirmarEdad: async () => void (await pedir("PUT", "/api/yo", { mayorEdad: true }, 1)),
     terminarExamen: async (sesion) => (await pedir<RevisionConPosicion>("POST", `/api/sesiones/${sesion}/terminar`, undefined, 1)).datos,

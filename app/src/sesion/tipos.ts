@@ -16,6 +16,7 @@ export interface SesionGuardada {
   ids: string[];
   indice: number;                                 // setup que se está viendo
   respuestas: Record<string, RespuestaGuardada>;
+  respondidasPrevias?: number;                    // examen seguido desde el servidor: respuestas dadas antes en otro sitio
   saltados: string[];                             // setups que no se pudieron cargar
   creada: string;
 }

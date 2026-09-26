@@ -113,6 +113,12 @@ describe("cliente: examen, progreso y cuenta (hito 5)", () => {
     expect(llamadas.map((l) => `${l.init.method} ${l.url}`)).toEqual(["PUT /api/yo", "PUT /api/yo/preferencias", "DELETE /api/cuenta"]);
   });
 
+  it("responder: 409 respondido sin resultado (examen) es un éxito; 409 examen_cerrado es un error", async () => {
+    const { cliente } = preparar([respuesta(409, { codigo: "respondido", error: "…" }), respuesta(409, { codigo: "examen_cerrado", error: "Este examen ya está cerrado" })]);
+    expect(await cliente.responder("e1", "a", "dudo")).toEqual({ ok: true });
+    await expect(cliente.responder("e1", "b", "dudo")).rejects.toMatchObject({ estado: 409, codigo: "examen_cerrado" });
+  });
+
   it("responder en un examen devuelve { ok: true }", async () => {
     const { cliente } = preparar([respuesta(201, { ok: true })]);
     expect(await cliente.responder("e1", "a", "dudo")).toEqual({ ok: true });

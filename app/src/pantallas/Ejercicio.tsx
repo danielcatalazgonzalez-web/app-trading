@@ -128,7 +128,8 @@ export function Ejercicio() {
   }, [motor, navegar]);
 
   // Respondido el último setup del examen, se cierra solo y se va a la revisión.
-  const examenAcabado = s?.tipo === "examen" && estado.fase === "terminada";
+  // (o ya cerrado en el servidor, por ejemplo desde otro dispositivo: entonces se va a su revisión).
+  const examenAcabado = s?.tipo === "examen" && (estado.fase === "terminada" || estado.examenCerrado);
   useEffect(() => {
     if (examenAcabado && cierre === null) void cerrarExamen();
   }, [examenAcabado, cierre, cerrarExamen]);
