@@ -1,5 +1,7 @@
 import type { SetupAntes } from "@app/nucleo";
-import type { Decision, PeticionSesion, ResultadoSetup, SesionCreada } from "./tipos";
+import type {
+  Decision, ExamenActual, FilaExamen, PaginaDecisiones, PeticionSesion, RespuestaApi, ResultadoSetup, RevisionConPosicion, SesionCreada, Yo,
+} from "./tipos";
 
 /** Error de la API (o de la red) con el código estable que devuelve el servidor. */
 export class ErrorApi extends Error {
@@ -20,11 +22,22 @@ export class ErrorApi extends Error {
 }
 
 export interface Cliente {
-  yo(): Promise<{ id: string; anonimo: boolean }>;
+  yo(): Promise<Yo>;
   alta(turnstile: string): Promise<void>;
   crearSesion(peticion: PeticionSesion): Promise<SesionCreada>;
   antes(sesion: string, setup: string): Promise<SetupAntes>;
-  responder(sesion: string, setup: string, decision: Decision): Promise<ResultadoSetup>;
+  responder(sesion: string, setup: string, decision: Decision): Promise<RespuestaApi>;
+  confirmarEdad(): Promise<void>;
+  terminarExamen(sesion: string): Promise<RevisionConPosicion>;
+  revision(sesion: string): Promise<RevisionConPosicion>;
+  resultado(sesion: string, setup: string): Promise<ResultadoSetup>;
+  examenActual(): Promise<ExamenActual | null>;
+  examenes(antes?: string): Promise<FilaExamen[]>;
+  decisiones(desde: number): Promise<PaginaDecisiones>;
+  preferencias(): Promise<string | null>;
+  guardarPreferencias(json: string): Promise<void>;
+  fusionar(paseInvitado: string): Promise<{ movidas: number }>;
+  borrarCuenta(): Promise<void>;
 }
 
 export interface OpcionesCliente {
@@ -86,6 +99,7 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
       let error: ErrorApi;
       try {
         const r = await unaVez(metodo, ruta, cuerpo, forzarPase);
+        if (r.status === 204) return { estado: 204, datos: null as T };
         if (r.ok || aceptar.includes(r.status)) return { estado: r.status, datos: (await r.json()) as T };
         error = await aError(r);
         if (r.status === 401 && !forzarPase) {
@@ -110,8 +124,9 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     }
   }
 
+  const leer = async <T>(ruta: string) => (await pedir<T>("GET", ruta, undefined, 3)).datos;
   return {
-    yo: async () => (await pedir<{ id: string; anonimo: boolean }>("GET", "/api/yo", undefined, 3)).datos,
+    yo: () => leer<Yo>("/api/yo"),
     async alta(turnstile) {
       const r = await unaVez("POST", "/api/alta", { turnstile }, false);
       if (!r.ok) throw await aError(r);
@@ -121,9 +136,23 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
       (await pedir<SetupAntes>("GET", `/api/sesiones/${sesion}/setups/${setup}/antes`, undefined, 3)).datos,
     async responder(sesion, setup, decision) {
       // Sin reintentos aquí: la cola del motor decide cuándo reintentar. Un 409 trae el resultado ya guardado.
-      const { estado, datos } = await pedir<ResultadoSetup | { despues: ResultadoSetup }>(
+      // En un examen la respuesta es { ok: true }, y un 409 no trae nada: se da por enviada.
+      const { estado, datos } = await pedir<RespuestaApi | { despues?: ResultadoSetup }>(
         "POST", "/api/respuestas", { sesion, setup, decision }, 0, [409]);
-      return estado === 409 ? (datos as { despues: ResultadoSetup }).despues : (datos as ResultadoSetup);
+      if (estado !== 409) return datos as RespuestaApi;
+      const { despues } = datos as { despues?: ResultadoSetup };
+      return despues ?? { ok: true };
     },
+    confirmarEdad: async () => void (await pedir("PUT", "/api/yo", { mayorEdad: true }, 1)),
+    terminarExamen: async (sesion) => (await pedir<RevisionConPosicion>("POST", `/api/sesiones/${sesion}/terminar`, undefined, 1)).datos,
+    revision: (sesion) => leer<RevisionConPosicion>(`/api/sesiones/${sesion}/revision`),
+    resultado: (sesion, setup) => leer<ResultadoSetup>(`/api/sesiones/${sesion}/setups/${setup}/resultado`),
+    examenActual: () => leer<ExamenActual | null>("/api/sesiones/actual"),
+    examenes: (antes) => leer<FilaExamen[]>(antes ? `/api/examenes?antes=${encodeURIComponent(antes)}` : "/api/examenes"),
+    decisiones: (desde) => leer<PaginaDecisiones>(`/api/progreso/decisiones?desde=${desde}`),
+    preferencias: async () => (await leer<{ preferencias: string | null }>("/api/yo/preferencias")).preferencias,
+    guardarPreferencias: async (json) => void (await pedir("PUT", "/api/yo/preferencias", { preferencias: json }, 1)),
+    fusionar: async (paseInvitado) => (await pedir<{ movidas: number }>("POST", "/api/cuenta/fusionar", { paseInvitado }, 0)).datos,
+    borrarCuenta: async () => void (await pedir("DELETE", "/api/cuenta", undefined, 1)),
   };
 }

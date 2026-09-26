@@ -175,10 +175,11 @@ export class MotorSesion {
       while (this.cola.length > 0 && !this.estado.limiteDia) {
         const envio = this.cola[0];
         try {
-          const resultado = await this.dep.cliente.responder(envio.sesion, envio.setup, envio.decision);
+          const respuesta = await this.dep.cliente.responder(envio.sesion, envio.setup, envio.decision);
           fallos = 0;
           this.emitir({ sinConexion: false });
-          await this.quitarDeCola(envio, { estado: "enviada", resultado });
+          // En un examen solo llega la confirmación: el resultado se ve al cerrarlo.
+          await this.quitarDeCola(envio, "ok" in respuesta ? { estado: "enviada" } : { estado: "enviada", resultado: respuesta });
           void this.precargar();
         } catch (e) {
           const error = e instanceof ErrorApi ? e : null;

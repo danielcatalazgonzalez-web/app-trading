@@ -11,23 +11,35 @@ import { crearAlmacenDispositivo } from "../sesion/almacen";
 import { MotorSesion } from "../sesion/motor";
 import { ProveedorMotor } from "../sesion/ProveedorMotor";
 
-const accesoPrueba: Acceso = { iniciar: async () => {}, pase: async () => "pase", tokenTurnstile: async () => "local" };
+export const accesoPrueba: Acceso = {
+  iniciar: async () => {}, pase: async () => "pase", tokenTurnstile: async () => "local",
+  datos: () => ({ anonimo: false, email: "yo@prueba.local", nombre: null }),
+  registrarConGoogle: async () => ({ tipo: "vinculada" }), enviarEnlaceEmail: async () => ({ tipo: "vinculada" }),
+  completarEnlaceEmail: async () => ({ tipo: "vinculada" }), cerrarSesion: async () => {}, borrarAcceso: async () => {},
+};
 const nunca = () => new Promise<never>(() => {});
 
-/** Cliente que da la cuenta por buena y no responde a nada más: cada prueba sustituye lo que necesita. */
+/**
+ * Cliente que da la cuenta por buena (un registrado: sin los límites del invitado) y no responde a nada más: cada
+ * prueba sustituye lo que necesita.
+ */
 export const clienteQuieto: Cliente = {
-  yo: async () => ({ id: "u", anonimo: true }), alta: async () => {}, crearSesion: nunca, antes: nunca, responder: nunca,
+  yo: async () => ({ id: "u", anonimo: false, respondidos: 0, mayorEdad: true }), alta: async () => {},
+  crearSesion: nunca, antes: nunca, responder: nunca,
+  confirmarEdad: async () => {}, terminarExamen: nunca, revision: nunca, resultado: nunca, examenActual: async () => null,
+  examenes: async () => [], decisiones: async () => ({ decisiones: [], siguiente: null, version: 0 }),
+  preferencias: async () => null, guardarPreferencias: async () => {}, fusionar: async () => ({ movidas: 0 }), borrarCuenta: async () => {},
 };
 
 /** Pinta la app en una ruta, con un router en memoria y una cuenta de prueba (la cuenta se prepara al momento). */
-export function renderizar(ruta: string, { cliente = {} }: { cliente?: Partial<Cliente> } = {}) {
+export function renderizar(ruta: string, { cliente = {}, acceso = {} }: { cliente?: Partial<Cliente>; acceso?: Partial<Acceso> } = {}) {
   const router = createMemoryRouter(RUTAS, { initialEntries: [ruta] });
   const completo: Cliente = { ...clienteQuieto, ...cliente };
   return {
     ...render(
       <ProveedorPreferencias>
         <ProveedorAvisos>
-          <ProveedorCuenta obtenerAcceso={async () => accesoPrueba} crearClienteCon={() => completo}>
+          <ProveedorCuenta obtenerAcceso={async () => ({ ...accesoPrueba, ...acceso })} crearClienteCon={() => completo}>
             <ProveedorMotor crear={(c) => new MotorSesion({ cliente: c, almacen: crearAlmacenDispositivo(`prueba-${crypto.randomUUID()}`) })}>
               <RouterProvider router={router} />
             </ProveedorMotor>

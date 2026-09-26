@@ -1,7 +1,15 @@
 import { initializeApp } from "firebase/app";
-import { getAuth, getIdToken, signInAnonymously } from "firebase/auth";
-import type { Acceso } from "./acceso";
+import {
+  EmailAuthProvider, GoogleAuthProvider, type User, deleteUser, getAuth, getIdToken, isSignInWithEmailLink, linkWithCredential,
+  linkWithPopup, sendSignInLinkToEmail, signInAnonymously, signInWithCredential, signInWithEmailLink, signOut,
+} from "firebase/auth";
+import { type Acceso, ErrorCancelado, type ResultadoRegistro } from "./acceso";
 import { obtenerTokenTurnstile } from "./turnstile";
+
+const CLAVE_EMAIL = "email-para-enlace";
+const codigo = (e: unknown) => (e as { code?: string }).code ?? "";
+const CANCELADO = ["auth/popup-closed-by-user", "auth/cancelled-popup-request"];
+const YA_EN_USO = ["auth/credential-already-in-use", "auth/email-already-in-use"];
 
 export function crearAccesoFirebase(): Acceso {
   const app = initializeApp({
@@ -17,6 +25,13 @@ export function crearAccesoFirebase(): Acceso {
     if (!auth.currentUser) await signInAnonymously(auth);
   }
 
+  /** Si esa cuenta ya existía: el pase del invitado primero (para fusionar) y después se entra en ella. */
+  async function entrarEnExistente(anonimo: User, entrar: () => Promise<unknown>): Promise<ResultadoRegistro> {
+    const paseInvitado = await getIdToken(anonimo);
+    await entrar();
+    return { tipo: "existente", paseInvitado };
+  }
+
   return {
     iniciar,
     async pase(forzar) {
@@ -24,5 +39,46 @@ export function crearAccesoFirebase(): Acceso {
       return getIdToken(auth.currentUser!, forzar);
     },
     tokenTurnstile: (contenedor) => obtenerTokenTurnstile(contenedor, import.meta.env.VITE_TURNSTILE_CLAVE ?? ""),
+    datos() {
+      const u = auth.currentUser;
+      return { anonimo: !u || u.isAnonymous, email: u?.email ?? null, nombre: u?.displayName ?? null };
+    },
+    async registrarConGoogle() {
+      const anonimo = auth.currentUser!;
+      try {
+        await linkWithPopup(anonimo, new GoogleAuthProvider());
+        return { tipo: "vinculada" };
+      } catch (e) {
+        if (CANCELADO.includes(codigo(e))) throw new ErrorCancelado();
+        if (!YA_EN_USO.includes(codigo(e))) throw e;
+        const credencial = GoogleAuthProvider.credentialFromError(e as Parameters<typeof GoogleAuthProvider.credentialFromError>[0]);
+        if (!credencial) throw e;
+        return entrarEnExistente(anonimo, () => signInWithCredential(auth, credencial));
+      }
+    },
+    async enviarEnlaceEmail(email) {
+      await sendSignInLinkToEmail(auth, email, { url: `${location.origin}/acceso/email`, handleCodeInApp: true });
+      localStorage.setItem(CLAVE_EMAIL, email);
+      return null;
+    },
+    async completarEnlaceEmail(url, email) {
+      const correo = email ?? localStorage.getItem(CLAVE_EMAIL);
+      if (!isSignInWithEmailLink(auth, url) || !correo) throw new Error("Enlace no válido o sin email");
+      const anonimo = auth.currentUser!;
+      try {
+        await linkWithCredential(anonimo, EmailAuthProvider.credentialWithLink(correo, url));
+        return { tipo: "vinculada" };
+      } catch (e) {
+        if (!YA_EN_USO.includes(codigo(e))) throw e;
+        return entrarEnExistente(anonimo, () => signInWithEmailLink(auth, correo, url));
+      } finally {
+        localStorage.removeItem(CLAVE_EMAIL);
+      }
+    },
+    cerrarSesion: () => signOut(auth),
+    async borrarAcceso() {
+      // «auth/requires-recent-login» se relanza: la app pide entrar otra vez y lo repite.
+      if (auth.currentUser) await deleteUser(auth.currentUser);
+    },
   };
 }

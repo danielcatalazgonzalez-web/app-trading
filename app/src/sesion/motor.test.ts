@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type Cliente, ErrorApi } from "../api/cliente";
 import type { ResultadoSetup } from "../api/tipos";
 import { MotorSesion } from "./motor";
+import { clienteQuieto } from "../test/renderizar";
 import type { Almacen, EnvioPendiente, SesionGuardada } from "./tipos";
 
 const antesFalso = (id: string) => ({ id, velas: {} }) as unknown as SetupAntes;
@@ -29,7 +30,8 @@ function clienteFalso({ setups = 10 } = {}) {
   const erroresResponder: (ErrorApi | null)[] = [];
   let fallarSiempre: ErrorApi | null = null;
   const cliente: Cliente = {
-    yo: async () => ({ id: "u", anonimo: true }),
+    ...clienteQuieto,
+    yo: async () => ({ id: "u", anonimo: false, respondidos: 0, mayorEdad: true }),
     alta: async () => {},
     crearSesion: async (p) => ({ id: `s-${p.nivel}`, setups: Array.from({ length: Math.min(p.tamano, setups) }, (_, i) => `setup${i}`) }),
     antes: async (_s, setup) => {

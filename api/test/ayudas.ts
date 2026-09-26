@@ -21,6 +21,7 @@ export interface OpcionesToken {
   proyecto?: string;
   caduca?: number;        // segundos desde 1970
   proveedor?: string;
+  identidades?: Record<string, string[]>;   // reclamación firebase.identities (vacía en una cuenta anónima)
   clave?: CryptoKey;
   alta?: boolean;   // por defecto el usuario ya está dado de alta
 }
@@ -32,7 +33,7 @@ export async function token(opciones: OpcionesToken = {}): Promise<string> {
   if (opciones.alta ?? true) {
     await env.DB.prepare(SQL_ALTA).bind(sub, proveedor === "anonymous" ? 1 : 0, new Date().toISOString()).run();
   }
-  return new SignJWT({ firebase: { sign_in_provider: proveedor } })
+  return new SignJWT({ firebase: { sign_in_provider: proveedor, identities: opciones.identidades ?? {} } })
     .setProtectedHeader({ alg: "RS256", kid: "clave-prueba" })
     .setIssuer(`https://securetoken.google.com/${proyecto}`)
     .setAudience(proyecto)

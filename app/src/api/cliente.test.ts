@@ -89,3 +89,45 @@ describe("cliente de la API", () => {
     expect(llamadas).toHaveLength(1);
   });
 });
+
+describe("cliente: examen, progreso y cuenta (hito 5)", () => {
+  it("examenActual: 204 → null; con examen, lo devuelve", async () => {
+    const { cliente } = preparar([new Response(null, { status: 204 }), respuesta(200, { id: "e1", setups: ["a"], respondidos: [] })]);
+    expect(await cliente.examenActual()).toBeNull();
+    expect(await cliente.examenActual()).toMatchObject({ id: "e1" });
+  });
+
+  it("fusionar manda el pase del invitado en el cuerpo, nunca en la dirección", async () => {
+    const { cliente, llamadas } = preparar([respuesta(200, { movidas: 2 })]);
+    expect(await cliente.fusionar("pase-del-invitado")).toEqual({ movidas: 2 });
+    expect(llamadas[0].url).toBe("/api/cuenta/fusionar");
+    expect(llamadas[0].url).not.toContain("pase-del-invitado");
+    expect(JSON.parse(llamadas[0].init.body as string)).toEqual({ paseInvitado: "pase-del-invitado" });
+  });
+
+  it("las respuestas 204 (edad, preferencias, borrar) no rompen", async () => {
+    const { cliente, llamadas } = preparar([new Response(null, { status: 204 }), new Response(null, { status: 204 }), new Response(null, { status: 204 })]);
+    await cliente.confirmarEdad();
+    await cliente.guardarPreferencias('{"modo":"claro"}');
+    await cliente.borrarCuenta();
+    expect(llamadas.map((l) => `${l.init.method} ${l.url}`)).toEqual(["PUT /api/yo", "PUT /api/yo/preferencias", "DELETE /api/cuenta"]);
+  });
+
+  it("responder en un examen devuelve { ok: true }", async () => {
+    const { cliente } = preparar([respuesta(201, { ok: true })]);
+    expect(await cliente.responder("e1", "a", "dudo")).toEqual({ ok: true });
+  });
+
+  it("decisiones, historial, revisión y resultado piden sus rutas", async () => {
+    const { cliente, llamadas } = preparar([
+      respuesta(200, { decisiones: [], siguiente: null, version: 0 }), respuesta(200, []), respuesta(200, { id: "e1" }), respuesta(200, { id: "a" }),
+    ]);
+    await cliente.decisiones(12);
+    await cliente.examenes("2026-09-01T00:00:00.000Z");
+    await cliente.revision("e1");
+    await cliente.resultado("e1", "a");
+    expect(llamadas.map((l) => l.url)).toEqual([
+      "/api/progreso/decisiones?desde=12", "/api/examenes?antes=2026-09-01T00%3A00%3A00.000Z", "/api/sesiones/e1/revision", "/api/sesiones/e1/setups/a/resultado",
+    ]);
+  });
+});

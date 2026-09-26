@@ -26,10 +26,15 @@ describe("autenticación", () => {
 
   it("si la cuenta anónima pasa a ser de Google, se actualiza", async () => {
     const sub = crypto.randomUUID();
-    await token({ sub });   // alta como anónima
+    await token({ sub, proveedor: "anonymous" });   // alta como anónima
     const r = await pedir("GET", "/api/yo", { token: await token({ sub, proveedor: "google.com", alta: false }) });
     expect(await r.json()).toMatchObject({ id: sub, anonimo: false });
     expect(await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(sub).first()).toEqual({ anonimo: 0 });
+  });
+
+  it("una cuenta anónima ya vinculada a Google no es anónima aunque el pase aún diga «anonymous»", async () => {
+    const t = await token({ proveedor: "anonymous", identidades: { "google.com": ["123"], email: ["a@b.c"] } });
+    expect(await (await pedir("GET", "/api/yo", { token: t })).json()).toMatchObject({ anonimo: false });
   });
 
   it("una cuenta de Google no es anónima", async () => {

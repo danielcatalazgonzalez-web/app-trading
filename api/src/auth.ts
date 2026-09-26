@@ -24,8 +24,11 @@ export async function verificarToken(token: string, proyecto: string, claves: JW
   if (typeof payload.sub !== "string" || payload.sub.length === 0 || payload.sub.length > 128) {
     throw new errors.JWTClaimValidationFailed("sub no válido", payload, "sub", "check_failed");
   }
-  const firebase = payload.firebase as { sign_in_provider?: string } | undefined;
-  return { id: payload.sub, anonimo: firebase?.sign_in_provider === "anonymous" };
+  const firebase = payload.firebase as { sign_in_provider?: string; identities?: Record<string, unknown> } | undefined;
+  // Tras vincular Google o un email, el pase puede seguir diciendo «anonymous» hasta renovarse; las identidades
+  // vinculadas ya aparecen, y una cuenta anónima no tiene ninguna.
+  const identidades = Object.keys(firebase?.identities ?? {}).length;
+  return { id: payload.sub, anonimo: firebase?.sign_in_provider === "anonymous" && identidades === 0 };
 }
 
 /**
