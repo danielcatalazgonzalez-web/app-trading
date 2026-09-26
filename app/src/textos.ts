@@ -10,6 +10,23 @@ export const T = {
     legal: "Legal",
     inicio: "Inicio",
   },
+  nav: { principal: "Principal", inicio: "Inicio", entrenar: "Entrenar", perfil: "Perfil" },
+  invitado: {
+    quedan: (n: number) => `Te quedan ${n} de 15 setups de prueba`,
+    desbloquear: "Regístrate gratis para desbloquear",
+    crearCuenta: "Crea tu cuenta gratis",
+  },
+  perfil: {
+    titulo: "Perfil",
+    invitado: "Invitado",
+    tuCuenta: "Tu cuenta",
+    progreso: "Progreso",
+    historial: "Historial de exámenes",
+    cerrarSesion: "Cerrar sesión",
+    motivoProgreso: "Regístrate gratis para ver tu progreso",
+    motivoHistorial: "Regístrate gratis para hacer exámenes",
+  },
+  marcador: "Esta pantalla está en construcción.",
   inicio: {
     subtitulo: "Tu ojo contra el azar: setups reales, a ciegas, y una medida honesta de si tu criterio aporta algo.",
     entrenar: "Entrenar",

@@ -1,0 +1,40 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { renderizar } from "../test/renderizar";
+
+const comoInvitado = (respondidos = 0) => ({
+  cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos, mayorEdad: false }) },
+  acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+});
+
+describe("perfil", () => {
+  it("invitado: contador, «Crea tu cuenta gratis» y candado en Progreso y en el historial; sin «Cerrar sesión»", async () => {
+    renderizar("/perfil", comoInvitado(6));
+    expect(await screen.findByText("Te quedan 9 de 15 setups de prueba")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Progreso/ })).toHaveAccessibleDescription(/Regístrate gratis/);
+    expect(screen.getByRole("link", { name: /Historial de exámenes/ })).toHaveAccessibleDescription(/Regístrate gratis/);
+    expect(screen.getByRole("link", { name: /Ajustes/ })).not.toHaveAccessibleDescription(/Regístrate/);
+    expect(screen.queryByRole("button", { name: "Cerrar sesión" })).not.toBeInTheDocument();
+  });
+
+  it("registrado: su email, enlaces sin candado y «Cerrar sesión»", async () => {
+    const asignar = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign: asignar });
+    const cerrarSesion = vi.fn(async () => {});
+    renderizar("/perfil", { acceso: { cerrarSesion } });
+    expect(await screen.findByText("yo@prueba.local")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Progreso/ })).not.toHaveAccessibleDescription(/Regístrate/);
+    await userEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+    expect(cerrarSesion).toHaveBeenCalled();
+    await vi.waitFor(() => expect(asignar).toHaveBeenCalledWith("/bienvenida"));
+    vi.unstubAllGlobals();
+  });
+
+  it("un enlace con candado no navega", async () => {
+    const { router } = renderizar("/perfil", comoInvitado(0));
+    await userEvent.click(await screen.findByRole("link", { name: /Progreso/ }));
+    expect(router.state.location.pathname).toBe("/perfil");
+  });
+});

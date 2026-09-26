@@ -1,12 +1,15 @@
 /**
- * Adónde lleva la flecha «Volver» de la cabecera. `-1` es la pantalla anterior (Ajustes se abre desde cualquier sitio
- * con el engranaje, también a mitad de un ejercicio); `null`, sin flecha: Inicio no tiene adónde volver, y el Resumen ya
- * tiene sus botones (volver en la historia llevaría al ejercicio ya terminado). Lo demás vuelve a Inicio: destinos fijos,
- * para que la flecha nunca dé vueltas entre pantallas.
+ * Adónde lleva la flecha «Volver» de la cabecera. Sin flecha (`null`) en las pantallas de la barra de navegación
+ * (Inicio, Entrenar y Perfil), en la bienvenida y en el Resumen, que ya tiene sus botones. Las de Perfil (Ajustes,
+ * Legal, Progreso e Historial) vuelven a la pantalla anterior (`-1`) o, abiertas directamente, a Perfil. La revisión
+ * vuelve al historial y el repaso a su revisión. Lo demás, a Inicio: destinos fijos, para que la flecha nunca dé
+ * vueltas entre pantallas.
  */
 export function destinoVolver(ruta: string, hayHistoria: boolean): string | -1 | null {
   const r = ruta.replace(/\/+$/, "") || "/";
-  if (r === "/" || r === "/sesion/resumen") return null;
-  if (r === "/ajustes") return hayHistoria ? -1 : "/";
+  if (["/", "/entrenar", "/perfil", "/bienvenida", "/sesion/resumen"].includes(r)) return null;
+  if (["/ajustes", "/legal", "/progreso", "/examenes"].includes(r)) return hayHistoria ? -1 : "/perfil";
+  const examen = /^\/examenes\/([^/]+)(\/[^/]+)?$/.exec(r);
+  if (examen) return examen[2] ? `/examenes/${examen[1]}` : "/examenes";
   return "/";
 }

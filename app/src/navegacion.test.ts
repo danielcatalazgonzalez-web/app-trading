@@ -2,15 +2,17 @@ import { describe, expect, it } from "vitest";
 import { destinoVolver } from "./navegacion";
 
 describe("adónde lleva la flecha «Volver»", () => {
-  it("en Inicio y en el resumen no hay flecha", () => {
-    expect(destinoVolver("/", true)).toBeNull();
-    expect(destinoVolver("/sesion/resumen", true)).toBeNull();
+  it.each(["/", "/entrenar", "/perfil", "/bienvenida", "/sesion/resumen"])("%s es de la barra (o tiene sus botones): sin flecha", (ruta) => {
+    expect(destinoVolver(ruta, true)).toBeNull();
   });
-  it("Ajustes vuelve a la pantalla de la que venías; abierto directamente, a Inicio", () => {
-    expect(destinoVolver("/ajustes", true)).toBe(-1);
-    expect(destinoVolver("/ajustes", false)).toBe("/");
+  it.each(["/ajustes", "/legal", "/progreso", "/examenes"])("%s vuelve a la pantalla de la que venías; abierto directamente, a Perfil", (ruta) => {
+    expect(destinoVolver(ruta, true)).toBe(-1);
+    expect(destinoVolver(ruta, false)).toBe("/perfil");
   });
-  it.each(["/entrenar", "/sesion", "/legal", "/no-existe"])("%s vuelve a Inicio", (ruta) => {
-    expect(destinoVolver(ruta, true)).toBe("/");
+  it.each([
+    ["/examenes/abc", "/examenes"], ["/examenes/abc/aaaaaaaaaaa2", "/examenes/abc"],
+    ["/sesion", "/"], ["/no-existe", "/"],
+  ])("%s → %s", (ruta, destino) => {
+    expect(destinoVolver(ruta, true)).toBe(destino);
   });
 });

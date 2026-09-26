@@ -1,7 +1,8 @@
-import { ArrowLeft, Settings } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { AvisoConexion } from "../componentes/AvisoConexion";
 import { AvisoVersion } from "../componentes/AvisoVersion";
+import { BarraNavegacion } from "../componentes/BarraNavegacion";
 import { destinoVolver } from "../navegacion";
 import { T } from "../textos";
 
@@ -9,6 +10,8 @@ export function Marco() {
   const { pathname, key } = useLocation();
   const navegar = useNavigate();
   const destino = destinoVolver(pathname, key !== "default");   // «default»: la primera pantalla de la visita
+  // Sin barra en la bienvenida, al completar el enlace por email y dentro de un ejercicio (tiene su propia barra abajo).
+  const conBarra = !["/bienvenida", "/acceso/email", "/sesion"].includes(pathname.replace(/\/+$/, ""));
   return (
     <div className="min-h-dvh bg-suelo text-tinta">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
@@ -23,9 +26,7 @@ export function Marco() {
             {T.marca.antes}<span className="italic text-gris">{T.marca.azar}</span>{T.marca.despues}
           </Link>
         </div>
-        <Link to="/ajustes" aria-label={T.comun.ajustes} className="rounded-lg p-2 text-gris hover:bg-hundido hover:text-tinta">
-          <Settings size={20} aria-hidden="true" />
-        </Link>
+        {conBarra && <BarraNavegacion />}
       </header>
       <div className="px-4"><AvisoConexion /></div>
       <AvisoVersion />

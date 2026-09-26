@@ -1,0 +1,56 @@
+import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { Boton } from "../componentes/Boton";
+import { Candado, IconoCandado } from "../componentes/Candado";
+import { useCuenta } from "../cuenta/Cuenta";
+import { useRegistro } from "../cuenta/registro-contexto";
+import { T } from "../textos";
+
+const MAX_INVITADO = 15;
+
+function Fila({ a, children, candado }: { a: string; children: ReactNode; candado?: string }) {
+  const enlace = (
+    <Link to={a} className="flex items-center justify-between gap-3 px-5 py-4 hover:bg-hundido">
+      <span className="flex items-center gap-2">{children}{candado && <IconoCandado />}</span>
+      <ChevronRight size={18} aria-hidden="true" className="text-gris" />
+    </Link>
+  );
+  return <li>{candado ? <Candado motivo={candado}>{enlace}</Candado> : enlace}</li>;
+}
+
+/** Tu cuenta (o el aviso de invitado), progreso, historial, ajustes, legal y salir. */
+export function Perfil() {
+  const { estado, cerrarSesion } = useCuenta();
+  const { abrir } = useRegistro();
+  const invitado = estado.anonimo;
+
+  async function salir() {
+    await cerrarSesion();
+    window.location.assign("/bienvenida");
+  }
+
+  return (
+    <section className="flex max-w-xl flex-col gap-6 py-6">
+      <h1 className="font-titular text-4xl">{T.perfil.titulo}</h1>
+      <div className="flex flex-col gap-3 rounded-2xl border border-linea bg-papel p-5">
+        <p className="etiqueta">{invitado ? T.perfil.invitado : T.perfil.tuCuenta}</p>
+        {invitado ? (
+          <>
+            <p className="text-tinta-2">{T.invitado.quedan(Math.max(0, MAX_INVITADO - estado.respondidos))}</p>
+            <Boton variante="principal" className="self-start" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>
+          </>
+        ) : (
+          <p className="font-titular text-2xl">{estado.email ?? estado.nombre}</p>
+        )}
+      </div>
+      <ul className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
+        <Fila a="/progreso" candado={invitado ? T.perfil.motivoProgreso : undefined}>{T.perfil.progreso}</Fila>
+        <Fila a="/examenes" candado={invitado ? T.perfil.motivoHistorial : undefined}>{T.perfil.historial}</Fila>
+        <Fila a="/ajustes">{T.comun.ajustes}</Fila>
+        <Fila a="/legal">{T.comun.legal}</Fila>
+      </ul>
+      {!invitado && <Boton variante="secundario" className="self-start" onClick={() => void salir()}>{T.perfil.cerrarSesion}</Boton>}
+    </section>
+  );
+}

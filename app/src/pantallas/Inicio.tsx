@@ -1,5 +1,4 @@
 import { CalendarCheck, ClipboardCheck, type LucideIcon, Swords, Trophy, Wallet } from "lucide-react";
-import { Link } from "react-router";
 import { BotonEnlace } from "../componentes/Boton";
 import { Descargo } from "../componentes/Descargo";
 import { useMotor } from "../sesion/ProveedorMotor";
@@ -47,10 +46,6 @@ export function Inicio() {
           ))}
         </ul>
       </section>
-      <nav className="flex gap-4 text-sm text-gris">
-        <Link to="/ajustes" className="hover:text-tinta">{T.comun.ajustes}</Link>
-        <Link to="/legal" className="hover:text-tinta">{T.comun.legal}</Link>
-      </nav>
       <Descargo />
     </section>
   );

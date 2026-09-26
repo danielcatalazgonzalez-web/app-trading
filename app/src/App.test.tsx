@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderizar } from "./test/renderizar";
 
@@ -7,7 +7,7 @@ describe("rutas", () => {
     renderizar("/");
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("¿Le ganas al azar?");
     expect(screen.getByText(/No es asesoramiento financiero/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Entrenar" })).toHaveAttribute("href", "/entrenar");
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Entrenar" })).toHaveAttribute("href", "/entrenar");
   });
 
   it("legal con la atribución de TradingView", async () => {
