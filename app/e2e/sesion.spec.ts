@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { empezar, progreso, responderYSeguir, vigilarCsp, vigilarResultados } from "./ayudas";
+import { comoRegistrado, empezar, progreso, responderYSeguir, vigilarCsp, vigilarResultados } from "./ayudas";
+
+// Registrado: las pruebas del hito 3 no tienen los límites del invitado.
+test.beforeEach(({ context }) => comoRegistrado(context));
 
 test("sesión completa de 20 en el nivel 1 (teclado en el ordenador), sin fugas ni bloqueos de CSP", async ({ page }, info) => {
   const fugas = vigilarResultados(page);

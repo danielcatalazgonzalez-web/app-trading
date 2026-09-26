@@ -6,7 +6,7 @@ import { useCuenta } from "./Cuenta";
 import { MAX_INVITADO, quedanInvitado } from "./invitado";
 
 /**
- * Contador del invitado en la cabecera («9 / 15», que lleva a Perfil). Se pone al día cada vez que llega el
+ * Contador del invitado en la cabecera («9 de 15», que lleva a Perfil). Se pone al día cada vez que llega el
  * resultado de un setup (el servidor es quien cuenta).
  */
 export function ContadorInvitado() {
@@ -20,7 +20,7 @@ export function ContadorInvitado() {
   const quedan = quedanInvitado(estado.respondidos);
   return (
     <Link to="/perfil" aria-label={T.invitado.quedan(quedan)} className="cifras rounded-full bg-hundido px-2.5 py-1 text-xs text-tinta-2">
-      {quedan} / {MAX_INVITADO}
+      {quedan} de {MAX_INVITADO}
     </Link>
   );
 }

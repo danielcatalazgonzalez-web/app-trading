@@ -1,4 +1,46 @@
+import AxeBuilder from "@axe-core/playwright";
 import { type BrowserContext, type Page, expect } from "@playwright/test";
+
+/**
+ * Entra como un usuario registrado (cuenta local con «Google» y un email único) sin pasar por la bienvenida:
+ * las pruebas del hito 3 siguen probando lo mismo, sin los límites del invitado.
+ */
+export async function comoRegistrado(context: BrowserContext, email = `e2e-${crypto.randomUUID()}@prueba.local`) {
+  await context.addInitScript((correo) => {
+    if (!localStorage.getItem("acceso-local-cuenta")) localStorage.setItem("acceso-local-cuenta", JSON.stringify({ proveedor: "google.com", email: correo }));
+    localStorage.setItem("bienvenida-vista", "1");
+  }, email);
+}
+
+/** El email que usará el «Google» de mentira en este contexto (cada prueba, el suyo). */
+export async function googleDePrueba(context: BrowserContext, email: string) {
+  await context.addInitScript((correo) => localStorage.setItem("acceso-local-google", correo), email);
+}
+
+/** Registro por la interfaz: abre el panel, marca la edad y continúa con «Google». */
+export async function registrarseConGoogle(page: Page, boton: string | RegExp = "Crea tu cuenta gratis") {
+  await page.getByRole("button", { name: boton }).first().click();
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("checkbox", { name: "Tengo 18 años o más" }).check();
+  await panel.getByRole("button", { name: "Continuar con Google" }).click();
+}
+
+export async function fallosGraves(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  return violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id} (${v.nodes.length})`);
+}
+
+/** En un examen, ninguna respuesta de red trae resultados (R ni velas del «después») antes de cerrarlo. */
+export function vigilarExamen(page: Page): string[] {
+  const fugas: string[] = [];
+  page.on("response", async (r) => {
+    const url = new URL(r.url());
+    if (!url.pathname.startsWith("/api/") || url.pathname.endsWith("/terminar") || url.pathname.endsWith("/revision") || url.pathname.endsWith("/resultado")) return;
+    const cuerpo = await r.text().catch(() => "");
+    if (/"(compra|venta)":\{/.test(cuerpo) || cuerpo.includes('"toca"')) fugas.push(`${r.request().method()} ${url.pathname}`);
+  });
+  return fugas;
+}
 
 /** Fija el tema de la app (claro u oscuro) en todas las páginas del contexto, conservando las demás preferencias. */
 export async function fijarModo(context: BrowserContext, modo: "claro" | "oscuro") {

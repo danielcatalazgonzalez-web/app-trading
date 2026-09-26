@@ -107,11 +107,14 @@ export function Ejercicio() {
     return lista;
   }, [antes, quitados, preferencias.indicadoresExtra]);
 
-  // En un examen no hay resultado que ver: al decidir se pasa directamente al siguiente setup.
-  const decidir = useCallback(async (d: Decision) => {
-    await motor.responder(d);
-    if (motor.obtener().sesion?.tipo === "examen") await motor.siguiente();
-  }, [motor]);
+  const decidir = useCallback((d: Decision) => void motor.responder(d), [motor]);
+
+  // En un examen no hay resultado que ver: con el setup ya respondido se pasa solo al siguiente. Es el único camino
+  // (también tras recargar justo después de responder), así que nunca se salta uno dos veces.
+  const examenRespondido = s?.tipo === "examen" && !!respuesta;
+  useEffect(() => {
+    if (examenRespondido) void motor.siguiente();
+  }, [examenRespondido, id, motor]);
 
   const cerrarExamen = useCallback(async () => {
     setConfirmar(false);

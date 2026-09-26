@@ -1,17 +1,14 @@
-import AxeBuilder from "@axe-core/playwright";
-import { type Page, expect, test } from "@playwright/test";
-import { empezar, fijarModo } from "./ayudas";
-
-async function fallosGraves(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-  return violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id} (${v.nodes.length})`);
-}
+import { expect, test } from "@playwright/test";
+import { comoRegistrado, empezar, fallosGraves, fijarModo } from "./ayudas";
 
 for (const modo of ["oscuro", "claro"] as const) {
   test.describe(`modo ${modo}`, () => {
-    test.beforeEach(({ context }) => fijarModo(context, modo));
+    test.beforeEach(async ({ context }) => {
+      await fijarModo(context, modo);
+      await comoRegistrado(context);
+    });
 
-    for (const ruta of ["/", "/entrenar", "/ajustes", "/legal"]) {
+    for (const ruta of ["/", "/entrenar", "/ajustes", "/legal", "/bienvenida", "/perfil", "/progreso", "/examenes"]) {
       test(`sin fallos graves de accesibilidad en ${ruta}`, async ({ page }) => {
         await page.goto(ruta);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

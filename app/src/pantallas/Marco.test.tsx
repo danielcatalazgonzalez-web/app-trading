@@ -49,3 +49,16 @@ describe("barra de navegación", () => {
     expect(screen.queryByRole("link", { name: "Ajustes" })).not.toBeInTheDocument();
   });
 });
+
+describe("contador del invitado en la cabecera", () => {
+  const invitado = { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 6, mayorEdad: false }) } };
+  it("sale en la app («9 de 15», lleva a Perfil)", async () => {
+    renderizar("/entrenar", invitado);
+    expect(await screen.findByRole("link", { name: "Te quedan 9 de 15 setups de prueba" })).toHaveAttribute("href", "/perfil");
+  });
+  it("no sale en la bienvenida, antes de elegir", async () => {
+    renderizar("/bienvenida", { ...invitado, bienvenida: true });
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("link", { name: /Te quedan/ })).not.toBeInTheDocument();
+  });
+});

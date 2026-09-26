@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { comoRegistrado } from "./ayudas";
+
+// Registrado: las pruebas del hito 3 no tienen los límites del invitado.
+test.beforeEach(({ context }) => comoRegistrado(context));
 
 test("filtros imposibles: lo dice y no deja empezar", async ({ page }) => {
   await page.goto("/entrenar");

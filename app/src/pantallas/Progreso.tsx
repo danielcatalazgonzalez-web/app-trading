@@ -17,8 +17,13 @@ export function Progreso() {
   const { estado: cuenta } = useCuenta();
   const { abrir } = useRegistro();
   if (cuenta.anonimo) {
-    return <Vacio icono={Lock} titulo={T.progreso.titulo} texto={T.progreso.invitado}
-      accion={<Boton variante="principal" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>} />;
+    return (
+      <section className="flex max-w-2xl flex-col gap-4 py-6">
+        <h1 className="font-titular text-4xl">{T.progreso.titulo}</h1>
+        <Vacio icono={Lock} titulo={T.invitado.crearCuenta} texto={T.progreso.invitado}
+          accion={<Boton variante="principal" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>} />
+      </section>
+    );
   }
   return <ProgresoRegistrado usuarioId={cuenta.id} />;
 }

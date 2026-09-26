@@ -32,7 +32,7 @@ export function Marco() {
           </Link>
         </div>
         <div className="flex items-center gap-2">
-          <ContadorInvitado />
+          {conBarra && <ContadorInvitado />}
           {conBarra && <BarraNavegacion />}
         </div>
       </header>

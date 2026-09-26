@@ -36,8 +36,13 @@ export function Historial() {
   if (filas === "cargando") return <Cargando etiqueta={T.historial.cargando} />;
   if (filas === "error") return <ErrorVista mensaje={T.historial.error} onReintentar={() => setIntento((i) => i + 1)} />;
   if (filas.length === 0) {
-    return <Vacio icono={ClipboardList} titulo={T.historial.vacioTitulo} texto={T.historial.vacioTexto}
-      accion={<Boton variante="principal" onClick={() => { cambiar({ modoSesion: "examen" }); navegar("/entrenar"); }}>{T.historial.hacer}</Boton>} />;
+    return (
+      <section className="flex max-w-2xl flex-col gap-4 py-6">
+        <h1 className="font-titular text-4xl">{T.historial.titulo}</h1>
+        <Vacio icono={ClipboardList} titulo={T.historial.vacioTitulo} texto={T.historial.vacioTexto}
+          accion={<Boton variante="principal" onClick={() => { cambiar({ modoSesion: "examen" }); navegar("/entrenar"); }}>{T.historial.hacer}</Boton>} />
+      </section>
+    );
   }
 
   async function verMas(actuales: FilaExamen[]) {

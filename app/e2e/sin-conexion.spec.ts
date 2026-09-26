@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { empezar } from "./ayudas";
+import { comoRegistrado, empezar } from "./ayudas";
+
+// Registrado: las pruebas del hito 3 no tienen los límites del invitado.
+test.beforeEach(({ context }) => comoRegistrado(context));
 
 test("sin conexión se responden los 5 descargados; al volver llegan los resultados y el 6.º", async ({ page, context }) => {
   let descargados = 0;
