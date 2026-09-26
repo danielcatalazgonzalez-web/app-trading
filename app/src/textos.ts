@@ -75,6 +75,7 @@ export const T = {
   progreso: {
     titulo: "Progreso",
     cargando: "Cargando tu progreso…",
+    calculando: "Calculando tu mapa…",
     error: "No se pudo cargar tu progreso.",
     global: "Con todo lo que has jugado",
     decisiones: (n: number) => `${n} decisiones`,

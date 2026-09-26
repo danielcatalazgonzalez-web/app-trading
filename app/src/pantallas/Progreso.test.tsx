@@ -37,6 +37,24 @@ describe("progreso", () => {
     expect(await screen.findByText("0 decisiones")).toBeInTheDocument();
   });
 
+  it("el mapa se calcula en un worker, no en el hilo principal", async () => {
+    const pedidos: unknown[] = [];
+    class WorkerFalso {
+      onmessage: ((e: MessageEvent) => void) | null = null;
+      onerror = null;
+      postMessage(datos: unknown) {
+        pedidos.push(datos);
+        const global = { estado: "datos_insuficientes", ventaja: null, p: null, n: 777, operaciones: 0 };
+        setTimeout(() => this.onmessage?.({ data: { global, celdas: [] } } as MessageEvent), 0);
+      }
+      terminate() {}
+    }
+    vi.stubGlobal("Worker", WorkerFalso);
+    renderizar("/progreso", { cliente: { yo: registrado, decisiones: async () => ({ decisiones: [dec("xauusd", true, 1)], siguiente: null, version: 0 }) } });
+    await within(await screen.findByRole("region", { name: "Con todo lo que has jugado" })).findByText("777 decisiones");
+    expect(pedidos).toEqual([{ ds: [expect.objectContaining({ setup: expect.any(String) })], nivel: 1 }]);
+  });
+
   it("invitado: candado con «Crea tu cuenta gratis», sin pedir nada", async () => {
     const decisiones = vi.fn();
     renderizar("/progreso", { cliente: { decisiones, yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });

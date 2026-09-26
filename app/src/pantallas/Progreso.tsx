@@ -1,6 +1,6 @@
-import { DIMENSIONES, type DecisionRevelada, mapaDelOjo } from "@app/nucleo";
+import { DIMENSIONES, type DecisionRevelada } from "@app/nucleo";
 import { Lock } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
 import { Boton } from "../componentes/Boton";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
@@ -10,6 +10,7 @@ import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { etiquetaValor } from "../examen/practicar";
 import { cargarDecisiones } from "../progreso/almacen";
+import { type Mapa, calcularMapa } from "../progreso/mapa";
 import { T } from "../textos";
 
 /** Progreso (spec del hito 5, §7): el veredicto con todo lo jugado y el mapa de tu ojo, calculados en la app. */
@@ -44,9 +45,18 @@ function ProgresoRegistrado({ usuarioId }: { usuarioId: string }) {
     };
   }, [cliente, usuarioId, intento]);
 
-  const mapa = useMemo(() => (Array.isArray(datos) ? mapaDelOjo(datos, nivel) : null), [datos, nivel]);
+  // El mapa se calcula en un worker (calcularMapa); solo vale el de estos datos y este nivel.
+  const [calculado, setCalculado] = useState<{ datos: DecisionRevelada[]; nivel: 1 | 2; mapa: Mapa } | null>(null);
+  useEffect(() => {
+    if (!Array.isArray(datos)) return;
+    const control = new AbortController();
+    calcularMapa(datos, nivel, { signal: control.signal }).then((mapa) => setCalculado({ datos, nivel, mapa }), () => {});
+    return () => control.abort();
+  }, [datos, nivel]);
+
   if (datos === "cargando") return <Cargando etiqueta={T.progreso.cargando} />;
-  if (datos === "error" || !mapa) return <ErrorVista mensaje={T.progreso.error} onReintentar={() => setIntento((i) => i + 1)} />;
+  if (datos === "error") return <ErrorVista mensaje={T.progreso.error} onReintentar={() => setIntento((i) => i + 1)} />;
+  const mapa = calculado?.datos === datos && calculado.nivel === nivel ? calculado.mapa : null;
   const nombres = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
 
   return (
@@ -54,6 +64,14 @@ function ProgresoRegistrado({ usuarioId }: { usuarioId: string }) {
       <h1 className="font-titular text-4xl">{T.progreso.titulo}</h1>
       <ControlSegmentado etiqueta={T.entrenar.nivel} id="nivel-progreso" valor={String(nivel) as "1" | "2"} onCambiar={(v) => setNivel(v === "2" ? 2 : 1)}
         opciones={[{ valor: "1", etiqueta: "Nivel 1", detalle: T.entrenar.nivel1 }, { valor: "2", etiqueta: "Nivel 2", detalle: T.entrenar.nivel2 }]} />
+      {mapa ? <MapaDelOjo mapa={mapa} nombres={nombres} /> : <Cargando etiqueta={T.progreso.calculando} />}
+    </section>
+  );
+}
+
+function MapaDelOjo({ mapa, nombres }: { mapa: Mapa; nombres: Record<string, string> }) {
+  return (
+    <>
       <section aria-labelledby="global" className="flex flex-col gap-2 rounded-2xl border border-linea bg-papel p-5">
         <h2 id="global" className="etiqueta">{T.progreso.global}</h2>
         <p className="cifras text-sm text-gris">{T.progreso.decisiones(mapa.global.n)}</p>
@@ -83,6 +101,6 @@ function ProgresoRegistrado({ usuarioId }: { usuarioId: string }) {
           </section>
         );
       })}
-    </section>
+    </>
   );
 }
