@@ -9,6 +9,7 @@ import { responder } from "./respuestas";
 import { crearSesion } from "./sesiones";
 import { entregarAntes } from "./setups";
 import type { VerificarTurnstile } from "./turnstile";
+import { confirmarEdad, datosYo } from "./yo";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -49,7 +50,9 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
     case "POST /alta":
       return darDeAlta(request, env, dependencias);
     case "GET /yo":
-      return json(await autenticar(request, env, dependencias.claves));
+      return datosYo(env, await autenticar(request, env, dependencias.claves));
+    case "PUT /yo":
+      return confirmarEdad(request, env, await autenticar(request, env, dependencias.claves));
     case "POST /sesiones":
       return crearSesion(request, env, await autenticar(request, env, dependencias.claves));
     case "GET /sesiones/:sesion/setups/:setup/antes":

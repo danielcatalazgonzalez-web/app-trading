@@ -8,7 +8,7 @@ const contar = async (sub: string) =>
 describe("POST /api/alta", () => {
   it("con Turnstile válido da de alta (201); repetir no duplica (200)", async () => {
     const sub = crypto.randomUUID();
-    const t = await token({ sub, alta: false });
+    const t = await token({ sub, alta: false, proveedor: "anonymous" });
     const r = await pedir("POST", "/api/alta", { token: t, cuerpo: { turnstile: "valido" } });
     expect(r.status).toBe(201);
     expect(await r.json()).toEqual({ id: sub, anonimo: true });

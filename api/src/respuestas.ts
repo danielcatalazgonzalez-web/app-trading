@@ -1,6 +1,7 @@
 import type { SetupDespues } from "@app/nucleo";
 import { z } from "zod";
 import { leerJsonGz } from "./almacen";
+import { comprobarLimiteInvitado } from "./acceso";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SETUP, json, leerJson } from "./http";
@@ -46,6 +47,7 @@ export async function responder(request: Request, env: Env, usuario: Usuario): P
   const { nivel, direccion } = await datosDeSesion(env.DB, usuario, sesion, setup);
   if (!DECISIONES[nivel].includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para este nivel");
   await comprobarLimites(env.DB, usuario.id);
+  await comprobarLimiteInvitado(env.DB, usuario);
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
   const resultado = { ...despues, direccion };   // la dirección de la estrategia: en el nivel 2 la app la explica
   const guardada = await env.DB.prepare(

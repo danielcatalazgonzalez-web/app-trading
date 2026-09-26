@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contarRespondidas, tamanoPermitido } from "./acceso";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
@@ -20,12 +21,21 @@ const FiltrosEsquema = z.strictObject({
 });
 export type Filtros = z.infer<typeof FiltrosEsquema>;
 
-const PeticionSesion = z.strictObject({
-  tipo: z.literal("entrenamiento"),
-  nivel: z.union([z.literal(1), z.literal(2)]),
-  tamano: z.number().int().min(1).max(50).default(20),
-  filtros: FiltrosEsquema.default({}),
-});
+const Nivel = z.union([z.literal(1), z.literal(2)]);
+const PeticionSesion = z.discriminatedUnion("tipo", [
+  z.strictObject({
+    tipo: z.literal("entrenamiento"),
+    nivel: Nivel,
+    tamano: z.number().int().min(1).max(50).default(20),
+    filtros: FiltrosEsquema.default({}),
+  }),
+  z.strictObject({
+    tipo: z.literal("examen"),
+    nivel: Nivel,
+    tamano: z.union([z.literal(30), z.literal(60), z.literal(100)]),
+    filtros: FiltrosEsquema.default({}),
+  }),
+]);
 
 const COLUMNAS: Record<keyof Filtros, string> = {
   activos: "activo", estilos: "estilo", estrategias: "estrategia", dificultades: "dificultad",
@@ -94,8 +104,11 @@ async function comprobarLimiteSesiones(db: D1Database, usuarioId: string): Promi
 export async function crearSesion(request: Request, env: Env, usuario: Usuario): Promise<Response> {
   const datos = PeticionSesion.safeParse(await leerJson(request));
   if (!datos.success) throw new ErrorHttp(400, "peticion", "Petición no válida");
+  const peticion = datos.data;
+  const tamano = tamanoPermitido(peticion, usuario, usuario.anonimo ? await contarRespondidas(env.DB, usuario.id) : 0);
+  if (peticion.tipo === "examen") throw new ErrorHttp(400, "peticion", "El examen llega en la tarea 4");   // provisional
   await comprobarLimiteSesiones(env.DB, usuario.id);
-  const { nivel, tamano, filtros } = datos.data;
+  const { nivel, filtros } = peticion;
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
   const { ids } = await elegirSetups(env.DB, usuario.id, filtros, tamano, inicio);
   const id = crypto.randomUUID();

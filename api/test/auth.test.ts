@@ -21,14 +21,14 @@ describe("autenticación", () => {
     const sub = crypto.randomUUID();
     const r = await pedir("GET", "/api/yo", { token: await token({ sub }) });
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ id: sub, anonimo: true });
+    expect(await r.json()).toMatchObject({ id: sub, anonimo: false });
   });
 
   it("si la cuenta anónima pasa a ser de Google, se actualiza", async () => {
     const sub = crypto.randomUUID();
     await token({ sub });   // alta como anónima
     const r = await pedir("GET", "/api/yo", { token: await token({ sub, proveedor: "google.com", alta: false }) });
-    expect(await r.json()).toEqual({ id: sub, anonimo: false });
+    expect(await r.json()).toMatchObject({ id: sub, anonimo: false });
     expect(await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(sub).first()).toEqual({ anonimo: 0 });
   });
 

@@ -17,7 +17,7 @@ describe("entradas del Worker", () => {
     expect((await pedir("GET", "/api/yo", { token }, local)).status).toBe(403);   // aún sin alta
     expect((await pedir("POST", "/api/alta", { token, cuerpo: { turnstile: "local" } }, local)).status).toBe(201);
     const yo = await pedir("GET", "/api/yo", { token }, local);
-    expect(await yo.json()).toEqual({ id: sub, anonimo: true });
+    expect(await yo.json()).toMatchObject({ id: sub, anonimo: true, respondidos: 0 });
   });
 
   it("la entrada local rechaza un Turnstile que no sea «local»", async () => {

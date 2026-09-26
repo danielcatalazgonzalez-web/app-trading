@@ -28,7 +28,7 @@ export interface OpcionesToken {
 export async function token(opciones: OpcionesToken = {}): Promise<string> {
   const proyecto = opciones.proyecto ?? env.FIREBASE_PROYECTO;
   const sub = opciones.sub ?? crypto.randomUUID();
-  const proveedor = opciones.proveedor ?? "anonymous";
+  const proveedor = opciones.proveedor ?? "google.com";   // por defecto, un registrado (el invitado tiene límites)
   if (opciones.alta ?? true) {
     await env.DB.prepare(SQL_ALTA).bind(sub, proveedor === "anonymous" ? 1 : 0, new Date().toISOString()).run();
   }
@@ -147,4 +147,8 @@ export async function nuevaSesion(t: string, cuerpo: Record<string, unknown> = {
 export function decodificarSub(t: string): string {
   const cuerpo = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
   return (JSON.parse(atob(cuerpo)) as { sub: string }).sub;
+}
+
+export function responder(t: string, sesion: string, setup: string, decision: string): Promise<Response> {
+  return pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion, setup, decision } });
 }
