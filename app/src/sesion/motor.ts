@@ -6,6 +6,8 @@ import type { Almacen, EnvioPendiente, RespuestaGuardada, SesionGuardada } from 
 /** Versión gratuita: como mucho 5 setups descargados sin responder (lo impone también la API). */
 export const MAX_DESCARGADOS = 5;
 export const ESPERAS_COLA = [1000, 2000, 4000, 8000, 16000, 30000];
+/** Sesiones de entrenamiento a medias a la vez (la activa más las aparcadas). */
+export const MAX_SESIONES = 5;
 /** Errores con los que el servidor nunca aceptará esa respuesta: petición no válida o setup inexistente. */
 // Respuestas que no se pueden resolver nunca: se marcan como fallidas y no se reintentan.
 const ERRORES_DEFINITIVOS = ["peticion", "no_encontrado", "examen_cerrado", "limite_invitado"];
@@ -16,6 +18,7 @@ export interface EstadoMotor {
   cargado: boolean;                                 // ya se leyó lo guardado en el dispositivo
   fase: FaseMotor;
   sesion: SesionGuardada | null;
+  aparcadas: SesionGuardada[];                      // las demás de entrenamiento a medias, para seguirlas luego
   antes: Readonly<Record<string, SetupAntes>>;     // «antes» descargados de la sesión (los que quedan por ver)
   errorCreacion: ErrorApi | null;
   limiteDia: boolean;
@@ -32,6 +35,20 @@ export interface DependenciasMotor {
 }
 
 const faseDe = (s: SesionGuardada): FaseMotor => (s.indice >= s.ids.length ? "terminada" : "en_curso");
+/** Una de entrenamiento sin terminar: al empezar o seguir otra se aparca en vez de borrarse. */
+const aMedias = (s: SesionGuardada | null): s is SesionGuardada => !!s && s.tipo !== "examen" && s.indice < s.ids.length;
+const numeroLibre = (ocupados: (number | undefined)[]) => {
+  let n = 1;
+  while (ocupados.includes(n)) n++;
+  return n;
+};
+/** La sesión con el cambio aplicado a la respuesta de ese setup (con `null`, la respuesta se borra). */
+function conCambio(s: SesionGuardada, setup: string, cambio: Partial<RespuestaGuardada> | null): SesionGuardada {
+  const respuestas = { ...s.respuestas };
+  if (cambio) respuestas[setup] = { ...respuestas[setup], ...cambio };
+  else delete respuestas[setup];
+  return { ...s, respuestas };
+}
 /** Respuestas que el servidor ya tiene de esta sesión (las de antes, en otro dispositivo, más las enviadas desde aquí). */
 const enviadasDe = (s: SesionGuardada) =>
   (s.respondidasPrevias ?? 0) + Object.values(s.respuestas).filter((r) => r.estado === "enviada").length;
@@ -42,7 +59,7 @@ const enviadasDe = (s: SesionGuardada) =>
  */
 export class MotorSesion {
   private estado: EstadoMotor = {
-    cargado: false, fase: "sin_sesion", sesion: null, antes: {}, errorCreacion: null,
+    cargado: false, fase: "sin_sesion", sesion: null, aparcadas: [], antes: {}, errorCreacion: null,
     limiteDia: false, limiteInvitado: false, examenCerrado: false, sinConexion: false, pendientes: 0,
   };
   private readonly oyentes = new Set<(estado: EstadoMotor) => void>();
@@ -91,8 +108,12 @@ export class MotorSesion {
 
   /** Recupera del dispositivo la sesión en curso y la cola; reanuda envíos y descargas. */
   async cargar(): Promise<void> {
-    const [guardada, cola] = await Promise.all([this.dep.almacen.leerSesion(), this.dep.almacen.leerCola()]);
-    const sesion = guardada && { ...guardada, tipo: guardada.tipo ?? "entrenamiento" };
+    const [guardada, cola, aparcadas] = await Promise.all([
+      this.dep.almacen.leerSesion(), this.dep.almacen.leerCola(), this.dep.almacen.leerAparcadas(),
+    ]);
+    const tipo = guardada?.tipo ?? "entrenamiento";
+    const numero = guardada?.numero ?? (tipo === "entrenamiento" ? numeroLibre(aparcadas.map((a) => a.numero)) : undefined);
+    const sesion = guardada && { ...guardada, tipo, numero };
     this.cola = cola;
     const antes: Record<string, SetupAntes> = {};
     if (sesion) {
@@ -101,7 +122,7 @@ export class MotorSesion {
         if (guardado) antes[id] = guardado;
       }
     }
-    this.emitir({ cargado: true, sesion: sesion ?? null, antes, fase: sesion ? faseDe(sesion) : "sin_sesion", pendientes: cola.length });
+    this.emitir({ cargado: true, sesion: sesion ?? null, aparcadas, antes, fase: sesion ? faseDe(sesion) : "sin_sesion", pendientes: cola.length });
     void this.enviarCola();
     void this.precargar();
   }
@@ -109,13 +130,18 @@ export class MotorSesion {
   async empezar(p: { tipo?: SesionGuardada["tipo"]; nivel: Nivel; tamano: number; filtros: FiltrosSesion }): Promise<boolean> {
     const anterior = this.estado.sesion;
     const tipo = p.tipo ?? "entrenamiento";
+    if (tipo === "entrenamiento" && this.estado.aparcadas.length + (aMedias(anterior) ? 1 : 0) >= MAX_SESIONES) {
+      this.emitir({ errorCreacion: new ErrorApi(0, "demasiadas_sesiones", `Ya tienes ${MAX_SESIONES} sesiones a medias`) });
+      return false;
+    }
     this.emitir({ fase: "creando", errorCreacion: null });
     try {
       const creada = await this.dep.cliente.crearSesion({ tipo, nivel: p.nivel, tamano: p.tamano, filtros: p.filtros });
-      await this.descartar(this.estado.sesion);   // la vigente ahora (otro «empezar» pudo crear una entretanto)
+      await this.apartar(this.estado.sesion);   // la vigente ahora (otro «empezar» pudo crear una entretanto)
       const sesion: SesionGuardada = {
         id: creada.id, tipo, nivel: p.nivel, tamano: p.tamano, filtros: p.filtros, ids: creada.setups,
         indice: 0, respuestas: {}, saltados: [], creada: new Date().toISOString(),
+        numero: tipo === "entrenamiento" ? numeroLibre(this.estado.aparcadas.map((a) => a.numero)) : undefined,
       };
       await this.dep.almacen.guardarSesion(sesion);
       this.emitir({ sesion, antes: {}, fase: "en_curso", limiteDia: false, examenCerrado: false });
@@ -130,7 +156,7 @@ export class MotorSesion {
 
   /** Sigue en este dispositivo un examen abierto en el servidor, en el primer setup sin responder. */
   async continuarExamen(e: ExamenActual): Promise<void> {
-    await this.descartar(this.estado.sesion);
+    await this.apartar(this.estado.sesion);
     const primero = e.setups.findIndex((id) => !e.respondidos.includes(id));
     const sesion: SesionGuardada = {
       id: e.id, tipo: "examen", nivel: e.nivel, tamano: e.tamano, filtros: e.filtros, ids: e.setups,
@@ -200,11 +226,42 @@ export class MotorSesion {
     this.emitir({ sesion: null, antes: {}, fase: "sin_sesion", errorCreacion: null });
   }
 
+  /** «Abandonar sesión»: como terminar. Lo ya respondido cuenta; los setups que faltan se descartan. */
+  abandonar(): Promise<void> {
+    return this.terminar();
+  }
+
+  /** Sigue una sesión aparcada donde se dejó; la activa, si estaba a medias, pasa a las aparcadas. */
+  async cambiarA(id: string): Promise<void> {
+    const elegida = this.estado.aparcadas.find((a) => a.id === id);
+    if (!elegida) return;
+    const activa = this.estado.sesion;
+    let aparcadas = this.estado.aparcadas.filter((a) => a.id !== id);
+    if (aMedias(activa)) aparcadas = [...aparcadas, activa];
+    else await this.descartar(activa);
+    await Promise.all([this.dep.almacen.guardarAparcadas(aparcadas), this.dep.almacen.guardarSesion(elegida)]);
+    const antes: Record<string, SetupAntes> = {};
+    for (const setup of elegida.ids.slice(elegida.indice)) {
+      const guardado = await this.dep.almacen.leerAntes(setup);
+      if (guardado) antes[setup] = guardado;
+    }
+    this.emitir({ sesion: elegida, aparcadas, antes, fase: faseDe(elegida), errorCreacion: null, examenCerrado: false });
+    void this.precargar();
+  }
+
   /** Reintenta ya los envíos y descargas pendientes (p. ej. al volver la conexión). */
   reanudar(): void {
     this.despertar?.();
     void this.enviarCola();
     void this.precargar();
+  }
+
+  /** Deja de ser la activa: si es de entrenamiento y está a medias se aparca (con sus gráficos); si no, se borra. */
+  private async apartar(sesion: SesionGuardada | null) {
+    if (!aMedias(sesion)) return this.descartar(sesion);
+    const aparcadas = [...this.estado.aparcadas.filter((a) => a.id !== sesion.id), sesion];
+    await Promise.all([this.dep.almacen.guardarAparcadas(aparcadas), this.dep.almacen.borrarSesion()]);
+    this.emitir({ aparcadas });
   }
 
   private async descartar(sesion: SesionGuardada | null) {
@@ -268,14 +325,16 @@ export class MotorSesion {
     this.cola = this.cola.filter((x) => !(x.sesion === envio.sesion && x.setup === envio.setup));
     await this.dep.almacen.guardarCola(this.cola);
     const s = this.estado.sesion;
+    const aparcada = this.estado.aparcadas.find((a) => a.id === envio.sesion && a.respuestas[envio.setup]);
     if (s && s.id === envio.sesion && s.respuestas[envio.setup]) {
-      const respuestas = { ...s.respuestas };
-      if (cambio) respuestas[envio.setup] = { ...respuestas[envio.setup], ...cambio };
-      else delete respuestas[envio.setup];
-      const sesion = { ...s, respuestas };
+      const sesion = conCambio(s, envio.setup, cambio);
       this.emitir({ sesion, pendientes: this.cola.length });
       await this.dep.almacen.guardarSesion(sesion);
       if (cambio?.estado === "enviada") for (const oyente of this.oyentesLlegada) oyente(envio.setup);
+    } else if (aparcada) {   // de una sesión aparcada: el resultado se guarda en ella
+      const aparcadas = this.estado.aparcadas.map((a) => (a === aparcada ? conCambio(a, envio.setup, cambio) : a));
+      this.emitir({ aparcadas, pendientes: this.cola.length });
+      await this.dep.almacen.guardarAparcadas(aparcadas);
     } else {
       this.emitir({ pendientes: this.cola.length });
     }

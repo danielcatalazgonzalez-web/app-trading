@@ -1,7 +1,7 @@
 import { createStore, del, delMany, get, set } from "idb-keyval";
 import type { Almacen } from "./tipos";
 
-/** Sesión en curso, «antes» precargados y cola de respuestas en IndexedDB (nunca en la caché del navegador). */
+/** Sesión en curso, las aparcadas, «antes» precargados y cola de respuestas en IndexedDB (nunca en la caché del navegador). */
 export function crearAlmacenDispositivo(nombre = "le-ganas-al-azar"): Almacen {
   const tienda = createStore(nombre, "datos");
   return {
@@ -13,5 +13,7 @@ export function crearAlmacenDispositivo(nombre = "le-ganas-al-azar"): Almacen {
     borrarAntes: (setups) => delMany(setups.map((s) => `antes:${s}`), tienda),
     leerCola: async () => (await get("cola", tienda)) ?? [],
     guardarCola: (cola) => set("cola", cola, tienda),
+    leerAparcadas: async () => (await get("aparcadas", tienda)) ?? [],
+    guardarAparcadas: (aparcadas) => set("aparcadas", aparcadas, tienda),
   };
 }

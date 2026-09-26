@@ -77,6 +77,7 @@ export function Ejercicio() {
   const [animados, setAnimados] = useState<ReadonlySet<string>>(new Set());
   const [quitados, setQuitados] = useState<{ setup: string; claves: string[] }>({ setup: "", claves: [] });
   const [confirmar, setConfirmar] = useState(false);
+  const [abandonar, setAbandonar] = useState(false);
   const [cierre, setCierre] = useState<"cerrando" | "error" | null>(null);
   const navegar = useNavigate();
 
@@ -207,6 +208,26 @@ export function Ejercicio() {
               <div className="flex flex-wrap gap-2">
                 <Boton variante="principal" onClick={() => void cerrarExamen()}>{T.examen.confirmar}</Boton>
                 <Dialog.Close asChild><Boton variante="secundario">{T.examen.seguir}</Boton></Dialog.Close>
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      )}
+      {s.tipo !== "examen" && (
+        <Dialog.Root open={abandonar} onOpenChange={setAbandonar}>
+          <Dialog.Trigger asChild>
+            <Boton variante="fantasma" className="self-end">{T.ejercicio.abandonar}</Boton>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
+            <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
+              <Dialog.Title className="font-titular text-2xl leading-none">{T.ejercicio.abandonarTitulo}</Dialog.Title>
+              <Dialog.Description className="text-sm text-tinta-2">{T.ejercicio.abandonarTexto}</Dialog.Description>
+              <div className="flex flex-wrap gap-2">
+                <Boton variante="principal" onClick={() => void motor.abandonar().then(() => navegar("/", { replace: true }))}>
+                  {T.ejercicio.abandonarConfirmar}
+                </Boton>
+                <Dialog.Close asChild><Boton variante="secundario">{T.ejercicio.abandonarSeguir}</Boton></Dialog.Close>
               </div>
             </Dialog.Content>
           </Dialog.Portal>

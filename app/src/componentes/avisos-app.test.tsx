@@ -31,6 +31,7 @@ describe("avisos de la app", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/sesion"));   // la sesión ya está creada
     await act(() => router.navigate("/"));
-    expect(await screen.findByRole("link", { name: "Continuar sesión (1 / 2)" })).toHaveAttribute("href", "/sesion");
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar la sesión 1" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/sesion"));
   });
 });

@@ -2,12 +2,14 @@ import { CalendarCheck, ClipboardCheck, type LucideIcon, Swords, Trophy, Wallet 
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import type { ExamenActual } from "../api/tipos";
+import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
 import { Boton, BotonEnlace } from "../componentes/Boton";
 import { Candado, IconoCandado } from "../componentes/Candado";
 import { Descargo } from "../componentes/Descargo";
 import { usePreferencias } from "../contexto/Preferencias";
 import { bienvenidaVista } from "../cuenta/bienvenida";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
+import { detalleSesion, sesionesAMedias } from "../sesion/nombre";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
 
@@ -25,23 +27,30 @@ export function Inicio() {
   const cliente = useCliente();
   const { cambiar } = usePreferencias();
   const navegar = useNavigate();
+  const catalogo = useResumenCatalogo();
   const [examenServidor, setExamenServidor] = useState<ExamenActual | null>(null);
-  const hayLocal = estado.fase === "en_curso" && !!estado.sesion;
+  const examenLocal = estado.fase === "en_curso" && estado.sesion?.tipo === "examen" ? estado.sesion : null;
+  const abiertas = sesionesAMedias(estado.sesion, estado.aparcadas);
+  const nombres = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
 
-  // Sin nada a medias en este dispositivo: ¿hay un examen abierto en el servidor (quizá empezado en otro)?
+  // Sin examen a medias en este dispositivo: ¿hay uno abierto en el servidor (quizá empezado en otro)?
   useEffect(() => {
-    if (cuenta.anonimo || hayLocal) return;
+    if (cuenta.anonimo || examenLocal) return;
     let vivo = true;
     cliente.examenActual().then((e) => vivo && setExamenServidor(e)).catch(() => {});
     return () => {
       vivo = false;
     };
-  }, [cuenta.anonimo, hayLocal, cliente]);
+  }, [cuenta.anonimo, examenLocal, cliente]);
 
   if (!bienvenidaVista()) return <Navigate to="/bienvenida" replace />;
 
   async function seguirExamen(e: ExamenActual) {
     await motor.continuarExamen(e);
+    navegar("/sesion");
+  }
+  async function seguirSesion(id: string) {
+    if (estado.sesion?.id !== id) await motor.cambiarA(id);
     navegar("/sesion");
   }
 
@@ -66,19 +75,33 @@ export function Inicio() {
       <p className="max-w-xl text-lg text-tinta-2">{T.inicio.subtitulo}</p>
       <div className="flex flex-wrap gap-3">
         <BotonEnlace to="/entrenar" variante="principal">{T.inicio.entrenar}</BotonEnlace>
-        {hayLocal && estado.sesion && (
-          <BotonEnlace to="/sesion" variante="secundario">
-            {estado.sesion.tipo === "examen"
-              ? T.inicio.continuarExamen(estado.sesion.indice + 1, estado.sesion.ids.length)
-              : T.inicio.continuar(estado.sesion.indice + 1, estado.sesion.ids.length)}
-          </BotonEnlace>
+        {examenLocal && (
+          <BotonEnlace to="/sesion" variante="secundario">{T.inicio.continuarExamen(examenLocal.indice + 1, examenLocal.ids.length)}</BotonEnlace>
         )}
-        {!hayLocal && examenServidor && (
+        {!examenLocal && examenServidor && (
           <Boton variante="secundario" onClick={() => void seguirExamen(examenServidor)}>
             {T.inicio.continuarExamen(examenServidor.respondidos.length + 1, examenServidor.tamano)}
           </Boton>
         )}
       </div>
+      {abiertas.length > 0 && (
+        <section aria-labelledby="a-medias" className="flex flex-col gap-3">
+          <h2 id="a-medias" className="etiqueta">{T.inicio.sesionesAMedias}</h2>
+          <ul aria-labelledby="a-medias" className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
+            {abiertas.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="flex flex-col">
+                  <span className="font-bold">{T.inicio.sesion(s.numero ?? 1)}</span>
+                  <span className="cifras text-sm text-gris">{detalleSesion(s, nombres)}</span>
+                </span>
+                <Boton variante="secundario" aria-label={T.inicio.seguirSesion(s.numero ?? 1)} onClick={() => void seguirSesion(s.id)}>
+                  {T.inicio.seguir}
+                </Boton>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {cuenta.anonimo ? <Candado motivo={T.candados.examen}>{tarjetaExamen}</Candado> : tarjetaExamen}
       <section aria-labelledby="proximamente" className="flex flex-col gap-3">
         <h2 id="proximamente" className="etiqueta">{T.inicio.proximamente}</h2>

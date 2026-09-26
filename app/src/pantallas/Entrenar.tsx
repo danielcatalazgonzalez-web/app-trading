@@ -16,6 +16,8 @@ import { useCuenta } from "../cuenta/Cuenta";
 import { limitarFiltrosInvitado, quedanInvitado, unaOpcion } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { type FiltrosElegidos, OPCIONES_INDICADOR } from "../preferencias";
+import { MAX_SESIONES } from "../sesion/motor";
+import { sesionesAMedias } from "../sesion/nombre";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
 import { PanelActivos } from "./PanelActivos";
@@ -83,6 +85,7 @@ export function Entrenar() {
   const nombres = Object.fromEntries(resumen.activos.map((a) => [a.id, a.nombre]));
   const masElegidos = f.dificultades.length + f.tendencias.length + f.volatilidades.length + f.sesiones.length;
   const error = estado.errorCreacion;
+  const abiertas = sesionesAMedias(estado.sesion, estado.aparcadas).length;
   const panel = (id: Panel, titulo: string, disparador: ReactElement, contenido: ReactNode) => (
     <PanelDesplegable titulo={titulo} abierto={abierto === id} onCambiar={(v) => setAbierto(v ? id : null)} disparador={disparador}>
       {contenido}
@@ -173,13 +176,16 @@ export function Entrenar() {
       {error?.codigo === "examen_abierto" && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.examen.abierto}</p>}
       {error?.codigo === "limite_sesiones" && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.entrenar.limiteSesiones(Math.max(1, Math.ceil((error.reintentarEn ?? 60) / 60)))}</p>}
       {error && !["sin_setups", "limite_sesiones", "examen_abierto", "limite_invitado"].includes(error.codigo) && <p role="alert" className="rounded-lg bg-baja-suave p-3 text-sm text-baja">{T.entrenar.errorCrear}</p>}
-      {estado.fase === "en_curso" && <p className="text-xs text-gris">{T.entrenar.aMedias}</p>}
+      {abiertas > 0 && modo === "entrenamiento" && (
+        <p className="text-xs text-gris">{abiertas >= MAX_SESIONES ? T.entrenar.demasiadas(abiertas) : T.entrenar.aMedias(abiertas)}</p>
+      )}
 
       {sinPrueba ? (
         <Vacio icono={FilterX} titulo={T.candados.limiteTitulo} texto={T.candados.limiteTexto}
           accion={<Boton variante="principal" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>} />
       ) : n > 0 && (
-        <Boton variante="principal" onClick={empezar} aria-busy={estado.fase === "creando"} disabled={estado.fase === "creando"}>
+        <Boton variante="principal" onClick={empezar} aria-busy={estado.fase === "creando"}
+          disabled={estado.fase === "creando" || (modo === "entrenamiento" && abiertas >= MAX_SESIONES)}>
           {estado.fase === "creando" ? T.entrenar.creando : modo === "examen" ? T.examen.empezar(preferencias.tamanoExamen) : T.entrenar.empezar(tamano)}
         </Boton>
       )}

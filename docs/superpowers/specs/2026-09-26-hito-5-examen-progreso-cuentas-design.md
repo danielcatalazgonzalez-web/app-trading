@@ -350,3 +350,12 @@ Funciones nuevas, puras y con pruebas:
 - **Cerrar sesión y borrar dejan el dispositivo como nuevo** (almacenamiento local y las dos bases de datos del navegador).
 - **`percentil(debajo, iguales, total)`:** la API cuenta en SQL y el núcleo no necesita la lista de ventajas.
 - **Migración 0002:** reconstruye también `sesion_setups` (que apunta a `sesiones`); si no, D1 rechaza la migración con datos reales. El índice `(usuario, setup)` ya existía desde la 0001.
+
+## 18. Ajustes tras probar la app (26-09-2026, decisiones del autor)
+
+- **Varias sesiones de entrenamiento a medias, hasta 5.** Empezar otra ya no borra la anterior: se aparca en el dispositivo con su número. Inicio las lista en «Sesiones a medias» («Sesión 2 · Oro, EUR/USD · Nivel 1 · 8 / 20», con «Continuar»). Con 5, Entrenar no deja empezar otra. El número es el más bajo libre. Los resultados que llegan tarde de una aparcada se guardan en ella.
+- **«Abandonar sesión»** dentro del ejercicio, con confirmación: lo respondido cuenta; los setups que faltan se descartan. En el examen sigue «Terminar ahora».
+- **Invitado sin setups de prueba:** en vez de los botones de decisión, el aviso «Has usado tus 15 setups de prueba» con «Crea tu cuenta gratis». El setup rechazado por el servidor queda sin responder (no «fallido»), así que se puede jugar al registrarse.
+- **El ejercicio ya no enseña el identificador del setup.**
+- **Modo oscuro en negro puro** (#000) con más contraste en textos y líneas; los gráficos y el color de la PWA, igual.
+- **«Entrar sin cuenta»** solo ilumina el texto al pasar el ratón (variante de botón `enlace`).

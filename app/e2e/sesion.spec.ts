@@ -41,7 +41,11 @@ test("recargar a mitad de sesión continúa en el mismo setup", async ({ page },
   await expect(page.getByRole("group", { name: "Tu decisión" })).toBeVisible();
   expect((await progreso(page))[0]).toBe(3);
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /Continuar sesión \(3 \/ \d+\)/ })).toBeVisible();
+  const fila = page.getByRole("list", { name: "Sesiones a medias" }).getByRole("listitem").first();
+  await expect(fila).toContainText(/Sesión 1.*· 3 \/ 10/);
+  await fila.getByRole("button", { name: "Continuar la sesión 1" }).click();
+  await expect(page.getByRole("group", { name: "Tu decisión" })).toBeVisible();
+  expect((await progreso(page))[0]).toBe(3);
 });
 
 test("la app llega con sus cabeceras de seguridad", async ({ request }) => {

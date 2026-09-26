@@ -20,6 +20,8 @@ function almacenMemoria(): Almacen {
     borrarAntes: async (ids) => ids.forEach((id) => d.delete(`antes:${id}`)),
     leerCola: async () => (d.get("cola") as EnvioPendiente[] | undefined) ?? [],
     guardarCola: async (c) => void d.set("cola", structuredClone(c)),
+    leerAparcadas: async () => (d.get("aparcadas") as SesionGuardada[] | undefined) ?? [],
+    guardarAparcadas: async (a) => void d.set("aparcadas", structuredClone(a)),
   };
 }
 
@@ -376,5 +378,113 @@ describe("motor de sesión: casos de la revisión final", () => {
     const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
     await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
     await hasta(() => m.obtener().fase === "terminada");
+  });
+});
+
+describe("motor: varias sesiones a medias", () => {
+  /** Cada sesión, con su id y sus setups propios (A0, A1…, B0, B1…). */
+  function conSesionesDistintas(f: ReturnType<typeof clienteFalso>) {
+    let n = 0;
+    f.cliente.crearSesion = async (p) => {
+      const letra = "ABCDEFGH"[n++];
+      return { id: `ses${letra}`, setups: Array.from({ length: p.tamano }, (_, i) => `${letra}${i}`) };
+    };
+    return f;
+  }
+  const nueva = { nivel: 1 as const, tamano: 10, filtros: {} };
+
+  it("empezar otra con una a medias la aparca, con su número y sus respuestas", async () => {
+    const f = conSesionesDistintas(clienteFalso());
+    const almacen = almacenMemoria();
+    const m = new MotorSesion({ cliente: f.cliente, almacen, esperar: esperarNunca });
+    await m.empezar(nueva);
+    await m.responder("entraria");
+    await hasta(() => m.obtener().sesion?.respuestas.A0?.estado === "enviada");
+    await m.empezar({ ...nueva, filtros: { activos: ["eurusd"] } });
+    expect(m.obtener().sesion).toMatchObject({ id: "sesB", numero: 2 });
+    expect(m.obtener().aparcadas).toEqual([expect.objectContaining({ id: "sesA", numero: 1, indice: 0 })]);
+    expect(m.obtener().aparcadas[0].respuestas.A0).toMatchObject({ estado: "enviada" });
+    expect(await almacen.leerAparcadas()).toEqual([expect.objectContaining({ id: "sesA" })]);
+    expect(await almacen.leerAntes("A1")).toBeDefined();   // sus gráficos descargados se conservan
+  });
+
+  it("cambiarA retoma la aparcada donde iba y aparca la activa", async () => {
+    const f = conSesionesDistintas(clienteFalso());
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar(nueva);
+    await m.responder("entraria");
+    await m.siguiente();
+    await m.empezar(nueva);
+    await m.cambiarA("sesA");
+    expect(m.obtener().sesion).toMatchObject({ id: "sesA", indice: 1 });
+    expect(m.actual()).toBe("A1");
+    await hasta(() => !!m.obtener().antes.A1);
+    expect(m.obtener().aparcadas.map((s) => s.id)).toEqual(["sesB"]);
+  });
+
+  it("abandonar borra la activa y sus gráficos; las aparcadas siguen", async () => {
+    const f = conSesionesDistintas(clienteFalso());
+    const almacen = almacenMemoria();
+    const m = new MotorSesion({ cliente: f.cliente, almacen, esperar: esperarNunca });
+    await m.empezar(nueva);
+    await m.empezar(nueva);
+    await hasta(() => !!m.obtener().antes.B0);
+    await m.abandonar();
+    expect(m.obtener()).toMatchObject({ fase: "sin_sesion", sesion: null });
+    expect(await almacen.leerSesion()).toBeUndefined();
+    expect(await almacen.leerAntes("B0")).toBeUndefined();
+    expect(m.obtener().aparcadas.map((s) => s.id)).toEqual(["sesA"]);
+  });
+
+  it("con 5 a medias no deja empezar otra (sin llamar al servidor); el número es el más bajo libre", async () => {
+    const f = conSesionesDistintas(clienteFalso());
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    for (let i = 0; i < 5; i++) expect(await m.empezar(nueva)).toBe(true);
+    expect(await m.empezar(nueva)).toBe(false);
+    expect(m.obtener().errorCreacion?.codigo).toBe("demasiadas_sesiones");
+    expect(m.obtener().sesion?.id).toBe("sesE");
+    await m.cambiarA("sesB");
+    await m.abandonar();                     // queda libre el 2
+    expect(await m.empezar(nueva)).toBe(true);
+    expect(m.obtener().sesion).toMatchObject({ id: "sesF", numero: 2 });
+  });
+
+  it("una sesión terminada no se aparca: se descarta al empezar otra", async () => {
+    const f = conSesionesDistintas(clienteFalso());
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ ...nueva, tamano: 1 });
+    await m.responder("entraria");
+    await m.siguiente();
+    expect(m.obtener().fase).toBe("terminada");
+    await m.empezar(nueva);
+    expect(m.obtener().aparcadas).toEqual([]);
+    expect(m.obtener().sesion?.numero).toBe(1);
+  });
+
+  it("el resultado que llega tarde de una aparcada se guarda en ella", async () => {
+    const f = conSesionesDistintas(clienteFalso());
+    const almacen = almacenMemoria();
+    const m = new MotorSesion({ cliente: f.cliente, almacen, esperar: esperarNunca });
+    await m.empezar(nueva);
+    f.erroresResponder.push(RED);            // la primera respuesta se queda en la cola
+    await m.responder("entraria");
+    await hasta(() => m.obtener().sinConexion);
+    await m.empezar(nueva);
+    m.reanudar();
+    await hasta(() => m.obtener().pendientes === 0);
+    expect(m.obtener().aparcadas[0].respuestas.A0).toMatchObject({ estado: "enviada" });
+    expect((await almacen.leerAparcadas())[0].respuestas.A0).toMatchObject({ estado: "enviada" });
+  });
+
+  it("al cargar recupera las aparcadas", async () => {
+    const f = conSesionesDistintas(clienteFalso());
+    const almacen = almacenMemoria();
+    const m = new MotorSesion({ cliente: f.cliente, almacen, esperar: esperarNunca });
+    await m.empezar(nueva);
+    await m.empezar(nueva);
+    const otro = new MotorSesion({ cliente: f.cliente, almacen, esperar: esperarNunca });
+    await otro.cargar();
+    expect(otro.obtener().sesion?.id).toBe("sesB");
+    expect(otro.obtener().aparcadas.map((s) => s.id)).toEqual(["sesA"]);
   });
 });

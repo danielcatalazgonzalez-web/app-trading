@@ -160,7 +160,10 @@ export const T = {
   inicio: {
     subtitulo: "Tu ojo contra el azar: setups reales, a ciegas, y una medida honesta de si tu criterio aporta algo.",
     entrenar: "Entrenar",
-    continuar: (posicion: number, total: number) => `Continuar sesión (${posicion} / ${total})`,
+    sesionesAMedias: "Sesiones a medias",
+    sesion: (n: number) => `Sesión ${n}`,
+    seguir: "Continuar",
+    seguirSesion: (n: number) => `Continuar la sesión ${n}`,
     continuarExamen: (posicion: number, total: number) => `Continuar examen (${posicion} / ${total})`,
     examenTitulo: "Haz un examen",
     examenTexto: "30, 60 o 100 setups que nunca has visto y, al final, tu veredicto frente al azar.",
@@ -214,7 +217,10 @@ export const T = {
     contador: (n: number) => `Unos ${n.toLocaleString("es-ES")} setups cumplen estos filtros`,
     ninguno: "Ningún setup cumple todos estos filtros. Quita alguno para poder empezar.",
     corta: "Con tan pocos setups, la sesión puede salir más corta.",
-    aMedias: "Tienes una sesión a medias: si empiezas otra, se descarta.",
+    aMedias: (n: number) => (n === 1
+      ? "Tienes 1 sesión a medias. La nueva no la borra: las sigues desde Inicio."
+      : `Tienes ${n} sesiones a medias. La nueva no las borra: las sigues desde Inicio.`),
+    demasiadas: (n: number) => `Tienes ${n} sesiones a medias: abandona alguna para empezar otra.`,
     cargandoCatalogo: "Cargando el catálogo",
     errorCatalogo: "No se ha podido cargar el catálogo. Comprueba tu conexión.",
     sinSetupsTitulo: "Filtros muy estrechos",
@@ -267,6 +273,11 @@ export const T = {
   },
   ejercicio: {
     cargando: "Cargando el setup",
+    abandonar: "Abandonar sesión",
+    abandonarTitulo: "¿Abandonar esta sesión?",
+    abandonarTexto: "Lo que ya has respondido cuenta en tu progreso; los setups que faltan se descartan.",
+    abandonarConfirmar: "Abandonar",
+    abandonarSeguir: "Seguir",
     decision: "Tu decisión",
     porLlegar: (n: number) => `${n} ${n === 1 ? "resultado" : "resultados"} por llegar`,
     llego: (posicion: number, r: string) => `Setup ${posicion}: ${r}`,

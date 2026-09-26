@@ -19,6 +19,7 @@ export interface SesionGuardada {
   respondidasPrevias?: number;                    // examen seguido desde el servidor: respuestas dadas antes en otro sitio
   saltados: string[];                             // setups que no se pudieron cargar
   creada: string;
+  numero?: number;                                // «Sesión 2»: el más bajo libre entre las de entrenamiento a medias
 }
 
 export interface EnvioPendiente {
@@ -36,4 +37,6 @@ export interface Almacen {
   borrarAntes(setups: string[]): Promise<void>;
   leerCola(): Promise<EnvioPendiente[]>;
   guardarCola(cola: EnvioPendiente[]): Promise<void>;
+  leerAparcadas(): Promise<SesionGuardada[]>;      // las otras sesiones de entrenamiento a medias
+  guardarAparcadas(aparcadas: SesionGuardada[]): Promise<void>;
 }
