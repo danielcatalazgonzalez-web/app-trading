@@ -122,3 +122,46 @@ describe("cuenta: registro, fusión y cancelación (hito 5)", () => {
     expect(pase).toHaveBeenCalledWith(true);
   });
 });
+
+describe("cuenta: registro interrumpido a medias (revisión final)", () => {
+  const accesoBase: Acceso = {
+    iniciar: async () => {}, pase: async () => "pase", tokenTurnstile: async () => "local",
+    datos: () => ({ anonimo: true, email: null, nombre: null }),
+    registrarConGoogle: async () => ({ tipo: "existente", paseInvitado: "pase-inv" }), enviarEnlaceEmail: async () => null,
+    completarEnlaceEmail: async () => ({ tipo: "vinculada" }), cerrarSesion: async () => {}, borrarAcceso: async () => {},
+  };
+  const invitado = { id: "u", anonimo: true, respondidos: 3, mayorEdad: false };
+  const registrado = { id: "c", anonimo: false, respondidos: 10, mayorEdad: true };
+
+  function renderizarCuenta(cliente: Partial<Cliente>) {
+    const completo = { yo: vi.fn().mockResolvedValueOnce(invitado).mockResolvedValue(registrado), confirmarEdad: async () => {},
+                       fusionar: async () => ({ movidas: 0 }), ...cliente } as unknown as Cliente;
+    return renderHook(() => useCuenta(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ProveedorCuenta obtenerAcceso={async () => accesoBase} crearClienteCon={() => completo}>{children}</ProveedorCuenta>
+      ),
+    });
+  }
+
+  it("si la fusión falla tras entrar en la cuenta, no se pierde: se guarda y se reintenta sola", async () => {
+    const fusionar = vi.fn().mockRejectedValueOnce(new ErrorApi(0, "red", "No hay conexión")).mockResolvedValue({ movidas: 3 });
+    const { result } = renderizarCuenta({ fusionar });
+    await waitFor(() => expect(result.current).not.toBeNull());
+    await act(async () => { await expect(result.current.registrar("google")).rejects.toThrow(); });
+    expect(result.current.estado.anonimo).toBe(false);          // ya está en su cuenta: la app lo refleja
+    await waitFor(() => expect(fusionar).toHaveBeenCalledTimes(2));
+    expect(fusionar).toHaveBeenLastCalledWith("pase-inv");
+    await waitFor(() => expect(localStorage.getItem("fusion-pendiente")).toBeNull());
+  });
+
+  it("si confirmar la edad falla, el registro sigue y se confirma más tarde", async () => {
+    const confirmarEdad = vi.fn().mockRejectedValueOnce(new ErrorApi(0, "red", "No hay conexión")).mockResolvedValue(undefined);
+    const { result } = renderizarCuenta({ confirmarEdad, yo: vi.fn().mockResolvedValueOnce(invitado).mockResolvedValue({ ...registrado, mayorEdad: false }) });
+    await waitFor(() => expect(result.current).not.toBeNull());
+    let fin = "";
+    await act(async () => { fin = await result.current.registrar("google"); });
+    expect(fin).toBe("entrada");
+    await waitFor(() => expect(confirmarEdad).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(localStorage.getItem("edad-pendiente")).toBeNull());
+  });
+});

@@ -116,17 +116,100 @@ export function ProveedorCuenta({ children, obtenerAcceso = obtenerAccesoCompart
   );
 }
 
+const PENDIENTE_FUSION = "fusion-pendiente";
+const PENDIENTE_EDAD = "edad-pendiente";
+const VIDA_PASE = 55 * 60 * 1000;   // el pase del invitado vale 1 hora
+
+function guardar(clave: string, valor: string) {
+  try {
+    localStorage.setItem(clave, valor);
+  } catch {
+    // sin almacenamiento: no se podrá reintentar, pero el intento de ahora sigue
+  }
+}
+function leer(clave: string): string | null {
+  try {
+    return localStorage.getItem(clave);
+  } catch {
+    return null;
+  }
+}
+function quitar(clave: string) {
+  try {
+    localStorage.removeItem(clave);
+  } catch {
+    // nada que quitar
+  }
+}
+
+/** Fusiona y borra la pendiente; si el servidor rechaza el pase (400), la pendiente ya no sirve y también se borra. */
+async function fusionarPendiente(cliente: Cliente, pase: string): Promise<void> {
+  try {
+    await cliente.fusionar(pase);
+    quitar(PENDIENTE_FUSION);
+  } catch (e) {
+    if (e instanceof ErrorApi && e.estado === 400) quitar(PENDIENTE_FUSION);
+    throw e;
+  }
+}
+
+/** Reintenta la fusión y la edad que quedaron pendientes; devuelve si se completó algo. */
+async function reintentarPendientes(cliente: Cliente): Promise<boolean> {
+  let hubo = false;
+  const fusion = leer(PENDIENTE_FUSION);
+  if (fusion) {
+    try {
+      const { pase, caduca } = JSON.parse(fusion) as { pase: string; caduca: number };
+      if (caduca < Date.now()) quitar(PENDIENTE_FUSION);
+      else {
+        await fusionarPendiente(cliente, pase);
+        hubo = true;
+      }
+    } catch {
+      // sin conexión: se reintentará la próxima vez
+    }
+  }
+  if (leer(PENDIENTE_EDAD)) {
+    await cliente.confirmarEdad().then(() => {
+      quitar(PENDIENTE_EDAD);
+      hubo = true;
+    }, () => {});
+  }
+  return hubo;
+}
+
 /** Estado de la cuenta ya preparada: invitado o registrado, contador y acciones de registro, salida y borrado. */
 function CuentaLista({ cliente, acceso, yoInicial, children }: { cliente: Cliente; acceso: Acceso; yoInicial: Yo | null; children: ReactNode }) {
   const [yo, setYo] = useState(yoInicial);
   const refrescar = useCallback(async () => setYo(await cliente.yo()), [cliente]);
 
+  // Lo que quedó a medias de un registro (sin conexión, por ejemplo) se reintenta al estar ya en la cuenta.
+  useEffect(() => {
+    if (!yo || yo.anonimo) return;
+    let vivo = true;
+    void reintentarPendientes(cliente).then((hubo) => {
+      if (vivo && hubo) void refrescar().catch(() => {});
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [yo?.anonimo, cliente, refrescar]);
+
   const valor = useMemo<ValorCuenta>(() => {
+    /**
+     * Tras vincular o entrar: el pase nuevo, la fusión (si la cuenta ya existía) y la edad. La fusión y la edad
+     * se guardan como pendientes antes de intentarlo, para que un fallo de red no pierda lo jugado como invitado.
+     */
     async function tras(r: ResultadoRegistro): Promise<FinRegistro> {
-      await acceso.pase(true);   // el servidor tiene que ver el pase nuevo, ya con Google o email
-      if (r.tipo === "existente") await cliente.fusionar(r.paseInvitado);
-      await cliente.confirmarEdad();
-      await refrescar();
+      guardar(PENDIENTE_EDAD, "1");
+      if (r.tipo === "existente") guardar(PENDIENTE_FUSION, JSON.stringify({ pase: r.paseInvitado, caduca: Date.now() + VIDA_PASE }));
+      try {
+        await acceso.pase(true);   // el servidor tiene que ver el pase nuevo, ya con Google o email
+        if (r.tipo === "existente") await fusionarPendiente(cliente, r.paseInvitado);
+        await cliente.confirmarEdad().then(() => quitar(PENDIENTE_EDAD), () => {});   // si falla, se reintenta después
+      } finally {
+        await refrescar().catch(() => {});
+      }
       return r.tipo === "existente" ? "entrada" : "creada";
     }
     const datos = acceso.datos();
