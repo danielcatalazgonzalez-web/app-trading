@@ -3,6 +3,8 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { AvisoConexion } from "../componentes/AvisoConexion";
 import { AvisoVersion } from "../componentes/AvisoVersion";
 import { BarraNavegacion } from "../componentes/BarraNavegacion";
+import { ProveedorRegistro } from "../cuenta/PanelRegistro";
+import { SincronizarPreferencias } from "../cuenta/SincronizarPreferencias";
 import { destinoVolver } from "../navegacion";
 import { T } from "../textos";
 
@@ -13,6 +15,8 @@ export function Marco() {
   // Sin barra en la bienvenida, al completar el enlace por email y dentro de un ejercicio (tiene su propia barra abajo).
   const conBarra = !["/bienvenida", "/acceso/email", "/sesion"].includes(pathname.replace(/\/+$/, ""));
   return (
+    <ProveedorRegistro>
+    <SincronizarPreferencias />
     <div className="min-h-dvh bg-suelo text-tinta">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <div className="flex items-center gap-1">
@@ -34,5 +38,6 @@ export function Marco() {
         <Outlet />
       </main>
     </div>
+    </ProveedorRegistro>
   );
 }

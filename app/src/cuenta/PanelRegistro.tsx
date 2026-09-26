@@ -1,0 +1,103 @@
+import { Dialog } from "radix-ui";
+import { type FormEvent, type ReactNode, useCallback, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { useAvisar } from "../componentes/Avisos";
+import { Boton } from "../componentes/Boton";
+import { T } from "../textos";
+import { marcarBienvenidaVista } from "./bienvenida";
+import { type FinRegistro, useCuenta } from "./Cuenta";
+import { ContextoRegistro, type ValorRegistro } from "./registro-contexto";
+
+type Modo = "crear" | "entrar";
+
+/** Da `useRegistro().abrir` a toda la app y dibuja el panel de registro. Va dentro del router (Marco). */
+export function ProveedorRegistro({ children }: { children: ReactNode }) {
+  const [panel, setPanel] = useState<{ modo: Modo; motivo?: string } | null>(null);
+  const abrir = useCallback((modo: Modo, motivo?: string) => setPanel({ modo, motivo }), []);
+  const valor = useMemo<ValorRegistro>(() => ({ abrir }), [abrir]);
+  return (
+    <ContextoRegistro.Provider value={valor}>
+      {children}
+      {panel && <PanelRegistro modo={panel.modo} motivo={panel.motivo} onCerrar={() => setPanel(null)} />}
+    </ContextoRegistro.Provider>
+  );
+}
+
+/** Casilla de edad obligatoria y, después, Google o un enlace al email. Sin contraseñas. */
+function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string; onCerrar: () => void }) {
+  const { registrar } = useCuenta();
+  const avisar = useAvisar();
+  const navegar = useNavigate();
+  const { pathname } = useLocation();
+  const [mayor, setMayor] = useState(false);
+  const [email, setEmail] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState(false);
+  const [enviado, setEnviado] = useState<string | null>(null);
+
+  async function continuar(como: "google" | { email: string }) {
+    setOcupado(true);
+    setError(false);
+    let fin: FinRegistro;
+    try {
+      fin = await registrar(como);
+    } catch {
+      setError(true);
+      setOcupado(false);
+      return;
+    }
+    setOcupado(false);
+    if (fin === "cancelado") return;
+    if (fin === "enlace_enviado") {
+      setEnviado(typeof como === "string" ? "" : como.email);
+      return;
+    }
+    marcarBienvenidaVista();
+    avisar(fin === "entrada" ? T.registro.entrada : T.registro.creada, "exito");
+    onCerrar();
+    if (pathname === "/bienvenida") navegar("/", { replace: true });
+  }
+
+  function conEmail(e: FormEvent) {
+    e.preventDefault();
+    if (email.includes("@")) void continuar({ email: email.trim() });
+  }
+
+  const titulo = modo === "crear" ? T.registro.tituloCrear : T.registro.tituloEntrar;
+  return (
+    <Dialog.Root open onOpenChange={(abierto) => !abierto && onCerrar()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
+        <Dialog.Content aria-describedby={undefined}
+          className="fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-2xl bg-papel p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-tinta md:inset-x-auto md:top-1/2 md:left-1/2 md:bottom-auto md:w-[26rem] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <Dialog.Title className="font-titular text-3xl leading-none">{titulo}</Dialog.Title>
+            <Dialog.Close className="text-sm font-bold text-gris hover:text-tinta">{T.registro.cerrar}</Dialog.Close>
+          </div>
+          {motivo && <p className="mb-3 text-sm text-tinta-2">{motivo}</p>}
+          {enviado !== null ? (
+            <p role="status" className="rounded-xl bg-hundido p-4 text-sm">{T.registro.enlaceEnviado(enviado)}</p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-gris">{T.registro.sinContrasena}</p>
+              <label className="flex items-center gap-3 text-sm">
+                <input type="checkbox" checked={mayor} onChange={(e) => setMayor(e.target.checked)} className="size-5 accent-[var(--tinta)]" />
+                {T.registro.edad}
+              </label>
+              <Boton variante="principal" disabled={!mayor || ocupado} onClick={() => void continuar("google")}>{T.registro.google}</Boton>
+              <form onSubmit={conEmail} className="flex flex-col gap-2">
+                <label className="flex flex-col gap-1 text-sm">
+                  {T.registro.email}
+                  <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                    className="rounded-xl border border-linea bg-papel px-3 py-2 text-tinta" />
+                </label>
+                <Boton type="submit" variante="secundario" disabled={!mayor || ocupado || !email.includes("@")}>{T.registro.conEmail}</Boton>
+              </form>
+              {error && <p role="alert" className="rounded-xl bg-baja-suave p-3 text-sm text-baja">{T.registro.error}</p>}
+            </div>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

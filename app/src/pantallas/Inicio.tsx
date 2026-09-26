@@ -1,6 +1,8 @@
 import { CalendarCheck, ClipboardCheck, type LucideIcon, Swords, Trophy, Wallet } from "lucide-react";
+import { Navigate } from "react-router";
 import { BotonEnlace } from "../componentes/Boton";
 import { Descargo } from "../componentes/Descargo";
+import { bienvenidaVista } from "../cuenta/bienvenida";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
 
@@ -15,6 +17,7 @@ const PROXIMAMENTE: { icono: LucideIcon; clave: keyof typeof T.inicio.novedades 
 
 export function Inicio() {
   const { estado } = useMotor();
+  if (!bienvenidaVista()) return <Navigate to="/bienvenida" replace />;
   return (
     <section className="flex flex-col gap-6 py-10 sm:py-16">
       <h1 className="font-titular text-5xl leading-[0.95] sm:text-7xl">

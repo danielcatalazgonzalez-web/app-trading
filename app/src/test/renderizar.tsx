@@ -32,7 +32,10 @@ export const clienteQuieto: Cliente = {
 };
 
 /** Pinta la app en una ruta, con un router en memoria y una cuenta de prueba (la cuenta se prepara al momento). */
-export function renderizar(ruta: string, { cliente = {}, acceso = {} }: { cliente?: Partial<Cliente>; acceso?: Partial<Acceso> } = {}) {
+/** `bienvenida: true` deja ver la bienvenida como la primera vez; si no, se da por vista (el resto de pruebas abren «/»). */
+export function renderizar(ruta: string, { cliente = {}, acceso = {}, bienvenida = false }:
+  { cliente?: Partial<Cliente>; acceso?: Partial<Acceso>; bienvenida?: boolean } = {}) {
+  if (!bienvenida) localStorage.setItem("bienvenida-vista", "1");
   const router = createMemoryRouter(RUTAS, { initialEntries: [ruta] });
   const completo: Cliente = { ...clienteQuieto, ...cliente };
   return {

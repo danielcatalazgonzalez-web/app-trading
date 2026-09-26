@@ -1,0 +1,47 @@
+import { Check } from "lucide-react";
+import { useNavigate } from "react-router";
+import { Boton } from "../componentes/Boton";
+import { Descargo } from "../componentes/Descargo";
+import { marcarBienvenidaVista } from "../cuenta/bienvenida";
+import { useRegistro } from "../cuenta/registro-contexto";
+import { T } from "../textos";
+
+/** Primera pantalla: crear la cuenta gratis (con todo) o probar como invitado (15 setups). */
+export function Bienvenida() {
+  const { abrir } = useRegistro();
+  const navegar = useNavigate();
+
+  function comoInvitado() {
+    marcarBienvenidaVista();
+    navegar("/", { replace: true });
+  }
+
+  return (
+    <section className="mx-auto flex max-w-md flex-col gap-5 py-8">
+      <h1 className="font-titular text-5xl leading-[0.95]">
+        {T.marca.antes}<span className="italic text-gris">{T.marca.azar}</span>{T.marca.despues}
+      </h1>
+      <p className="text-tinta-2">{T.inicio.subtitulo}</p>
+      <section aria-labelledby="crear" className="flex flex-col gap-3 rounded-2xl border border-tinta bg-papel p-5">
+        <h2 id="crear" className="font-titular text-2xl leading-none">{T.bienvenida.crearTitulo}</h2>
+        <ul className="flex flex-col gap-1 text-sm text-tinta-2">
+          {T.bienvenida.ventajas.map((v) => (
+            <li key={v} className="flex items-center gap-2"><Check size={16} aria-hidden="true" />{v}</li>
+          ))}
+        </ul>
+        <Boton variante="principal" onClick={() => abrir("crear")}>{T.registro.google}</Boton>
+        <Boton variante="secundario" onClick={() => abrir("crear")}>{T.registro.conEmail}</Boton>
+      </section>
+      <section aria-labelledby="invitado" className="flex flex-col gap-2 rounded-2xl border border-linea bg-papel p-5">
+        <h2 id="invitado" className="font-titular text-xl leading-none">{T.bienvenida.invitadoTitulo}</h2>
+        <p className="text-sm text-gris">{T.bienvenida.invitadoTexto}</p>
+        <Boton variante="fantasma" className="self-start px-0" onClick={comoInvitado}>{T.bienvenida.entrarSinCuenta}</Boton>
+      </section>
+      <p className="text-center text-sm text-gris">
+        {T.bienvenida.yaTienes}{" "}
+        <button type="button" className="font-bold text-tinta underline" onClick={() => abrir("entrar")}>{T.bienvenida.entrar}</button>
+      </p>
+      <Descargo />
+    </section>
+  );
+}
