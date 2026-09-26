@@ -1,9 +1,9 @@
 import { initializeApp } from "firebase/app";
 import {
   EmailAuthProvider, GoogleAuthProvider, type User, deleteUser, getAuth, getIdToken, isSignInWithEmailLink, linkWithCredential,
-  linkWithPopup, sendSignInLinkToEmail, signInAnonymously, signInWithCredential, signInWithEmailLink, signOut,
+  linkWithPopup, reauthenticateWithPopup, sendSignInLinkToEmail, signInAnonymously, signInWithCredential, signInWithEmailLink, signOut,
 } from "firebase/auth";
-import { type Acceso, ErrorCancelado, type ResultadoRegistro } from "./acceso";
+import { type Acceso, ErrorAccesoReciente, ErrorCancelado, type ResultadoRegistro } from "./acceso";
 import { obtenerTokenTurnstile } from "./turnstile";
 
 const CLAVE_EMAIL = "email-para-enlace";
@@ -77,8 +77,17 @@ export function crearAccesoFirebase(): Acceso {
     },
     cerrarSesion: () => signOut(auth),
     async borrarAcceso() {
-      // «auth/requires-recent-login» se relanza: la app pide entrar otra vez y lo repite.
-      if (auth.currentUser) await deleteUser(auth.currentUser);
+      const usuario = auth.currentUser;
+      if (!usuario) return;
+      try {
+        await deleteUser(usuario);
+      } catch (e) {
+        if (codigo(e) !== "auth/requires-recent-login") throw e;
+        // Firebase pide haber entrado hace poco: con Google se vuelve a pedir aquí mismo y se repite.
+        if (!usuario.providerData.some((p) => p.providerId === "google.com")) throw new ErrorAccesoReciente();
+        await reauthenticateWithPopup(usuario, new GoogleAuthProvider());
+        await deleteUser(usuario);
+      }
     },
   };
 }

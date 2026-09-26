@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Boton } from "../componentes/Boton";
 import { Candado, IconoCandado } from "../componentes/Candado";
+import { BorrarCuenta } from "../cuenta/BorrarCuenta";
 import { useCuenta } from "../cuenta/Cuenta";
 import { quedanInvitado } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
@@ -24,11 +25,6 @@ export function Perfil() {
   const { abrir } = useRegistro();
   const invitado = estado.anonimo;
 
-  async function salir() {
-    await cerrarSesion();
-    window.location.assign("/bienvenida");
-  }
-
   return (
     <section className="flex max-w-xl flex-col gap-6 py-6">
       <h1 className="font-titular text-4xl">{T.perfil.titulo}</h1>
@@ -49,7 +45,10 @@ export function Perfil() {
         <Fila a="/ajustes">{T.comun.ajustes}</Fila>
         <Fila a="/legal">{T.comun.legal}</Fila>
       </ul>
-      {!invitado && <Boton variante="secundario" className="self-start" onClick={() => void salir()}>{T.perfil.cerrarSesion}</Boton>}
+      <div className="flex flex-wrap gap-2">
+        {!invitado && <Boton variante="secundario" onClick={() => void cerrarSesion()}>{T.perfil.cerrarSesion}</Boton>}
+        <BorrarCuenta invitado={invitado} />
+      </div>
     </section>
   );
 }

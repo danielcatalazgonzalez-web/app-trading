@@ -4,6 +4,7 @@ const auth = vi.hoisted(() => ({
   usuario: { isAnonymous: true, email: null as string | null, displayName: null as string | null },
   linkWithPopup: vi.fn(), signInWithCredential: vi.fn(), sendSignInLinkToEmail: vi.fn(), getIdToken: vi.fn(async () => "pase-anonimo"),
   credentialFromError: vi.fn(() => ({ credencial: "google" })),
+  deleteUser: vi.fn(), reauthenticateWithPopup: vi.fn(async () => ({})),
 }));
 vi.mock("firebase/app", () => ({ initializeApp: () => ({}) }));
 vi.mock("firebase/auth", () => {
@@ -13,7 +14,8 @@ vi.mock("firebase/auth", () => {
     GoogleAuthProvider, EmailAuthProvider: { credentialWithLink: vi.fn() },
     getIdToken: auth.getIdToken, linkWithPopup: auth.linkWithPopup, signInWithCredential: auth.signInWithCredential,
     sendSignInLinkToEmail: auth.sendSignInLinkToEmail, signInAnonymously: vi.fn(), isSignInWithEmailLink: vi.fn(() => true),
-    linkWithCredential: vi.fn(), signInWithEmailLink: vi.fn(), signOut: vi.fn(), deleteUser: vi.fn(),
+    linkWithCredential: vi.fn(), signInWithEmailLink: vi.fn(), signOut: vi.fn(), deleteUser: auth.deleteUser,
+    reauthenticateWithPopup: auth.reauthenticateWithPopup,
   };
 });
 
@@ -45,5 +47,16 @@ describe("acceso con Firebase (simulado)", () => {
     expect(auth.sendSignInLinkToEmail).toHaveBeenCalledWith(expect.anything(), "yo@prueba.local",
       { url: `${location.origin}/acceso/email`, handleCodeInApp: true });
     expect(localStorage.getItem("email-para-enlace")).toBe("yo@prueba.local");
+  });
+});
+
+describe("borrar el acceso con Firebase (simulado)", () => {
+  it("si Firebase pide un acceso reciente y la cuenta es de Google, vuelve a pedir Google y lo repite", async () => {
+    auth.usuario.isAnonymous = false;
+    Object.assign(auth.usuario, { providerData: [{ providerId: "google.com" }] });
+    auth.deleteUser.mockRejectedValueOnce(Object.assign(new Error("x"), { code: "auth/requires-recent-login" })).mockResolvedValueOnce(undefined);
+    await crearAccesoFirebase().borrarAcceso();
+    expect(auth.reauthenticateWithPopup).toHaveBeenCalled();
+    expect(auth.deleteUser).toHaveBeenCalledTimes(2);
   });
 });

@@ -27,6 +27,18 @@ export const T = {
     motivoHistorial: "Regístrate gratis para hacer exámenes",
   },
   marcador: "Esta pantalla está en construcción.",
+  borrar: {
+    cuenta: "Borrar mi cuenta",
+    datos: "Borrar mis datos",
+    titulo: "¿Borrar tu cuenta para siempre?",
+    tituloDatos: "¿Borrar tus datos para siempre?",
+    texto: "Se borra al momento todo lo que has jugado: respuestas, exámenes, progreso y preferencias. No se puede deshacer.",
+    confirmar: "Escribe BORRAR para confirmar",
+    boton: "Borrar para siempre",
+    cancelar: "Cancelar",
+    error: "No se pudo borrar la cuenta. Inténtalo de nuevo.",
+    accesoReciente: "Tus datos ya están borrados. Por seguridad, entra otra vez con tu email y repite el borrado para quitar también tu acceso.",
+  },
   dimensiones: { activo: "Activo", estrategia: "Estrategia", tendencia: "Tendencia", volatilidad: "Volatilidad", sesion: "Sesión", dificultad: "Dificultad" },
   veredicto: {
     estados: {

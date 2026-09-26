@@ -2,6 +2,7 @@ import { type ReactNode, createContext, useCallback, useContext, useEffect, useM
 import { type Acceso, ErrorCancelado, type ResultadoRegistro, obtenerAccesoCompartido } from "../acceso/acceso";
 import { type Cliente, ErrorApi, type OpcionesCliente, crearCliente } from "../api/cliente";
 import type { Yo } from "../api/tipos";
+import { limpiarDispositivo } from "./limpieza";
 import { PreparandoCuenta } from "../pantallas/PreparandoCuenta";
 import { T } from "../textos";
 
@@ -149,10 +150,15 @@ function CuentaLista({ cliente, acceso, yoInicial, children }: { cliente: Client
       completarEnlace: async (url, email = null) => tras(await acceso.completarEnlaceEmail(url, email)),
       async cerrarSesion() {
         await acceso.cerrarSesion();
+        await limpiarDispositivo();
+        window.location.assign("/bienvenida");
       },
+      // Primero los datos del servidor (lo importante); después la cuenta de acceso y el dispositivo.
       async borrar() {
         await cliente.borrarCuenta();
         await acceso.borrarAcceso();
+        await limpiarDispositivo();
+        window.location.assign("/bienvenida");
       },
     };
   }, [yo, acceso, cliente, refrescar]);

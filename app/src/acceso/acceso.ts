@@ -25,6 +25,14 @@ export interface DatosAcceso {
 /** «existente»: esa cuenta ya existía y ahora se está en ella; el pase del invitado sirve para fusionar lo jugado. */
 export type ResultadoRegistro = { tipo: "vinculada" } | { tipo: "existente"; paseInvitado: string };
 
+/** Firebase exige haber entrado hace poco para borrar la cuenta, y no se puede repetir aquí (cuenta con email). */
+export class ErrorAccesoReciente extends Error {
+  constructor() {
+    super("Hace falta volver a entrar");
+    this.name = "ErrorAccesoReciente";
+  }
+}
+
 /** El usuario cerró la ventana de Google o canceló: no es un error que haya que enseñar. */
 export class ErrorCancelado extends Error {
   constructor() {
