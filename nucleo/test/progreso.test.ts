@@ -76,7 +76,7 @@ describe("progreso: categorías", () => {
     }
     expect(total).toBeGreaterThan(1000);
     expect(verdes / total).toBeLessThanOrEqual(0.02);
-  });
+  }, 30_000);   // simulación determinista (semilla fija), pero pesada: con el equipo cargado pasa de los 5 s por defecto
 });
 
 describe("progreso: revisión y percentil", () => {
