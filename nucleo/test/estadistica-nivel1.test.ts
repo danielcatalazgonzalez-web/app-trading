@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { crearAleatorio } from "../src/aleatorio";
-import { pNivel1, veredictoNivel1 } from "../src/estadistica";
+import { REPETICIONES, UMBRALES_EXAMEN, UMBRALES_MAPA, pNivel1, semaforo, veredictoNivel1 } from "../src/estadistica";
 
 const d = (entro: boolean, r: number) => ({ entro, r });
 const repetir = <T>(n: number, x: T): T[] => Array.from({ length: n }, () => x);
@@ -99,5 +99,16 @@ describe("calibración con jugadores simulados (1.000 exámenes de 60 setups)", 
       if (veredictoNivel1(ds, 2000).estado === "verde") verdes++;
     }
     expect(verdes / 1000).toBeGreaterThanOrEqual(0.99);
+  });
+});
+
+describe("umbrales configurables (mapa de tu ojo)", () => {
+  it("20 decisiones bastan con los umbrales del mapa, y el verde exige p < 0,01", () => {
+    const ds = Array.from({ length: 20 }, (_, i) => d(i < 10, i < 10 ? 1.5 : -1));
+    expect(veredictoNivel1(ds).estado).toBe("datos_insuficientes");
+    expect(veredictoNivel1(ds, REPETICIONES, UMBRALES_MAPA).estado).not.toBe("datos_insuficientes");
+    expect(semaforo(0.3, 0.02, 0.01)).toBe("amarillo");
+    expect(semaforo(0.3, 0.02)).toBe("verde");
+    expect(UMBRALES_EXAMEN).toEqual({ minDecisiones: 30, minOperaciones: 10, pVerde: 0.05 });
   });
 });
