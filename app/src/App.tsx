@@ -15,6 +15,8 @@ import { Bienvenida } from "./pantallas/Bienvenida";
 import { Marcador } from "./pantallas/Marcador";
 import { NoEncontrado } from "./pantallas/NoEncontrado";
 import { Perfil } from "./pantallas/Perfil";
+import { Repaso } from "./pantallas/Repaso";
+import { Revision } from "./pantallas/Revision";
 import { Resumen } from "./pantallas/Resumen";
 import { ProveedorMotor } from "./sesion/ProveedorMotor";
 
@@ -34,8 +36,8 @@ export const RUTAS: RouteObject[] = [
       { path: "acceso/email", element: <AccesoEmail /> },
       { path: "progreso", element: <Marcador titulo="Progreso" /> },
       { path: "examenes", element: <Marcador titulo="Historial de exámenes" /> },
-      { path: "examenes/:id", element: <Marcador titulo="Revisión" /> },
-      { path: "examenes/:id/:setup", element: <Marcador titulo="Repaso" /> },
+      { path: "examenes/:id", element: <Revision /> },
+      { path: "examenes/:id/:setup", element: <Repaso /> },
       { path: "*", element: <NoEncontrado /> },
     ],
   },

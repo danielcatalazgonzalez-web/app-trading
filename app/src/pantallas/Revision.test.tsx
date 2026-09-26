@@ -1,0 +1,52 @@
+import { construirResumen } from "@app/nucleo";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RevisionConPosicion } from "../api/tipos";
+import { renderizar } from "../test/renderizar";
+
+const resumen = construirResumen([], [{ id: "xauusd", nombre: "Oro", familia: "metales", unidad: "$" }]);
+beforeEach(() => vi.stubGlobal("fetch", async () => Response.json(resumen)));
+afterEach(() => vi.unstubAllGlobals());
+
+const revision = (o: Partial<RevisionConPosicion> = {}): RevisionConPosicion => ({
+  id: "e1", nivel: 1, tamano: 30, respondidas: 30, completa: true,
+  veredicto: { estado: "rojo", ventaja: -0.05, p: 0.6, n: 30, operaciones: 12 }, rMedia: 0.1,
+  dudas: { total: 4, ganaron: 1, perdieron: 3 }, fuerte: null, debil: null,
+  setups: [{ setup: "aaaaaaaaaaa2", decision: "entraria", r: 1.17, acierto: true }, { setup: "aaaaaaaaaaa3", decision: "dudo", r: -1, acierto: null }],
+  posicion: { percentil: null, comparables: 3 }, ...o,
+});
+
+describe("revisión del examen", () => {
+  it("verde con su frase, posición, puntos fuertes con «Practicar esto» y repaso", async () => {
+    const { router } = renderizar("/examenes/e1", { cliente: { revision: async () => revision({
+      veredicto: { estado: "verde", ventaja: 0.21, p: 0.08, n: 30, operaciones: 14 }, posicion: { percentil: 64, comparables: 80 },
+      fuerte: { dimension: "activo", valor: "xauusd", decisiones: 9, ventaja: 0.5 } }) } });
+    expect(await screen.findByText("Ventaja sólida")).toBeInTheDocument();
+    expect(screen.getByText("+0,21 R por operación frente al azar · probabilidad de que sea suerte: 8 %")).toBeInTheDocument();
+    expect(screen.getByText("Mejor que el 64 % de los exámenes de 30 setups de nivel 1")).toBeInTheDocument();
+    expect(await screen.findByText("Activo: Oro")).toBeInTheDocument();
+    const repaso = screen.getByRole("list", { name: "Repaso" });
+    expect(within(repaso).getAllByRole("link")[0]).toHaveAttribute("href", "/examenes/e1/aaaaaaaaaaa2");
+    await userEvent.click(screen.getByRole("button", { name: /Practicar esto/ }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/entrenar"));
+    expect(JSON.parse(localStorage.getItem("preferencias")!)).toMatchObject({ modoSesion: "entrenamiento", filtros: { activos: ["xauusd"] } });
+  });
+
+  it("sin 50 comparables, datos insuficientes y las dudas; nunca «eres rentable»", async () => {
+    renderizar("/examenes/e1", { cliente: { revision: async () => revision({
+      veredicto: { estado: "datos_insuficientes", ventaja: null, p: null, n: 5, operaciones: 1 }, completa: false, respondidas: 5 }) } });
+    expect(await screen.findByText("Aún no hay datos suficientes")).toBeInTheDocument();
+    expect(screen.getByText("Aparecerá cuando haya 50 exámenes comparables")).toBeInTheDocument();
+    expect(screen.getByText("Dudaste en 4: 1 habrían ganado y 3 habrían perdido.")).toBeInTheDocument();
+    expect(screen.getByText(/No es asesoramiento financiero/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/eres rentable/i);
+  });
+
+  it("si no se puede cargar, lo dice y deja reintentar", async () => {
+    const revisionFalla = vi.fn().mockRejectedValueOnce(new Error("x")).mockResolvedValue(revision());
+    renderizar("/examenes/e1", { cliente: { revision: revisionFalla } });
+    await userEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Aún no se distingue del azar")).toBeInTheDocument();
+  });
+});
