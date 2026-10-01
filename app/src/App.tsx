@@ -20,6 +20,7 @@ import { Repaso } from "./pantallas/Repaso";
 import { Revision } from "./pantallas/Revision";
 import { Resumen } from "./pantallas/Resumen";
 import { ProveedorMotor } from "./sesion/ProveedorMotor";
+import { ConfigurarReto } from "./fondeo/ConfigurarReto";
 
 export const RUTAS: RouteObject[] = [
   {
@@ -39,6 +40,7 @@ export const RUTAS: RouteObject[] = [
       { path: "examenes", element: <Historial /> },
       { path: "examenes/:id", element: <Revision /> },
       { path: "examenes/:id/:setup", element: <Repaso /> },
+      { path: "fondeo", element: <ConfigurarReto /> },
       { path: "*", element: <NoEncontrado /> },
     ],
   },

@@ -16,3 +16,10 @@ it("muestra las familias en el orden de la lista, con «Cruces» y «Materias pr
   expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent))
     .toEqual(["Divisas", "Cruces", "Metales", "Materias primas", "Índices", "Cripto"]);
 });
+
+it("con máximo 3, el cuarto activo queda desactivado y no hay «toda la familia»", () => {
+  render(<PanelActivos activos={lista} elegidos={["eurusd", "eurjpy", "xauusd"]} onCambiar={() => {}} maximo={3} />);
+  expect(screen.getByRole("button", { name: "Bitcoin" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Oro" })).not.toBeDisabled();
+  expect(screen.queryByRole("button", { name: /Toda la familia/i })).not.toBeInTheDocument();
+});

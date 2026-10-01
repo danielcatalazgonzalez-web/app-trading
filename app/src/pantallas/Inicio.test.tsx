@@ -9,7 +9,7 @@ describe("inicio", () => {
     const seccion = (await screen.findByRole("heading", { name: "Próximamente" })).closest("section")!;
     const tarjetas = within(seccion).getAllByRole("listitem");
     expect(tarjetas.map((t) => within(t).getByRole("heading").textContent))
-      .toEqual(["Reto diario", "Cuenta de fondeo", "Rankings", "Competiciones"]);
+      .toEqual(["Reto diario", "Rankings", "Competiciones"]);
     for (const t of tarjetas) expect(t).toHaveTextContent("Llega pronto");
     expect(within(seccion).queryAllByRole("link")).toHaveLength(0);     // nada que pulsar todavía
     expect(within(seccion).queryAllByRole("button")).toHaveLength(0);
@@ -35,6 +35,31 @@ describe("inicio: tarjeta de examen", () => {
   it("invitado: con candado y sin navegar", async () => {
     const { router } = renderizar("/", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
     const tarjeta = await screen.findByRole("button", { name: /Haz un examen/ });
+    expect(tarjeta).toHaveAccessibleDescription(/Regístrate gratis/);
+    await userEvent.click(tarjeta);
+    expect(router.state.location.pathname).toBe("/");
+  });
+});
+
+describe("inicio: tarjeta del reto de fondeo", () => {
+  const reto = { id: "r1", capital: 1_000_000, estilo: "intradia" as const, activos: ["xauusd"], saldo: 1_042_000, saldoInicioDia: 1_000_000,
+    dia: 7, dias: 22, hoy: 3, hoyTotal: 5, respondidos: 30, total: 110, setupActual: "s7" };
+
+  it("con un reto abierto, «Continuar reto · 10.420 $ · Día 7 de 22» lleva a jugar", async () => {
+    const { router } = renderizar("/", { cliente: { retoActual: async () => reto } });
+    await userEvent.click(await screen.findByRole("button", { name: /Continuar reto · 10\.420 \$ · Día 7 de 22/ }));
+    expect(router.state.location.pathname).toBe("/fondeo/jugar");
+  });
+
+  it("sin reto, la tarjeta lleva a configurarlo", async () => {
+    const { router } = renderizar("/");
+    await userEvent.click(await screen.findByRole("button", { name: /Reto de fondeo/ }));
+    expect(router.state.location.pathname).toBe("/fondeo");
+  });
+
+  it("invitado: con candado y sin navegar", async () => {
+    const { router } = renderizar("/", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
+    const tarjeta = await screen.findByRole("button", { name: /Reto de fondeo/ });
     expect(tarjeta).toHaveAccessibleDescription(/Regístrate gratis/);
     await userEvent.click(tarjeta);
     expect(router.state.location.pathname).toBe("/");

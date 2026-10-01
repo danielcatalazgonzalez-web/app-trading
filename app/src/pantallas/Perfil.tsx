@@ -42,6 +42,7 @@ export function Perfil() {
       <ul className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
         <Fila a="/progreso" candado={invitado ? T.perfil.motivoProgreso : undefined}>{T.perfil.progreso}</Fila>
         <Fila a="/examenes" candado={invitado ? T.perfil.motivoHistorial : undefined}>{T.perfil.historial}</Fila>
+        <Fila a="/fondeos" candado={invitado ? T.perfil.motivoRetos : undefined}>{T.perfil.retos}</Fila>
         <Fila a="/ajustes">{T.comun.ajustes}</Fila>
         <Fila a="/legal">{T.comun.legal}</Fila>
       </ul>

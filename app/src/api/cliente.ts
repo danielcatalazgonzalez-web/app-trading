@@ -1,6 +1,7 @@
 import type { SetupAntes } from "@app/nucleo";
 import type {
-  Decision, ExamenActual, FilaExamen, PaginaDecisiones, PeticionSesion, RespuestaApi, ResultadoSetup, RevisionConPosicion, SesionCreada, Yo,
+  Decision, EstadoReto, ExamenActual, FilaExamen, FilaHistorialReto, FinalCorto, FinalReto, PaginaDecisiones, PeticionSesion, RespuestaApi,
+  RespuestaReto, ResultadoReto, ResultadoSetup, RevisionConPosicion, SesionCreada, Yo,
 } from "./tipos";
 
 /** Error de la API (o de la red) con el código estable que devuelve el servidor. */
@@ -38,6 +39,13 @@ export interface Cliente {
   guardarPreferencias(json: string): Promise<void>;
   fusionar(paseInvitado: string): Promise<{ movidas: number }>;
   borrarCuenta(): Promise<void>;
+  crearReto(p: { capital: number; estilo: "intradia" | "swing"; activos: string[] }): Promise<EstadoReto>;
+  retoActual(): Promise<EstadoReto | null>;
+  decidirReto(sesion: string, setup: string, riesgo: number | null): Promise<RespuestaReto>;
+  abandonarReto(id: string): Promise<FinalCorto>;
+  finalReto(id: string): Promise<FinalReto>;
+  retos(antes?: string): Promise<FilaHistorialReto[]>;
+  resultadoReto(sesion: string, setup: string): Promise<ResultadoReto>;
 }
 
 export interface OpcionesCliente {
@@ -157,5 +165,18 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     guardarPreferencias: async (json) => void (await pedir("PUT", "/api/yo/preferencias", { preferencias: json }, 1)),
     fusionar: async (paseInvitado) => (await pedir<{ movidas: number }>("POST", "/api/cuenta/fusionar", { paseInvitado }, 0)).datos,
     borrarCuenta: async () => void (await pedir("DELETE", "/api/cuenta", undefined, 1)),
+    crearReto: async (p) => (await pedir<EstadoReto>("POST", "/api/fondeo", p, 1)).datos,
+    retoActual: () => leer<EstadoReto | null>("/api/fondeo/actual"),
+    async decidirReto(sesion, setup, riesgo) {
+      // Sin reintentos: la pantalla decide. Un 409 «respondido» trae lo que se guardó la primera vez (mismo saldo).
+      const cuerpo = riesgo === null ? { sesion, setup, decision: "no_entraria" } : { sesion, setup, decision: "entraria", riesgo };
+      const { estado, datos } = await pedir<RespuestaReto & { codigo?: string; error?: string }>("POST", "/api/respuestas", cuerpo, 0, [409]);
+      if (estado === 409 && datos.codigo !== "respondido") throw new ErrorApi(409, datos.codigo ?? "desconocido", datos.error ?? "Error inesperado");
+      return datos;
+    },
+    abandonarReto: async (id) => (await pedir<{ final: FinalCorto }>("POST", `/api/fondeo/${id}/abandonar`, undefined, 1)).datos.final,
+    finalReto: (id) => leer<FinalReto>(`/api/fondeo/${id}`),
+    retos: (antes) => leer<FilaHistorialReto[]>(antes ? `/api/fondeo?antes=${encodeURIComponent(antes)}` : "/api/fondeo"),
+    resultadoReto: (sesion, setup) => leer<ResultadoReto>(`/api/sesiones/${sesion}/setups/${setup}/resultado`),
   };
 }

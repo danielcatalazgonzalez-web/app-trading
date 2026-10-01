@@ -1,4 +1,8 @@
-import type { DecisionRevelada, Estado, FiltrosSesion, RevisionExamen, SetupDespues } from "@app/nucleo";
+import type {
+  DecisionRevelada, Estado, FiltrosSesion, MotivoFinal, ResultadoLado, RevisionExamen, RevisionFondeo, SetupDespues,
+} from "@app/nucleo";
+
+export type { MotivoFinal, RevisionFondeo };
 
 export type Nivel = 1 | 2;
 export type DecisionNivel1 = "entraria" | "no_entraria" | "dudo";
@@ -62,4 +66,27 @@ export interface PaginaDecisiones {
   decisiones: DecisionRevelada[];
   siguiente: number | null;
   version: number;
+}
+
+/** Reto de fondeo (spec del hito 7, §7). Importes en céntimos; nunca llega una fecha mientras está abierto. */
+export interface EstadoReto {
+  id: string; capital: number; estilo: "intradia" | "swing"; activos: string[]; saldo: number; saldoInicioDia: number;
+  dia: number; dias: number; hoy: number; hoyTotal: number; respondidos: number; total: number; setupActual: string | null;
+}
+
+/** El «después» del reto: recortado y solo con el lado de la estrategia. */
+export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"]; direccion: Direccion; resultado: ResultadoLado }
+
+export interface FinalCorto { motivo: MotivoFinal; pct: number }
+
+export interface RespuestaReto { despues: ResultadoReto; r: number; cambio: number; reto: EstadoReto; final?: FinalCorto }
+
+export interface FinalReto {
+  id: string; capital: number; estilo: "intradia" | "swing"; activos: string[]; desde: string; hasta: string;
+  motivo: MotivoFinal; pct: number; saldo: number; curva: number[]; revision: RevisionFondeo;
+}
+
+export interface FilaHistorialReto {
+  id: string; creada: string; capital: number; estilo: "intradia" | "swing"; activos: string[];
+  estado: "en_curso" | "terminada"; motivo: MotivoFinal | null; pct: number | null;
 }

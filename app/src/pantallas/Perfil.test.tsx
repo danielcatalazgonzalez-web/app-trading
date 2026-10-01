@@ -15,6 +15,7 @@ describe("perfil", () => {
     expect(screen.getByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Progreso/ })).toHaveAccessibleDescription(/Regístrate gratis/);
     expect(screen.getByRole("link", { name: /Historial de exámenes/ })).toHaveAccessibleDescription(/Regístrate gratis/);
+    expect(screen.getByRole("link", { name: /Retos de fondeo/ })).toHaveAccessibleDescription(/Regístrate gratis/);
     expect(screen.getByRole("link", { name: /Ajustes/ })).not.toHaveAccessibleDescription(/Regístrate/);
     expect(screen.queryByRole("button", { name: "Cerrar sesión" })).not.toBeInTheDocument();
   });
@@ -26,6 +27,7 @@ describe("perfil", () => {
     renderizar("/perfil", { acceso: { cerrarSesion } });
     expect(await screen.findByText("yo@prueba.local")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Progreso/ })).not.toHaveAccessibleDescription(/Regístrate/);
+    expect(screen.getByRole("link", { name: /Retos de fondeo/ })).toHaveAttribute("href", "/fondeos");
     await userEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
     expect(cerrarSesion).toHaveBeenCalled();
     await vi.waitFor(() => expect(asignar).toHaveBeenCalledWith("/bienvenida"));

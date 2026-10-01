@@ -137,3 +137,30 @@ describe("cliente: examen, progreso y cuenta (hito 5)", () => {
     ]);
   });
 });
+
+describe("reto de fondeo", () => {
+  it("decidirReto envía el riesgo al entrar y nada al no entrar", async () => {
+    const { cliente, llamadas } = preparar([respuesta(201, { r: 1 }), respuesta(201, { r: -1 })]);
+    await cliente.decidirReto("s", "x", 0.5);
+    await cliente.decidirReto("s", "x", null);
+    expect(llamadas.map((l) => JSON.parse(String(l.init.body)))).toEqual([
+      { sesion: "s", setup: "x", decision: "entraria", riesgo: 0.5 },
+      { sesion: "s", setup: "x", decision: "no_entraria" },
+    ]);
+    expect(llamadas[0].url).toBe("/api/respuestas");
+  });
+
+  it("un 409 «respondido» devuelve lo guardado; otro 409 es un error con su código", async () => {
+    const guardada = { codigo: "respondido", error: "ya", r: 2, cambio: 100 };
+    const { cliente } = preparar([respuesta(409, guardada), respuesta(409, { codigo: "fuera_de_turno", error: "no toca" })]);
+    expect(await cliente.decidirReto("s", "x", 1)).toMatchObject({ r: 2, cambio: 100 });
+    await expect(cliente.decidirReto("s", "y", 1)).rejects.toMatchObject({ codigo: "fuera_de_turno", estado: 409 });
+  });
+
+  it("retoActual con 204 es null; abandonar devuelve el final", async () => {
+    const { cliente, llamadas } = preparar([respuesta(204), respuesta(200, { final: { motivo: "abandonado", pct: 1 } })]);
+    expect(await cliente.retoActual()).toBeNull();
+    expect(await cliente.abandonarReto("r1")).toEqual({ motivo: "abandonado", pct: 1 });
+    expect(llamadas.map((l) => [l.init.method, l.url])).toEqual([["GET", "/api/fondeo/actual"], ["POST", "/api/fondeo/r1/abandonar"]]);
+  });
+});

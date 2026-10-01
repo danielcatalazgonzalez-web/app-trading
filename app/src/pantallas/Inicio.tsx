@@ -1,13 +1,14 @@
 import { CalendarCheck, ClipboardCheck, type LucideIcon, Swords, Trophy, Wallet } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
-import type { ExamenActual } from "../api/tipos";
+import type { EstadoReto, ExamenActual } from "../api/tipos";
 import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
 import { Boton, BotonEnlace } from "../componentes/Boton";
 import { Candado, IconoCandado } from "../componentes/Candado";
 import { Descargo } from "../componentes/Descargo";
 import { usePreferencias } from "../contexto/Preferencias";
 import { bienvenidaVista } from "../cuenta/bienvenida";
+import { formatearDolares } from "../fondeo/formato";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { detalleSesion, sesionesAMedias } from "../sesion/nombre";
 import { useMotor } from "../sesion/ProveedorMotor";
@@ -16,7 +17,6 @@ import { T } from "../textos";
 /** Lo que llega en los próximos hitos; cada tarjeta se convierte en un acceso de verdad cuando llega el suyo. */
 const PROXIMAMENTE: { icono: LucideIcon; clave: keyof typeof T.inicio.novedades }[] = [
   { icono: CalendarCheck, clave: "reto" },
-  { icono: Wallet, clave: "fondeo" },
   { icono: Trophy, clave: "rankings" },
   { icono: Swords, clave: "competiciones" },
 ];
@@ -29,6 +29,7 @@ export function Inicio() {
   const navegar = useNavigate();
   const catalogo = useResumenCatalogo();
   const [examenServidor, setExamenServidor] = useState<ExamenActual | null>(null);
+  const [reto, setReto] = useState<EstadoReto | null>(null);
   const examenLocal = estado.fase === "en_curso" && estado.sesion?.tipo === "examen" ? estado.sesion : null;
   const abiertas = sesionesAMedias(estado.sesion, estado.aparcadas);
   const nombres = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
@@ -42,6 +43,16 @@ export function Inicio() {
       vivo = false;
     };
   }, [cuenta.anonimo, examenLocal, cliente]);
+
+  // El reto de fondeo abierto (se juega siempre contra el servidor): la tarjeta lleva a seguirlo.
+  useEffect(() => {
+    if (cuenta.anonimo) return;
+    let vivo = true;
+    cliente.retoActual().then((r) => vivo && setReto(r)).catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [cuenta.anonimo, cliente]);
 
   if (!bienvenidaVista()) return <Navigate to="/bienvenida" replace />;
 
@@ -63,6 +74,21 @@ export function Inicio() {
       <span className="flex flex-col gap-1">
         <span className="flex items-center gap-2 font-titular text-2xl leading-none">{T.inicio.examenTitulo}{cuenta.anonimo && <IconoCandado />}</span>
         <span className="text-sm text-tinta-2">{T.inicio.examenTexto}</span>
+      </span>
+    </button>
+  );
+
+  const tarjetaReto = (
+    <button type="button" onClick={() => navegar(reto ? "/fondeo/jugar" : "/fondeo")}
+      className="flex w-full gap-4 rounded-2xl border border-tinta bg-papel p-5 text-left hover:bg-hundido">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
+        <Wallet aria-hidden strokeWidth={1.5} className="size-5 text-tinta" />
+      </span>
+      <span className="flex flex-col gap-1">
+        <span className="flex items-center gap-2 font-titular text-2xl leading-none">{T.fondeo.titulo}{cuenta.anonimo && <IconoCandado />}</span>
+        <span className="cifras text-sm text-tinta-2">
+          {reto ? T.fondeo.continuar(formatearDolares(reto.saldo), reto.dia, reto.dias) : T.fondeo.tarjetaTexto}
+        </span>
       </span>
     </button>
   );
@@ -103,6 +129,7 @@ export function Inicio() {
         </section>
       )}
       {cuenta.anonimo ? <Candado motivo={T.candados.examen}>{tarjetaExamen}</Candado> : tarjetaExamen}
+      {cuenta.anonimo ? <Candado motivo={T.candados.fondeo}>{tarjetaReto}</Candado> : tarjetaReto}
       <section aria-labelledby="proximamente" className="flex flex-col gap-3">
         <h2 id="proximamente" className="etiqueta">{T.inicio.proximamente}</h2>
         <ul className="grid gap-3 sm:grid-cols-2">
