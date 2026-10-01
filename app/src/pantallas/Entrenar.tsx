@@ -82,6 +82,8 @@ export function Entrenar() {
   const sinPrueba = invitado && (quedan === 0 || estado.limiteInvitado || estado.errorCreacion?.codigo === "limite_invitado");
   const filtrosSesion = aFiltrosSesion(f);
   const n = contarSetups(resumen, filtrosSesion);
+  // con activos elegidos la API recorre solo esos (spec del hito 10, §8 bis): el aviso se calcula sobre ellos
+  const totalElegidos = filtrosSesion.activos?.length ? contarSetups(resumen, { activos: filtrosSesion.activos }) : resumen.total;
   const nombres = Object.fromEntries(resumen.activos.map((a) => [a.id, a.nombre]));
   const masElegidos = f.dificultades.length + f.tendencias.length + f.volatilidades.length + f.sesiones.length;
   const error = estado.errorCreacion;
@@ -167,7 +169,7 @@ export function Entrenar() {
 
       <p aria-live="polite" className="text-center text-sm text-gris">
         {n > 0 ? T.entrenar.contador(n) : T.entrenar.ninguno}
-        {sesionPuedeSalirCorta(n, resumen.total, preferencias.tamano) && <span className="block">{T.entrenar.corta}</span>}
+        {sesionPuedeSalirCorta(n, totalElegidos, preferencias.tamano) && <span className="block">{T.entrenar.corta}</span>}
       </p>
 
       {error?.codigo === "sin_setups" && (modo === "examen"

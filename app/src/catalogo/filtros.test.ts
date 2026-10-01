@@ -25,6 +25,16 @@ describe("filtros de la sesión", () => {
   ])("con %i de %i setups y sesiones de %i: ¿puede salir corta? %s", (n, total, tamano, esperado) => {
     expect(sesionPuedeSalirCorta(n, total, tamano)).toBe(esperado);
   });
+  it("el buscador encuentra por alias y sin tildes", () => {
+    const conAlias = [
+      { id: "wtiusd", nombre: "Petróleo WTI", familia: "materias_primas", unidad: "$", alias: ["crudo", "oil", "usoil"] },
+      { id: "brentusd", nombre: "Petróleo Brent", familia: "materias_primas", unidad: "$", alias: ["crudo"] },
+      { id: "spx500", nombre: "S&P 500", familia: "indices", unidad: "puntos", alias: ["spx", "us500", "sp500"] },
+    ];
+    expect(buscarActivos(conAlias, "us500").map((a) => a.id)).toEqual(["spx500"]);
+    expect(buscarActivos(conAlias, "CRUDO").map((a) => a.id)).toEqual(["wtiusd", "brentusd"]);
+    expect(buscarActivos(conAlias, "petroleo").map((a) => a.id)).toEqual(["wtiusd", "brentusd"]);
+  });
   it("resume los valores de una fila", () => {
     const etiquetas = { a: "Uno", b: "Dos", c: "Tres", d: "Cuatro" };
     expect(resumirValores([], etiquetas, "Todos")).toBe("Todos");

@@ -231,10 +231,10 @@ export const T = {
   filtros: {
     activos: "Activos", estilo: "Estilo", indicadores: "Indicadores", mas: "Más filtros",
     todos: "Todos", ninguno: "Ninguno", elegidos: (n: number) => `${n} elegidos`,
-    buscar: "Buscar activo", buscarEjemplo: "eur, oro, btc…", todaFamilia: "Toda la familia", sinResultados: "Ningún activo coincide",
+    buscar: "Buscar activo", buscarEjemplo: "eur, oro, us500…", todaFamilia: "Toda la familia", sinResultados: "Ningún activo coincide",
     quitar: (nombre: string) => `Quitar ${nombre}`, anadirActivo: "Añadir activo", yMas: (n: number) => `y ${n} más`,
     dificultad: "Dificultad", tendencia: "Tendencia", volatilidad: "Volatilidad", sesion: "Sesión",
-    familias: { metales: "Metales", divisas: "Divisas", indices: "Índices", cripto: "Cripto" } as Record<string, string>,
+    familias: { divisas: "Divisas", cruces: "Cruces", metales: "Metales", materias_primas: "Materias primas", indices: "Índices", cripto: "Cripto" } as Record<string, string>,
     estilos: { intradia: "Intradía", swing: "Swing" } as Record<string, string>,
     opcionesIndicador: { EMA: "Medias (EMA)", RSI: "RSI", MACD: "MACD", Bollinger: "Bollinger", solo_precio: "Solo precio" } as Record<string, string>,
     dificultades: { facil: "Fácil", media: "Media", dificil: "Difícil" } as Record<string, string>,

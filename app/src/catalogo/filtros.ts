@@ -31,5 +31,6 @@ const normalizar = (texto: string) => texto.normalize("NFD").replace(/\p{Diacrit
 export function buscarActivos(activos: ActivoResumen[], texto: string): ActivoResumen[] {
   const buscado = normalizar(texto);
   if (!buscado) return activos;
-  return activos.filter((a) => normalizar(a.nombre).includes(buscado) || a.id.includes(buscado));
+  return activos.filter((a) => normalizar(a.nombre).includes(buscado) || a.id.includes(buscado)
+    || (a.alias ?? []).some((alias) => normalizar(alias).includes(buscado)));
 }

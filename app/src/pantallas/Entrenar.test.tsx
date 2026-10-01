@@ -19,6 +19,22 @@ beforeEach(() => vi.stubGlobal("fetch", async () => Response.json(resumen)));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("pantalla Entrenar", () => {
+  it("con muchos activos, el aviso de sesión corta cuenta solo los activos elegidos", async () => {
+    // 24 activos de 600 setups (100 por estrategia): «act01» + RSI son 100 de 14.400.
+    // Con la cuenta de todo el catálogo, 100 × 2000 / 14.400 = 13,9 < 20 avisaría; la API recorre solo «act01».
+    const estrategias = ["cruce_medias", "rebote_rsi", "cruce_macd", "bollinger", "ruptura_rango", "retroceso_tendencia"];
+    const ids = Array.from({ length: 24 }, (_, i) => `act${String(i).padStart(2, "0")}`);
+    const grande = construirResumen(
+      ids.map((activo) => ({ activo, estilo: "intradia", setups: estrategias.flatMap((e) => Array.from({ length: 100 }, () => entrada(e, "facil", "alcista"))) })),
+      ids.map((id) => ({ id, nombre: id.toUpperCase(), familia: "divisas", unidad: "pips" })),
+    );
+    vi.stubGlobal("fetch", async () => Response.json(grande));
+    localStorage.setItem("preferencias", JSON.stringify({ filtros: { activos: ["act01"], indicadores: ["RSI"] }, tamano: 20 }));
+    renderizar("/entrenar");
+    expect(await screen.findByText("Unos 100 setups cumplen estos filtros")).toBeInTheDocument();
+    expect(screen.queryByText("Con tan pocos setups, la sesión puede salir más corta.")).not.toBeInTheDocument();
+  });
+
   it("muestra el contador con todo el catálogo", async () => {
     renderizar("/entrenar");
     expect(await screen.findByText("Unos 40 setups cumplen estos filtros")).toBeInTheDocument();

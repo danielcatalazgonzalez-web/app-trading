@@ -23,6 +23,7 @@ export interface ActivoResumen {
   nombre: string;
   familia: string;
   unidad: string;
+  alias?: string[];   // otras formas de buscarlo («us500», «crudo»…); los resúmenes antiguos no lo traen
 }
 
 export interface ResumenCatalogo {
