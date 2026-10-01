@@ -27,6 +27,14 @@ describe("sentenciasInsercion", () => {
       .bind(idPrueba(900_001)).first();
     expect(guardada).toEqual({ estrategia: "o'brien", indicadores: '["RSI"]', reserva: 0, azar: filas[0].azar });
   });
+
+  it("mete el momento y el cierre, o NULL si no hay", async () => {
+    const filas = [fila(910_001, { momento: "2024-03-01T10:05:00Z", cierre: 45 }), fila(910_002)];
+    for (const s of sentenciasInsercion(filas)) await env.DB.prepare(s).run();
+    const leidas = await env.DB.prepare("SELECT momento, cierre FROM setups WHERE id IN (?, ?) ORDER BY id")
+      .bind(idPrueba(910_001), idPrueba(910_002)).all();
+    expect(leidas.results).toEqual([{ momento: "2024-03-01T10:05:00Z", cierre: 45 }, { momento: null, cierre: null }]);
+  });
 });
 
 describe("conReintentos", () => {

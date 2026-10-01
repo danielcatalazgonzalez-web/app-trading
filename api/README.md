@@ -22,6 +22,8 @@ El estado local vive en `api/.wrangler/` (ignorado por git). El cargador compara
 
 Sube 32 ficheros a la vez a R2 y mete las filas en D1 de 400 en 400. Al final reescribe el resumen de la app. Si se corta, se puede repetir.
 
+Con cada fila mete también su `momento` y su `cierre`, de `salida/<id>/privado/tiempos.json` (reto de fondeo, hito 7). Si un activo no lo tiene, avisa: sus setups no entrarán en ningún reto.
+
 ## Rutas
 
 La app y la API comparten dirección: todo lo de la API va bajo `/api/`. Los errores responden `{"error": "mensaje", "codigo": "…"}`; la app decide por el código (`peticion`, `token`, `sin_alta`, `turnstile`, `limite_descargas`, `no_encontrado`, `respondido`, `sin_setups`, `limite_ritmo`, `limite_sesiones`, `limite_minuto`, `limite_dia`, `interno`, `acceso_caido`).

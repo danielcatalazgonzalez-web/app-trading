@@ -82,4 +82,24 @@ describe("borrar la cuenta", () => {
       .toEqual({ n: 0 });
     expect(await (await pedir("GET", "/api/yo", { token: b })).json()).toMatchObject({ respondidos: 1 });   // el invitado también puede borrar, pero aquí no lo hizo
   });
+
+  it("borrar la cuenta con un reto de fondeo lo borra todo (Review Focus 3)", async () => {
+    await sembrarCompletos([fila(150)]);
+    const t = await token();
+    const sub = decodificarSub(t);
+    const id = crypto.randomUUID();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'fondeo', 1, '{}', ?, 1)")
+        .bind(id, sub, new Date().toISOString()),
+      env.DB.prepare("INSERT INTO sesion_setups (sesion, setup, orden) VALUES (?, ?, 0)").bind(id, idPrueba(150)),
+      env.DB.prepare(`INSERT INTO retos_fondeo (sesion, usuario, capital, estilo, activos, saldo, saldo_dia, desde, hasta, ultima)
+        VALUES (?, ?, 1000000, 'intradia', '["xauusd"]', 1000000, 1000000, '2024-03-01T00:00:00Z', '2024-03-31T00:00:00Z', ?)`)
+        .bind(id, sub, new Date().toISOString()),
+    ]);
+    expect((await pedir("DELETE", "/api/cuenta", { token: t })).status).toBe(204);
+    for (const [tabla, col] of [["retos_fondeo", "usuario"], ["sesiones", "usuario"]]) {
+      expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${tabla} WHERE ${col} = ?`).bind(sub).first()).toEqual({ n: 0 });
+    }
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM sesion_setups WHERE sesion = ?").bind(id).first()).toEqual({ n: 0 });
+  });
 });

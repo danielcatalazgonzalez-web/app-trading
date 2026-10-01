@@ -25,10 +25,11 @@ export function planCarga(cargado: Record<string, string> | null, salida: { id: 
   return nuevos.length ? { tipo: "anadir", activos: nuevos } : { tipo: "nada" };
 }
 
-const COLUMNAS = "id, activo, estilo, estrategia, direccion, tendencia, volatilidad, sesion, dificultad, indicadores, reserva, azar";
+const COLUMNAS = "id, activo, estilo, estrategia, direccion, tendencia, volatilidad, sesion, dificultad, indicadores, reserva, azar, momento, cierre";
 
-/** Un valor escrito en SQL: los textos entre comillas simples (las de dentro, duplicadas) y los números tal cual. */
-function literal(v: string | number): string {
+/** Un valor escrito en SQL: los textos entre comillas simples (las de dentro, duplicadas), los números tal cual y NULL. */
+function literal(v: string | number | null): string {
+  if (v === null) return "NULL";
   return typeof v === "number" ? String(v) : `'${v.replaceAll("'", "''")}'`;
 }
 

@@ -78,7 +78,8 @@ let setups = 0;
 let subidos = 0;
 try {
   for (const id of plan.activos) {
-    const { filas, ficheros } = await leerActivo(SALIDA, id);
+    const { filas, ficheros, sinTiempos } = await leerActivo(SALIDA, id);
+    if (sinTiempos > 0) console.warn(`${id}: ${sinTiempos} setups sin tiempos (no entrarán en ningún reto)`);
     // primero los ficheros y luego las filas: un setup nunca está en D1 sin sus ficheros
     await subir(env.SETUPS, ficheros, () => {
       if (++subidos % 5000 === 0) console.log(`  ${subidos} ficheros subidos (${minutos()} min)`);

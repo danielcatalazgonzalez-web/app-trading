@@ -22,3 +22,19 @@ it("los índices nuevos existen", async () => {
     expect(nombres).toContain(i);
   }
 });
+
+it("hito 7: setups con momento y cierre, sesiones de fondeo, retos_fondeo y riesgo en respuestas", async () => {
+  const t = await token();
+  const sub = decodificarSub(t);
+  const id = crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'fondeo', 1, '{}', ?, 20)")
+    .bind(id, sub, new Date().toISOString()).run();
+  await env.DB.prepare(`INSERT INTO retos_fondeo (sesion, usuario, capital, estilo, activos, saldo, saldo_dia, desde, hasta, ultima)
+    VALUES (?, ?, 1000000, 'intradia', '["xauusd"]', 1000000, 1000000, '2024-03-01T00:00:00Z', '2024-03-31T00:00:00Z', ?)`)
+    .bind(id, sub, new Date().toISOString()).run();
+  const columnas = async (tabla: string) => (await env.DB.prepare(`PRAGMA table_info(${tabla})`).all<{ name: string }>()).results.map((c) => c.name);
+  expect(await columnas("setups")).toEqual(expect.arrayContaining(["momento", "cierre"]));
+  expect(await columnas("respuestas")).toContain("riesgo");
+  const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all<{ name: string }>();
+  expect(results.map((r) => r.name)).toContain("setups_fondeo");
+});

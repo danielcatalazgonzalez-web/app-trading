@@ -36,24 +36,32 @@ export async function catalogosDe(salida: string, id: string): Promise<Catalogo[
   return Promise.all((await readdir(carpeta)).sort().map((nombre) => leerGz<Catalogo>(path.join(carpeta, nombre))));
 }
 
-/** Las filas de D1 de un activo (públicas y de la reserva) y sus ficheros de R2: [clave, ruta en disco]. */
-export async function leerActivo(salida: string, id: string): Promise<{ filas: FilaSetup[]; ficheros: [string, string][] }> {
+/**
+ * Las filas de D1 de un activo (públicas y de la reserva), con su momento y su cierre de `privado/tiempos.json`
+ * (spec del hito 7, §8), y sus ficheros de R2: [clave, ruta en disco]. `sinTiempos`: filas que se quedan sin ellos.
+ */
+export async function leerActivo(salida: string, id: string):
+    Promise<{ filas: FilaSetup[]; ficheros: [string, string][]; sinTiempos: number }> {
   const carpeta = path.join(salida, id);
+  const rutaTiempos = path.join(carpeta, "privado", "tiempos.json");
+  const tiempos = existsSync(rutaTiempos)
+    ? (await leerJson<{ setups: Record<string, [string, number]> }>(rutaTiempos)).setups : {};
   const filas: FilaSetup[] = [];
   for (const c of await catalogosDe(salida, id)) {
-    for (const entrada of c.setups) filas.push(filaDeCatalogo(c.activo, c.estilo, entrada, false));
+    for (const entrada of c.setups) filas.push(filaDeCatalogo(c.activo, c.estilo, entrada, false, tiempos[entrada.id]));
   }
   const reserva = await leerJson<{ ids: string[] }>(path.join(carpeta, "privado", "reserva.json"));
   for (const setup of reserva.ids) {   // la reserva no tiene catálogo: las etiquetas salen de su «antes»
     const doc = await leerGz<AntesReserva>(path.join(carpeta, "privado", "reserva", "antes", `${setup}.json.gz`));
     filas.push(filaDeCatalogo(doc.activo, doc.estilo,
-                              { id: setup, estrategia: doc.estrategia, direccion: doc.direccion, etiquetas: doc.etiquetas }, true));
+                              { id: setup, estrategia: doc.estrategia, direccion: doc.direccion, etiquetas: doc.etiquetas }, true,
+                              tiempos[setup]));
   }
   const ficheros = filas.flatMap((f): [string, string][] => [
     [`antes/${f.id}.json.gz`, path.join(carpeta, f.reserva ? "privado/reserva/antes" : "publico/antes", `${f.id}.json.gz`)],
     [`despues/${f.id}.json.gz`, path.join(carpeta, "privado", "despues", `${f.id}.json.gz`)],
   ]);
-  return { filas, ficheros };
+  return { filas, ficheros, sinTiempos: filas.filter((f) => f.momento === null).length };
 }
 
 /** Escribe el resumen del catálogo para la app (activos con sus alias, estrategias y recuentos; sin ids ni resultados). */

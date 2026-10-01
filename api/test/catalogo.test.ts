@@ -18,16 +18,19 @@ it("azarDe reparte los ids de forma uniforme", () => {
   expect(media).toBeLessThan(0.55);
 });
 
-it("filaDeCatalogo copia las etiquetas y marca la reserva", () => {
-  const f = filaDeCatalogo("xauusd", "swing", {
-    id: "abcdefghijkm", estrategia: "cruce_macd", direccion: "venta",
-    etiquetas: { tendencia: "bajista", volatilidad: "alta", sesion: "asia", dificultad: "media",
+it("filaDeCatalogo copia las etiquetas, marca la reserva y lleva el momento y el cierre si los hay", () => {
+  const entrada = {
+    id: "abcdefghijkm", estrategia: "cruce_macd", direccion: "venta" as const,
+    etiquetas: { tendencia: "bajista" as const, volatilidad: "alta" as const, sesion: "asia" as const, dificultad: "media" as const,
                  puntos_dificultad: 1, indicadores: ["MACD"] },
-  }, true);
+  };
+  const f = filaDeCatalogo("xauusd", "swing", entrada, true);
   expect(f).toEqual({
     id: "abcdefghijkm", activo: "xauusd", estilo: "swing", estrategia: "cruce_macd", direccion: "venta",
     tendencia: "bajista", volatilidad: "alta", sesion: "asia", dificultad: "media",
-    indicadores: '["MACD"]', reserva: 1, azar: azarDe("abcdefghijkm"),
+    indicadores: '["MACD"]', reserva: 1, azar: azarDe("abcdefghijkm"), momento: null, cierre: null,
   });
-  expect(valoresFila(f)).toHaveLength(12);
+  expect(valoresFila(f)).toHaveLength(14);
+  const conTiempo = filaDeCatalogo("xauusd", "swing", entrada, false, ["2024-03-01T10:05:00Z", 45]);
+  expect(valoresFila(conTiempo).slice(-2)).toEqual(["2024-03-01T10:05:00Z", 45]);
 });

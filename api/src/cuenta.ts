@@ -42,6 +42,7 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
 /** Borra al momento todo lo del usuario (derecho de supresión); la cuenta de acceso la borra después la app. */
 export async function borrarCuenta(env: Env, usuario: Usuario): Promise<Response> {
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM retos_fondeo WHERE usuario = ?").bind(usuario.id),   // antes que sus sesiones (clave ajena)
     env.DB.prepare("DELETE FROM respuestas WHERE usuario = ?").bind(usuario.id),
     env.DB.prepare("DELETE FROM sesion_setups WHERE sesion IN (SELECT id FROM sesiones WHERE usuario = ?)").bind(usuario.id),
     env.DB.prepare("DELETE FROM sesiones WHERE usuario = ?").bind(usuario.id),

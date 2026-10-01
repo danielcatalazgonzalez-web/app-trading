@@ -98,7 +98,7 @@ export function fila(i: number, cambios: Partial<FilaSetup> = {}): FilaSetup {
   return {
     id, activo: "xauusd", estilo: "intradia", estrategia: "rebote_rsi", direccion: "compra",
     tendencia: "alcista", volatilidad: "normal", sesion: "londres", dificultad: "facil",
-    indicadores: '["RSI"]', reserva: 0, azar: azarDe(id), ...cambios,
+    indicadores: '["RSI"]', reserva: 0, azar: azarDe(id), momento: null, cierre: null, ...cambios,
   };
 }
 
