@@ -5,16 +5,21 @@ Cloudflare Worker con D1 (base de datos) y R2 (ficheros de setups). Verifica tok
 ## Pruebas (sin cuentas ni internet)
 
     npm test -w api              # todas las pruebas en el simulador de Cloudflare
-    npm run prueba:real -w api   # recorrido completo con setups reales de fabrica/salida
+    npm run prueba:real -w api   # recorrido completo con un setup real de cada activo y estilo de fabrica/salida
     npm run tipos -w api         # comprobación de tipos
 
 ## Datos locales para `wrangler dev`
 
-    npm run bd:local -w api       # crea las tablas en el D1 local
-    npm run cargar:local -w api   # mete fabrica/salida en el D1 y el R2 locales
-    npm run dev -w api            # arranca la API en http://localhost:8787
+    npm run cargar:local -w api                 # mete fabrica/salida en el D1 y el R2 locales
+    npm run cargar:local -w api -- --completa   # lo mismo, vaciando antes la base local
+    npm run dev -w api                          # arranca la API en http://localhost:8787
 
-El estado local vive en `api/.wrangler/` (ignorado por git).
+El estado local vive en `api/.wrangler/` (ignorado por git). El cargador compara el `lote` de cada activo de la salida con lo que ya cargó (apuntado en `.wrangler/state/catalogo-cargado.json`):
+
+- **completa** si no hay apunte, si un activo cargado ha cambiado o ya no está, o con `--completa`. **Vacía la base local** (también usuarios y respuestas), vuelve a crear las tablas y carga todo. Hay que parar antes la API local.
+- **añadir** si solo hay activos nuevos; **nada** si todo está al día.
+
+Sube 32 ficheros a la vez a R2 y mete las filas en D1 de 400 en 400. Al final reescribe el resumen de la app. Si se corta, se puede repetir.
 
 ## Rutas
 
@@ -40,4 +45,4 @@ Usa `wrangler.local.jsonc`, cuya entrada `src/indice-local.ts` añade un «Googl
 
     npm run resumen -w @app/api   # escribe app/public/catalogo-resumen.json desde fabrica/salida
 
-Hay que repetirlo cada vez que cambie la salida de la fábrica.
+Lo hace también `cargar:local` al terminar. Hay que repetirlo cada vez que cambie la salida de la fábrica.
