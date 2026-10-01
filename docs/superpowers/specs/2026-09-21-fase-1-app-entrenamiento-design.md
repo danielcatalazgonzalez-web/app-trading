@@ -49,15 +49,18 @@ Nace del artefacto «¿Tú entrarías?» (120 entradas reales del bot de oro del
 
 ## 4. Alcance de la fase 1
 
-### 4.1 Activos (26)
+### 4.1 Activos (28)
 
 | Familia | Activos | Fuente |
 |---|---|---|
-| Divisas principales | EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD, NZD/USD | Dukascopy |
-| Cruces | EUR/GBP, EUR/JPY, GBP/JPY, EUR/CHF, AUD/JPY | Dukascopy |
-| Metales | Oro, plata, platino, paladio | Dukascopy |
-| Índices | S&P 500, Nasdaq 100, Dow Jones, DAX 40, IBEX 35, Euro Stoxx 50, FTSE 100, Nikkei 225 | Dukascopy |
+| Divisas principales | EUR/USD, GBP/USD, USD/JPY, USD/CHF, AUD/USD, USD/CAD, NZD/USD | HistData |
+| Cruces | EUR/GBP, EUR/JPY, GBP/JPY, EUR/CHF, AUD/JPY | HistData |
+| Metales | Oro, plata (HistData); platino, paladio (Dukascopy, al final) | HistData / Dukascopy |
+| Materias primas | Petróleo WTI, Brent | HistData |
+| Índices | S&P 500, Nasdaq 100, DAX 40, Euro Stoxx 50, FTSE 100, Nikkei 225 (HistData); Dow Jones, IBEX 35 (Dukascopy, al final) | HistData / Dukascopy |
 | Cripto | Bitcoin, Ethereum | Binance (datos públicos) |
+
+**Activos (2026-10-01):** 24 en el hito 10, que se adelanta (diseño en `2026-10-01-hito-10-activos-design.md`, con ids, unidades, spreads y alias). El petróleo WTI y el Brent se añaden (familia nueva «Materias primas»). Platino, paladio, Dow Jones e IBEX 35 se dejan para el final de la fase, con Dukascopy.
 
 **Oro y EUR/USD (2026-09-22):** se bajan de HistData.com (gratis y sin cuenta), porque Dukascopy bloquea las descargas masivas y OANDA pide verificar la identidad. Desde 2022 los precios de HistData coinciden con los de Dukascopy; antes vienen de otra fuente, con diferencias de céntimos. HistData no trae volumen, y desde 2019 su reloj cambia de hora con el calendario europeo (la fábrica lo corrige). Para los demás activos se decidirá la fuente en el hito 8.
 
@@ -529,7 +532,7 @@ Cada hito termina con algo que se puede probar y enseñar.
 
 **Renumeración (26-09-2026):** al añadir los hitos 8 y 9, los antiguos 8 (26 activos), 9 (bienvenida y textos legales) y 10 (cierre de seguridad y beta) pasan a ser 10, 11 y 12. Los documentos anteriores conservan la numeración antigua; manda esta lista.
 
-**Orden de construcción (26-09-2026, decisión del autor):** la app se termina entera en local antes de publicar. Se construye en este orden: **5 → 7 → 6 → 8 → 9 → 4 → 10 → 11**. Después va **3b** (cuentas y publicación) y, por último, la beta (12). Primero lo de juego, porque es lo que más interesa al autor y nada de ello depende del hito 4. Lo que exige una dirección https o servicios reales se construye y se prueba en local con los sustitutos, y se comprueba de verdad en 3b: instalar la app en el móvil, las notificaciones (en iPhone, solo con la app instalada) y el acceso real con Google o por email.
+**Orden de construcción (26-09-2026, decisión del autor; el hito 10 se adelanta el 27-09-2026):** la app se termina entera en local antes de publicar. Se construye en este orden: **5 → 10 → 7 → 6 → 8 → 9 → 4 → 11**. Después va **3b** (cuentas y publicación) y, por último, la beta (12). Primero lo de juego, porque es lo que más interesa al autor y nada de ello depende del hito 4. Lo que exige una dirección https o servicios reales se construye y se prueba en local con los sustitutos, y se comprueba de verdad en 3b: instalar la app en el móvil, las notificaciones (en iPhone, solo con la app instalada) y el acceso real con Google o por email.
 
 1. **Fábrica con 3 activos** (oro, EUR/USD y Bitcoin): datos, temporalidades, indicadores, estrategias, resultados, etiquetas y exportación, con sus pruebas y la prueba antichivatos.
 2. **Núcleo, base de datos y API:** estadística frente al azar, respuestas con revelado seguro y aislamiento entre usuarios, con sus pruebas. Todo en local; diseño en `2026-09-22-hito-2-nucleo-bd-api-design.md`.
@@ -546,7 +549,7 @@ Cada hito termina con algo que se puede probar y enseñar.
 7. **Reto de fondeo simulado.** Solo un reto abierto a la vez; se cierra solo tras 30 días sin jugarse (decisión del 26-09-2026). Diseño en `2026-09-26-hito-7-reto-fondeo-design.md`, que concreta la §4.12.
 8. **Puntuación, rangos y rankings** (nuevo, 26-09-2026): puntuación tipo ajedrez, seis rangos, apodos y cuatro rankings. Diseño en `2026-09-26-rangos-rankings-competiciones-design.md`.
 9. **Competiciones** (nuevo, 26-09-2026): torneo semanal, ligas, fondeo competitivo, duelos y medallas. Mismo documento de diseño.
-10. **Fábrica con los 26 activos.**
+10. **Fábrica con 24 activos** (los 4 de Dukascopy, al final). Diseño en `2026-10-01-hito-10-activos-design.md`.
 11. **Bienvenida, lista de espera Pro, cookies, píxeles y textos legales.** Incluye explicar los apodos públicos y las bases de las competiciones.
 12. **Cierre de seguridad** (revisión, copias y 2FA) **y beta cerrada.** Incluye además repetir con los datos de la beta la simulación que fija los cortes de los rangos, y:
     - vigilancia gratuita de que la web y la API estén activas;

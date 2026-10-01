@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-09-26
 - **Estado:** pendiente de revisión por el autor
-- **Parte de:** `docs/superpowers/specs/2026-09-21-fase-1-app-entrenamiento-design.md` (hito 7 de §16; segundo del orden 5 → 7 → 6 → 8 → 9 → 4 → 10 → 11). Amplía y concreta su §4.12. Se apoya en el hito 5 (`2026-09-26-hito-5-examen-progreso-cuentas-design.md`) y lo usarán el hito 8 (ranking de fondeo) y el 9 (fondeo competitivo), según `2026-09-26-rangos-rankings-competiciones-design.md`. Donde este documento y los anteriores difieran, manda este.
+- **Parte de:** `docs/superpowers/specs/2026-09-21-fase-1-app-entrenamiento-design.md` (hito 7 de §16; tercero del orden 5 → 10 → 7 → 6 → 8 → 9 → 4 → 11). Amplía y concreta su §4.12. Se apoya en el hito 5 (`2026-09-26-hito-5-examen-progreso-cuentas-design.md`) y lo usarán el hito 8 (ranking de fondeo) y el 9 (fondeo competitivo), según `2026-09-26-rangos-rankings-competiciones-design.md`. Donde este documento y los anteriores difieran, manda este.
 
 ## 1. Objetivo
 
@@ -21,7 +21,7 @@ Una cuenta de fondeo simulada, como las de las empresas que financian a traders:
 | 2026-09-26 | **Al terminar se revela el mes:** «Del 14 de marzo al 12 de abril de 2023 · Oro y EUR/USD». Durante el reto, solo «Día 7 de 22». | Da realismo al «habrías ganado X $». |
 | 2026-09-26 | **El servidor lleva el reto** (enfoque A): elige el mes y fija la lista al crearlo, y aplica las reglas en cada decisión. | Lo más seguro para el ranking; los meses no se precalculan porque los vistos cambian con cada usuario. |
 | 2026-09-26 | **Riesgo por setup: No entrar, 0,25 %, 0,5 %, 1 % o 2 %** del saldo actual. Cambia la §4.12 (0,5, 1 o 2 %). | Botones rápidos, también con teclado; el tope del 2 % evita que el reto sea una lotería. El tamaño libre sigue en la fase 3. |
-| 2026-09-26 | **Saltar solapes:** del mismo activo, un setup solo entra si empieza después de que se cierre la operación anterior; y el «después» que se enseña se recorta en el inicio del siguiente setup de ese activo. | Si no, el «después» de uno enseñaría el futuro del siguiente. Con la regla, un activo da unos 60 setups al mes en intradía y 28 en swing (medido con los datos reales); con el «después» entero serían 19 y 10. |
+| 2026-09-26 | **Saltar solapes:** del mismo activo, un setup solo entra si empieza después de que se cierre la operación anterior; y el «después» que se enseña se recorta en el inicio del siguiente setup de ese activo. | Si no, el «después» de uno enseñaría el futuro del siguiente. Con la regla, un activo da unos 60 setups al mes en intradía y 28 en swing (medido con los datos reales); con el «después» entero serían 19 y 10. **Revisar (2026-10-01):** se midió con 12.000 setups por activo; con los 6.000 del hito 10 serán más o menos la mitad. Se mide de nuevo al empezar este hito: si un solo activo en swing no llega a los 20 setups por mes que pide el reto, se baja ese mínimo o se piden al menos dos activos en swing. |
 | 2026-09-26 | **Entrenar, el examen y los retos nunca sacan setups de tu examen o tu reto abiertos.** | Evita ver en Entrenar cómo acaba un setup y encontrárselo después (resuelve también un menor del hito 5). |
 | 2026-09-26 | **El día del reto es el día UTC del setup.** | Sencillo y sin ambigüedad; el límite diario y los 5 por día usan ese día. |
 | 2026-09-26 | **Sin conexión no se juega el reto.** No hay cola de respuestas. | El saldo decide los $ de cada operación y el final; lo calcula el servidor. |
@@ -96,8 +96,8 @@ Todas las rutas son solo para registrados (403 `solo_registrados`).
   - `sesiones` admite `tipo = 'fondeo'`; se reconstruye junto con `sesion_setups`, como en la 0002, y se prueba con los datos locales reales;
   - tabla nueva `retos_fondeo`: `sesion` (clave, a `sesiones`), `usuario`, `capital`, `estilo`, `activos` (JSON), `saldo`, `saldo_dia`, `dia`, `respondidos`, `desde`, `hasta`, `ultima`, `motivo`, `pct`, `terminada`;
   - `respuestas` gana `riesgo REAL` (nulo fuera del reto).
-- **Fábrica:** `generar` escribe además `privado/tiempos.json` (`{ v: 1, setups: { id: [momento, cierre] } }`), de todos los setups, también los de la reserva (los usará el hito 9). La prueba antichivatos sigue comprobando que los ficheros públicos no llevan la fecha.
-- **Carga:** un script nuevo lee `tiempos.json` y rellena `momento` y `cierre` en D1 por lotes. Los setups sin esos datos no entran en ningún reto.
+- **Fábrica:** `generar` escribe además `privado/tiempos.json` (con la salida por activo del hito 10, en `salida/<id>/privado/tiempos.json`) (`{ v: 1, setups: { id: [momento, cierre] } }`), de todos los setups, también los de la reserva (los usará el hito 9). La prueba antichivatos sigue comprobando que los ficheros públicos no llevan la fecha.
+- **Carga:** el cargador del hito 10 se amplía para leer `tiempos.json` y rellenar `momento` y `cierre` en la misma carga (en vez de un script nuevo). Los setups sin esos datos no entran en ningún reto.
 
 ## 9. Pantallas
 
