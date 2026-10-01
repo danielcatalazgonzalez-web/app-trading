@@ -9,6 +9,8 @@ import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SESION, json } from "./http";
 import { type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, distanciaDesde, porActivo, setupsAbiertos } from "./sesiones";
+import { despuesDeReto } from "./fondeo-jugar";
+import { listaDeReto } from "./fondeo";
 import { datosDeSesion } from "./setups";
 
 export const MAX_TRAMOS_EXAMEN = 6;   // como mucho 6 × VENTANA filas del índice por examen
@@ -188,6 +190,7 @@ export async function verResultado(env: Env, usuario: Usuario, sesion: string, s
   const datos = await datosDeSesion(env.DB, usuario, sesion, setup);
   const respondido = await env.DB.prepare("SELECT 1 AS si FROM respuestas WHERE sesion = ? AND setup = ?").bind(sesion, setup).first();
   if (!respondido || (datos.tipo === "examen" && datos.estado !== "terminada")) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  if (datos.tipo === "fondeo") return json(await despuesDeReto(env, await listaDeReto(env.DB, sesion), setup, datos.direccion));
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
   return json({ ...despues, direccion: datos.direccion });
 }

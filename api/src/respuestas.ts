@@ -6,46 +6,31 @@ import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SETUP, json, leerJson } from "./http";
 import { cerrarExamen } from "./examenes";
+import { responderReto } from "./fondeo-jugar";
+import { comprobarLimites } from "./limites";
 import { datosDeSesion } from "./setups";
 
 export const DECISIONES: Record<1 | 2, readonly string[]> = {
   1: ["entraria", "no_entraria", "dudo"],
   2: ["compra", "venta", "no_operar"],
 };
-export const MAX_POR_MINUTO = 30;
-export const MAX_POR_DIA = 500;
+export { MAX_POR_DIA, MAX_POR_MINUTO } from "./limites";
 
 const PeticionRespuesta = z.strictObject({
   sesion: z.uuid(),
   setup: z.string().regex(ID_SETUP),
   decision: z.string().max(20),
+  riesgo: z.number().optional(),   // solo en el reto de fondeo
 });
-
-async function comprobarLimites(db: D1Database, usuarioId: string): Promise<void> {
-  const ahora = Date.now();
-  const desde = (ms: number) => new Date(ahora - ms).toISOString();
-  const [minuto, dia] = await Promise.all([
-    db.prepare("SELECT COUNT(*) AS n, MIN(creada) AS primera FROM respuestas WHERE usuario = ? AND creada > ?")
-      .bind(usuarioId, desde(60_000)).first<{ n: number; primera: string | null }>(),
-    db.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ? AND creada > ?")
-      .bind(usuarioId, desde(86_400_000)).first<{ n: number }>(),
-  ]);
-  if ((minuto?.n ?? 0) >= MAX_POR_MINUTO) {
-    // Lo justo hasta que la más antigua de la ventana cumpla un minuto: la app espera en silencio y reenvía.
-    const espera = Math.max(1, Math.ceil((Date.parse(minuto!.primera!) + 60_000 - ahora) / 1000));
-    throw new ErrorHttp(429, "limite_minuto", "Demasiadas respuestas seguidas; espera un momento", { "Retry-After": String(espera) });
-  }
-  if ((dia?.n ?? 0) >= MAX_POR_DIA) {
-    throw new ErrorHttp(429, "limite_dia", "Has llegado al máximo de 500 setups de hoy", { "Retry-After": "3600" });
-  }
-}
 
 /** Guarda la respuesta (definitiva) y solo entonces devuelve el «después» con los resultados. */
 export async function responder(request: Request, env: Env, usuario: Usuario): Promise<Response> {
   const datos = PeticionRespuesta.safeParse(await leerJson(request));
   if (!datos.success) throw new ErrorHttp(400, "peticion", "Petición no válida");
-  const { sesion, setup, decision } = datos.data;
+  const { sesion, setup, decision, riesgo } = datos.data;
   const datosSesion = await datosDeSesion(env.DB, usuario, sesion, setup);
+  if (datosSesion.tipo === "fondeo") return responderReto(env, usuario, datosSesion, setup, decision, riesgo);
+  if (riesgo !== undefined) throw new ErrorHttp(400, "peticion", "El riesgo solo vale en el reto de fondeo");
   const { nivel, direccion } = datosSesion;
   if (!DECISIONES[nivel].includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para este nivel");
   const examen = datosSesion.tipo === "examen";

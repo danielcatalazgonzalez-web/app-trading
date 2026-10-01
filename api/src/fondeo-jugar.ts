@@ -1,0 +1,128 @@
+/**
+ * Jugar el reto de fondeo (spec del hito 7, §6 y §7): una decisión por setup, en orden, con el saldo que calcula el
+ * servidor. El «después» llega recortado y sin el lado contrario a la estrategia (decisión 2 del plan).
+ */
+import {
+  type MotivoFinal, type PasoReto, RIESGOS, type ResultadoLado, type SetupDespues, aplicarDecision, pctFinal, recortarVelas,
+  recorteDespues, repetirReto,
+} from "@app/nucleo";
+import { exigirRegistrado } from "./acceso";
+import { leerJsonGz } from "./almacen";
+import type { Usuario } from "./auth";
+import type { Env } from "./env";
+import {
+  type EstadoReto, type FilaReto, type SetupLista, caducado, cerrarReto, cierreDeSesion, estadoReto, filaDeReto, listaDeReto,
+} from "./fondeo";
+import { ErrorHttp, ID_SESION, json } from "./http";
+import { comprobarLimites } from "./limites";
+import type { DatosSetupSesion } from "./setups";
+
+export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"]; direccion: "compra" | "venta"; resultado: ResultadoLado }
+export interface RespuestaReto {
+  despues: ResultadoReto; r: number; cambio: number; reto: EstadoReto; final?: { motivo: MotivoFinal; pct: number };
+}
+
+const cerrado = () => new ErrorHttp(409, "reto_cerrado", "Este reto ya está cerrado");
+const respondido = (cuerpo: RespuestaReto) => new ErrorHttp(409, "respondido", "Este setup ya está respondido", {}, { ...cuerpo });
+const conFinal = (f: FilaReto) => (f.motivo ? { final: { motivo: f.motivo, pct: f.pct ?? 0 } } : {});
+
+/** Las decisiones del reto en su orden, listas para repetirlas con `repetirReto`. */
+export async function pasosDeReto(db: D1Database, sesion: string): Promise<{ setup: string; paso: PasoReto }[]> {
+  const { results } = await db.prepare(
+    `SELECT r.setup, r.riesgo, r.r_compra, r.r_venta, st.direccion, st.momento
+     FROM respuestas r JOIN sesion_setups ss ON ss.sesion = r.sesion AND ss.setup = r.setup JOIN setups st ON st.id = r.setup
+     WHERE r.sesion = ? ORDER BY ss.orden`,
+  ).bind(sesion).all<{ setup: string; riesgo: number | null; r_compra: number; r_venta: number; direccion: string; momento: string }>();
+  return results.map((f) => ({
+    setup: f.setup, paso: { riesgo: f.riesgo, r: f.direccion === "compra" ? f.r_compra : f.r_venta, dia: f.momento.slice(0, 10) },
+  }));
+}
+
+/** El «después» que se puede enseñar: hasta que empieza el siguiente setup del mismo activo, y solo el lado de la estrategia. */
+function recortado(despues: SetupDespues, lista: SetupLista[], setup: string, direccion: "compra" | "venta"): ResultadoReto {
+  const i = lista.findIndex((s) => s.setup === setup);
+  const siguiente = lista.slice(i + 1).find((s) => s.activo === lista[i].activo) ?? null;
+  return { v: 1, id: setup, velas: recortarVelas(despues.velas, recorteDespues(lista[i], siguiente)), direccion, resultado: despues[direccion] };
+}
+
+export async function despuesDeReto(env: Env, lista: SetupLista[], setup: string, direccion: "compra" | "venta"): Promise<ResultadoReto> {
+  return recortado(await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`), lista, setup, direccion);
+}
+
+/** Lo que se devolvió la primera vez para ese setup: el cambio sale de repetir las decisiones (siempre da lo mismo). */
+async function respuestaGuardada(env: Env, f: FilaReto, lista: SetupLista[], setup: string, direccion: "compra" | "venta"): Promise<RespuestaReto> {
+  const pasos = await pasosDeReto(env.DB, f.sesion);
+  const { cambios } = repetirReto(f.capital / 100, pasos.map((p) => p.paso));
+  const i = pasos.findIndex((p) => p.setup === setup);
+  return { despues: await despuesDeReto(env, lista, setup, direccion), r: pasos[i].paso.r, cambio: cambios[i] ?? 0,
+           reto: estadoReto(f, lista), ...conFinal(f) };
+}
+
+export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetupSesion, setup: string, decision: string,
+                                    riesgo: number | undefined): Promise<Response> {
+  exigirRegistrado(usuario);
+  const entra = decision === "entraria";
+  const riesgoValido = entra ? (RIESGOS as readonly number[]).includes(riesgo ?? -1) : riesgo === undefined;
+  if ((!entra && decision !== "no_entraria") || !riesgoValido) throw new ErrorHttp(400, "peticion", "Decisión no válida para el reto");
+  let f = await filaDeReto(env.DB, datos.id);
+  if (!f) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  const lista = await listaDeReto(env.DB, f.sesion);
+  const ahora = Date.now();
+  const cierre = f.motivo ? null : caducado(f, ahora);
+  if (cierre) {   // una pestaña que lleva más de 30 días abierta: la jugada no cuenta
+    await cerrarReto(env.DB, f, "abandonado", f.saldo, cierre);
+    throw cerrado();
+  }
+  const yaRespondido = async (sesion: string) =>
+    !!await env.DB.prepare("SELECT 1 AS si FROM respuestas WHERE sesion = ? AND setup = ?").bind(sesion, setup).first();
+  if (await yaRespondido(f.sesion)) throw respondido(await respuestaGuardada(env, f, lista, setup, datos.direccion));
+  if (f.motivo) throw cerrado();
+  if (datos.orden !== f.respondidos) throw new ErrorHttp(409, "fuera_de_turno", "Este no es el setup que toca");
+  await comprobarLimites(env.DB, usuario.id);
+
+  const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
+  const r = despues[datos.direccion].r;
+  const riesgoAplicado = entra ? riesgo! : null;
+  const paso = aplicarDecision({ capital: f.capital, saldo: f.saldo, saldoDia: f.saldo_dia, dia: f.dia, respondidos: f.respondidos },
+                               { riesgo: riesgoAplicado, r, dia: lista[datos.orden].momento.slice(0, 10) });
+  const { estado, cambio } = paso;
+  const final: MotivoFinal | null = paso.final ?? (estado.respondidos === lista.length ? "fin_mes" : null);
+  const pct = final ? pctFinal(estado.saldo, f.capital) : null;
+  const momento = new Date(ahora).toISOString();
+  // Avance condicional: de dos peticiones a la vez con el mismo estado, solo una guarda la respuesta y mueve el reto.
+  const [, avance] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada, riesgo)
+       SELECT ?, ?, ?, 1, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM retos_fondeo WHERE sesion = ? AND respondidos = ? AND motivo IS NULL)
+       ON CONFLICT (sesion, setup) DO NOTHING`,
+    ).bind(usuario.id, f.sesion, setup, decision, despues.compra.r, despues.venta.r, momento, riesgoAplicado, f.sesion, f.respondidos),
+    env.DB.prepare(
+      `UPDATE retos_fondeo SET saldo = ?, saldo_dia = ?, dia = ?, respondidos = respondidos + 1, ultima = ?, motivo = ?, pct = ?, terminada = ?
+       WHERE sesion = ? AND respondidos = ? AND motivo IS NULL`,
+    ).bind(estado.saldo, estado.saldoDia, estado.dia, momento, final, pct, final ? momento : null, f.sesion, f.respondidos),
+  ]);
+  if (avance.meta.changes === 0) {   // otra petición (otro dispositivo) se adelantó
+    f = (await filaDeReto(env.DB, f.sesion))!;
+    if (await yaRespondido(f.sesion)) throw respondido(await respuestaGuardada(env, f, lista, setup, datos.direccion));
+    throw f.motivo ? cerrado() : new ErrorHttp(409, "fuera_de_turno", "Este no es el setup que toca");
+  }
+  if (final) await env.DB.batch(cierreDeSesion(env.DB, f.sesion, f.usuario, momento));
+  const nueva: FilaReto = { ...f, saldo: estado.saldo, saldo_dia: estado.saldoDia, dia: estado.dia, respondidos: estado.respondidos,
+                            ultima: momento, motivo: final, pct, terminada: final ? momento : null };
+  const cuerpo: RespuestaReto = { despues: recortado(despues, lista, setup, datos.direccion), r, cambio, reto: estadoReto(nueva, lista),
+                                  ...conFinal(nueva) };
+  return json(cuerpo, 201);
+}
+
+/** Abandonar = no superado con el % que llevaba (§2). Idempotente: un reto ya cerrado devuelve su final. */
+export async function abandonarReto(env: Env, usuario: Usuario, id: string): Promise<Response> {
+  exigirRegistrado(usuario);
+  if (!ID_SESION.test(id)) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  let f = await filaDeReto(env.DB, id);
+  if (!f || f.usuario !== usuario.id) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  if (!f.motivo) {
+    await cerrarReto(env.DB, f, "abandonado", f.saldo, new Date().toISOString());
+    f = (await filaDeReto(env.DB, id))!;
+  }
+  return json({ final: { motivo: f.motivo, pct: f.pct } });
+}

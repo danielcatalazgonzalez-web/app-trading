@@ -15,6 +15,7 @@ import type { VerificarTurnstile } from "./turnstile";
 import { confirmarEdad, datosYo, guardarPreferenciasCuenta, leerPreferenciasCuenta } from "./yo";
 import { borrarCuenta, fusionar } from "./cuenta";
 import { crearReto, retoActual } from "./fondeo";
+import { abandonarReto } from "./fondeo-jugar";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -49,6 +50,7 @@ export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
 const RUTA_ANTES = /^\/sesiones\/([^/]+)\/setups\/([^/]+)\/antes$/;
 const RUTA_SESION = /^\/sesiones\/([^/]+)\/(terminar|revision)$/;
 const RUTA_RESULTADO = /^\/sesiones\/([^/]+)\/setups\/([^/]+)\/resultado$/;
+const RUTA_ABANDONAR = /^\/fondeo\/([^/]+)\/abandonar$/;
 
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -58,9 +60,11 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
   const antes = RUTA_ANTES.exec(ruta);
   const deSesion = RUTA_SESION.exec(ruta);
   const resultado = RUTA_RESULTADO.exec(ruta);
+  const abandonar = RUTA_ABANDONAR.exec(ruta);
   const clave = antes ? "/sesiones/:sesion/setups/:setup/antes"
     : resultado ? "/sesiones/:sesion/setups/:setup/resultado"
-    : deSesion ? `/sesiones/:sesion/${deSesion[2]}` : ruta;
+    : deSesion ? `/sesiones/:sesion/${deSesion[2]}`
+    : abandonar ? "/fondeo/:id/abandonar" : ruta;
   const parametros = new URL(request.url).searchParams;
   switch (`${request.method} ${clave}`) {
     case "POST /alta":
@@ -97,6 +101,8 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return crearReto(request, env, await autenticar(request, env, dependencias.claves));
     case "GET /fondeo/actual":
       return retoActual(env, await autenticar(request, env, dependencias.claves));
+    case "POST /fondeo/:id/abandonar":
+      return abandonarReto(env, await autenticar(request, env, dependencias.claves), abandonar![1]);
     case "GET /progreso/decisiones":
       return decisionesReveladas(env, await autenticar(request, env, dependencias.claves), Math.max(0, Number(parametros.get("desde")) || 0));
     default:

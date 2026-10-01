@@ -2,6 +2,7 @@ import type { SetupAntes } from "@app/nucleo";
 import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
+import { filaDeReto } from "./fondeo";
 import { ErrorHttp, ID_SESION, ID_SETUP, json } from "./http";
 
 /** Versión gratuita: setups descargados sin responder como mucho (lo que se puede usar sin conexión). */
@@ -10,7 +11,7 @@ export const MAX_DESCARGADOS = 5;
 export interface DatosSetupSesion {
   id: string;
   usuario: string;
-  tipo: "entrenamiento" | "examen";
+  tipo: "entrenamiento" | "examen" | "fondeo";
   estado: "en_curso" | "terminada";
   tamano: number;
   revision: string | null;
@@ -40,7 +41,14 @@ export async function datosDeSesion(db: D1Database, usuario: Usuario, sesion: st
 
 export async function entregarAntes(env: Env, usuario: Usuario, sesion: string, setup: string): Promise<Response> {
   const datos = await datosDeSesion(env.DB, usuario, sesion, setup);
-  if (datos.orden >= datos.respondidas + MAX_DESCARGADOS) {
+  if (datos.tipo === "fondeo") {
+    // en el reto, solo el que toca (con el reto abierto) o uno ya respondido: el de más adelante enseñaría en su
+    // gráfico cómo acabó el actual (spec del hito 7, §6)
+    const f = await filaDeReto(env.DB, sesion);
+    if (!f || !(datos.orden < f.respondidos || (datos.orden === f.respondidos && f.motivo === null))) {
+      throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+    }
+  } else if (datos.orden >= datos.respondidas + MAX_DESCARGADOS) {
     throw new ErrorHttp(403, "limite_descargas", "Responde los setups que ya tienes antes de descargar más");
   }
   const doc = await leerJsonGz<SetupAntes>(env.SETUPS, `antes/${setup}.json.gz`);
