@@ -13,13 +13,15 @@ ID = "abcdefghjkmn"
 
 def _preparar(tmp_path: Path, activo: str = "eurusd") -> Path:
     salida = tmp_path / "salida"
-    (salida / "auditoria").mkdir(parents=True)
-    (salida / "publico" / "antes").mkdir(parents=True)
-    with open(salida / "auditoria" / "setups.csv", "w", newline="", encoding="utf-8") as f:
+    carpeta = salida / activo   # cada activo, en su carpeta (spec del hito 10, §6)
+    (carpeta / "publico" / "antes").mkdir(parents=True)
+    (salida / "otro").mkdir()
+    (salida / "otro" / "auditoria.csv").write_text("id,activo\n", encoding="utf-8")
+    with open(carpeta / "auditoria.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["id", "activo", "estilo", "estrategia", "direccion", "momento_utc", "precio_entrada", "reserva"])
         w.writerow([ID, activo, "intradia", "bollinger", "-1", "2023-03-01T05:05:00+00:00", "1.06543", "False"])
-    (salida / "publico" / "antes" / f"{ID}.json.gz").write_bytes(
+    (carpeta / "publico" / "antes" / f"{ID}.json.gz").write_bytes(
         gzip.compress(json.dumps({"stop": 3.3, "objetivo": 4.0}).encode("utf-8")))
     return salida
 

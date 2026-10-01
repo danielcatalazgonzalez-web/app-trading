@@ -1,6 +1,8 @@
+import dataclasses
 import gzip
 import json
 import re
+import shutil
 from collections import defaultdict
 
 import numpy as np
@@ -15,6 +17,7 @@ from fabrica.config import Activo
 from fabrica.generar import generar_activo
 
 PRUEBA = Activo("prueba", "Prueba", "divisas", "dukascopy", "prueba", "pips", 0.0001, 1, 1.0)
+PRUEBA2 = dataclasses.replace(PRUEBA, id="prueba2", nombre="Prueba 2", alias=("p2",))
 DESDE = pd.Timestamp("2020-01-01", tz="UTC")
 HASTA = pd.Timestamp("2020-02-20", tz="UTC")
 SECRETO = b"secreto-de-prueba"
@@ -122,16 +125,29 @@ def carpeta_datos(m1, tmp_path_factory):
     return carpeta
 
 
-def _generar(salida, carpeta_datos, activos="prueba"):
+@pytest.fixture(scope="module")
+def carpeta_datos2(carpeta_datos):
+    """La misma carpeta con los datos copiados también para «prueba2»."""
+    if not (carpeta_datos / "prueba2").exists():
+        shutil.copytree(carpeta_datos / "prueba", carpeta_datos / "prueba2")
+    return carpeta_datos
+
+
+def _generar(salida, carpeta_datos, activos="prueba", max_por_grupo=10, secreto=None):
     main(["generar", "--activos", activos, "--desde", "2020-01-01", "--hasta", "2020-02-20",
-          "--max-por-grupo", "10", "--datos", str(carpeta_datos), "--salida", str(salida),
-          "--secreto", str(carpeta_datos / "secreto-ids.txt")])
+          "--max-por-grupo", str(max_por_grupo), "--datos", str(carpeta_datos), "--salida", str(salida),
+          "--secreto", str(secreto or carpeta_datos / "secreto-ids.txt")])
+
+
+def _informe(carpeta):
+    return json.loads((carpeta / "informe.json").read_text(encoding="utf-8"))
 
 
 def test_orden_generar_escribe_todos_los_ficheros(monkeypatch, tmp_path, carpeta_datos):
     monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
-    salida = tmp_path / "salida"
-    _generar(salida, carpeta_datos)
+    raiz = tmp_path / "salida"
+    _generar(raiz, carpeta_datos)
+    salida = raiz / "prueba"
     reserva = set(json.loads((salida / "privado" / "reserva.json").read_text())["ids"])
     publicos = set()
     for estilo in ("intradia", "swing"):
@@ -143,19 +159,25 @@ def test_orden_generar_escribe_todos_los_ficheros(monkeypatch, tmp_path, carpeta
         assert not {"compra", "venta", "r", "toca"} & set(doc)
         assert not re.search(r"\d{4}-\d{2}-\d{2}", json.dumps(doc))
         assert (salida / "privado" / "despues" / f"{id_}.json.gz").exists()
-        assert len(doc["velas"]["M1"]) <= 400
+        assert all(len(v) <= 400 for v in doc["velas"].values())
     for id_ in reserva:
         assert (salida / "privado" / "reserva" / "antes" / f"{id_}.json.gz").exists()
         assert not (salida / "publico" / "antes" / f"{id_}.json.gz").exists()
-    informe = json.loads((salida / "informe.json").read_text(encoding="utf-8"))
+    informe = _informe(raiz)
     assert informe["total_setups"] == len(publicos) + len(reserva)
-    assert (salida / "auditoria" / "setups.csv").exists()
+    assert (salida / "auditoria.csv").exists()
+    propio = _informe(salida)
+    assert re.fullmatch(r"[0-9a-f]{16}", propio["lote"])
+    assert pd.Timestamp(propio["generado"]).tzinfo is not None
+    assert (propio["desde"], propio["hasta"]) == ("2020-01-01", "2020-02-20")
+    assert (propio["max_por_grupo"], propio["velas_antes"]) == (10, 400)
+    assert propio["setups"] == len(publicos) + len(reserva)
 
 
 def test_el_catalogo_no_va_en_orden_cronologico(monkeypatch, tmp_path, carpeta_datos):
     monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
     _generar(tmp_path / "salida", carpeta_datos)
-    ids = [e["id"] for e in _leer(tmp_path / "salida" / "publico" / "catalogo" / "prueba-intradia.json.gz")["setups"]]
+    ids = [e["id"] for e in _leer(tmp_path / "salida" / "prueba" / "publico" / "catalogo" / "prueba-intradia.json.gz")["setups"]]
     assert ids == sorted(ids)   # ordenado por id (aleatorio), no por fecha
 
 
@@ -165,7 +187,7 @@ def test_un_activo_sin_datos_no_para_a_los_demas(monkeypatch, tmp_path, carpeta_
     _generar(salida, carpeta_datos, activos="prueba,btcusd")   # btcusd no tiene datos en esta carpeta
     informe = json.loads((salida / "informe.json").read_text(encoding="utf-8"))
     assert "No hay datos" in informe["activos"]["btcusd"]["error"]
-    assert (salida / "publico" / "catalogo" / "prueba-intradia.json.gz").exists()
+    assert (salida / "prueba" / "publico" / "catalogo" / "prueba-intradia.json.gz").exists()
 
 
 def test_si_no_sale_ningun_activo_no_se_toca_la_salida_anterior(monkeypatch, tmp_path, carpeta_datos):
@@ -174,14 +196,14 @@ def test_si_no_sale_ningun_activo_no_se_toca_la_salida_anterior(monkeypatch, tmp
     _generar(salida, carpeta_datos)
     with pytest.raises(SystemExit):
         _generar(salida, carpeta_datos, activos="btcusd")
-    assert (salida / "publico" / "catalogo" / "prueba-intradia.json.gz").exists()
+    assert (salida / "prueba" / "publico" / "catalogo" / "prueba-intradia.json.gz").exists()
 
 
 def test_misma_semilla_mismo_resultado(monkeypatch, tmp_path, carpeta_datos):
     monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
     _generar(tmp_path / "a", carpeta_datos)
     _generar(tmp_path / "b", carpeta_datos)
-    ruta = "publico/catalogo/prueba-intradia.json.gz"
+    ruta = "prueba/publico/catalogo/prueba-intradia.json.gz"
     assert (tmp_path / "a" / ruta).read_bytes() == (tmp_path / "b" / ruta).read_bytes()
 
 
@@ -198,3 +220,96 @@ def test_no_borra_una_carpeta_que_no_es_de_la_fabrica(monkeypatch, tmp_path, car
 def test_descargar_rechaza_un_mes_sin_terminar():
     with pytest.raises(SystemExit):
         main(["descargar", "--activos", "btcusd", "--hasta", "2999-01"])
+
+
+def test_generar_un_activo_no_toca_la_carpeta_de_otro(monkeypatch, tmp_path, carpeta_datos2):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    monkeypatch.setitem(config.ACTIVOS, "prueba2", PRUEBA2)
+    salida = tmp_path / "salida"
+    _generar(salida, carpeta_datos2)
+    informe = (salida / "prueba" / "informe.json").read_bytes()
+    catalogo = (salida / "prueba" / "publico" / "catalogo" / "prueba-intradia.json.gz").read_bytes()
+    _generar(salida, carpeta_datos2, activos="prueba2")
+    assert (salida / "prueba" / "informe.json").read_bytes() == informe
+    assert (salida / "prueba" / "publico" / "catalogo" / "prueba-intradia.json.gz").read_bytes() == catalogo
+    assert (salida / "prueba2" / "publico" / "catalogo" / "prueba2-intradia.json.gz").exists()
+
+
+def test_activos_json_sigue_el_orden_de_la_configuracion_y_solo_lo_generado(monkeypatch, tmp_path, carpeta_datos2):
+    monkeypatch.setitem(config.ACTIVOS, "prueba2", PRUEBA2)   # prueba2 va antes que prueba en la configuración
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    salida = tmp_path / "salida"
+    _generar(salida, carpeta_datos2)
+    lista = json.loads((salida / "activos.json").read_text(encoding="utf-8"))
+    assert lista == {"v": 1, "activos": [{"id": "prueba", "nombre": "Prueba", "familia": "divisas",
+                                          "unidad": "pips", "alias": []}]}
+    _generar(salida, carpeta_datos2, activos="prueba2")
+    lista = json.loads((salida / "activos.json").read_text(encoding="utf-8"))
+    assert [a["id"] for a in lista["activos"]] == ["prueba2", "prueba"]
+    assert lista["activos"][0]["alias"] == ["p2"]
+
+
+def test_un_activo_que_falla_conserva_su_carpeta_anterior(monkeypatch, tmp_path, carpeta_datos):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    salida = tmp_path / "salida"
+    _generar(salida, carpeta_datos)
+    lote = _informe(salida / "prueba")["lote"]
+    vacia = tmp_path / "vacia"
+    vacia.mkdir()
+    with pytest.raises(SystemExit):
+        _generar(salida, vacia, secreto=carpeta_datos / "secreto-ids.txt")
+    assert _informe(salida / "prueba")["lote"] == lote
+    assert not (salida / "prueba.nueva").exists()
+    assert "No hay datos" in _informe(salida)["activos"]["prueba"]["error"]
+
+
+def test_el_lote_cambia_en_cada_generacion(monkeypatch, tmp_path, carpeta_datos):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    salida = tmp_path / "salida"
+    _generar(salida, carpeta_datos)
+    primero = _informe(salida / "prueba")["lote"]
+    _generar(salida, carpeta_datos)
+    assert _informe(salida / "prueba")["lote"] != primero
+
+
+def test_el_informe_general_junta_los_activos_y_avisa_de_parametros_distintos(monkeypatch, tmp_path, carpeta_datos2):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    monkeypatch.setitem(config.ACTIVOS, "prueba2", PRUEBA2)
+    salida = tmp_path / "salida"
+    _generar(salida, carpeta_datos2, max_por_grupo=10)
+    _generar(salida, carpeta_datos2, activos="prueba2", max_por_grupo=12)
+    informe = _informe(salida)
+    assert set(informe["activos"]) == {"prueba", "prueba2"}
+    assert informe["total_setups"] == _informe(salida / "prueba")["setups"] + _informe(salida / "prueba2")["setups"]
+    assert "estimado_catalogo_gb" in informe["tamano"]
+    assert any("parámetros distintos" in a for a in informe["avisos"])
+
+
+def test_avisa_de_carpetas_que_no_estan_en_la_configuracion(monkeypatch, tmp_path, carpeta_datos):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    salida = tmp_path / "salida"
+    _generar(salida, carpeta_datos)
+    (salida / "fantasma").mkdir()
+    (salida / "fantasma" / "informe.json").write_text(json.dumps({"setups": 5}), encoding="utf-8")
+    _generar(salida, carpeta_datos)
+    assert any("fantasma" in a for a in _informe(salida)["avisos"])
+    assert [a["id"] for a in json.loads((salida / "activos.json").read_text(encoding="utf-8"))["activos"]] == ["prueba"]
+
+
+def test_rechaza_la_salida_con_formato_antiguo(monkeypatch, tmp_path, carpeta_datos):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    salida = tmp_path / "salida"
+    (salida / "publico" / "catalogo").mkdir(parents=True)
+    (salida / ".salida-fabrica").write_text("marca")
+    with pytest.raises(SystemExit, match="formato antiguo"):
+        _generar(salida, carpeta_datos)
+    assert not (salida / "prueba").exists()
+
+
+def test_para_si_no_queda_disco(monkeypatch, tmp_path, carpeta_datos):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    poco = shutil._ntuple_diskusage(10 * 2**30, 10 * 2**30 - 500 * 2**20, 500 * 2**20)
+    monkeypatch.setattr(shutil, "disk_usage", lambda _ruta: poco)
+    with pytest.raises(SystemExit, match="espacio"):
+        _generar(tmp_path / "salida", carpeta_datos)
+    assert not (tmp_path / "salida" / "prueba").exists()

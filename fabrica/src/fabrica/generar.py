@@ -1,6 +1,7 @@
 """Proceso completo: de las velas M1 a los ficheros de setups y el informe."""
 import csv
 import json
+import secrets
 import shutil
 from collections import Counter
 from pathlib import Path
@@ -9,7 +10,8 @@ import numpy as np
 import pandas as pd
 
 from fabrica.calidad import horario_habitual, motivo_descarte
-from fabrica.config import (ACTIVOS, ESTILOS, FRACCION_RESERVA, MARGEN_VELAS_DESPUES, MINUTOS_TF, Activo)
+from fabrica.config import (ACTIVOS, ESTILOS, FRACCION_RESERVA, MARGEN_VELAS_DESPUES, MINUTOS_TF, VELAS_ANTES,
+                            Activo)
 from fabrica.contexto import etiquetar, preparar_contexto
 from fabrica.datos import cargar_m1
 from fabrica.estrategias import ESTRATEGIAS, MULTIPLO_ATR_STOP, con_indicadores, senales
@@ -20,6 +22,12 @@ from fabrica.ventanas import Serie, antes, despues, preparar_series
 
 CARPETA_SALIDA = Path(__file__).resolve().parents[2] / "salida"
 MARCA = ".salida-fabrica"
+MIN_DISCO = 2**30                # 1 GB libre antes de cada activo
+ACTIVOS_PREVISTOS = 28           # el catálogo completo de la fase 1 (spec del hito 10, §5)
+SETUPS_POR_ACTIVO = 6000
+LIMITE_GB = 8
+PARAMETROS = ("desde", "hasta", "max_por_grupo", "velas_antes")
+DIFICULTADES = ("facil", "media", "dificil")
 
 
 def _muestra(setups: list[SetupFinal], n: int) -> list[SetupFinal]:
@@ -112,80 +120,134 @@ def _comprobar_carpeta(ruta: Path) -> None:
         raise SystemExit(f"La carpeta {ruta} no es de la fábrica; elige otra con --salida")
 
 
-def generar(activos: list[str], desde: pd.Timestamp, hasta: pd.Timestamp, max_por_grupo: int,
-            secreto: bytes, carpeta_datos: Path, salida: Path) -> dict:
-    """Genera en una carpeta aparte y solo sustituye la salida anterior si sale al menos un activo."""
-    nueva = salida.with_name(salida.name + ".nueva")
-    _comprobar_carpeta(salida)
-    _comprobar_carpeta(nueva)
-    if nueva.exists():
-        shutil.rmtree(nueva)
-    nueva.mkdir(parents=True)
-    (nueva / MARCA).write_text("Carpeta generada por la fábrica de setups.\n")
-    informe: dict = {"desde": str(desde.date()), "hasta": str(hasta.date()), "activos": {}, "avisos": []}
-    catalogos: dict[tuple[str, str], list] = {}
+def comprobar_disco(ruta: Path, minimo: int = MIN_DISCO) -> None:
+    """Para con un mensaje claro si en el disco de esa ruta queda menos de `minimo` bytes libres."""
+    existente = ruta
+    while not existente.exists():
+        existente = existente.parent
+    libre = shutil.disk_usage(existente).free
+    if libre < minimo:
+        raise SystemExit(f"Queda poco espacio en disco ({libre / 2**30:.1f} GB libres); "
+                         f"hace falta al menos {minimo / 2**30:.0f} GB para seguir generando")
+
+
+def _generar_en(activo: Activo, desde: pd.Timestamp, hasta: pd.Timestamp, max_por_grupo: int, secreto: bytes,
+                carpeta_datos: Path, carpeta: Path) -> None:
+    """Genera un activo entero en `carpeta` (spec del hito 10, §6): sus setups, su catálogo, su reserva,
+    su registro de auditoría y su informe."""
+    m1 = cargar_m1(activo.id, carpeta_datos)
+    info: dict = {"velas_m1": len(m1), "estilos": {}}
+    setups, series = generar_activo(activo, m1, desde, hasta, max_por_grupo, secreto, info)
+    catalogos: dict[str, list] = {}
     reserva: list[str] = []
     auditoria: list[list] = []
     dificultades: Counter = Counter()
     bytes_totales = 0
-    for activo_id in activos:
-        activo = ACTIVOS[activo_id]
-        try:
-            m1 = cargar_m1(activo_id, carpeta_datos)
-            info = {"velas_m1": len(m1), "estilos": {}}
-            setups, series = generar_activo(activo, m1, desde, hasta, max_por_grupo, secreto, info)
-        except Exception as error:   # un activo que falla no para a los demás (spec §10)
-            informe["activos"][activo_id] = {"error": f"{type(error).__name__}: {error}"}
-            informe["avisos"].append(f"{activo_id}: no se ha podido generar ({error})")
-            continue
-        for s in setups:
-            margen = pd.Timedelta(minutes=MARGEN_VELAS_DESPUES * MINUTOS_TF[ESTILOS[s.estilo].tf_entrada])
-            hasta_despues = max(s.compra.fin, s.venta.fin) + margen
-            doc_antes = documento_antes(s, antes(m1, series, s.momento), activo)
-            doc_despues = documento_despues(s, despues(m1, series, s.momento, hasta_despues), activo)
-            carpeta_antes = nueva / "privado" / "reserva" / "antes" if s.reserva else nueva / "publico" / "antes"
-            bytes_totales += escribir_json_gz(carpeta_antes / f"{s.id}.json.gz", doc_antes)
-            bytes_totales += escribir_json_gz(nueva / "privado" / "despues" / f"{s.id}.json.gz", doc_despues)
-            if s.reserva:
-                reserva.append(s.id)
-            else:
-                catalogos.setdefault((activo_id, s.estilo), []).append(entrada_catalogo(s))
-            auditoria.append([s.id, activo_id, s.estilo, s.estrategia, s.direccion,
-                              s.momento.isoformat(), s.entrada, s.reserva])
-            dificultades[s.etiquetas["dificultad"]] += 1
-        informe["activos"][activo_id] = info
-    if all("error" in a for a in informe["activos"].values()):
-        shutil.rmtree(nueva)
-        raise SystemExit("No se ha podido generar ningún activo; la salida anterior no se ha tocado. "
-                         + " ".join(informe["avisos"]))
-    # El catálogo se escribe al final (nunca queda a medias) y ordenado por id, no por fecha.
-    for (activo_id, estilo), entradas in catalogos.items():
-        escribir_json_gz(nueva / "publico" / "catalogo" / f"{activo_id}-{estilo}.json.gz",
-                         {"v": 1, "activo": activo_id, "estilo": estilo,
+    for s in setups:
+        margen = pd.Timedelta(minutes=MARGEN_VELAS_DESPUES * MINUTOS_TF[ESTILOS[s.estilo].tf_entrada])
+        hasta_despues = max(s.compra.fin, s.venta.fin) + margen
+        doc_antes = documento_antes(s, antes(m1, series, s.momento), activo)
+        doc_despues = documento_despues(s, despues(m1, series, s.momento, hasta_despues), activo)
+        carpeta_antes = carpeta / "privado" / "reserva" / "antes" if s.reserva else carpeta / "publico" / "antes"
+        bytes_totales += escribir_json_gz(carpeta_antes / f"{s.id}.json.gz", doc_antes)
+        bytes_totales += escribir_json_gz(carpeta / "privado" / "despues" / f"{s.id}.json.gz", doc_despues)
+        if s.reserva:
+            reserva.append(s.id)
+        else:
+            catalogos.setdefault(s.estilo, []).append(entrada_catalogo(s))
+        auditoria.append([s.id, activo.id, s.estilo, s.estrategia, s.direccion,
+                          s.momento.isoformat(), s.entrada, s.reserva])
+        dificultades[s.etiquetas["dificultad"]] += 1
+    # El catálogo se escribe al final y ordenado por id, no por fecha.
+    for estilo, entradas in catalogos.items():
+        escribir_json_gz(carpeta / "publico" / "catalogo" / f"{activo.id}-{estilo}.json.gz",
+                         {"v": 1, "activo": activo.id, "estilo": estilo,
                           "setups": sorted(entradas, key=lambda e: e["id"])})
-    (nueva / "privado").mkdir(parents=True, exist_ok=True)
-    (nueva / "privado" / "reserva.json").write_text(json.dumps({"v": 1, "ids": sorted(reserva)}))
-    (nueva / "auditoria").mkdir(parents=True, exist_ok=True)
-    with open(nueva / "auditoria" / "setups.csv", "w", newline="", encoding="utf-8") as f:
+    (carpeta / "privado").mkdir(parents=True, exist_ok=True)
+    (carpeta / "privado" / "reserva.json").write_text(json.dumps({"v": 1, "ids": sorted(reserva)}))
+    with open(carpeta / "auditoria.csv", "w", newline="", encoding="utf-8") as f:
         escritor = csv.writer(f)
         escritor.writerow(["id", "activo", "estilo", "estrategia", "direccion", "momento_utc",
                            "precio_entrada", "reserva"])
         escritor.writerows(auditoria)
-    total = sum(dificultades.values())
-    informe["total_setups"] = total
-    informe["dificultad"] = {k: dificultades.get(k, 0) for k in ("facil", "media", "dificil")}
-    for nivel, n in informe["dificultad"].items():
+    info.update({
+        "lote": secrets.token_hex(8), "generado": pd.Timestamp.now(tz="UTC").isoformat(),
+        "desde": str(desde.date()), "hasta": str(hasta.date()), "max_por_grupo": max_por_grupo,
+        "velas_antes": VELAS_ANTES, "setups": len(setups), "bytes": bytes_totales,
+        "dificultad": {k: dificultades.get(k, 0) for k in DIFICULTADES},
+    })
+    (carpeta / "informe.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def escribir_generales(salida: Path, errores: dict[str, str] | None = None) -> dict:
+    """Reescribe `activos.json` e `informe.json` a partir de las carpetas de activos que haya en la salida."""
+    errores = errores or {}
+    informes = {d.name: json.loads((d / "informe.json").read_text(encoding="utf-8"))
+                for d in sorted(salida.iterdir())
+                if d.is_dir() and not d.name.endswith(".nueva") and (d / "informe.json").exists()}
+    ids = [id_ for id_ in ACTIVOS if id_ in informes]   # en el orden de la configuración
+    lista = [{"id": id_, "nombre": ACTIVOS[id_].nombre, "familia": ACTIVOS[id_].familia,
+              "unidad": ACTIVOS[id_].unidad, "alias": list(ACTIVOS[id_].alias)} for id_ in ids]
+    (salida / "activos.json").write_text(json.dumps({"v": 1, "activos": lista}, ensure_ascii=False, indent=2),
+                                         encoding="utf-8")
+    avisos = [f"{id_}: no se ha podido generar ({error})" for id_, error in errores.items()]
+    avisos += [f"La carpeta «{id_}» no es de ningún activo de la configuración: no se carga"
+               for id_ in informes if id_ not in ACTIVOS]
+    parametros = {id_: tuple(informes[id_].get(k) for k in PARAMETROS) for id_ in ids}
+    if len(set(parametros.values())) > 1:
+        detalle = "; ".join(f"{id_}: {dict(zip(PARAMETROS, valores))}" for id_, valores in parametros.items())
+        avisos.append(f"Hay activos generados con parámetros distintos ({', '.join(PARAMETROS)}): {detalle}")
+    dificultad = {k: sum(informes[id_].get("dificultad", {}).get(k, 0) for id_ in ids) for k in DIFICULTADES}
+    total = sum(informes[id_].get("setups", 0) for id_ in ids)
+    for nivel, n in dificultad.items():
         if total and n / total < 0.15:
-            informe["avisos"].append(f"Dificultad «{nivel}» solo tiene el {n / total:.0%} de los setups (mínimo 15 %)")
+            avisos.append(f"Dificultad «{nivel}» solo tiene el {n / total:.0%} de los setups (mínimo 15 %)")
+    informe: dict = {"activos": {id_: informes[id_] for id_ in ids}, "total_setups": total, "dificultad": dificultad,
+                     "avisos": avisos}
+    informe["activos"].update({id_: {"error": error} for id_, error in errores.items()})
     if total:
+        bytes_totales = sum(informes[id_].get("bytes", 0) for id_ in ids)
         kb_medio = bytes_totales / total / 1024
-        estimado_gb = kb_medio * 100_000 / 1024 / 1024
+        estimado_gb = kb_medio * ACTIVOS_PREVISTOS * SETUPS_POR_ACTIVO / 2**20
         informe["tamano"] = {"kb_medio_por_setup": round(kb_medio, 1), "total_mb": round(bytes_totales / 2**20, 1),
-                             "estimado_100k_setups_gb": round(estimado_gb, 2)}
-        if estimado_gb > 8:
-            informe["avisos"].append("100.000 setups superarían 8 GB: reduce --max-por-grupo")
-    (nueva / "informe.json").write_text(json.dumps(informe, ensure_ascii=False, indent=2), encoding="utf-8")
-    if salida.exists():
-        shutil.rmtree(salida)
-    nueva.rename(salida)
+                             "estimado_catalogo_gb": round(estimado_gb, 2)}
+        if estimado_gb > LIMITE_GB:
+            avisos.append(f"El catálogo completo ({ACTIVOS_PREVISTOS} activos × {SETUPS_POR_ACTIVO} setups) "
+                          f"ocuparía {estimado_gb:.1f} GB, más de {LIMITE_GB}: reduce --max-por-grupo")
+    (salida / "informe.json").write_text(json.dumps(informe, ensure_ascii=False, indent=2), encoding="utf-8")
+    return informe
+
+
+def generar(activos: list[str], desde: pd.Timestamp, hasta: pd.Timestamp, max_por_grupo: int,
+            secreto: bytes, carpeta_datos: Path, salida: Path) -> dict:
+    """Genera cada activo en su carpeta y solo sustituye la de un activo si ese sale bien (spec del hito 10, §6)."""
+    _comprobar_carpeta(salida)
+    if (salida / "publico").exists() or (salida / "privado").exists():
+        raise SystemExit("La salida tiene el formato antiguo: bórrala y genera de nuevo")
+    salida.mkdir(parents=True, exist_ok=True)
+    (salida / MARCA).write_text("Carpeta generada por la fábrica de setups.\n")
+    errores: dict[str, str] = {}
+    generados: list[str] = []
+    try:
+        for activo_id in activos:
+            comprobar_disco(salida)
+            nueva = salida / f"{activo_id}.nueva"
+            if nueva.exists():
+                shutil.rmtree(nueva)
+            try:
+                _generar_en(ACTIVOS[activo_id], desde, hasta, max_por_grupo, secreto, carpeta_datos, nueva)
+            except Exception as error:   # un activo que falla no para a los demás y conserva su carpeta anterior
+                shutil.rmtree(nueva, ignore_errors=True)
+                errores[activo_id] = f"{type(error).__name__}: {error}"
+                continue
+            final = salida / activo_id
+            if final.exists():
+                shutil.rmtree(final)
+            nueva.rename(final)
+            generados.append(activo_id)
+    finally:
+        informe = escribir_generales(salida, errores)
+    if not generados:
+        raise SystemExit("No se ha podido generar ningún activo; las carpetas anteriores no se han tocado. "
+                         + " ".join(f"{id_}: {error}" for id_, error in errores.items()))
     return informe

@@ -7,13 +7,20 @@ from pathlib import Path
 from fabrica.config import ACTIVOS
 
 
+def _buscar(id_setup: str, salida: Path) -> tuple[dict, Path]:
+    """La fila del setup en el registro de su activo (cada activo tiene su carpeta) y esa carpeta."""
+    for registro in sorted(salida.glob("*/auditoria.csv")):
+        with open(registro, newline="", encoding="utf-8") as f:
+            fila = next((r for r in csv.DictReader(f) if r.get("id") == id_setup), None)
+        if fila is not None:
+            return fila, registro.parent
+    raise KeyError(f"No existe el setup {id_setup} en el registro de auditoría")
+
+
 def ficha(id_setup: str, salida: Path) -> dict:
-    with open(salida / "auditoria" / "setups.csv", newline="", encoding="utf-8") as f:
-        fila = next((r for r in csv.DictReader(f) if r["id"] == id_setup), None)
-    if fila is None:
-        raise KeyError(f"No existe el setup {id_setup} en el registro de auditoría")
+    fila, carpeta_activo = _buscar(id_setup, salida)
     reserva = fila["reserva"] == "True"
-    carpeta = salida / "privado" / "reserva" / "antes" if reserva else salida / "publico" / "antes"
+    carpeta = carpeta_activo / "privado" / "reserva" / "antes" if reserva else carpeta_activo / "publico" / "antes"
     antes = json.loads(gzip.decompress((carpeta / f"{id_setup}.json.gz").read_bytes()))
     activo = ACTIVOS[fila["activo"]]
     signo = 1 if fila["direccion"] == "1" else -1
