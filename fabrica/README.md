@@ -9,8 +9,11 @@ Genera los setups de la app a partir del histórico de 1 minuto.
 
 ## Uso
 
-    uv run --directory fabrica fabrica descargar --activos xauusd,eurusd,btcusd --hasta 2026-08
-    uv run --directory fabrica fabrica generar --activos xauusd,eurusd,btcusd --hasta 2026-09-01
+    uv run --directory fabrica fabrica descargar --activos todos --hasta 2026-08
+    uv run --directory fabrica python scripts/comprobar_horario.py
+    uv run --directory fabrica fabrica generar --activos todos --hasta 2026-09-01
+
+`--activos` acepta una lista (`xauusd,eurusd`) o `todos` (los 24 de `config.py`, spec del hito 10). Si un activo falla al descargar, se sigue con los demás y al final se dice cuáles faltan.
 
 - `datos/` guarda lo descargado (un fichero por mes). Si se corta, se relanza y continúa.
 - `datos/secreto-ids.txt` es la clave con la que se calculan los ids de los setups. Se crea sola la primera vez. **Guarda una copia en un sitio seguro y no la subas a ningún sitio:** si se pierde, cambian todos los ids.
@@ -21,8 +24,11 @@ Genera los setups de la app a partir del histórico de 1 minuto.
 
   Solo añade los minutos que faltan (sin volumen) y no toca los que ya había.
 - Dukascopy bloquea horas si se le hacen muchas peticiones seguidas. Úsalo solo para rellenar o comprobar tramos cortos.
-- `salida/publico/` y `salida/privado/` son lo que se subirá al almacén. **Todo irá a buckets privados** (también `publico/`): la API entrega cada fichero solo cuando corresponde (spec §6 y §11.1).
-- `salida/auditoria/` e `informe.json` se quedan en este ordenador: contienen fechas y precios reales.
+- **Salida por activo:** cada activo va en `salida/<id>/` y `generar` solo sustituye las carpetas de los activos que genera (si uno falla, se queda la anterior). Antes de cada activo comprueba que quede al menos 1 GB libre.
+  - `salida/<id>/publico/` y `salida/<id>/privado/` son lo que se subirá al almacén. **Todo irá a buckets privados** (también `publico/`): la API entrega cada fichero solo cuando corresponde (spec §6 y §11.1).
+  - `salida/<id>/auditoria.csv` y los `informe.json` se quedan en este ordenador: contienen fechas y precios reales. El informe de cada activo lleva un `lote` nuevo en cada generación, que el cargador de la API usa para saber qué ha cambiado.
+  - `salida/activos.json` (lista de activos para la app, con sus alias) y `salida/informe.json` (el resumen de todos, con avisos) se reescriben al final de cada `generar`.
+- **Comprobar la hora** (`scripts/comprobar_horario.py`): muestra las pausas diarias de cada activo en la hora de su mercado, en enero y en julio. Si la pausa se mueve una hora entre invierno y verano, la conversión a UTC de ese activo está mal.
 
 ## Pruebas
 
@@ -59,4 +65,4 @@ Genera los setups de la app a partir del histórico de 1 minuto.
 
     uv run fabrica auditar --id <id del setup>
 
-Imprime el activo, la fecha y hora reales (UTC) del cierre de la vela de señal, el símbolo que hay que abrir en TradingView y los precios de entrada, stop y objetivo. Sale del registro privado `salida/auditoria/setups.csv`, que nunca se sube. En la app, el id aparece en el pie del ejercicio.
+Imprime el activo, la fecha y hora reales (UTC) del cierre de la vela de señal, el símbolo que hay que abrir en TradingView y los precios de entrada, stop y objetivo. Sale de los registros privados `salida/<id>/auditoria.csv`, que nunca se suben.

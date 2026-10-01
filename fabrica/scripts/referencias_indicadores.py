@@ -54,9 +54,10 @@ def series(velas: list[list[float]]) -> dict[str, list]:
 def main() -> None:
     casos = []
     for nombre in CATALOGOS:
-        catalogo = leer_gz(SALIDA / "publico" / "catalogo" / f"{nombre}.json.gz")
+        carpeta = SALIDA / nombre.split("-")[0]   # cada activo, en su carpeta (spec del hito 10, §6)
+        catalogo = leer_gz(carpeta / "publico" / "catalogo" / f"{nombre}.json.gz")
         setup = catalogo["setups"][0]["id"]
-        antes = leer_gz(SALIDA / "publico" / "antes" / f"{setup}.json.gz")
+        antes = leer_gz(carpeta / "publico" / "antes" / f"{setup}.json.gz")
         for tf in TEMPORALIDADES:
             velas = antes["velas"][tf]
             casos.append({"setup": setup, "activo": antes["activo"], "tf": tf,

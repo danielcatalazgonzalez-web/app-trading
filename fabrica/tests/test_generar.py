@@ -313,3 +313,23 @@ def test_para_si_no_queda_disco(monkeypatch, tmp_path, carpeta_datos):
     with pytest.raises(SystemExit, match="espacio"):
         _generar(tmp_path / "salida", carpeta_datos)
     assert not (tmp_path / "salida" / "prueba").exists()
+
+
+def test_todos_son_todos_los_de_la_configuracion(monkeypatch):
+    llamados = []
+    monkeypatch.setattr("fabrica.cli.descargar", lambda a, *_: llamados.append(a) or [])
+    main(["descargar", "--activos", "todos", "--hasta", "2020-01"])
+    assert llamados == list(config.ACTIVOS)
+
+
+def test_descargar_sigue_si_un_activo_falla(monkeypatch, capsys):
+    def falso(activo, *_):
+        if activo == "eurusd":
+            raise RuntimeError("sin red")
+        return []
+    monkeypatch.setattr("fabrica.cli.descargar", falso)
+    with pytest.raises(SystemExit) as fin:
+        main(["descargar", "--activos", "eurusd,btcusd", "--hasta", "2020-01"])
+    assert fin.value.code == 1
+    salida = capsys.readouterr().out
+    assert "eurusd: FALLO" in salida and "btcusd: 0 meses nuevos" in salida

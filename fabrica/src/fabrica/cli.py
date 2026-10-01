@@ -12,6 +12,8 @@ from fabrica.generar import CARPETA_SALIDA, generar
 
 
 def _activos(texto: str, parser: argparse.ArgumentParser) -> list[str]:
+    if texto.strip() == "todos":
+        return list(ACTIVOS)
     activos = [a.strip() for a in texto.split(",") if a.strip()]
     desconocidos = [a for a in activos if a not in ACTIVOS]
     if desconocidos:
@@ -33,7 +35,7 @@ def main(argv: list[str] | None = None) -> None:
     ordenes = parser.add_subparsers(dest="orden", required=True)
 
     d = ordenes.add_parser("descargar", help="Descarga velas de 1 minuto por meses")
-    d.add_argument("--activos", required=True, help="p. ej. xauusd,eurusd,btcusd")
+    d.add_argument("--activos", required=True, help="p. ej. xauusd,eurusd,btcusd, o «todos»")
     d.add_argument("--desde", default=INICIO_DATOS, help="mes inicial, AAAA-MM")
     d.add_argument("--hasta", required=True, help="último mes ya terminado, AAAA-MM")
     d.add_argument("--datos", default=str(CARPETA_DATOS))
@@ -45,7 +47,7 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--datos", default=str(CARPETA_DATOS))
 
     g = ordenes.add_parser("generar", help="Genera los setups y el informe")
-    g.add_argument("--activos", required=True)
+    g.add_argument("--activos", required=True, help="p. ej. xauusd,eurusd, o «todos»")
     g.add_argument("--desde", default=str(INICIO_SETUPS.date()), help="AAAA-MM-DD")
     g.add_argument("--hasta", required=True, help="AAAA-MM-DD (no incluido)")
     g.add_argument("--max-por-grupo", type=int, default=500)
@@ -67,9 +69,18 @@ def main(argv: list[str] | None = None) -> None:
         mes_actual = pd.Period(pd.Timestamp.now(tz="UTC").strftime("%Y-%m"), "M")
         if pd.Period(args.hasta, "M") >= mes_actual:
             parser.error("--hasta tiene que ser un mes ya terminado")
-        for activo in activos:
-            nuevos = descargar(activo, args.desde, args.hasta, Path(args.datos))
-            print(f"{activo}: {len(nuevos)} meses nuevos")
+        fallidos = []
+        for activo in activos:   # un activo que falla no para a los demás
+            try:
+                nuevos = descargar(activo, args.desde, args.hasta, Path(args.datos))
+            except Exception as error:
+                fallidos.append(activo)
+                print(f"{activo}: FALLO {type(error).__name__}: {error}", flush=True)
+                continue
+            print(f"{activo}: {len(nuevos)} meses nuevos", flush=True)
+        if fallidos:
+            print(f"No se han podido descargar: {', '.join(fallidos)}")
+            raise SystemExit(1)
     elif args.orden == "rellenar":
         for activo in activos:
             anadidas = rellenar(activo, args.desde, args.hasta, Path(args.datos))
