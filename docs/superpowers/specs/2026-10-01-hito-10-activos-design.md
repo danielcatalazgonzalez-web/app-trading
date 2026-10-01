@@ -22,10 +22,11 @@ Pasar de 3 activos (oro, EUR/USD y Bitcoin) a **24**, antes del reto de fondeo, 
 | 2026-10-01 | **La fábrica genera por activo:** cada uno en su carpeta, y solo se sustituye el que se genera. | Con 29 GB libres, regenerar todo en una carpeta aparte pediría espacio doble; y añadir los 4 del final solo genera esos 4. |
 | 2026-10-01 | **Carga local completa o solo de activos nuevos.** Si un activo ya cargado cambia, carga completa. | Sustituir setups a medias rompería las sesiones que los usan. Cómo actualizar en producción sin borrar nada se decide en 3b. |
 | 2026-10-01 | **La carga completa vacía la base local** (como recién creada), también usuarios y respuestas. | La app aún no está publicada; no hay datos que conservar. |
+| 2026-10-01 | **Con filtro de activos, la API busca por activo** (índice nuevo, migración 0003). | La API mira como mucho 2.000 filas al azar por sesión: con 4 veces más setups, «Oro + una estrategia» daría unos 14 de 20, y un examen de 60 con esos filtros fallaría. |
 
 ## 3. Alcance
 
-**Incluye:** los 24 activos en la configuración de la fábrica; la salida por activo con su informe y la lista de activos; la carga local rápida; las familias, el orden y los alias en la app; la comprobación de la hora de los activos nuevos; descargar, generar y cargar los 24 en local.
+**Incluye:** los 24 activos en la configuración de la fábrica; la salida por activo con su informe y la lista de activos; la carga local rápida; la búsqueda por activo en la API; las familias, el orden y los alias en la app; la comprobación de la hora de los activos nuevos; descargar, generar y cargar los 24 en local.
 
 **No incluye:** platino, paladio, Dow Jones e IBEX 35 (al final de la fase, con Dukascopy); la subida a producción (3b); actualizar el catálogo cada mes; volumen en los activos nuevos (ni HistData ni el precio de Binance que usamos lo dan útil, igual que el oro ahora).
 
@@ -99,7 +100,7 @@ Spread típico en unidades (en % del precio en cripto). Zona: la del mercado, qu
 - **Carga completa:** borra `.wrangler/state/v3/d1` y `.wrangler/state/v3/r2`, vuelve a aplicar las migraciones (`wrangler d1 migrations apply entrenamiento --local`) y carga todos los activos. Si los ficheros están en uso (la API local en marcha), para con «Para la API local ("npm run dev:local") y vuelve a cargar».
 - **Por activo, primero los ficheros y luego las filas,** para que un setup nunca esté en D1 sin sus ficheros:
   - **R2:** el «antes» y el «después» de cada setup, **32 subidas a la vez**, con el progreso cada 5.000 ficheros;
-  - **D1:** un fichero SQL con `INSERT … ON CONFLICT (id) DO NOTHING` de muchas filas por sentencia, ejecutado con `wrangler d1 execute entrenamiento --local --file`. Las filas salen de `filaDeCatalogo` y `valoresFila` (las mismas de ahora), con los textos escapados. El mismo camino servirá en 3b con `--remote`;
+  - **D1:** sentencias `INSERT … ON CONFLICT (id) DO NOTHING` de 400 filas cada una, con los valores escritos y escapados (sin parámetros, que D1 limita a 100), enviadas por la misma conexión local que R2. Las filas salen de `filaDeCatalogo` y `valoresFila` (las mismas de ahora). En 3b, esas mismas sentencias irán a un fichero para `wrangler d1 execute --remote --file`;
   - el apunte del activo se escribe al terminar los dos. Si la carga se corta, repetirla es seguro: las subidas se sobrescriben y las filas repetidas se ignoran.
 - **Al final** escribe el resumen de la app (`app/public/catalogo-resumen.json`, lo mismo que `npm run resumen`) y muestra setups, ficheros y minutos.
 - **Objetivo:** los 24 activos en menos de 30 minutos. Se mide al hacerlo y el tiempo queda en el informe final del hito.
@@ -112,7 +113,17 @@ Spread típico en unidades (en % del precio en cripto). Zona: la del mercado, qu
 - **Panel de activos:** las familias salen en el orden de la lista de activos, que es el de la configuración. `T.filtros.familias` gana «Cruces» y «Materias primas».
 - **Buscador:** encuentra por nombre, id o alias, sin mayúsculas ni tildes: «petroleo» encuentra los dos petróleos, «us500» el S&P 500, «gold» el oro.
 - **La prueba real de la API** (`npm run prueba:real -w api`) lee los catálogos de las carpetas de cada activo.
+- **Aviso de sesión corta** (Entrenar): la cuenta usa el total de los activos elegidos (o el catálogo entero si no se eligen), porque la API recorre ahora solo esos activos (§8 bis).
 - Ni la app ni la API tienen activos escritos a mano: no cambia nada más. Se comprueba con capturas que Entrenar, el panel de activos y Progreso se ven bien con 24.
+
+## 8 bis. La búsqueda por activo en la API
+
+Hoy la API elige los setups recorriendo el índice `(reserva, azar)` desde un punto al azar: como mucho 2 tramos de 1.000 filas por sesión y 6 por examen (diseño del hito 2), filtrando lo que no cumple. Con 144.000 setups, los filtros estrechos dejan sesiones cortas y exámenes imposibles.
+
+- **Migración 0003:** `CREATE INDEX setups_activo_azar ON setups (reserva, activo, azar)`. La del hito 7 pasa a ser la 0004.
+- **Si los filtros eligen activos,** cada tramo recorre el índice nuevo: las 1.000 filas del tramo se reparten entre los activos elegidos (`ceil(1000 / k)` cada uno), en una sola llamada a D1 (`db.batch`), cada activo desde el mismo punto al azar y dando la vuelta al llegar al final. Sin filtro de activos, como ahora.
+- **Se mantiene todo lo demás:** nunca la reserva; en Entrenar, primero los no respondidos; en el examen, solo no vistos; el mismo tope de filas leídas por petición.
+- **Entrenar** sigue filtrando dentro de la consulta, que para en cuanto tiene bastantes (así lee pocas filas); **el examen** sigue filtrando en el Worker, tramo a tramo, ahora con un punto de avance por activo.
 
 ## 9. La hora de los activos nuevos
 
@@ -154,6 +165,8 @@ El resultado se apunta en el informe final del hito.
   - `descargar` sigue con los demás cuando falla un activo;
   - la prueba antichivatos, con la salida nueva.
 - **API:**
+  - con 24 activos de 300 setups, «un activo + una estrategia» da una sesión de 20 completa y un examen de 30, leyendo como mucho las filas de siempre; sin filtro de activos, igual que ahora;
+  - la migración 0003 crea el índice;
   - `planCarga`: sin apunte, completa; activo nuevo, añadir; lote cambiado o activo que desaparece, completa; todo igual, nada; `--completa` manda;
   - el SQL de la carga escapa las comillas y repetirlo no duplica filas;
   - la prueba real con la salida nueva.

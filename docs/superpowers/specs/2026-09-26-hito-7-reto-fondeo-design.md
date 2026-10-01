@@ -28,7 +28,7 @@ Una cuenta de fondeo simulada, como las de las empresas que financian a traders:
 
 ## 3. Alcance
 
-**Incluye:** la fecha y el cierre de cada setup en la base de datos (privados), las reglas en el núcleo, la API del reto, la migración 0003, las pantallas (configurar, jugar, final e historial), la tarjeta de Inicio, las decisiones del reto en Progreso y la exclusión de setups de exámenes y retos abiertos.
+**Incluye:** la fecha y el cierre de cada setup en la base de datos (privados), las reglas en el núcleo, la API del reto, la migración 0004 (la 0003 es del hito 10), las pantallas (configurar, jugar, final e historial), la tarjeta de Inicio, las decisiones del reto en Progreso y la exclusión de setups de exámenes y retos abiertos.
 
 **No incluye:** el ranking de fondeo (hito 8), el fondeo competitivo con los mismos setups para todos (hito 9), stop, objetivo o tamaño de posición libres (fase 3) y los solapes entre operaciones (una operación se resuelve entera antes de la siguiente).
 
@@ -91,7 +91,7 @@ Todas las rutas son solo para registrados (403 `solo_registrados`).
 
 ## 8. Base de datos y datos de la fábrica
 
-- **Migración 0003:**
+- **Migración 0004:**
   - `setups` gana `momento TEXT` y `cierre INTEGER` (nulos hasta cargarlos), con el índice `setups_fondeo (activo, estilo, momento)`;
   - `sesiones` admite `tipo = 'fondeo'`; se reconstruye junto con `sesion_setups`, como en la 0002, y se prueba con los datos locales reales;
   - tabla nueva `retos_fondeo`: `sesion` (clave, a `sesiones`), `usuario`, `capital`, `estilo`, `activos` (JSON), `saldo`, `saldo_dia`, `dia`, `respondidos`, `desde`, `hasta`, `ultima`, `motivo`, `pct`, `terminada`;
@@ -128,7 +128,7 @@ Todas las rutas son solo para registrados (403 `solo_registrados`).
 ## 11. Pruebas
 
 - **Núcleo:** interés compuesto y céntimos, cambio de día, cada límite justo en el borde y a un céntimo, el orden de las comprobaciones, el objetivo, el % final; la lista (orden, vistos, solapes por `cierre`, 5 por día sin cambiar el orden, mínimo de 20) y el recorte del «después».
-- **API:** crear (mes con menos vistos, 403, 409, 422, 429), solo el «antes» del que toca, el «después» recortado, que `momento` y `cierre` no salen en ninguna respuesta, riesgo obligatorio y válido, respuesta repetida sin doble cobro, avance condicional, cada final (objetivo, límite diario, límite total, fin del mes, abandono e inactividad), historial, y que Entrenar y el examen no sacan setups de un reto o examen abiertos. La migración 0003 con los datos locales reales.
+- **API:** crear (mes con menos vistos, 403, 409, 422, 429), solo el «antes» del que toca, el «después» recortado, que `momento` y `cierre` no salen en ninguna respuesta, riesgo obligatorio y válido, respuesta repetida sin doble cobro, avance condicional, cada final (objetivo, límite diario, límite total, fin del mes, abandono e inactividad), historial, y que Entrenar y el examen no sacan setups de un reto o examen abiertos. La migración 0004 con los datos locales reales.
 - **Fábrica:** `tiempos.json` con todos los setups y la prueba antichivatos.
 - **App:** configurar, jugar con ratón y teclado, «Sin conexión», abandonar, el final, el historial, la tarjeta de Inicio y el candado del invitado.
 - **Navegador (ordenador y móvil):** empezar un reto, jugar varios setups, recargar a mitad, abandonar y ver el final; accesibilidad con axe en las pantallas nuevas; capturas en `docs/capturas/hito-7/`.
