@@ -102,6 +102,15 @@ export function fila(i: number, cambios: Partial<FilaSetup> = {}): FilaSetup {
   };
 }
 
+const ESTRATEGIAS_REALES = ["cruce_medias", "rebote_rsi", "cruce_macd", "bollinger", "ruptura_rango", "retroceso_tendencia"];
+
+/** Catálogo de 24 activos («act00»…«act23») con 500 setups cada uno, unos 83 por estrategia (spec del hito 10, §8 bis). */
+export function catalogo24(base: number): FilaSetup[] {
+  return Array.from({ length: 24 * 500 }, (_, i) => fila(base + i, {
+    activo: `act${String(i % 24).padStart(2, "0")}`, estrategia: ESTRATEGIAS_REALES[Math.floor(i / 24) % 6],
+  }));
+}
+
 export async function sembrarFilas(filas: FilaSetup[]): Promise<void> {
   for (let i = 0; i < filas.length; i += 100) {
     await env.DB.batch(filas.slice(i, i + 100).map((f) => env.DB.prepare(SQL_INSERTAR_SETUP).bind(...valoresFila(f))));

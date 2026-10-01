@@ -1,5 +1,7 @@
+import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { fila, nuevaSesion, pedir, responder, sembrarCompletos, token } from "./ayudas";
+import { elegirNoVistos } from "../src/examenes";
+import { catalogo24, fila, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, token } from "./ayudas";
 
 describe("examen", () => {
   it("crea un examen solo con setups no vistos y responde sin resultado", async () => {
@@ -79,5 +81,14 @@ describe("examen", () => {
     const e = await nuevaSesion(t, { tipo: "examen", tamano: 30 });
     expect((await pedir("GET", `/api/sesiones/${e.id}/revision`, { token: t })).status).toBe(404);
     expect((await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: await token() })).status).toBe(404);
+  });
+});
+
+describe("elegirNoVistos", () => {
+  it("con 24 activos, un examen de 60 de un activo y una estrategia encuentra 60 no vistos", async () => {
+    await sembrarFilas(catalogo24(70_000));
+    const ids = await elegirNoVistos(env.DB, "lector4", { activos: ["act05"], estrategias: ["bollinger"] }, 60, 987_654_321);
+    expect(ids).toHaveLength(60);
+    expect(new Set(ids).size).toBe(60);
   });
 });

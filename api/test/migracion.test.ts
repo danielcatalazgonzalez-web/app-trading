@@ -18,7 +18,7 @@ it("sesiones admite examen y las columnas nuevas; usuarios tiene preferencias y 
 it("los índices nuevos existen", async () => {
   const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all<{ name: string }>();
   const nombres = results.map((r) => r.name);
-  for (const i of ["sesiones_usuario_fecha", "sesiones_usuario_tipo_estado", "sesiones_posicion", "respuestas_usuario_setup"]) {
+  for (const i of ["sesiones_usuario_fecha", "sesiones_usuario_tipo_estado", "sesiones_posicion", "respuestas_usuario_setup", "setups_activo_azar"]) {
     expect(nombres).toContain(i);
   }
 });

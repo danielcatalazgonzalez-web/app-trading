@@ -8,7 +8,7 @@ import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SESION, json } from "./http";
-import { type Filtros, MAX_CANDIDATOS, VENTANA, comprobarLimiteSesiones } from "./sesiones";
+import { type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, porActivo } from "./sesiones";
 import { datosDeSesion } from "./setups";
 
 export const MAX_TRAMOS_EXAMEN = 6;   // como mucho 6 × VENTANA filas del índice por examen
@@ -29,20 +29,26 @@ const cumple = (filtros: Filtros) => (f: FilaCandidato) =>
 
 /**
  * Hasta `tamano` setups que cumplan los filtros y que el usuario no haya respondido nunca, recorriendo el índice
- * (reserva, azar) desde un punto al azar, tramo a tramo, y dando la vuelta al llegar al final.
+ * desde un punto al azar, tramo a tramo, y dando la vuelta al llegar al final. Con filtro de activos, cada activo
+ * elegido avanza por su parte del índice (reserva, activo, azar) y el tramo reparte VENTANA filas entre ellos
+ * (spec del hito 10, §8 bis); sin él, un solo recorrido del índice (reserva, azar).
  */
 export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros: Filtros, tamano: number,
                                      inicio: number): Promise<string[]> {
   const elegidos: string[] = [];
-  let desde = inicio;
-  let vuelta = false;
+  const activos: (string | null)[] = filtros.activos?.length ? [...new Set(filtros.activos)] : [null];
+  const cursores = activos.map((activo) => ({ activo, desde: inicio, vuelta: false, fin: false }));
+  const cada = porActivo(cursores.length);
   for (let tramo = 0; tramo < MAX_TRAMOS_EXAMEN && elegidos.length < tamano; tramo++) {
-    const { results } = await db.prepare(
+    const vivos = cursores.filter((c) => !c.fin);
+    if (vivos.length === 0) break;
+    const respuestas = await db.batch<FilaCandidato>(vivos.map((c) => db.prepare(
       `SELECT id, azar, activo, estilo, estrategia, tendencia, volatilidad, sesion, dificultad
-       FROM setups INDEXED BY setups_azar WHERE reserva = 0 AND azar >= ?${vuelta ? " AND azar < ?" : ""}
-       ORDER BY azar LIMIT ${VENTANA}`,
-    ).bind(desde, ...(vuelta ? [inicio] : [])).all<FilaCandidato>();
-    const candidatos = results.filter(cumple(filtros)).map((f) => f.id);
+       FROM setups INDEXED BY ${c.activo ? "setups_activo_azar" : "setups_azar"}
+       WHERE reserva = 0${c.activo ? " AND activo = ?" : ""} AND azar >= ?${c.vuelta ? " AND azar < ?" : ""}
+       ORDER BY azar LIMIT ${cada}`,
+    ).bind(...(c.activo ? [c.activo] : []), c.desde, ...(c.vuelta ? [inicio] : []))));
+    const candidatos = respuestas.flatMap((r) => r.results).filter(cumple(filtros)).map((f) => f.id);
     for (let i = 0; i < candidatos.length && elegidos.length < tamano; i += MAX_CANDIDATOS) {
       const trozo = candidatos.slice(i, i + MAX_CANDIDATOS);
       const vistos = await db.prepare(
@@ -51,13 +57,18 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
       const yaVistos = new Set(vistos.results.map((v) => v.setup));
       for (const id of trozo) if (!yaVistos.has(id) && elegidos.length < tamano) elegidos.push(id);
     }
-    if (results.length < VENTANA) {
-      if (vuelta) break;
-      vuelta = true;
-      desde = 0;
-    } else {
-      desde = results[results.length - 1].azar + 1;
-    }
+    vivos.forEach((c, i) => {
+      const filas = respuestas[i].results;
+      if (filas.length < cada) {   // se acabó su parte del índice: da la vuelta o, si ya la dio, termina
+        if (c.vuelta) c.fin = true;
+        else {
+          c.vuelta = true;
+          c.desde = 0;
+        }
+      } else {
+        c.desde = filas[filas.length - 1].azar + 1;
+      }
+    });
   }
   return elegidos;
 }

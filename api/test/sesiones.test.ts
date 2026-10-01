@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { VENTANA, elegirSetups } from "../src/sesiones";
-import { fila, pedir, sembrarFilas, token } from "./ayudas";
+import { catalogo24, fila, pedir, sembrarFilas, token } from "./ayudas";
 
 type Sesion = { id: string; setups: string[] };
 const cuerpoBase = { tipo: "entrenamiento", nivel: 1 };
@@ -125,6 +125,26 @@ describe("elegirSetups", () => {
     expect(new Set(ids).size).toBe(20);
     expect(filasLeidas).toBeGreaterThan(0);   // D1 informa de verdad de las filas leídas
     expect(filasLeidas).toBeLessThan(1000);
+  });
+
+  it("con 24 activos, un activo y una estrategia dan la sesión completa sin leer más filas", async () => {
+    const filas = catalogo24(50_000);
+    await sembrarFilas(filas);
+    const { ids, filasLeidas } = await elegirSetups(env.DB, "lector3", { activos: ["act03"], estrategias: ["rebote_rsi"] }, 20, 123_456_789);
+    expect(ids).toHaveLength(20);
+    const porId = new Map(filas.map((f) => [f.id, f]));
+    expect(ids.every((id) => porId.get(id)?.activo === "act03" && porId.get(id)?.estrategia === "rebote_rsi")).toBe(true);
+    expect(filasLeidas).toBeLessThanOrEqual(2 * VENTANA + 100);
+  });
+
+  it("con varios activos elegidos los reparte y no repite", async () => {
+    await sembrarFilas(catalogo24(62_000));
+    // un activo repetido en los filtros no puede dar setups repetidos
+    const { ids } = await elegirSetups(env.DB, "lector5", { activos: ["act01", "act02", "act01"] }, 40, 55_555_555);
+    expect(new Set(ids).size).toBe(40);
+    const { results } = await env.DB.prepare(`SELECT DISTINCT activo FROM setups WHERE id IN (${ids.map(() => "?").join(", ")})`)
+      .bind(...ids).all<{ activo: string }>();
+    expect(new Set(results.map((r) => r.activo))).toEqual(new Set(["act01", "act02"]));
   });
 
   it("con filtros que casi nada cumple tampoco recorre todo el catálogo", async () => {

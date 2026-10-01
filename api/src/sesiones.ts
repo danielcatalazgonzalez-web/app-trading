@@ -43,30 +43,37 @@ const COLUMNAS: Record<keyof Filtros, string> = {
   tendencias: "tendencia", volatilidades: "volatilidad", sesiones: "sesion",
 };
 
-/**
- * Hasta `tamano` setups que cumplan los filtros, nunca de la reserva, empezando en un punto al azar del
- * índice (reserva, azar) y dando prioridad a los que el usuario no ha respondido.
- * Cada tramo mira como mucho VENTANA filas del índice: con filtros muy estrechos la sesión sale más corta
- * (o vacía), pero una petición nunca recorre todo el catálogo.
- */
-export async function elegirSetups(db: D1Database, usuarioId: string, filtros: Filtros, tamano: number,
-                                   inicio: number): Promise<{ ids: string[]; filasLeidas: number }> {
+/** Filas del índice que mira cada activo en un tramo cuando los filtros eligen activos (spec del hito 10, §8 bis). */
+export const porActivo = (k: number) => Math.ceil(VENTANA / k);
+
+/** Distancia desde el punto de partida, dando la vuelta al final: ordena juntos los tramos de varios activos. */
+export const distanciaDesde = (inicio: number) => (azar: number) => (azar - inicio + 2 ** 31) % 2 ** 31;
+
+/** Condiciones SQL de los filtros (salvo los activos, si se recorren aparte) y sus valores. */
+function condicionesSql(filtros: Filtros, conActivos: boolean): { sql: string; valores: string[] } {
   const condiciones: string[] = [];
   const valores: string[] = [];
   for (const [clave, columna] of Object.entries(COLUMNAS) as [keyof Filtros, string][]) {
     const elegidos = filtros[clave];
-    if (elegidos?.length) {
+    if (elegidos?.length && (conActivos || clave !== "activos")) {
       condiciones.push(` AND ${columna} IN (${elegidos.map(() => "?").join(", ")})`);
       valores.push(...elegidos);
     }
   }
-  const limite = Math.min(tamano * 4, MAX_CANDIDATOS);
+  return { sql: condiciones.join(""), valores };
+}
+
+type Candidatos = { candidatos: string[]; filasLeidas: number };
+
+/** Sin filtro de activos: tramos del índice (reserva, azar), como en el hito 2. */
+async function candidatosGenerales(db: D1Database, filtros: Filtros, limite: number, inicio: number): Promise<Candidatos> {
+  const { sql, valores } = condicionesSql(filtros, true);
   // La subconsulta con LIMIT no se funde con la de fuera: primero se corta la ventana y después se filtra.
   const tramo = (operador: ">=" | "<", cuantos: number) => db.prepare(
     `SELECT id FROM (
        SELECT id, activo, estilo, estrategia, tendencia, volatilidad, sesion, dificultad, azar
        FROM setups INDEXED BY setups_azar WHERE reserva = 0 AND azar ${operador} ? ORDER BY azar LIMIT ${VENTANA}
-     ) WHERE 1 = 1${condiciones.join("")} ORDER BY azar LIMIT ?`,
+     ) WHERE 1 = 1${sql} ORDER BY azar LIMIT ?`,
   ).bind(inicio, ...valores, cuantos).all<{ id: string }>();
 
   const primero = await tramo(">=", limite);
@@ -77,9 +84,59 @@ export async function elegirSetups(db: D1Database, usuarioId: string, filtros: F
     filas = filas.concat(segundo.results);
     filasLeidas += segundo.meta.rows_read ?? 0;
   }
-  if (filas.length === 0) return { ids: [], filasLeidas };
+  return { candidatos: filas.map((f) => f.id), filasLeidas };
+}
 
-  const candidatos = filas.map((f) => f.id);
+/**
+ * Con filtro de activos: el tramo recorre el índice (reserva, activo, azar) de cada activo elegido, VENTANA filas
+ * repartidas entre ellos, en una sola llamada a D1. Así un filtro estrecho no deja la sesión corta con muchos activos.
+ */
+async function candidatosPorActivo(db: D1Database, filtros: Filtros, limite: number, inicio: number): Promise<Candidatos> {
+  const activos = [...new Set(filtros.activos)];
+  const { sql, valores } = condicionesSql(filtros, false);
+  const cada = porActivo(activos.length);
+  const tramo = async (operador: ">=" | "<") => {
+    const respuestas = await db.batch<{ id: string; azar: number }>(activos.map((activo) => db.prepare(
+      `SELECT id, azar FROM (
+         SELECT id, estilo, estrategia, tendencia, volatilidad, sesion, dificultad, azar
+         FROM setups INDEXED BY setups_activo_azar WHERE reserva = 0 AND activo = ? AND azar ${operador} ?
+         ORDER BY azar LIMIT ${cada}
+       ) WHERE 1 = 1${sql} ORDER BY azar LIMIT ?`,
+    ).bind(activo, inicio, ...valores, limite)));
+    return {
+      filas: respuestas.flatMap((r) => r.results),
+      leidas: respuestas.reduce((n, r) => n + (r.meta.rows_read ?? 0), 0),
+    };
+  };
+  const primero = await tramo(">=");
+  let filas = primero.filas;
+  let filasLeidas = primero.leidas;
+  if (filas.length < limite) {   // no bastó: se da la vuelta desde el principio en cada activo
+    const segundo = await tramo("<");
+    filas = filas.concat(segundo.filas);
+    filasLeidas += segundo.leidas;
+  }
+  const distancia = distanciaDesde(inicio);
+  filas.sort((a, b) => distancia(a.azar) - distancia(b.azar));
+  return { candidatos: filas.slice(0, limite).map((f) => f.id), filasLeidas };
+}
+
+/**
+ * Hasta `tamano` setups que cumplan los filtros, nunca de la reserva, empezando en un punto al azar del
+ * índice y dando prioridad a los que el usuario no ha respondido.
+ * Cada tramo mira como mucho VENTANA filas del índice: con filtros muy estrechos la sesión sale más corta
+ * (o vacía), pero una petición nunca recorre todo el catálogo.
+ */
+export async function elegirSetups(db: D1Database, usuarioId: string, filtros: Filtros, tamano: number,
+                                   inicio: number): Promise<{ ids: string[]; filasLeidas: number }> {
+  const limite = Math.min(tamano * 4, MAX_CANDIDATOS);
+  const elegidos = filtros.activos?.length
+    ? await candidatosPorActivo(db, filtros, limite, inicio)
+    : await candidatosGenerales(db, filtros, limite, inicio);
+  const { candidatos } = elegidos;
+  let { filasLeidas } = elegidos;
+  if (candidatos.length === 0) return { ids: [], filasLeidas };
+
   const vistos = await db.prepare(
     `SELECT setup FROM respuestas WHERE usuario = ? AND setup IN (${candidatos.map(() => "?").join(", ")})`,
   ).bind(usuarioId, ...candidatos).all<{ setup: string }>();
