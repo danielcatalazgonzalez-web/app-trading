@@ -1,7 +1,7 @@
 # Hito 7 — Reto de fondeo simulado (documento de diseño)
 
 - **Fecha:** 2026-09-26
-- **Estado:** pendiente de revisión por el autor
+- **Estado:** aprobada por el autor (2026-10-01)
 - **Parte de:** `docs/superpowers/specs/2026-09-21-fase-1-app-entrenamiento-design.md` (hito 7 de §16; tercero del orden 5 → 10 → 7 → 6 → 8 → 9 → 4 → 11). Amplía y concreta su §4.12. Se apoya en el hito 5 (`2026-09-26-hito-5-examen-progreso-cuentas-design.md`) y lo usarán el hito 8 (ranking de fondeo) y el 9 (fondeo competitivo), según `2026-09-26-rangos-rankings-competiciones-design.md`. Donde este documento y los anteriores difieran, manda este.
 
 ## 1. Objetivo
