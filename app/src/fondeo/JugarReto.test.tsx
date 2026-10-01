@@ -1,0 +1,121 @@
+import type { SetupAntes } from "@app/nucleo";
+import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ErrorApi } from "../api/cliente";
+import type { RespuestaReto } from "../api/tipos";
+import { renderizar } from "../test/renderizar";
+import { retoDePrueba } from "../test/reto";
+
+vi.mock("../graficos/PanelGraficos", () => ({ PanelGraficos: () => <div data-testid="graficos" /> }));
+
+const ID = retoDePrueba().id;
+const velas = Array.from({ length: 60 }, (_, i) => [(i - 60) * 300, i, i + 1, i - 1, i, 0]);
+const antesFalso = (id: string) => ({
+  v: 1, id, activo: "xauusd", nombre: "Oro", familia: "metales", estilo: "intradia", estrategia: "rebote_rsi", direccion: "compra",
+  unidad: "$", decimales: 2, stop: 4.2, objetivo: 5.04, ratio: 1.2, dia_semana: 2, hora_utc: "14:45",
+  etiquetas: { tendencia: "alcista", volatilidad: "normal", sesion: "nueva_york", dificultad: "facil", puntos_dificultad: 0, indicadores: ["RSI"] },
+  velas: { M5: velas },
+}) as unknown as SetupAntes;
+const respuesta = (o: Partial<RespuestaReto> = {}): RespuestaReto => ({
+  despues: { v: 1, id: "s7", velas: {}, direccion: "compra", resultado: { r: 1, toca: "objetivo", minutos: 47 } },
+  r: 1, cambio: 5_210, reto: retoDePrueba({ saldo: 1_047_210, respondidos: 31, hoy: 4, setupActual: "s8" }), ...o,
+});
+const ponerEnLinea = (enLinea: boolean) => {
+  Object.defineProperty(navigator, "onLine", { value: enLinea, configurable: true });
+  window.dispatchEvent(new Event(enLinea ? "online" : "offline"));
+};
+
+afterEach(() => ponerEnLinea(true));
+
+describe("jugar el reto", () => {
+  it("enseña el saldo, el resultado del día, la barra, el día y el setup que toca", async () => {
+    const antes = vi.fn(async (_s: string, setup: string) => antesFalso(setup));
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes } });
+    expect(await screen.findByText("Día 7 de 22 · 3 de 5 hoy")).toBeInTheDocument();
+    expect(screen.getByText("10.420 $")).toBeInTheDocument();
+    expect(screen.getByText("+420 $")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Saldo 10.420 $: objetivo 11.000 $, límite diario 9500 $, límite total 9000 $" })).toBeInTheDocument();
+    expect(antes).toHaveBeenCalledWith(ID, "s7");
+    expect(screen.getByText(/Oro · intradía/)).toBeInTheDocument();
+  });
+
+  it("decidir con el teclado: «2» arriesga 0,5 % y enseña el resultado; «Siguiente» trae el siguiente", async () => {
+    const decidirReto = vi.fn(async () => respuesta());
+    const antes = vi.fn(async (_s: string, setup: string) => antesFalso(setup));
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes, decidirReto } });
+    await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
+    await userEvent.keyboard("2");
+    expect(decidirReto).toHaveBeenCalledWith(ID, "s7", 0.5);
+    expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    await vi.waitFor(() => expect(antes).toHaveBeenLastCalledWith(ID, "s8"));
+    expect(await screen.findByRole("button", { name: /^No entrar/ })).toBeInTheDocument();
+  });
+
+  it("N no entra", async () => {
+    const decidirReto = vi.fn(async () => respuesta({ cambio: 0 }));
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
+    await userEvent.keyboard("n");
+    expect(decidirReto).toHaveBeenCalledWith(ID, "s7", null);
+  });
+
+  it("si el reto termina, «Ver el resultado» lleva al final", async () => {
+    const decidirReto = async () => respuesta({ final: { motivo: "superado", pct: 10.41 }, reto: retoDePrueba({ setupActual: null }) });
+    const { router } = renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    await userEvent.click(await screen.findByRole("button", { name: /^2 %/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ver el resultado" }));
+    expect(router.state.location.pathname).toBe(`/fondeo/${ID}`);
+  });
+
+  it("409 reto_cerrado al decidir: va al final; 409 fuera_de_turno: recarga el estado", async () => {
+    const cerrado = renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id),
+      decidirReto: async () => { throw new ErrorApi(409, "reto_cerrado", "cerrado"); } } });
+    await userEvent.click(await screen.findByRole("button", { name: /^1 %/ }));
+    await vi.waitFor(() => expect(cerrado.router.state.location.pathname).toBe(`/fondeo/${ID}`));
+    cerrado.unmount();
+
+    const retoActual = vi.fn(async () => retoDePrueba());
+    renderizar("/fondeo/jugar", { cliente: { retoActual, antes: async (_s, id) => antesFalso(id),
+      decidirReto: async () => { throw new ErrorApi(409, "fuera_de_turno", "no toca"); } } });
+    await userEvent.click(await screen.findByRole("button", { name: /^1 %/ }));
+    await vi.waitFor(() => expect(retoActual).toHaveBeenCalledTimes(2));
+  });
+
+  it("sin conexión, los botones se desactivan y el setup se queda", async () => {
+    const decidirReto = vi.fn(async () => respuesta());
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
+    act(() => ponerEnLinea(false));
+    const grupo = screen.getByRole("group", { name: "Tu decisión" });
+    for (const boton of within(grupo).getAllByRole("button")) expect(boton).toBeDisabled();
+    await userEvent.keyboard("1");
+    expect(decidirReto).not.toHaveBeenCalled();
+    act(() => ponerEnLinea(true));
+    expect(within(grupo).getByRole("button", { name: /^1 %/ })).not.toBeDisabled();
+  });
+
+  it("si falla la red al decidir, el setup se queda y se puede reintentar", async () => {
+    const decidirReto = vi.fn().mockRejectedValueOnce(new ErrorApi(0, "red", "sin red")).mockResolvedValueOnce(respuesta());
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    await userEvent.click(await screen.findByRole("button", { name: /^0,5 %/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
+    expect(decidirReto).toHaveBeenLastCalledWith(ID, "s7", 0.5);
+    expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
+  });
+
+  it("«Abandonar reto» pide confirmación y lleva al final", async () => {
+    const abandonarReto = vi.fn(async () => ({ motivo: "abandonado" as const, pct: 4.2 }));
+    const { router } = renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), abandonarReto } });
+    await userEvent.click(await screen.findByRole("button", { name: "Abandonar reto" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Abandonar" }));
+    expect(abandonarReto).toHaveBeenCalledWith(ID);
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/fondeo/${ID}`));
+  });
+
+  it("sin reto abierto, vuelve a configurarlo", async () => {
+    const { router } = renderizar("/fondeo/jugar");
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/fondeo"));
+  });
+});

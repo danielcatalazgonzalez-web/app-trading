@@ -7,6 +7,7 @@ import type { Decision, Nivel } from "../api/tipos";
 import { useAvisar } from "../componentes/Avisos";
 import { BarraDecision } from "../componentes/BarraDecision";
 import { Boton } from "../componentes/Boton";
+import { DatosSetup } from "../componentes/DatosSetup";
 import { Cargando, Vacio } from "../componentes/Estados";
 import { TarjetaResultado } from "../componentes/TarjetaResultado";
 import { usePreferencias, useSinAnimarResultado } from "../contexto/Preferencias";
@@ -15,21 +16,16 @@ import { quedanInvitado } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { explicar } from "../explicacion";
 import { claveIndicador } from "../graficos/datos";
-import { formatearDistancia, formatearNumero, formatearR } from "../graficos/formato";
+import { formatearR } from "../graficos/formato";
 import { MenuIndicadores } from "../graficos/MenuIndicadores";
 import { PanelGraficos } from "../graficos/PanelGraficos";
-import { desfaseMinutos, momentoSetup, textoHora, tiempoVela } from "../graficos/tiempo";
 import { ladoDelResultado, vistaResultado } from "../resultado";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
-import { cn } from "../utilidades/cn";
 
 function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen }: {
   antes: SetupAntes; nivel: Nivel; posicion: number; total: number; pendientes: number; zona: string; examen: boolean;
 }) {
-  const hora = textoHora(tiempoVela(momentoSetup(antes.dia_semana, antes.hora_utc), 0, desfaseMinutos(zona)));
-  const estrategia = ESTRATEGIAS[antes.estrategia as IdEstrategia]?.nombre ?? antes.estrategia;
-  const signo = antes.direccion === "venta" ? -1 : 1;
   return (
     <header className="flex flex-col gap-2">
       <div className="cifras flex justify-between text-xs text-gris">
@@ -39,29 +35,7 @@ function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen }: {
       <div className="h-1.5 overflow-hidden rounded-full bg-hundido">
         <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${(posicion / total) * 100}%` }} />
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        {nivel === 1 && antes.direccion && (
-          <span className={cn("rounded-full px-3 py-1 font-titular text-xl", antes.direccion === "compra" ? "bg-sube-suave text-sube" : "bg-baja-suave text-baja")}>
-            {antes.direccion === "compra" ? T.ejercicio.compra : T.ejercicio.venta}
-          </span>
-        )}
-        <div className="text-xs leading-relaxed text-gris">
-          <p>{antes.nombre} · {antes.estilo === "intradia" ? "intradía" : "swing"} · {estrategia} · {hora}</p>
-          <p className="cifras">
-            {nivel === 1 && antes.direccion ? (
-              <>
-                <span className="text-baja">stop {formatearDistancia(-signo * antes.stop, antes.unidad, antes.decimales)}</span>
-                {" · "}<span className="text-sube">obj. {formatearDistancia(signo * antes.objetivo, antes.unidad, antes.decimales)}</span>
-              </>
-            ) : (
-              <>
-                stop {formatearNumero(antes.stop, antes.decimales, false)} {antes.unidad} · obj. {formatearNumero(antes.objetivo, antes.decimales, false)} {antes.unidad} ({T.ejercicio.ambosLados})
-              </>
-            )}
-            {" · "}{T.ejercicio.ratio(antes.ratio)}
-          </p>
-        </div>
-      </div>
+      <DatosSetup antes={antes} nivel={nivel} zona={zona} />
     </header>
   );
 }
