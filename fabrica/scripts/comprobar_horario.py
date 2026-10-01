@@ -1,7 +1,7 @@
 """¿Están bien las horas de cada activo? (spec del hito 10, §9)
 
 Para cada activo con datos, muestra en la hora local de su mercado las pausas diarias (huecos de 30 minutos o
-más) de una semana de enero y otra de julio de 2019, 2022 y 2025. Si la conversión a UTC es correcta, la pausa
+más) de dos semanas de enero y dos de julio de 2019, 2022 y 2025. Si la conversión a UTC es correcta, la pausa
 cae a la misma hora local en invierno y en verano; si se mueve una hora entre enero y julio, hay que revisarla.
 
     uv run python scripts/comprobar_horario.py [ids separados por comas]
@@ -17,6 +17,7 @@ from fabrica.datos import CARPETA_DATOS
 from fabrica.horario import huecos_locales
 
 ANIOS = (2019, 2022, 2025)
+MIN_DIAS = 4
 FECHAS = {"enero": "01-13", "julio": "07-14"}
 
 
@@ -26,7 +27,7 @@ def lunes(fecha: str) -> pd.Timestamp:
     return dia + pd.Timedelta(days=(7 - dia.dayofweek) % 7)
 
 
-def pausas(id_: str, inicio: pd.Timestamp) -> Counter:
+def pausas_semana(id_: str, inicio: pd.Timestamp) -> Counter:
     """Pausas de lunes a viernes de esa semana, a la media hora más cercana: {"17:00-18:00": días en que aparece}."""
     zona = ACTIVOS[id_].zona_horario
     meses = {(inicio - pd.Timedelta(days=1)).strftime("%Y-%m"), (inicio + pd.Timedelta(days=6)).strftime("%Y-%m")}
@@ -41,9 +42,14 @@ def pausas(id_: str, inicio: pd.Timestamp) -> Counter:
     return cuenta
 
 
+def pausas(id_: str, inicio: pd.Timestamp) -> Counter:
+    """Las pausas de dos semanas seguidas (10 días de mercado): una semana rara, como la de un festivo, no engaña."""
+    return pausas_semana(id_, inicio) + pausas_semana(id_, inicio + pd.Timedelta(days=7))
+
+
 def principal(c: Counter) -> str | None:
-    """La pausa que más se repite (o ninguna, si el mercado no para entre semana)."""
-    return c.most_common(1)[0][0] if c else None
+    """La pausa diaria: la que más se repite, si sale al menos 4 de los 10 días (si no, son huecos sueltos)."""
+    return c.most_common(1)[0][0] if c and c.most_common(1)[0][1] >= MIN_DIAS else None
 
 
 def main(ids: list[str]) -> None:

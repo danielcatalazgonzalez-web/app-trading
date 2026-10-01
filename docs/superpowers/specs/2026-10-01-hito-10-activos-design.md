@@ -57,10 +57,11 @@ Spread típico en unidades (en % del precio en cripto). Zona: la del mercado, qu
 | nas100 | Nasdaq 100 | indices | HistData · NSXUSD | puntos (1) | 1 | 1,5 | Nueva York | ndx, us100, ustec | OANDA:NAS100USD |
 | ger40 | DAX 40 | indices | HistData · GRXEUR | puntos (1) | 1 | 1,5 | Berlín | dax, de40, alemania | OANDA:DE30EUR |
 | uk100 | FTSE 100 | indices | HistData · UKXGBP | puntos (1) | 1 | 1,5 | Londres | ftse | OANDA:UK100GBP |
-| jp225 | Nikkei 225 | indices | HistData · JPXJPY | puntos (1) | 0 | 10 | Tokio | nikkei, n225 | OANDA:JP225YJPY |
+| jp225 | Nikkei 225 | indices | HistData · JPXJPY | puntos (1) | 0 | 10 | Nueva York (*) | nikkei, n225 | OANDA:JP225YJPY |
 | btcusd | Bitcoin | cripto | Binance · BTCUSDT | $ (1) | 2 | 0,05 % | Nueva York | btc | BINANCE:BTCUSDT |
 | ethusd | Ethereum | cripto | Binance · ETHUSDT | $ (1) | 2 | 0,06 % | Nueva York | eth, ether | BINANCE:ETHUSDT |
 
+- (*) **El Nikkei, con la zona de Nueva York** (2026-10-01): al comprobar la hora (§9), su pausa cae de 16:00 a 18:00 de Nueva York todo el año desde 2021 (el CFD sigue el horario de los futuros de Estados Unidos) y se mueve una hora en la de Tokio. La conversión a UTC es correcta; lo que cambia es la zona que marca su horario habitual.
 - **Familias, en este orden:** `divisas` «Divisas», `cruces` «Cruces», `metales` «Metales», `materias_primas` «Materias primas», `indices` «Índices», `cripto` «Cripto». Dentro de cada familia, el orden de la tabla.
 - **Aplazado:** `wtiusd` «Petróleo WTI» (materias_primas, $ con 2 decimales, spread 0,04, alias crudo, oil, usoil; TradingView OANDA:WTICOUSD). Sus datos de HistData de 2018 a 2023 se quedan descargados; falta 2024-2026.
 - **Aplazado:** `eu50` «Euro Stoxx 50» (indices, puntos con 1 decimal, spread 2,0, zona Berlín, alias stoxx, sx5e; TradingView OANDA:EU50EUR). HistData solo lo tiene hasta 2019.

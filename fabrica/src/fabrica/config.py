@@ -32,7 +32,7 @@ class Activo:
         return self.spread * self.tamano_unidad
 
 
-NY, BERLIN, LONDRES, TOKIO = "America/New_York", "Europe/Berlin", "Europe/London", "Asia/Tokyo"
+NY, BERLIN, LONDRES = "America/New_York", "Europe/Berlin", "Europe/London"
 
 
 def _divisa(id_: str, familia: str, spread: float, alias: tuple[str, ...] = ()) -> Activo:
@@ -74,7 +74,8 @@ ACTIVOS: dict[str, Activo] = {
                alias=("dax", "de40", "alemania"), tradingview="OANDA:DE30EUR"),
         Activo("uk100", "FTSE 100", "indices", "histdata", "UKXGBP", "puntos", 1.0, 1, 1.5, zona_horario=LONDRES,
                alias=("ftse",), tradingview="OANDA:UK100GBP"),
-        Activo("jp225", "Nikkei 225", "indices", "histdata", "JPXJPY", "puntos", 1.0, 0, 10.0, zona_horario=TOKIO,
+        # el CFD del Nikkei sigue el horario de Estados Unidos (pausa de 16:00 a 18:00 de Nueva York desde 2021)
+        Activo("jp225", "Nikkei 225", "indices", "histdata", "JPXJPY", "puntos", 1.0, 0, 10.0, zona_horario=NY,
                alias=("nikkei", "n225"), tradingview="OANDA:JP225YJPY"),
         Activo("btcusd", "Bitcoin", "cripto", "binance", "BTCUSDT", "$", 1.0, 2, 0.05, spread_en_porcentaje=True,
                alias=("btc",), tradingview="BINANCE:BTCUSDT"),

@@ -31,7 +31,8 @@ def test_cada_activo_esta_bien_configurado():
 def test_valores_de_la_spec():
     assert (ACTIVOS["brentusd"].simbolo_fuente, ACTIVOS["brentusd"].familia) == ("BCOUSD", "materias_primas")
     assert ACTIVOS["usdjpy"].tamano_unidad == 0.01 and ACTIVOS["gbpjpy"].tamano_unidad == 0.01
-    assert ACTIVOS["jp225"].decimales == 0 and ACTIVOS["jp225"].zona_horario == "Asia/Tokyo"
+    # el CFD del Nikkei para con el horario de Nueva York, no con el de Tokio (comprobado con comprobar_horario.py)
+    assert ACTIVOS["jp225"].decimales == 0 and ACTIVOS["jp225"].zona_horario == "America/New_York"
     assert ACTIVOS["ger40"].zona_horario == "Europe/Berlin" and ACTIVOS["uk100"].zona_horario == "Europe/London"
     assert ACTIVOS["ethusd"].spread_en_precio(2000.0) == pytest.approx(1.2)   # 0,06 %
     assert ACTIVOS["usdjpy"].spread_en_precio(150.0) == pytest.approx(0.012)  # 1,2 pips de 0,01
