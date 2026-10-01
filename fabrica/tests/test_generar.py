@@ -3,6 +3,7 @@ import gzip
 import json
 import re
 import shutil
+from pathlib import Path
 from collections import defaultdict
 
 import numpy as np
@@ -11,10 +12,10 @@ import pytest
 from sinteticos import m1_sintetico
 
 from fabrica import config
-from fabrica.calidad import cruza_cierre, hay_hueco, horario_habitual
+from fabrica.calidad import cruza_cierre, hay_hueco, horarios_por_anio
 from fabrica.cli import main
 from fabrica.config import Activo
-from fabrica.generar import generar_activo
+from fabrica.generar import escribir_generales, generar_activo
 
 PRUEBA = Activo("prueba", "Prueba", "divisas", "dukascopy", "prueba", "pips", 0.0001, 1, 1.0)
 PRUEBA2 = dataclasses.replace(PRUEBA, id="prueba2", nombre="Prueba 2", alias=("p2",))
@@ -47,8 +48,9 @@ def m1_con_huecos(m1):
 
 def test_ningun_resultado_se_basa_en_datos_con_huecos(m1_con_huecos):
     setups, _ = generar_activo(PRUEBA, m1_con_huecos, DESDE, HASTA, 10_000, SECRETO, {"estilos": {}})
-    habitual = horario_habitual(m1_con_huecos.index, PRUEBA.zona_horario)
+    habituales = horarios_por_anio(m1_con_huecos.index, PRUEBA.zona_horario)
     for s in setups:
+        habitual = habituales[s.momento.tz_convert(PRUEBA.zona_horario).year]
         # también el resultado de la dirección contraria (el que ve el nivel 2)
         fin = max(s.compra.fin, s.venta.fin)
         i = m1_con_huecos.index.searchsorted(s.momento - pd.Timedelta(minutes=60))
@@ -333,3 +335,82 @@ def test_descargar_sigue_si_un_activo_falla(monkeypatch, capsys):
     assert fin.value.code == 1
     salida = capsys.readouterr().out
     assert "eurusd: FALLO" in salida and "btcusd: 0 meses nuevos" in salida
+
+
+def test_el_horario_habitual_se_calcula_por_anio(m1):
+    # en 2020 el mercado deja de abrir de noche (22:00-08:00 de Nueva York); en 2019 abría: con el horario de toda la
+    # historia, las noches de 2020 contarían como huecos y no quedaría ningún swing (dura varios días)
+    ny = m1.index.tz_convert("America/New_York")
+    noche_2020 = (ny.year == 2020) & ((ny.hour >= 22) | (ny.hour < 8))
+    setups, _ = generar_activo(PRUEBA, m1[~noche_2020], DESDE, HASTA, 10_000, SECRETO, {"estilos": {}})
+    def cruza_una_noche_entre_semana(s):
+        horas = pd.date_range(s.momento, max(s.compra.fin, s.venta.fin), freq="h").tz_convert("America/New_York")
+        return bool(((horas.hour == 23) & (horas.dayofweek <= 3)).any())
+    assert [s for s in setups if s.estilo == "swing" and cruza_una_noche_entre_semana(s)]
+
+
+def test_un_activo_sin_setups_es_un_error_y_conserva_su_carpeta(monkeypatch, tmp_path, carpeta_datos):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    salida = tmp_path / "salida"
+    _generar(salida, carpeta_datos)
+    lote = _informe(salida / "prueba")["lote"]
+    corta = tmp_path / "corta"   # datos que acaban en 2019: en el periodo de los setups no hay nada
+    (corta / "prueba").mkdir(parents=True)
+    for mes in (carpeta_datos / "prueba").glob("2019-*.parquet"):
+        shutil.copy(mes, corta / "prueba" / mes.name)
+    with pytest.raises(SystemExit):
+        _generar(salida, corta, secreto=carpeta_datos / "secreto-ids.txt")
+    assert _informe(salida / "prueba")["lote"] == lote
+    assert "ningún setup" in _informe(salida)["activos"]["prueba"]["error"]
+
+
+def test_avisa_si_los_datos_de_un_activo_acaban_mucho_antes_del_final(monkeypatch, tmp_path):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    salida = tmp_path / "salida"
+    (salida / "prueba").mkdir(parents=True)
+    (salida / "prueba" / "informe.json").write_text(json.dumps(
+        {"setups": 5, "desde": "2020-01-01", "hasta": "2026-09-01", "fin_datos": "2023-12-29T21:59:00+00:00",
+         "dificultad": {"facil": 2, "media": 2, "dificil": 1}}), encoding="utf-8")
+    informe = escribir_generales(salida)
+    assert any("prueba" in a and "2023-12-29" in a for a in informe["avisos"])
+
+
+def test_si_no_se_puede_sustituir_la_carpeta_se_conserva_la_anterior(monkeypatch, tmp_path, carpeta_datos2):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    monkeypatch.setitem(config.ACTIVOS, "prueba2", PRUEBA2)
+    salida = tmp_path / "salida"
+    _generar(salida, carpeta_datos2)
+    lote = _informe(salida / "prueba")["lote"]
+    renombrar = Path.rename
+
+    def bloqueado(self, destino):   # en Windows, un antivirus puede bloquear la carpeta recién escrita
+        if self.name == "prueba.nueva":
+            raise PermissionError("bloqueada")
+        return renombrar(self, destino)
+    monkeypatch.setattr(Path, "rename", bloqueado)
+    monkeypatch.setattr("fabrica.generar.time.sleep", lambda _s: None)
+    _generar(salida, carpeta_datos2, activos="prueba,prueba2")   # prueba2 sale bien: no para
+    assert _informe(salida / "prueba")["lote"] == lote
+    assert not (salida / "prueba.nueva").exists() and not (salida / "prueba.vieja").exists()
+    assert "PermissionError" in _informe(salida)["activos"]["prueba"]["error"]
+    assert (salida / "prueba2" / "informe.json").exists()
+
+
+def test_un_bloqueo_pasajero_al_sustituir_se_reintenta(monkeypatch, tmp_path, carpeta_datos):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    salida = tmp_path / "salida"
+    _generar(salida, carpeta_datos)
+    lote = _informe(salida / "prueba")["lote"]
+    renombrar = Path.rename
+    fallos = [1]
+
+    def una_vez(self, destino):
+        if self.name == "prueba.nueva" and fallos:
+            fallos.pop()
+            raise PermissionError("bloqueada un momento")
+        return renombrar(self, destino)
+    monkeypatch.setattr(Path, "rename", una_vez)
+    monkeypatch.setattr("fabrica.generar.time.sleep", lambda _s: None)
+    _generar(salida, carpeta_datos)
+    assert _informe(salida / "prueba")["lote"] != lote
+    assert not (salida / "prueba.vieja").exists()

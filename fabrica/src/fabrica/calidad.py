@@ -18,6 +18,13 @@ def horario_habitual(tiempos: pd.DatetimeIndex, zona: str) -> np.ndarray:
     return cuenta >= semanas / 2
 
 
+def horarios_por_anio(tiempos: pd.DatetimeIndex, zona: str) -> dict[int, np.ndarray]:
+    """El horario habitual de cada año (en hora local). Si un mercado cambia de horario (el DAX de HistData no abre de
+    noche de mediados de 2020 a 2023), cada año se juzga con el suyo y no con el de toda la historia."""
+    anios = tiempos.tz_convert(zona).year
+    return {int(a): horario_habitual(tiempos[anios == a], zona) for a in np.unique(anios)}
+
+
 def hay_hueco(tiempos: pd.DatetimeIndex, habitual: np.ndarray, zona: str, max_minutos: int = 5) -> bool:
     """True si faltan más de max_minutos de velas en horario habitual de mercado."""
     if len(tiempos) < 2:

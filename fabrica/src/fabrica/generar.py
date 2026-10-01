@@ -3,13 +3,14 @@ import csv
 import json
 import secrets
 import shutil
+import time
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from fabrica.calidad import horario_habitual, motivo_descarte
+from fabrica.calidad import horarios_por_anio, motivo_descarte
 from fabrica.config import (ACTIVOS, ESTILOS, FRACCION_RESERVA, MARGEN_VELAS_DESPUES, MINUTOS_TF, VELAS_ANTES,
                             Activo)
 from fabrica.contexto import etiquetar, preparar_contexto
@@ -28,6 +29,7 @@ SETUPS_POR_ACTIVO = 6000
 LIMITE_GB = 8
 PARAMETROS = ("desde", "hasta", "max_por_grupo", "velas_antes")
 DIFICULTADES = ("facil", "media", "dificil")
+MAX_FALTA_DATOS = pd.Timedelta(days=31)   # aviso si los datos de un activo acaban antes que esto del final
 
 
 def _muestra(setups: list[SetupFinal], n: int) -> list[SetupFinal]:
@@ -40,7 +42,7 @@ def _muestra(setups: list[SetupFinal], n: int) -> list[SetupFinal]:
 def generar_activo(activo: Activo, m1: pd.DataFrame, desde: pd.Timestamp, hasta: pd.Timestamp,
                    max_por_grupo: int, secreto: bytes, info: dict) -> tuple[list[SetupFinal], dict[str, Serie]]:
     series = preparar_series(m1)
-    habitual = horario_habitual(m1.index, activo.zona_horario)
+    habituales = horarios_por_anio(m1.index, activo.zona_horario)   # cada año con su horario (spec del hito 10)
     ultimo_m1 = m1.index[-1]
     d1 = series["D1"]
     grupos: dict[tuple[str, str], tuple[list[SetupFinal], Counter]] = {}
@@ -80,6 +82,7 @@ def generar_activo(activo: Activo, m1: pd.DataFrame, desde: pd.Timestamp, hasta:
                 venta = simular(m1, momento, limite, entrada, -1, dist_stop, dist_obj, spread)
                 ultima_fin = (compra if direccion == 1 else venta).fin
                 # la calidad se comprueba hasta que se deciden LOS DOS resultados (el nivel 2 usa ambos)
+                habitual = habituales[momento.tz_convert(activo.zona_horario).year]
                 motivo = motivo_descarte(m1, momento, max(compra.fin, venta.fin), limite, habitual,
                                          activo.zona_horario, float(fila["atr14"]), estilo.id == "intradia")
                 if motivo:
@@ -138,6 +141,9 @@ def _generar_en(activo: Activo, desde: pd.Timestamp, hasta: pd.Timestamp, max_po
     m1 = cargar_m1(activo.id, carpeta_datos)
     info: dict = {"velas_m1": len(m1), "estilos": {}}
     setups, series = generar_activo(activo, m1, desde, hasta, max_por_grupo, secreto, info)
+    if not setups:
+        raise ValueError(f"no ha salido ningún setup entre {desde.date()} y {hasta.date()}; "
+                         f"sus datos van del {m1.index[0].date()} al {m1.index[-1].date()}")
     catalogos: dict[str, list] = {}
     reserva: list[str] = []
     auditoria: list[list] = []
@@ -173,10 +179,34 @@ def _generar_en(activo: Activo, desde: pd.Timestamp, hasta: pd.Timestamp, max_po
     info.update({
         "lote": secrets.token_hex(8), "generado": pd.Timestamp.now(tz="UTC").isoformat(),
         "desde": str(desde.date()), "hasta": str(hasta.date()), "max_por_grupo": max_por_grupo,
-        "velas_antes": VELAS_ANTES, "setups": len(setups), "bytes": bytes_totales,
+        "velas_antes": VELAS_ANTES, "setups": len(setups), "bytes": bytes_totales, "fin_datos": m1.index[-1].isoformat(),
         "dificultad": {k: dificultades.get(k, 0) for k in DIFICULTADES},
     })
     (carpeta / "informe.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _sustituir(nueva: Path, final: Path, intentos: int = 5) -> None:
+    """Pone `nueva` en el sitio de `final` sin perder nunca la anterior. En Windows, un antivirus o el indexador pueden
+    bloquear un momento una carpeta recién escrita: se reintenta y, si no hay manera, se deja la anterior."""
+    vieja = final.with_name(final.name + ".vieja")
+    if vieja.exists():
+        shutil.rmtree(vieja)
+    for intento in range(intentos):
+        try:
+            if final.exists():
+                final.rename(vieja)
+            try:
+                nueva.rename(final)
+            except OSError:
+                if vieja.exists() and not final.exists():
+                    vieja.rename(final)   # se devuelve la anterior a su sitio
+                raise
+            break
+        except PermissionError:
+            if intento == intentos - 1:
+                raise
+            time.sleep(0.5 * (intento + 1))
+    shutil.rmtree(vieja, ignore_errors=True)
 
 
 def escribir_generales(salida: Path, errores: dict[str, str] | None = None) -> dict:
@@ -184,7 +214,7 @@ def escribir_generales(salida: Path, errores: dict[str, str] | None = None) -> d
     errores = errores or {}
     informes = {d.name: json.loads((d / "informe.json").read_text(encoding="utf-8"))
                 for d in sorted(salida.iterdir())
-                if d.is_dir() and not d.name.endswith(".nueva") and (d / "informe.json").exists()}
+                if d.is_dir() and not d.name.endswith((".nueva", ".vieja")) and (d / "informe.json").exists()}
     ids = [id_ for id_ in ACTIVOS if id_ in informes]   # en el orden de la configuración
     lista = [{"id": id_, "nombre": ACTIVOS[id_].nombre, "familia": ACTIVOS[id_].familia,
               "unidad": ACTIVOS[id_].unidad, "alias": list(ACTIVOS[id_].alias)} for id_ in ids]
@@ -193,6 +223,10 @@ def escribir_generales(salida: Path, errores: dict[str, str] | None = None) -> d
     avisos = [f"{id_}: no se ha podido generar ({error})" for id_, error in errores.items()]
     avisos += [f"La carpeta «{id_}» no es de ningún activo de la configuración: no se carga"
                for id_ in informes if id_ not in ACTIVOS]
+    for id_ in ids:   # datos que se acaban mucho antes del final del periodo (como el WTI o el Euro Stoxx en HistData)
+        fin, hasta = informes[id_].get("fin_datos"), informes[id_].get("hasta")
+        if fin and hasta and pd.Timestamp(hasta, tz="UTC") - pd.Timestamp(fin) > MAX_FALTA_DATOS:
+            avisos.append(f"{id_}: sus datos acaban el {fin[:10]}, más de un mes antes del final del periodo ({hasta})")
     parametros = {id_: tuple(informes[id_].get(k) for k in PARAMETROS) for id_ in ids}
     if len(set(parametros.values())) > 1:
         detalle = "; ".join(f"{id_}: {dict(zip(PARAMETROS, valores))}" for id_, valores in parametros.items())
@@ -236,14 +270,11 @@ def generar(activos: list[str], desde: pd.Timestamp, hasta: pd.Timestamp, max_po
                 shutil.rmtree(nueva)
             try:
                 _generar_en(ACTIVOS[activo_id], desde, hasta, max_por_grupo, secreto, carpeta_datos, nueva)
+                _sustituir(nueva, salida / activo_id)
             except Exception as error:   # un activo que falla no para a los demás y conserva su carpeta anterior
                 shutil.rmtree(nueva, ignore_errors=True)
                 errores[activo_id] = f"{type(error).__name__}: {error}"
                 continue
-            final = salida / activo_id
-            if final.exists():
-                shutil.rmtree(final)
-            nueva.rename(final)
             generados.append(activo_id)
     finally:
         informe = escribir_generales(salida, errores)
