@@ -26,6 +26,7 @@ Genera los setups de la app a partir del histórico de 1 minuto.
 - Dukascopy bloquea horas si se le hacen muchas peticiones seguidas. Úsalo solo para rellenar o comprobar tramos cortos.
 - **Salida por activo:** cada activo va en `salida/<id>/` y `generar` solo sustituye las carpetas de los activos que genera (si uno falla, se queda la anterior). Antes de cada activo comprueba que quede al menos 1 GB libre.
   - `salida/<id>/publico/` y `salida/<id>/privado/` son lo que se subirá al almacén. **Todo irá a buckets privados** (también `publico/`): la API entrega cada fichero solo cuando corresponde (spec §6 y §11.1).
+  - `salida/<id>/privado/tiempos.json` tiene el momento (UTC) y el cierre (minutos hasta que se resuelve la operación de la estrategia) de cada setup, también de los de la reserva. Lo usa el reto de fondeo; la API nunca lo entrega.
   - `salida/<id>/auditoria.csv` y los `informe.json` se quedan en este ordenador: contienen fechas y precios reales. El informe de cada activo lleva un `lote` nuevo en cada generación, que el cargador de la API usa para saber qué ha cambiado.
   - `salida/activos.json` (lista de activos para la app, con sus alias) y `salida/informe.json` (el resumen de todos, con avisos) se reescriben al final de cada `generar`.
 - **Comprobar la hora** (`scripts/comprobar_horario.py`): muestra las pausas diarias de cada activo en la hora de su mercado, en enero y en julio. Si la pausa se mueve una hora entre invierno y verano, la conversión a UTC de ese activo está mal.

@@ -146,6 +146,7 @@ def _generar_en(activo: Activo, desde: pd.Timestamp, hasta: pd.Timestamp, max_po
                          f"sus datos van del {m1.index[0].date()} al {m1.index[-1].date()}")
     catalogos: dict[str, list] = {}
     reserva: list[str] = []
+    tiempos: dict[str, list] = {}   # momento y cierre de cada setup, para el reto de fondeo (spec del hito 7, §8)
     auditoria: list[list] = []
     dificultades: Counter = Counter()
     bytes_totales = 0
@@ -161,6 +162,7 @@ def _generar_en(activo: Activo, desde: pd.Timestamp, hasta: pd.Timestamp, max_po
             reserva.append(s.id)
         else:
             catalogos.setdefault(s.estilo, []).append(entrada_catalogo(s))
+        tiempos[s.id] = [s.momento.strftime("%Y-%m-%dT%H:%M:%SZ"), int(s.propio.minutos)]
         auditoria.append([s.id, activo.id, s.estilo, s.estrategia, s.direccion,
                           s.momento.isoformat(), s.entrada, s.reserva])
         dificultades[s.etiquetas["dificultad"]] += 1
@@ -171,6 +173,7 @@ def _generar_en(activo: Activo, desde: pd.Timestamp, hasta: pd.Timestamp, max_po
                           "setups": sorted(entradas, key=lambda e: e["id"])})
     (carpeta / "privado").mkdir(parents=True, exist_ok=True)
     (carpeta / "privado" / "reserva.json").write_text(json.dumps({"v": 1, "ids": sorted(reserva)}))
+    (carpeta / "privado" / "tiempos.json").write_text(json.dumps({"v": 1, "setups": tiempos}))
     with open(carpeta / "auditoria.csv", "w", newline="", encoding="utf-8") as f:
         escritor = csv.writer(f)
         escritor.writerow(["id", "activo", "estilo", "estrategia", "direccion", "momento_utc",

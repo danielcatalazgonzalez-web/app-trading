@@ -1,3 +1,4 @@
+import csv
 import dataclasses
 import gzip
 import json
@@ -174,6 +175,25 @@ def test_orden_generar_escribe_todos_los_ficheros(monkeypatch, tmp_path, carpeta
     assert (propio["desde"], propio["hasta"]) == ("2020-01-01", "2020-02-20")
     assert (propio["max_por_grupo"], propio["velas_antes"]) == (10, 400)
     assert propio["setups"] == len(publicos) + len(reserva)
+
+
+def test_tiempos_de_todos_los_setups_solo_en_privado(monkeypatch, tmp_path, carpeta_datos):
+    monkeypatch.setitem(config.ACTIVOS, "prueba", PRUEBA)
+    raiz = tmp_path / "salida"
+    _generar(raiz, carpeta_datos)
+    carpeta = raiz / "prueba"
+    tiempos = json.loads((carpeta / "privado" / "tiempos.json").read_text(encoding="utf-8"))
+    assert tiempos["v"] == 1
+    with open(carpeta / "auditoria.csv", encoding="utf-8") as f:
+        filas = list(csv.DictReader(f))
+    assert set(tiempos["setups"]) == {f["id"] for f in filas}   # públicos y reserva
+    for f in filas:
+        momento, cierre = tiempos["setups"][f["id"]]
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", momento)
+        assert pd.Timestamp(momento) == pd.Timestamp(f["momento_utc"])
+        despues = _leer(carpeta / "privado" / "despues" / f"{f['id']}.json.gz")
+        assert cierre == despues["compra" if f["direccion"] == "1" else "venta"]["minutos"]
+    assert not list((carpeta / "publico").rglob("tiempos*"))
 
 
 def test_el_catalogo_no_va_en_orden_cronologico(monkeypatch, tmp_path, carpeta_datos):
