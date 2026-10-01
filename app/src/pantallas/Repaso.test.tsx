@@ -26,3 +26,18 @@ describe("repaso de un setup del examen", () => {
     expect(screen.queryByRole("group", { name: "Tu decisión" })).not.toBeInTheDocument();
   });
 });
+
+describe("repaso de un setup del reto de fondeo", () => {
+  it("carga el final, el antes y el resultado recortado", async () => {
+    const final = { id: "r1", capital: 1_000_000, estilo: "intradia", activos: ["xauusd"], desde: "2023-03-14", hasta: "2023-04-12",
+      motivo: "abandonado", pct: 1, saldo: 1_010_000, curva: [1_010_000],
+      revision: { ...revision, setups: [{ setup: "aaaaaaaaaaa2", decision: "entraria", r: 1.17, acierto: true, riesgo: 1, cambio: 11_700 }] } };
+    const resultadoReto = vi.fn(async () => ({ v: 1 as const, id: "aaaaaaaaaaa2", velas: {}, direccion: "compra" as const,
+      resultado: { r: 1.17, toca: "objetivo" as const, minutos: 47 } }));
+    renderizar("/fondeo/r1/aaaaaaaaaaa2", { cliente: { finalReto: async () => final as never, antes: async () => antes, resultadoReto } });
+    expect(await screen.findByText("Tocó el objetivo en 47 min")).toBeInTheDocument();
+    expect(screen.getByTestId("graficos")).toHaveTextContent("con resultado");
+    expect(screen.getByText("+1,17 R")).toBeInTheDocument();
+    expect(resultadoReto).toHaveBeenCalledWith("r1", "aaaaaaaaaaa2");
+  });
+});

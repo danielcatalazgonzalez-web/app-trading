@@ -1,0 +1,63 @@
+import { construirResumen } from "@app/nucleo";
+import { screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ErrorApi } from "../api/cliente";
+import type { FinalReto } from "../api/tipos";
+import { renderizar } from "../test/renderizar";
+import { retoDePrueba } from "../test/reto";
+
+const ID = retoDePrueba().id;
+const resumen = construirResumen([], [
+  { id: "xauusd", nombre: "Oro", familia: "metales", unidad: "$" }, { id: "eurusd", nombre: "EUR/USD", familia: "divisas", unidad: "pips" },
+]);
+beforeEach(() => vi.stubGlobal("fetch", async () => Response.json(resumen)));
+afterEach(() => vi.unstubAllGlobals());
+
+const final = (o: Partial<FinalReto> = {}): FinalReto => ({
+  id: ID, capital: 1_000_000, estilo: "intradia", activos: ["xauusd", "eurusd"], desde: "2023-03-14", hasta: "2023-04-12",
+  motivo: "superado", pct: 10.41, saldo: 1_104_081, curva: [1_020_000, 1_104_081],
+  revision: {
+    nivel: 1, tamano: 22, respondidas: 2, completa: false,
+    veredicto: { estado: "datos_insuficientes", ventaja: null, p: null, n: 2, operaciones: 1 }, rMedia: 1,
+    dudas: { total: 0, ganaron: 0, perdieron: 0 }, fuerte: null, debil: null,
+    setups: [
+      { setup: "aaaaaaaaaaa2", decision: "entraria", r: 1, acierto: true, riesgo: 2, cambio: 20_000 },
+      { setup: "aaaaaaaaaaa3", decision: "no_entraria", r: -1, acierto: true, riesgo: null, cambio: 0 },
+    ],
+  },
+  ...o,
+});
+
+describe("final del reto", () => {
+  it("superado: el mes revelado, lo que habrías ganado, la curva y la revisión", async () => {
+    renderizar(`/fondeo/${ID}`, { cliente: { finalReto: async () => final() } });
+    expect(await screen.findByRole("heading", { level: 1, name: "Superado" })).toBeInTheDocument();
+    expect(screen.getByText("Has llegado al +10 %.")).toBeInTheDocument();
+    expect(await screen.findByText("Del 14 de marzo al 12 de abril de 2023 · Oro y EUR/USD")).toBeInTheDocument();
+    expect(screen.getByText("Si hubieras operado así ese mes, habrías ganado 1041 $ (+10,41 %)")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Curva del saldo: de 10.000 $ a 11.041 $" })).toBeInTheDocument();
+    const lista = screen.getByRole("list", { name: "Repaso" });
+    const enlaces = within(lista).getAllByRole("link");
+    expect(enlaces[0]).toHaveAttribute("href", `/fondeo/${ID}/aaaaaaaaaaa2`);
+    expect(enlaces[0]).toHaveTextContent("2 %");
+    expect(enlaces[0]).toHaveTextContent("+200 $");
+    expect(enlaces[1]).toHaveTextContent("No entraría");
+    expect(screen.getByText("En real influyen además la psicología y la ejecución.")).toBeInTheDocument();
+  });
+
+  it("no superado por límite diario: el motivo y «habrías perdido»", async () => {
+    renderizar(`/fondeo/${ID}`, { cliente: { finalReto: async () => final({ motivo: "limite_diario", pct: -5.88, saldo: 941_192, curva: [941_192] }) } });
+    expect(await screen.findByRole("heading", { level: 1, name: "No superado" })).toBeInTheDocument();
+    expect(screen.getByText("Tocaste el límite diario (−5 %).")).toBeInTheDocument();
+    expect(screen.getByText("Si hubieras operado así ese mes, habrías perdido 588 $ (−5,88 %)")).toBeInTheDocument();
+  });
+
+  it("404 de un reto que sigue abierto: lleva a jugarlo; de otro: «Este reto no existe»", async () => {
+    const noEncontrado = async () => { throw new ErrorApi(404, "no_encontrado", "No encontrado"); };
+    const abierto = renderizar(`/fondeo/${ID}`, { cliente: { finalReto: noEncontrado, retoActual: async () => retoDePrueba() } });
+    await vi.waitFor(() => expect(abierto.router.state.location.pathname).toBe("/fondeo/jugar"));
+    abierto.unmount();
+    renderizar(`/fondeo/${ID}`, { cliente: { finalReto: noEncontrado } });
+    expect(await screen.findByText("Este reto no existe")).toBeInTheDocument();
+  });
+});

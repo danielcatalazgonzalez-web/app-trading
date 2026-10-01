@@ -1,10 +1,9 @@
 import { RIESGOS } from "@app/nucleo";
 import { useEffect } from "react";
 import { T } from "../textos";
-import { formatearDolares } from "./formato";
+import { etiquetaRiesgo, formatearDolares } from "./formato";
 
 const TECLAS = ["1", "2", "3", "4"];
-const etiqueta = (riesgo: number) => `${String(riesgo).replace(".", ",")} %`;
 
 /**
  * Barra fija abajo del reto (spec del hito 7, §9): «No entrar» en una fila y los cuatro riesgos en otra, cada uno con
@@ -40,7 +39,7 @@ export function BarraRiesgo({ saldo, desactivada, onDecidir }: { saldo: number; 
           {RIESGOS.map((riesgo, i) => (
             <button key={riesgo} type="button" disabled={desactivada} onClick={() => onDecidir(riesgo)}
               className={`${boton} border-sube bg-sube text-sobre-color hover:brightness-105`}>
-              <span>{etiqueta(riesgo)}</span>
+              <span>{etiquetaRiesgo(riesgo)}</span>
               <span className="cifras text-xs font-normal">{formatearDolares(Math.round((riesgo * saldo) / 100))}</span>
               <kbd className="hidden font-texto text-[11px] font-normal opacity-70 md:block">{TECLAS[i]}</kbd>
             </button>

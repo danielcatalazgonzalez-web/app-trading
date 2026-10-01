@@ -22,6 +22,8 @@ import { Resumen } from "./pantallas/Resumen";
 import { ProveedorMotor } from "./sesion/ProveedorMotor";
 import { ConfigurarReto } from "./fondeo/ConfigurarReto";
 import { JugarReto } from "./fondeo/JugarReto";
+import { FinalReto } from "./fondeo/FinalReto";
+import { HistorialRetos } from "./fondeo/HistorialRetos";
 
 export const RUTAS: RouteObject[] = [
   {
@@ -43,6 +45,9 @@ export const RUTAS: RouteObject[] = [
       { path: "examenes/:id/:setup", element: <Repaso /> },
       { path: "fondeo", element: <ConfigurarReto /> },
       { path: "fondeo/jugar", element: <JugarReto /> },
+      { path: "fondeo/:id", element: <FinalReto /> },
+      { path: "fondeo/:id/:setup", element: <Repaso de="fondeo" /> },
+      { path: "fondeos", element: <HistorialRetos /> },
       { path: "*", element: <NoEncontrado /> },
     ],
   },

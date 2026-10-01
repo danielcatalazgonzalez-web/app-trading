@@ -221,6 +221,33 @@ export const T = {
     barra: (saldo: string, objetivo: string, diario: string, total: string) =>
       `Saldo ${saldo}: objetivo ${objetivo}, límite diario ${diario}, límite total ${total}`,
     falloRed: "No se pudo enviar tu decisión: no hay conexión. El setup sigue aquí.",
+    superado: "Superado",
+    noSuperado: "No superado",
+    motivos: {
+      superado: "Has llegado al +10 %.",
+      limite_total: "Tocaste el límite total (−10 %).",
+      limite_diario: "Tocaste el límite diario (−5 %).",
+      fin_mes: "Se acabó el mes sin llegar al objetivo.",
+      abandonado: "Abandonado.",
+    },
+    habrias: (cambio: number, dolares: string, pct: string) =>
+      cambio > 0 ? `Si hubieras operado así ese mes, habrías ganado ${dolares} (${pct})`
+      : cambio < 0 ? `Si hubieras operado así ese mes, habrías perdido ${dolares} (${pct})`
+      : `Si hubieras operado así ese mes, no habrías ganado ni perdido nada (${pct})`,
+    curva: (desde: string, hasta: string) => `Curva del saldo: de ${desde} a ${hasta}`,
+    lineaTotal: (importe: string) => `Límite total ${importe}`,
+    lineaObjetivo: (importe: string) => `Objetivo ${importe}`,
+    aviso: "En real influyen además la psicología y la ejecución.",
+    historialTitulo: "Retos de fondeo",
+    enCurso: "En curso",
+    vacioTitulo: "Aún no has hecho ningún reto",
+    vacioTexto: "Prueba un mes real con reglas de fondeo.",
+    hacer: "Empezar un reto",
+    verMas: "Ver más",
+    noExiste: "Este reto no existe",
+    noExisteTexto: "Puede que sea de otra cuenta o que se haya borrado.",
+    errorFinal: "No se pudo cargar el resultado.",
+    errorHistorial: "No se pudo cargar el historial de retos.",
   },
   descargo: "Formación con datos históricos. No es asesoramiento financiero. Los resultados simulados no garantizan resultados reales.",
   noEncontrado: { titulo: "Aquí no hay nada", texto: "La página que buscas no existe o ha cambiado de sitio." },
