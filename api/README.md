@@ -5,7 +5,7 @@ Cloudflare Worker con D1 (base de datos) y R2 (ficheros de setups). Verifica tok
 ## Pruebas (sin cuentas ni internet)
 
     npm test -w api              # todas las pruebas en el simulador de Cloudflare
-    npm run prueba:real -w api   # recorrido completo con un setup real de cada activo y estilo de fabrica/salida
+    npm run prueba:real -w api   # recorrido completo con un setup real de cada activo de fabrica/salida
     npm run tipos -w api         # comprobación de tipos
 
 ## Datos locales para `wrangler dev`
