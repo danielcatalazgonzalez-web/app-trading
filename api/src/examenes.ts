@@ -8,7 +8,7 @@ import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SESION, json } from "./http";
-import { type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, distanciaDesde, porActivo } from "./sesiones";
+import { type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, distanciaDesde, porActivo, setupsAbiertos } from "./sesiones";
 import { datosDeSesion } from "./setups";
 
 export const MAX_TRAMOS_EXAMEN = 6;   // como mucho 6 × VENTANA filas del índice por examen
@@ -57,7 +57,8 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
       const vistos = await db.prepare(
         `SELECT setup FROM respuestas WHERE usuario = ? AND setup IN (${trozo.map(() => "?").join(", ")})`,
       ).bind(usuarioId, ...trozo).all<{ setup: string }>();
-      const yaVistos = new Set(vistos.results.map((v) => v.setup));
+      // también cuentan como vistos los del reto abierto (spec del hito 7, §6)
+      const yaVistos = new Set([...vistos.results.map((v) => v.setup), ...await setupsAbiertos(db, usuarioId, trozo)]);
       for (const id of trozo) if (!yaVistos.has(id) && elegidos.length < tamano) elegidos.push(id);
     }
     vivos.forEach((c, i) => {

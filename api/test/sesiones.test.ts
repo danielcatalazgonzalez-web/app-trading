@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { VENTANA, elegirSetups } from "../src/sesiones";
-import { catalogo24, fila, pedir, sembrarFilas, token } from "./ayudas";
+import { catalogo24, fila, nuevaSesion, pedir, sembrarCompletos, sembrarFilas, sembrarMes, token } from "./ayudas";
 
 type Sesion = { id: string; setups: string[] };
 const cuerpoBase = { tipo: "entrenamiento", nivel: 1 };
@@ -156,5 +156,22 @@ describe("elegirSetups", () => {
       expect(ids.every((id) => raros.some((f) => f.id === id))).toBe(true);
       expect(filasLeidas).toBeLessThanOrEqual(2 * VENTANA + 100);
     }
+  });
+});
+
+describe("Entrenar y los setups de un examen o un reto abiertos", () => {
+  it("Entrenar no saca setups de un reto ni de un examen abiertos", async () => {
+    await sembrarMes({ activo: "fon10", base: 720_000, n: 40 });   // 20 días: el reto se los queda todos
+    const t = await token();
+    expect((await pedir("POST", "/api/fondeo", { token: t, cuerpo: { capital: 10_000, estilo: "intradia", activos: ["fon10"] } })).status).toBe(201);
+    const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 1, tamano: 10, filtros: { activos: ["fon10"] } } });
+    expect(r.status).toBe(422);
+    expect(await r.json()).toMatchObject({ codigo: "sin_setups" });
+
+    await sembrarCompletos(Array.from({ length: 40 }, (_, i) => fila(721_000 + i, { activo: "fon11" })));
+    const examen = await nuevaSesion(t, { tipo: "examen", tamano: 30, filtros: { activos: ["fon11"] } });
+    const s = await nuevaSesion(t, { tamano: 50, filtros: { activos: ["fon11"] } });
+    expect(s.setups).toHaveLength(10);
+    expect(s.setups.filter((x) => examen.setups.includes(x))).toEqual([]);
   });
 });

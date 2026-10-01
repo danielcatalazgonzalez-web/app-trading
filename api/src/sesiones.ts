@@ -127,14 +127,32 @@ async function candidatosPorActivo(db: D1Database, filtros: Filtros, limite: num
  * Cada tramo mira como mucho VENTANA filas del índice: con filtros muy estrechos la sesión sale más corta
  * (o vacía), pero una petición nunca recorre todo el catálogo.
  */
+/**
+ * De esos setups, los que están en el examen o el reto abiertos del usuario (spec del hito 7, §6): Entrenar, el
+ * examen y el reto nunca los sacan, así nadie ve cómo acaba uno que todavía tiene por delante.
+ */
+export async function setupsAbiertos(db: D1Database, usuarioId: string, ids: string[]): Promise<Set<string>> {
+  const abiertos = new Set<string>();
+  for (let i = 0; i < ids.length; i += MAX_CANDIDATOS) {
+    const trozo = ids.slice(i, i + MAX_CANDIDATOS);
+    const { results } = await db.prepare(
+      `SELECT ss.setup FROM sesiones s JOIN sesion_setups ss ON ss.sesion = s.id
+       WHERE s.usuario = ? AND s.tipo IN ('examen', 'fondeo') AND s.estado = 'en_curso' AND ss.setup IN (${trozo.map(() => "?").join(", ")})`,
+    ).bind(usuarioId, ...trozo).all<{ setup: string }>();
+    for (const r of results) abiertos.add(r.setup);
+  }
+  return abiertos;
+}
+
 export async function elegirSetups(db: D1Database, usuarioId: string, filtros: Filtros, tamano: number,
                                    inicio: number): Promise<{ ids: string[]; filasLeidas: number }> {
   const limite = Math.min(tamano * 4, MAX_CANDIDATOS);
   const elegidos = filtros.activos?.length
     ? await candidatosPorActivo(db, filtros, limite, inicio)
     : await candidatosGenerales(db, filtros, limite, inicio);
-  const { candidatos } = elegidos;
   let { filasLeidas } = elegidos;
+  const abiertos = elegidos.candidatos.length ? await setupsAbiertos(db, usuarioId, elegidos.candidatos) : new Set<string>();
+  const candidatos = elegidos.candidatos.filter((id) => !abiertos.has(id));
   if (candidatos.length === 0) return { ids: [], filasLeidas };
 
   const vistos = await db.prepare(

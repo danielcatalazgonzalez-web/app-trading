@@ -14,6 +14,7 @@ import { reenviarAuth } from "./proxy-auth";
 import type { VerificarTurnstile } from "./turnstile";
 import { confirmarEdad, datosYo, guardarPreferenciasCuenta, leerPreferenciasCuenta } from "./yo";
 import { borrarCuenta, fusionar } from "./cuenta";
+import { crearReto, retoActual } from "./fondeo";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -92,6 +93,10 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return verResultado(env, await autenticar(request, env, dependencias.claves), resultado![1], resultado![2]);
     case "GET /examenes":
       return historialExamenes(env, await autenticar(request, env, dependencias.claves), parametros.get("antes"));
+    case "POST /fondeo":
+      return crearReto(request, env, await autenticar(request, env, dependencias.claves));
+    case "GET /fondeo/actual":
+      return retoActual(env, await autenticar(request, env, dependencias.claves));
     case "GET /progreso/decisiones":
       return decisionesReveladas(env, await autenticar(request, env, dependencias.claves), Math.max(0, Number(parametros.get("desde")) || 0));
     default:

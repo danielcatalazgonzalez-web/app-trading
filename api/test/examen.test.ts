@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { elegirNoVistos } from "../src/examenes";
-import { catalogo24, fila, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, token } from "./ayudas";
+import { catalogo24, fila, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, sembrarMes, token } from "./ayudas";
 
 describe("examen", () => {
   it("crea un examen solo con setups no vistos y responde sin resultado", async () => {
@@ -103,4 +103,18 @@ describe("elegirNoVistos", () => {
     expect(ids).toHaveLength(60);
     expect(new Set(ids).size).toBe(60);
   });
+});
+
+it("el examen no saca setups de un reto abierto", async () => {
+  await sembrarMes({ activo: "fon12", base: 730_000, n: 40 });   // con tiempos: el reto se los queda todos
+  await sembrarCompletos(Array.from({ length: 30 }, (_, i) => fila(731_000 + i, { activo: "fon12" })));   // sin tiempos
+  const t = await token();
+  const reto = await pedir("POST", "/api/fondeo", { token: t, cuerpo: { capital: 10_000, estilo: "intradia", activos: ["fon12"] } });
+  expect(reto.status).toBe(201);
+  const { id } = await reto.json<{ id: string }>();
+  const lista = new Set((await env.DB.prepare("SELECT setup FROM sesion_setups WHERE sesion = ?").bind(id).all<{ setup: string }>())
+    .results.map((f) => f.setup));
+  expect(lista.size).toBe(40);
+  const e = await nuevaSesion(t, { tipo: "examen", tamano: 30, filtros: { activos: ["fon12"] } });
+  expect(e.setups.filter((x) => lista.has(x))).toEqual([]);
 });
