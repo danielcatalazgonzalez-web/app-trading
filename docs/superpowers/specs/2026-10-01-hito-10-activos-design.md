@@ -189,3 +189,20 @@ El resultado se apunta en el informe final del hito.
 6. Arrancar la app y probar una sesión con activos nuevos.
 
 La descarga y la generación tardan horas; se dejan en marcha en segundo plano.
+
+## 14. Resultado (2026-10-01)
+
+- **Datos:** 22 activos de enero de 2018 a agosto de 2026 (104 meses cada uno). Al descargar salió que HistData no tiene el WTI después de 2023 ni el Euro Stoxx 50 después de 2019: los dos se aplazan (§2).
+- **Hora** (`scripts/comprobar_horario.py`, pausas diarias en la hora del mercado, enero frente a julio):
+  - divisas, cruces y cripto: sin pausa entre semana;
+  - oro y plata: de 17:00 a 18:00 de Nueva York; Brent: de 17:00 a 20:00; S&P 500 y Nasdaq 100: de 16:00 a 18:00;
+  - FTSE 100: de 21:00 a 23:00 de Londres;
+  - DAX 40: de 22:00 a 00:00 de Berlín en 2019 y de 2024 a 2026; de mediados de 2020 a 2023, HistData no tiene sesión de noche (pausa de 22:00 a 08:00). Por eso el horario habitual se calcula por año;
+  - Nikkei 225: de 16:00 a 18:00 de Nueva York desde 2021 (en 2019, de 05:00 a 08:00 de Tokio). Se juzga con la zona de Nueva York (§4).
+  - Ninguna pausa se mueve una hora entre invierno y verano en su zona: la conversión a UTC es correcta en todos.
+- **Generación:** 132.000 setups, 6.000 por activo; los 264 grupos (22 × 12) llenos con 500. Dificultad: fácil 23.349 (17,7 %), media 68.822 (52,1 %) y difícil 39.829 (30,2 %). Ningún aviso. Descartados por huecos en los datos: del 0,0 % (cripto) al 4,7 % (Nikkei) de las señales; DAX 3,7 %, FTSE 2,3 %, el resto entre 0,3 % y 1,7 %. La reserva empieza entre finales de diciembre de 2025 y enero de 2026 (el DAX, en abril de 2026). Unos 6 minutos por activo; los 22, en unos 35 minutos con 4 procesos a la vez.
+- **Tamaño:** 37,5 KB por setup de media, 4,8 GB en total (5,4 GB en disco). El catálogo completo (28 × 6.000) ocuparía unos 6,0 GB.
+- **Carga local:** 132.000 filas (13.200 de reserva) y 264.000 ficheros en unos 33 minutos (1 a 1,7 por activo). No llega a los 30 del objetivo: en Windows, el simulador local abre una conexión por fichero y se agotan los puertos locales; el cargador espera y reintenta (antes, la carga se paraba). La primera carga se cortó así y la segunda siguió sola con «añadir», sin rehacer lo cargado. Una tercera dijo «nada».
+- **Resumen de la app:** 368 KB, con 118.800 setups públicos.
+- **Encontrado al probarlo en la app:** con 22 activos, el panel de activos se salía por arriba de la pantalla en un portátil y no se veía el buscador. Ahora mide como mucho lo que queda libre y se desplaza por dentro (prueba de extremo a extremo nueva).
+- **Sesión de prueba** (invitado): «crudo» encuentra el Brent en «Materias primas»; con el Brent elegido, «Unos 5400 setups» y sin aviso de sesión corta; sesión de 10 completa (gráficos de 400 velas, resultado y resumen). Capturas en `docs/capturas/hito-10/`.
