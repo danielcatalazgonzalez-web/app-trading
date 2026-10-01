@@ -21,7 +21,7 @@ Una cuenta de fondeo simulada, como las de las empresas que financian a traders:
 | 2026-09-26 | **Al terminar se revela el mes:** «Del 14 de marzo al 12 de abril de 2023 · Oro y EUR/USD». Durante el reto, solo «Día 7 de 22». | Da realismo al «habrías ganado X $». |
 | 2026-09-26 | **El servidor lleva el reto** (enfoque A): elige el mes y fija la lista al crearlo, y aplica las reglas en cada decisión. | Lo más seguro para el ranking; los meses no se precalculan porque los vistos cambian con cada usuario. |
 | 2026-09-26 | **Riesgo por setup: No entrar, 0,25 %, 0,5 %, 1 % o 2 %** del saldo actual. Cambia la §4.12 (0,5, 1 o 2 %). | Botones rápidos, también con teclado; el tope del 2 % evita que el reto sea una lotería. El tamaño libre sigue en la fase 3. |
-| 2026-09-26 | **Saltar solapes:** del mismo activo, un setup solo entra si empieza después de que se cierre la operación anterior; y el «después» que se enseña se recorta en el inicio del siguiente setup de ese activo. | Si no, el «después» de uno enseñaría el futuro del siguiente. Con la regla, un activo da unos 60 setups al mes en intradía y 28 en swing (medido con los datos reales); con el «después» entero serían 19 y 10. **Revisar (2026-10-01):** se midió con 12.000 setups por activo; con los 6.000 del hito 10 serán más o menos la mitad. Se mide de nuevo al empezar este hito: si un solo activo en swing no llega a los 20 setups por mes que pide el reto, se baja ese mínimo o se piden al menos dos activos en swing. |
+| 2026-09-26 | **Saltar solapes:** del mismo activo, un setup solo entra si empieza después de que se cierre la operación anterior; y el «después» que se enseña se recorta en el inicio del siguiente setup de ese activo. | Si no, el «después» de uno enseñaría el futuro del siguiente. Con el «después» entero quedaban un tercio de los setups (medido con 12.000 por activo). **Medido de nuevo el 2026-10-01** con los 6.000 por activo del hito 10 y las reglas de la §5: un activo da unos 35 setups al mes en intradía y 25 en swing, no la mitad que se esperaba, porque con menos setups hay menos solapes. En swing llegan a 20 entre el 78 % y el 99 % de las ventanas de 30 días de cada activo (el DAX, el 56 %); con los 12 candidatos de la §5 siempre sale un mes. Por eso se mantiene el mínimo de 20 y basta un activo. |
 | 2026-09-26 | **Entrenar, el examen y los retos nunca sacan setups de tu examen o tu reto abiertos.** | Evita ver en Entrenar cómo acaba un setup y encontrárselo después (resuelve también un menor del hito 5). |
 | 2026-09-26 | **El día del reto es el día UTC del setup.** | Sencillo y sin ambigüedad; el límite diario y los 5 por día usan ese día. |
 | 2026-09-26 | **Sin conexión no se juega el reto.** No hay cola de respuestas. | El saldo decide los $ de cada operación y el final; lo calcula el servidor. |
@@ -98,6 +98,7 @@ Todas las rutas son solo para registrados (403 `solo_registrados`).
   - `respuestas` gana `riesgo REAL` (nulo fuera del reto).
 - **Fábrica:** `generar` escribe además `privado/tiempos.json` (con la salida por activo del hito 10, en `salida/<id>/privado/tiempos.json`) (`{ v: 1, setups: { id: [momento, cierre] } }`), de todos los setups, también los de la reserva (los usará el hito 9). La prueba antichivatos sigue comprobando que los ficheros públicos no llevan la fecha.
 - **Carga:** el cargador del hito 10 se amplía para leer `tiempos.json` y rellenar `momento` y `cierre` en la misma carga (en vez de un script nuevo). Los setups sin esos datos no entran en ningún reto.
+- **El catálogo actual** (132.000 setups, sin `tiempos.json`) se genera y se carga de nuevo entero: unos 35 y 33 minutos sin atender. Es más sencillo que una carga aparte que rellene solo los tiempos.
 
 ## 9. Pantallas
 
@@ -123,7 +124,7 @@ Todas las rutas son solo para registrados (403 `solo_registrados`).
 - **Dos dispositivos a la vez:** solo cuenta una decisión; el otro recibe 409 y recarga el estado.
 - **Pedir un setup que no toca o de un reto cerrado:** 404 o 409, sin revelar nada.
 - **Recargar a mitad:** se sigue en el setup que toca; el resultado del anterior se ve en el final.
-- **CPU:** crear un reto lee unas 12 × 130 filas y hace cálculos lineales; cada decisión trabaja con un solo setup. Cabe en los 10 ms del plan gratuito.
+- **CPU:** crear un reto lee unas 12 × 110 filas (unos 37 setups al mes por activo y estilo antes de las reglas, con 3 activos) y hace cálculos lineales; cada decisión trabaja con un solo setup. Cabe en los 10 ms del plan gratuito.
 
 ## 11. Pruebas
 
