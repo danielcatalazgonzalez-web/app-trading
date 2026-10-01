@@ -10,6 +10,7 @@ Cloudflare Worker con D1 (base de datos) y R2 (ficheros de setups). Verifica tok
 
 ## Datos locales para `wrangler dev`
 
+    npm run bd:local -w api                     # aplica las migraciones nuevas al D1 local (sin borrar nada)
     npm run cargar:local -w api                 # mete fabrica/salida en el D1 y el R2 locales
     npm run cargar:local -w api -- --completa   # lo mismo, vaciando antes la base local
     npm run dev -w api                          # arranca la API en http://localhost:8787

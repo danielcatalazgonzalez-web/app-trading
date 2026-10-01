@@ -28,7 +28,7 @@ Pasar de 3 activos (oro, EUR/USD y Bitcoin) a **22** (eran 24; el WTI y el Euro 
 
 ## 3. Alcance
 
-**Incluye:** los 24 activos en la configuración de la fábrica; la salida por activo con su informe y la lista de activos; la carga local rápida; la búsqueda por activo en la API; las familias, el orden y los alias en la app; la comprobación de la hora de los activos nuevos; descargar, generar y cargar los 24 en local.
+**Incluye:** los 22 activos en la configuración de la fábrica; la salida por activo con su informe y la lista de activos; la carga local rápida; la búsqueda por activo en la API; las familias, el orden y los alias en la app; la comprobación de la hora de los activos nuevos; descargar, generar y cargar los 22 en local.
 
 **No incluye:** platino, paladio, Dow Jones e IBEX 35 (al final de la fase, con Dukascopy); la subida a producción (3b); actualizar el catálogo cada mes; volumen en los activos nuevos (ni HistData ni el precio de Binance que usamos lo dan útil, igual que el oro ahora).
 
@@ -106,7 +106,7 @@ Spread típico en unidades (en % del precio en cripto). Zona: la del mercado, qu
   - **D1:** sentencias `INSERT … ON CONFLICT (id) DO NOTHING` de 400 filas cada una, con los valores escritos y escapados (sin parámetros, que D1 limita a 100), enviadas por la misma conexión local que R2. Las filas salen de `filaDeCatalogo` y `valoresFila` (las mismas de ahora). En 3b, esas mismas sentencias irán a un fichero para `wrangler d1 execute --remote --file`;
   - el apunte del activo se escribe al terminar los dos. Si la carga se corta, repetirla es seguro: las subidas se sobrescriben y las filas repetidas se ignoran.
 - **Al final** escribe el resumen de la app (`app/public/catalogo-resumen.json`, lo mismo que `npm run resumen`) y muestra setups, ficheros y minutos.
-- **Objetivo:** los 24 activos en menos de 30 minutos. Se mide al hacerlo y el tiempo queda en el informe final del hito.
+- **Objetivo:** los 22 activos en menos de 30 minutos. Se mide al hacerlo y el tiempo queda en el informe final del hito.
 - **Disco:** antes de empezar comprueba que quepa lo que va a subir más 1 GB.
 
 ## 8. La app y el resumen
@@ -114,10 +114,10 @@ Spread típico en unidades (en % del precio en cripto). Zona: la del mercado, qu
 - **`ActivoResumen`** (núcleo) gana `alias: string[]`. `construirResumen` ya respeta el orden de la lista de activos que recibe.
 - **`npm run resumen`** lee `salida/activos.json` (en vez de abrir el primer «antes» de cada catálogo) y los catálogos de `salida/<id>/publico/catalogo/`.
 - **Panel de activos:** las familias salen en el orden de la lista de activos, que es el de la configuración. `T.filtros.familias` gana «Cruces» y «Materias primas».
-- **Buscador:** encuentra por nombre, id o alias, sin mayúsculas ni tildes: «petroleo» encuentra los dos petróleos, «us500» el S&P 500, «gold» el oro.
+- **Buscador:** encuentra por nombre, id o alias, sin mayúsculas ni tildes: «petroleo» o «crudo» encuentran el Brent, «us500» el S&P 500, «gold» el oro.
 - **La prueba real de la API** (`npm run prueba:real -w api`) lee los catálogos de las carpetas de cada activo.
 - **Aviso de sesión corta** (Entrenar): la cuenta usa el total de los activos elegidos (o el catálogo entero si no se eligen), porque la API recorre ahora solo esos activos (§8 bis).
-- Ni la app ni la API tienen activos escritos a mano: no cambia nada más. Se comprueba con capturas que Entrenar, el panel de activos y Progreso se ven bien con 24.
+- Ni la app ni la API tienen activos escritos a mano: no cambia nada más. Se comprueba con capturas que Entrenar, el panel de activos y Progreso se ven bien con 22.
 
 ## 8 bis. La búsqueda por activo en la API
 
@@ -140,7 +140,7 @@ El resultado se apunta en el informe final del hito.
 
 ## 10. Cambios en otros documentos
 
-- **Fase 1, §4.1:** pasa a «Activos (28)»: añade «Materias primas: petróleo WTI y Brent (HistData)»; las divisas, cruces, oro, plata y los seis índices vienen de HistData; platino, paladio, Dow Jones e IBEX 35 quedan para el final con Dukascopy. **§16:** el orden nuevo (5 → 10 → 7 → 6 → 8 → 9 → 4 → 11) y el hito 10 como «Fábrica con 24 activos (los 4 de Dukascopy, al final)».
+- **Fase 1, §4.1:** pasa a «Activos (28)»: añade «Materias primas: petróleo WTI y Brent (HistData)»; las divisas, cruces, oro, plata y los seis índices vienen de HistData; platino, paladio, Dow Jones e IBEX 35 quedan para el final con Dukascopy. **§16:** el orden nuevo (5 → 10 → 7 → 6 → 8 → 9 → 4 → 11) y el hito 10 como «Fábrica con 24 activos (los 4 de Dukascopy, al final)». (Luego, 22: ver las decisiones del 2026-10-01 en §2.)
 - **Hito 7:**
   - las cifras de «Saltar solapes» (60 setups al mes en intradía y 28 en swing) se midieron con 12.000 setups por activo; con 6.000 serán más o menos la mitad. Se miden de nuevo al empezar el hito 7: si un solo activo en swing no llega a los 20 setups por mes que pide el reto, se baja ese mínimo o se piden al menos dos activos en swing;
   - `tiempos.json` va en la carpeta de cada activo (`salida/<id>/privado/tiempos.json`), y el hito 7 amplía el cargador de este hito para que rellene `momento` y `cierre` en la misma carga, en vez de un script aparte.
@@ -156,7 +156,7 @@ El resultado se apunta en el informe final del hito.
 ## 12. Pruebas
 
 - **Fábrica:**
-  - configuración: 24 activos con ids únicos, familias de la lista, zonas válidas, spread positivo, alias en minúsculas y símbolo de TradingView; los pares con yen, con pip de 0,01;
+  - configuración: 22 activos con ids únicos, familias de la lista, zonas válidas, spread positivo, alias en minúsculas y símbolo de TradingView; los pares con yen, con pip de 0,01;
   - generar un activo no toca la carpeta de otro;
   - un activo que falla conserva su carpeta anterior;
   - `activos.json` sale en el orden de la configuración y solo con los activos generados;
@@ -168,7 +168,7 @@ El resultado se apunta en el informe final del hito.
   - `descargar` sigue con los demás cuando falla un activo;
   - la prueba antichivatos, con la salida nueva.
 - **API:**
-  - con 24 activos de 300 setups, «un activo + una estrategia» da una sesión de 20 completa y un examen de 30, leyendo como mucho las filas de siempre; sin filtro de activos, igual que ahora;
+  - con 24 activos de 500 setups, «un activo + una estrategia» da una sesión de 20 completa y un examen de 60, y con dos activos el examen mezcla los dos, leyendo como mucho las filas de siempre; sin filtro de activos, igual que ahora;
   - la migración 0003 crea el índice;
   - `planCarga`: sin apunte, completa; activo nuevo, añadir; lote cambiado o activo que desaparece, completa; todo igual, nada; `--completa` manda;
   - el SQL de la carga escapa las comillas y repetirlo no duplica filas;

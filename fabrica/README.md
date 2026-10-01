@@ -13,7 +13,7 @@ Genera los setups de la app a partir del histórico de 1 minuto.
     uv run --directory fabrica python scripts/comprobar_horario.py
     uv run --directory fabrica fabrica generar --activos todos --hasta 2026-09-01
 
-`--activos` acepta una lista (`xauusd,eurusd`) o `todos` (los 24 de `config.py`, spec del hito 10). Si un activo falla al descargar, se sigue con los demás y al final se dice cuáles faltan.
+`--activos` acepta una lista (`xauusd,eurusd`) o `todos` (los 22 de `config.py`, spec del hito 10). Si un activo falla al descargar, se sigue con los demás y al final se dice cuáles faltan.
 
 - `datos/` guarda lo descargado (un fichero por mes). Si se corta, se relanza y continúa.
 - `datos/secreto-ids.txt` es la clave con la que se calculan los ids de los setups. Se crea sola la primera vez. **Guarda una copia en un sitio seguro y no la subas a ningún sitio:** si se pierde, cambian todos los ids.
