@@ -1,4 +1,4 @@
-# Hito 10 — Fábrica con 24 activos (documento de diseño)
+# Hito 10 — Fábrica con 23 activos (documento de diseño)
 
 - **Fecha:** 2026-10-01
 - **Estado:** pendiente de revisión por el autor
@@ -6,9 +6,9 @@
 
 ## 1. Objetivo
 
-Pasar de 3 activos (oro, EUR/USD y Bitcoin) a **24**, antes del reto de fondeo, para que Entrenar, el examen y los retos tengan variedad desde el principio. El catálogo nuevo tiene que caber en el plan gratuito de R2 con los 4 activos que se añadirán al final (28), y cargarse en local en minutos, no en horas.
+Pasar de 3 activos (oro, EUR/USD y Bitcoin) a **23** (eran 24; el WTI se aplaza, ver §2), antes del reto de fondeo, para que Entrenar, el examen y los retos tengan variedad desde el principio. El catálogo nuevo tiene que caber en el plan gratuito de R2 con los 5 activos que se añadirán al final (28), y cargarse en local en minutos, no en horas.
 
-**Éxito:** con la fábrica se descargan y generan los 24 activos; la carga local los deja listos en menos de 30 minutos; en la app aparecen agrupados en seis familias, en el orden de la configuración, y se encuentran por su nombre o por sus alias («us500», «crudo»…). Una sesión con activos nuevos funciona igual que con los de ahora.
+**Éxito:** con la fábrica se descargan y generan los 23 activos; la carga local los deja listos en menos de 30 minutos; en la app aparecen agrupados en seis familias, en el orden de la configuración, y se encuentran por su nombre o por sus alias («us500», «crudo»…). Una sesión con activos nuevos funciona igual que con los de ahora.
 
 ## 2. Decisiones
 
@@ -22,6 +22,7 @@ Pasar de 3 activos (oro, EUR/USD y Bitcoin) a **24**, antes del reto de fondeo, 
 | 2026-10-01 | **La fábrica genera por activo:** cada uno en su carpeta, y solo se sustituye el que se genera. | Con 29 GB libres, regenerar todo en una carpeta aparte pediría espacio doble; y añadir los 4 del final solo genera esos 4. |
 | 2026-10-01 | **Carga local completa o solo de activos nuevos.** Si un activo ya cargado cambia, carga completa. | Sustituir setups a medias rompería las sesiones que los usan. Cómo actualizar en producción sin borrar nada se decide en 3b. |
 | 2026-10-01 | **La carga completa vacía la base local** (como recién creada), también usuarios y respuestas. | La app aún no está publicada; no hay datos que conservar. |
+| 2026-10-01 | **El WTI se aplaza al final, con Dukascopy** (quedan 23 activos ahora; 28 al final con el WTI y los otros 4). | Al descargar, HistData no tiene el WTI (WTIUSD) después de 2023, y la regla de la §4.1 de la fase 1 dice que un activo sin datos gratuitos se aplaza sin bloquear al resto. El Brent sí está y queda en «Materias primas». |
 | 2026-10-01 | **Con filtro de activos, la API busca por activo** (índice nuevo, migración 0003). | La API mira como mucho 2.000 filas al azar por sesión: con 4 veces más setups, «Oro + una estrategia» daría unos 14 de 20, y un examen de 60 con esos filtros fallaría. |
 
 ## 3. Alcance
@@ -30,7 +31,7 @@ Pasar de 3 activos (oro, EUR/USD y Bitcoin) a **24**, antes del reto de fondeo, 
 
 **No incluye:** platino, paladio, Dow Jones e IBEX 35 (al final de la fase, con Dukascopy); la subida a producción (3b); actualizar el catálogo cada mes; volumen en los activos nuevos (ni HistData ni el precio de Binance que usamos lo dan útil, igual que el oro ahora).
 
-## 4. Los 24 activos
+## 4. Los 23 activos
 
 Spread típico en unidades (en % del precio en cripto). Zona: la del mercado, que la fábrica usa para el horario habitual y los huecos. H4 y D1 siguen alineados con el cierre de las 17:00 de Nueva York en todos, como en los brokers (§4.2 de la fase 1).
 
@@ -50,7 +51,6 @@ Spread típico en unidades (en % del precio en cripto). Zona: la del mercado, qu
 | audjpy | AUD/JPY | cruces | HistData · AUDJPY | pips (0,01) | 1 | 2,0 | Nueva York | | OANDA:AUDJPY |
 | xauusd | Oro | metales | HistData · XAUUSD | $ (1) | 2 | 0,30 | Nueva York | gold, xau | OANDA:XAUUSD |
 | xagusd | Plata | metales | HistData · XAGUSD | $ (1) | 3 | 0,03 | Nueva York | silver, xag | OANDA:XAGUSD |
-| wtiusd | Petróleo WTI | materias_primas | HistData · WTIUSD | $ (1) | 2 | 0,04 | Nueva York | crudo, oil, usoil | OANDA:WTICOUSD |
 | brentusd | Petróleo Brent | materias_primas | HistData · BCOUSD | $ (1) | 2 | 0,04 | Nueva York | crudo, oil, ukoil | OANDA:BCOUSD |
 | spx500 | S&P 500 | indices | HistData · SPXUSD | puntos (1) | 1 | 0,5 | Nueva York | spx, us500, sp500 | OANDA:SPX500USD |
 | nas100 | Nasdaq 100 | indices | HistData · NSXUSD | puntos (1) | 1 | 1,5 | Nueva York | ndx, us100, ustec | OANDA:NAS100USD |
@@ -62,6 +62,7 @@ Spread típico en unidades (en % del precio en cripto). Zona: la del mercado, qu
 | ethusd | Ethereum | cripto | Binance · ETHUSDT | $ (1) | 2 | 0,06 % | Nueva York | eth, ether | BINANCE:ETHUSDT |
 
 - **Familias, en este orden:** `divisas` «Divisas», `cruces` «Cruces», `metales` «Metales», `materias_primas` «Materias primas», `indices` «Índices», `cripto` «Cripto». Dentro de cada familia, el orden de la tabla.
+- **Aplazado:** `wtiusd` «Petróleo WTI» (materias_primas, $ con 2 decimales, spread 0,04, alias crudo, oil, usoil; TradingView OANDA:WTICOUSD). Sus datos de HistData de 2018 a 2023 se quedan descargados; falta 2024-2026.
 - **Los ids de oro, EUR/USD y Bitcoin no cambian.** El nombre, la familia y la unidad que ya ve la app tampoco.
 - **`Activo`** (fábrica) gana `alias: tuple[str, ...]` y `tradingview: str`. La auditoría (`fabrica auditar`) usa `tradingview` en vez de su tabla de tres símbolos.
 - **Periodo:** los setups van del 1 de enero de 2020 al 1 de septiembre de 2026 (sin incluirlo); los datos se descargan desde enero de 2018, para que los indicadores largos y el contexto diario arranquen bien calculados.
@@ -70,7 +71,7 @@ Spread típico en unidades (en % del precio en cripto). Zona: la del mercado, qu
 
 - **500 setups por grupo** (estilo × estrategia, 12 grupos): `--max-por-grupo` pasa a 500 por defecto. De cada grupo, el 10 % es reserva (50) y el resto público (450). Un grupo con menos candidatos los usa todos y el informe lo muestra.
 - **400 velas por temporalidad** en el «antes» (`VELAS_ANTES = 400`). El «después» no cambia.
-- **Tamaño, medido con la salida actual:** el «antes» pesa 47,2 KB con 500 velas (unos 38 con 400) y el «después» 10,3 KB, unos 48 KB por setup. 24 activos son 144.000 setups y unos **6,6 GB**; 28 activos, 168.000 y unos **7,7 GB**.
+- **Tamaño, medido con la salida actual:** el «antes» pesa 47,2 KB con 500 velas (unos 38 con 400) y el «después» 10,3 KB, unos 48 KB por setup. 23 activos son 138.000 setups y unos **6,3 GB**; 28 activos, 168.000 y unos **7,7 GB**.
 - **El informe estima el catálogo completo:** `kb_medio_por_setup × 28 × 6.000`, y avisa si pasa de 8 GB (sustituye a la estimación sobre 100.000 setups).
 - **Reserva, dificultad y prueba antichivatos,** como ahora: la reserva es el tramo más reciente de cada activo; el informe avisa si una dificultad baja del 15 %.
 - **Para el fondeo** salen unos 75 setups al mes por activo entre los dos estilos (unos 37 en intradía). La spec del hito 7 se revisa con esto (§10).

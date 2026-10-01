@@ -6,11 +6,11 @@ from fabrica.config import ACTIVOS, ESTILOS, FAMILIAS, MINUTOS_TF, TEMPORALIDADE
 
 
 IDS = ["eurusd", "gbpusd", "usdjpy", "usdchf", "audusd", "usdcad", "nzdusd", "eurgbp", "eurjpy", "gbpjpy",
-       "eurchf", "audjpy", "xauusd", "xagusd", "wtiusd", "brentusd", "spx500", "nas100", "ger40", "eu50",
+       "eurchf", "audjpy", "xauusd", "xagusd", "brentusd", "spx500", "nas100", "ger40", "eu50",
        "uk100", "jp225", "btcusd", "ethusd"]
 
 
-def test_los_24_activos_en_el_orden_de_la_spec():
+def test_los_23_activos_en_el_orden_de_la_spec():
     assert list(ACTIVOS) == IDS
     assert ACTIVOS["btcusd"].fuente == "binance"
     assert ACTIVOS["btcusd"].simbolo_fuente == "BTCUSDT"
@@ -35,7 +35,7 @@ def test_valores_de_la_spec():
     assert ACTIVOS["ger40"].zona_horario == "Europe/Berlin" and ACTIVOS["uk100"].zona_horario == "Europe/London"
     assert ACTIVOS["ethusd"].spread_en_precio(2000.0) == pytest.approx(1.2)   # 0,06 %
     assert ACTIVOS["usdjpy"].spread_en_precio(150.0) == pytest.approx(0.012)  # 1,2 pips de 0,01
-    assert "us500" in ACTIVOS["spx500"].alias and "crudo" in ACTIVOS["wtiusd"].alias
+    assert "us500" in ACTIVOS["spx500"].alias and "crudo" in ACTIVOS["brentusd"].alias
     assert VELAS_ANTES == 400
 
 

@@ -43,7 +43,8 @@ def _divisa(id_: str, familia: str, spread: float, alias: tuple[str, ...] = ()) 
                   alias=alias, tradingview=f"OANDA:{simbolo}")
 
 
-# Spec del hito 10, §4. El orden es el de la app (por familias).
+# Spec del hito 10, §4. El orden es el de la app (por familias). El WTI se aplaza al final con Dukascopy:
+# HistData dejó de publicarlo después de 2023 (spec del hito 10, decisión del 2026-10-01).
 ACTIVOS: dict[str, Activo] = {
     a.id: a
     for a in [
@@ -63,8 +64,6 @@ ACTIVOS: dict[str, Activo] = {
                alias=("gold", "xau"), tradingview="OANDA:XAUUSD"),
         Activo("xagusd", "Plata", "metales", "histdata", "XAGUSD", "$", 1.0, 3, 0.03,
                alias=("silver", "xag"), tradingview="OANDA:XAGUSD"),
-        Activo("wtiusd", "Petróleo WTI", "materias_primas", "histdata", "WTIUSD", "$", 1.0, 2, 0.04,
-               alias=("crudo", "oil", "usoil"), tradingview="OANDA:WTICOUSD"),
         Activo("brentusd", "Petróleo Brent", "materias_primas", "histdata", "BCOUSD", "$", 1.0, 2, 0.04,
                alias=("crudo", "oil", "ukoil"), tradingview="OANDA:BCOUSD"),
         Activo("spx500", "S&P 500", "indices", "histdata", "SPXUSD", "puntos", 1.0, 1, 0.5,
