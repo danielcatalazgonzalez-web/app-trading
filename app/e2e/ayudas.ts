@@ -110,3 +110,30 @@ export async function responderYSeguir(page: Page, { teclado, tecla, boton }: { 
     await page.getByRole("button", { name: /Siguiente|Ver resumen/ }).click();
   }
 }
+
+/**
+ * En el reto de fondeo, ninguna respuesta de sus rutas trae fechas, cierres ni el lado contrario a la estrategia
+ * (spec del hito 7, §6). El final (`GET /api/fondeo/<id>`) y el historial sí llevan fechas: se revelan al terminar.
+ */
+export function vigilarReto(page: Page): string[] {
+  const fugas: string[] = [];
+  page.on("response", async (r) => {
+    const url = new URL(r.url());
+    const metodo = r.request().method();
+    const delReto = url.pathname.startsWith("/api/fondeo") || url.pathname === "/api/respuestas" || /^\/api\/sesiones\/[^/]+\/setups\//.test(url.pathname);
+    if (!delReto || (metodo === "GET" && /^\/api\/fondeo(\/[0-9a-f-]{36})?$/.test(url.pathname))) return;
+    const cuerpo = await r.text().catch(() => "");
+    if (/"momento"|"cierre"|"(compra|venta)":\{|"20\d\d-\d\d-\d\dT/.test(cuerpo)) fugas.push(`${metodo} ${url.pathname}`);
+  });
+  return fugas;
+}
+
+/** Abre la configuración del reto, elige el oro en intradía y lo empieza; espera al primer setup. */
+export async function empezarReto(page: Page) {
+  await page.goto("/fondeo");
+  await page.getByRole("radio", { name: "Intradía" }).click();
+  await page.getByRole("searchbox").fill("oro");
+  await page.getByRole("button", { name: "Oro", exact: true }).click();
+  await page.getByRole("button", { name: "Empezar reto" }).click();
+  await expect(page.getByText(/^Día 1 de \d+ · 1 de \d+ hoy$/)).toBeVisible();
+}
