@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { planCarga, sentenciasInsercion } from "../scripts/plan-carga";
+import { conReintentos, planCarga, sentenciasInsercion } from "../scripts/plan-carga";
 import { fila, idPrueba } from "./ayudas";
 
 describe("planCarga", () => {
@@ -26,5 +26,28 @@ describe("sentenciasInsercion", () => {
     const guardada = await env.DB.prepare("SELECT estrategia, indicadores, reserva, azar FROM setups WHERE id = ?")
       .bind(idPrueba(900_001)).first();
     expect(guardada).toEqual({ estrategia: "o'brien", indicadores: '["RSI"]', reserva: 0, azar: filas[0].azar });
+  });
+});
+
+describe("conReintentos", () => {
+  const ocupado = () => Object.assign(new TypeError("fetch failed"), { cause: { code: "EADDRINUSE" } });
+
+  it("reintenta los fallos pasajeros de conexión, esperando cada vez más", async () => {
+    const esperas: number[] = [];
+    let intentos = 0;
+    const r = await conReintentos(async () => {
+      if (++intentos < 3) throw ocupado();
+      return "hecho";
+    }, async (ms) => { esperas.push(ms); });
+    expect(r).toBe("hecho");
+    expect(esperas).toHaveLength(2);
+    expect(esperas[1]).toBeGreaterThan(esperas[0]);
+  });
+
+  it("no reintenta otros errores y se rinde tras los intentos que toquen", async () => {
+    await expect(conReintentos(async () => { throw new Error("otra cosa"); }, async () => {})).rejects.toThrow("otra cosa");
+    let n = 0;
+    await expect(conReintentos(async () => { n++; throw ocupado(); }, async () => {}, 4)).rejects.toThrow("fetch failed");
+    expect(n).toBe(4);
   });
 });

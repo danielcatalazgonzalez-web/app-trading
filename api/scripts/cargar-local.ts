@@ -11,7 +11,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { getPlatformProxy } from "wrangler";
-import { planCarga, sentenciasInsercion } from "./plan-carga.ts";
+import { conReintentos, planCarga, sentenciasInsercion } from "./plan-carga.ts";
 import { SALIDA, escribirResumen, leerActivo, leerActivos } from "./salida.ts";
 
 const RAIZ = path.resolve(import.meta.dirname, "..");
@@ -62,7 +62,8 @@ async function subir(r2: R2Bucket, ficheros: [string, string][], alSubir: () => 
   const trabajador = async () => {
     while (siguiente < ficheros.length) {
       const [clave, ruta] = ficheros[siguiente++];
-      await r2.put(clave, new Uint8Array(await readFile(ruta)));
+      const contenido = new Uint8Array(await readFile(ruta));
+      await conReintentos(() => r2.put(clave, contenido));
       alSubir();
     }
   };
@@ -84,7 +85,8 @@ try {
     });
     const sentencias = sentenciasInsercion(filas);
     for (let i = 0; i < sentencias.length; i += SENTENCIAS_POR_LOTE) {
-      await env.DB.batch(sentencias.slice(i, i + SENTENCIAS_POR_LOTE).map((s) => env.DB.prepare(s)));
+      const lote = sentencias.slice(i, i + SENTENCIAS_POR_LOTE);
+      await conReintentos(() => env.DB.batch(lote.map((s) => env.DB.prepare(s))));   // repetirlas no duplica nada
     }
     apunte[id] = lotes.find((l) => l.id === id)!.lote;
     writeFileSync(APUNTE, JSON.stringify({ v: 1, activos: apunte }));

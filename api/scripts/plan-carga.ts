@@ -44,3 +44,25 @@ export function sentenciasInsercion(filas: FilaSetup[], porSentencia = 400): str
   }
   return sentencias;
 }
+
+const FALLOS_PASAJEROS = new Set(["EADDRINUSE", "ECONNRESET", "ECONNREFUSED", "EPIPE", "UND_ERR_SOCKET"]);
+
+/** Un fallo de conexión que se arregla esperando (en Windows, al subir muy deprisa se agotan los puertos locales). */
+function esPasajero(error: unknown): boolean {
+  const causa = (error as { cause?: { code?: string } })?.cause;
+  return error instanceof TypeError && error.message === "fetch failed" && FALLOS_PASAJEROS.has(causa?.code ?? "");
+}
+
+/** Repite `fn` si falla por un fallo pasajero de conexión, esperando cada vez más (hasta 15 s, unos 4 min en total: un
+ * puerto de Windows tarda 2 min en quedar libre); con otros errores, no. */
+export async function conReintentos<T>(fn: () => Promise<T>, esperar: (ms: number) => Promise<void> = (ms) =>
+  new Promise((r) => setTimeout(r, ms)), intentos = 20): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (!esPasajero(error) || i >= intentos) throw error;
+      await esperar(Math.min(500 * 2 ** (i - 1), 15_000));
+    }
+  }
+}
