@@ -43,8 +43,8 @@ def _divisa(id_: str, familia: str, spread: float, alias: tuple[str, ...] = ()) 
                   alias=alias, tradingview=f"OANDA:{simbolo}")
 
 
-# Spec del hito 10, §4. El orden es el de la app (por familias). El WTI se aplaza al final con Dukascopy:
-# HistData dejó de publicarlo después de 2023 (spec del hito 10, decisión del 2026-10-01).
+# Spec del hito 10, §4. El orden es el de la app (por familias). El WTI y el Euro Stoxx 50 se aplazan al final con
+# Dukascopy: HistData no los tiene después de 2023 y de 2019 (spec del hito 10, decisiones del 2026-10-01).
 ACTIVOS: dict[str, Activo] = {
     a.id: a
     for a in [
@@ -72,8 +72,6 @@ ACTIVOS: dict[str, Activo] = {
                alias=("ndx", "us100", "ustec"), tradingview="OANDA:NAS100USD"),
         Activo("ger40", "DAX 40", "indices", "histdata", "GRXEUR", "puntos", 1.0, 1, 1.5, zona_horario=BERLIN,
                alias=("dax", "de40", "alemania"), tradingview="OANDA:DE30EUR"),
-        Activo("eu50", "Euro Stoxx 50", "indices", "histdata", "ETXEUR", "puntos", 1.0, 1, 2.0, zona_horario=BERLIN,
-               alias=("stoxx", "sx5e"), tradingview="OANDA:EU50EUR"),
         Activo("uk100", "FTSE 100", "indices", "histdata", "UKXGBP", "puntos", 1.0, 1, 1.5, zona_horario=LONDRES,
                alias=("ftse",), tradingview="OANDA:UK100GBP"),
         Activo("jp225", "Nikkei 225", "indices", "histdata", "JPXJPY", "puntos", 1.0, 0, 10.0, zona_horario=TOKIO,

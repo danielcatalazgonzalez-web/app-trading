@@ -57,10 +57,10 @@ Nace del artefacto «¿Tú entrarías?» (120 entradas reales del bot de oro del
 | Cruces | EUR/GBP, EUR/JPY, GBP/JPY, EUR/CHF, AUD/JPY | HistData |
 | Metales | Oro, plata (HistData); platino, paladio (Dukascopy, al final) | HistData / Dukascopy |
 | Materias primas | Brent (HistData); petróleo WTI (al final) | HistData / Dukascopy |
-| Índices | S&P 500, Nasdaq 100, DAX 40, Euro Stoxx 50, FTSE 100, Nikkei 225 (HistData); Dow Jones, IBEX 35 (Dukascopy, al final) | HistData / Dukascopy |
+| Índices | S&P 500, Nasdaq 100, DAX 40, FTSE 100, Nikkei 225 (HistData); Dow Jones, IBEX 35 y Euro Stoxx 50 (Dukascopy, al final) | HistData / Dukascopy |
 | Cripto | Bitcoin, Ethereum | Binance (datos públicos) |
 
-**Activos (2026-10-01):** 23 en el hito 10, que se adelanta (diseño en `2026-10-01-hito-10-activos-design.md`, con ids, unidades, spreads y alias). El petróleo WTI y el Brent se añaden (familia nueva «Materias primas»). Platino, paladio, Dow Jones e IBEX 35 se dejan para el final de la fase, con Dukascopy, y también el WTI: HistData no lo tiene después de 2023.
+**Activos (2026-10-01):** 22 en el hito 10, que se adelanta (diseño en `2026-10-01-hito-10-activos-design.md`, con ids, unidades, spreads y alias). El petróleo WTI y el Brent se añaden (familia nueva «Materias primas»). Platino, paladio, Dow Jones e IBEX 35 se dejan para el final de la fase, con Dukascopy, y también el WTI y el Euro Stoxx 50: HistData no los tiene después de 2023 y de 2019.
 
 **Oro y EUR/USD (2026-09-22):** se bajan de HistData.com (gratis y sin cuenta), porque Dukascopy bloquea las descargas masivas y OANDA pide verificar la identidad. Desde 2022 los precios de HistData coinciden con los de Dukascopy; antes vienen de otra fuente, con diferencias de céntimos. HistData no trae volumen, y desde 2019 su reloj cambia de hora con el calendario europeo (la fábrica lo corrige). Para los demás activos se decidirá la fuente en el hito 8.
 
@@ -549,7 +549,7 @@ Cada hito termina con algo que se puede probar y enseñar.
 7. **Reto de fondeo simulado.** Solo un reto abierto a la vez; se cierra solo tras 30 días sin jugarse (decisión del 26-09-2026). Diseño en `2026-09-26-hito-7-reto-fondeo-design.md`, que concreta la §4.12.
 8. **Puntuación, rangos y rankings** (nuevo, 26-09-2026): puntuación tipo ajedrez, seis rangos, apodos y cuatro rankings. Diseño en `2026-09-26-rangos-rankings-competiciones-design.md`.
 9. **Competiciones** (nuevo, 26-09-2026): torneo semanal, ligas, fondeo competitivo, duelos y medallas. Mismo documento de diseño.
-10. **Fábrica con 23 activos** (el WTI y los 4 de Dukascopy, al final). Diseño en `2026-10-01-hito-10-activos-design.md`.
+10. **Fábrica con 22 activos** (el WTI, el Euro Stoxx 50 y los 4 de Dukascopy, al final). Diseño en `2026-10-01-hito-10-activos-design.md`.
 11. **Bienvenida, lista de espera Pro, cookies, píxeles y textos legales.** Incluye explicar los apodos públicos y las bases de las competiciones.
 12. **Cierre de seguridad** (revisión, copias y 2FA) **y beta cerrada.** Incluye además repetir con los datos de la beta la simulación que fija los cortes de los rangos, y:
     - vigilancia gratuita de que la web y la API estén activas;

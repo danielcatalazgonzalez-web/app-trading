@@ -6,11 +6,11 @@ from fabrica.config import ACTIVOS, ESTILOS, FAMILIAS, MINUTOS_TF, TEMPORALIDADE
 
 
 IDS = ["eurusd", "gbpusd", "usdjpy", "usdchf", "audusd", "usdcad", "nzdusd", "eurgbp", "eurjpy", "gbpjpy",
-       "eurchf", "audjpy", "xauusd", "xagusd", "brentusd", "spx500", "nas100", "ger40", "eu50",
+       "eurchf", "audjpy", "xauusd", "xagusd", "brentusd", "spx500", "nas100", "ger40",
        "uk100", "jp225", "btcusd", "ethusd"]
 
 
-def test_los_23_activos_en_el_orden_de_la_spec():
+def test_los_22_activos_en_el_orden_de_la_spec():
     assert list(ACTIVOS) == IDS
     assert ACTIVOS["btcusd"].fuente == "binance"
     assert ACTIVOS["btcusd"].simbolo_fuente == "BTCUSDT"
