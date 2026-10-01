@@ -138,3 +138,33 @@ Todas las rutas son solo para registrados (403 `solo_registrados`).
 
 - El servidor local carga `tiempos.json` como el resto del catálogo, así que el reto se prueba con los meses reales.
 - Todo lo demás, igual que en el hito 5: cuentas simuladas y el mismo Worker.
+
+## 13. Resultado (2026-10-01)
+
+- **Pruebas:** núcleo 88, API 167 (más la prueba real 3/3), app 299, fábrica 164 y navegador 83 en ordenador y móvil (5 saltadas a propósito, como antes). En el navegador hay 16 nuevas: el reto de principio a fin, el candado del invitado y la accesibilidad (axe) de configurar, jugar, el resultado, el final y el historial, en los dos modos.
+- **Migración 0004 con los datos locales reales:** se aplicó sobre la base con 132.000 setups y conservó las 51 sesiones, sus 810 setups, las 345 respuestas y los 130 usuarios.
+- **Generación con los tiempos:** 132.000 setups, 6.000 por activo, cada uno con su momento y su cierre en `privado/tiempos.json`, sin avisos. Ocupa 4,8 GB (5,4 GB en disco), igual que antes. El EUR/USD se generó en un proceso y los otros 21 activos en unos 70 minutos con 4 procesos, con el equipo ocupado a la vez por las pruebas.
+- **Carga local:** completa en 34 minutos. Los 132.000 setups tienen momento y cierre, y hay 264.000 ficheros.
+- **Listas reales:** los 12 retos de las pruebas del navegador (oro, intradía, usuarios nuevos) tuvieron de 29 a 47 setups, con una mediana de 35. Coincide con la medición de la §2.
+- **Revisión final** (Opus, con la rama entera): 1 fallo crítico y 3 importantes, todos arreglados con su prueba.
+  - En el móvil, la barra de navegación tapaba los botones de riesgo; ahora no sale al jugar el reto.
+  - El mes revelado perdía su último día si la ventana no empezaba a medianoche.
+  - Faltaban estados de carga y error: configurar sin el catálogo, el final sin el mes y el invitado en el final o el repaso.
+  - El vigilante de fugas de la prueba del navegador confundía la sesión de mercado «cierre» con el campo `cierre`.
+- **Menores aplazados de la revisión:**
+  - se pueden abrir dos retos si el reintento del cliente se adelanta a la primera creación; la propuesta es un índice único;
+  - un abandono a la vez que una decisión puede guardar el saldo anterior;
+  - el 409 «respondido» no repite la decisión guardada;
+  - abandonar y «Ver más» fallan en silencio sin conexión;
+  - los atajos de teclado siguen activos detrás del diálogo de abandonar;
+  - la cabecera pasa al día siguiente justo tras decidir;
+  - las consultas de exclusión se duplican en el examen;
+  - la fecha de cierre al abandonar un reto ya caducado es incorrecta;
+  - los chips desactivados no lo parecen.
+- **Distinto de la spec** (decisiones del plan):
+  - el índice es `(reserva, activo, estilo, momento)`;
+  - el reto nunca envía el resultado del lado contrario a la estrategia;
+  - las decisiones del reto cuentan en Progreso al cerrarse;
+  - el repaso también entrega el «antes» de los setups ya respondidos;
+  - la curva no dibuja el límite diario, que cambia cada día.
+- **Capturas** en `docs/capturas/hito-7/`: configurar, jugar antes y después de decidir, Inicio con el reto a medias, el final y el historial, en ordenador y móvil, en claro y oscuro (24).
