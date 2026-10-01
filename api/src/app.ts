@@ -16,6 +16,7 @@ import { confirmarEdad, datosYo, guardarPreferenciasCuenta, leerPreferenciasCuen
 import { borrarCuenta, fusionar } from "./cuenta";
 import { crearReto, retoActual } from "./fondeo";
 import { abandonarReto } from "./fondeo-jugar";
+import { historialRetos, verFinalReto } from "./fondeo-final";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -51,6 +52,7 @@ const RUTA_ANTES = /^\/sesiones\/([^/]+)\/setups\/([^/]+)\/antes$/;
 const RUTA_SESION = /^\/sesiones\/([^/]+)\/(terminar|revision)$/;
 const RUTA_RESULTADO = /^\/sesiones\/([^/]+)\/setups\/([^/]+)\/resultado$/;
 const RUTA_ABANDONAR = /^\/fondeo\/([^/]+)\/abandonar$/;
+const RUTA_RETO = /^\/fondeo\/([^/]+)$/;   // «/fondeo/actual» se mira antes
 
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -61,10 +63,12 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
   const deSesion = RUTA_SESION.exec(ruta);
   const resultado = RUTA_RESULTADO.exec(ruta);
   const abandonar = RUTA_ABANDONAR.exec(ruta);
+  const unReto = ruta === "/fondeo/actual" ? null : RUTA_RETO.exec(ruta);
   const clave = antes ? "/sesiones/:sesion/setups/:setup/antes"
     : resultado ? "/sesiones/:sesion/setups/:setup/resultado"
     : deSesion ? `/sesiones/:sesion/${deSesion[2]}`
-    : abandonar ? "/fondeo/:id/abandonar" : ruta;
+    : abandonar ? "/fondeo/:id/abandonar"
+    : unReto ? "/fondeo/:id" : ruta;
   const parametros = new URL(request.url).searchParams;
   switch (`${request.method} ${clave}`) {
     case "POST /alta":
@@ -101,6 +105,10 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return crearReto(request, env, await autenticar(request, env, dependencias.claves));
     case "GET /fondeo/actual":
       return retoActual(env, await autenticar(request, env, dependencias.claves));
+    case "GET /fondeo":
+      return historialRetos(env, await autenticar(request, env, dependencias.claves), parametros.get("antes"));
+    case "GET /fondeo/:id":
+      return verFinalReto(env, await autenticar(request, env, dependencias.claves), unReto![1]);
     case "POST /fondeo/:id/abandonar":
       return abandonarReto(env, await autenticar(request, env, dependencias.claves), abandonar![1]);
     case "GET /progreso/decisiones":
