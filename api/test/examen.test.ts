@@ -85,6 +85,18 @@ describe("examen", () => {
 });
 
 describe("elegirNoVistos", () => {
+  it("con dos activos elegidos, el examen mezcla los dos (no se llena con el primero)", async () => {
+    await sembrarFilas(catalogo24(80_000));
+    const ids = await elegirNoVistos(env.DB, "lector6", { activos: ["act01", "act02"] }, 60, 222_333_444);
+    expect(ids).toHaveLength(60);
+    const { results } = await env.DB.prepare(
+      `SELECT activo, COUNT(*) AS n FROM setups WHERE id IN (${ids.map(() => "?").join(", ")}) GROUP BY activo`,
+    ).bind(...ids).all<{ activo: string; n: number }>();
+    const porActivo = Object.fromEntries(results.map((r) => [r.activo, r.n]));
+    expect(porActivo.act01).toBeGreaterThanOrEqual(15);
+    expect(porActivo.act02).toBeGreaterThanOrEqual(15);
+  });
+
   it("con 24 activos, un examen de 60 de un activo y una estrategia encuentra 60 no vistos", async () => {
     await sembrarFilas(catalogo24(70_000));
     const ids = await elegirNoVistos(env.DB, "lector4", { activos: ["act05"], estrategias: ["bollinger"] }, 60, 987_654_321);

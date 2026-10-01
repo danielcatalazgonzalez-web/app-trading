@@ -8,7 +8,7 @@ import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SESION, json } from "./http";
-import { type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, porActivo } from "./sesiones";
+import { type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, distanciaDesde, porActivo } from "./sesiones";
 import { datosDeSesion } from "./setups";
 
 export const MAX_TRAMOS_EXAMEN = 6;   // como mucho 6 × VENTANA filas del índice por examen
@@ -48,7 +48,10 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
        WHERE reserva = 0${c.activo ? " AND activo = ?" : ""} AND azar >= ?${c.vuelta ? " AND azar < ?" : ""}
        ORDER BY azar LIMIT ${cada}`,
     ).bind(...(c.activo ? [c.activo] : []), c.desde, ...(c.vuelta ? [inicio] : []))));
-    const candidatos = respuestas.flatMap((r) => r.results).filter(cumple(filtros)).map((f) => f.id);
+    // los de todos los activos, por distancia desde el punto de partida: así el examen los mezcla
+    const distancia = distanciaDesde(inicio);
+    const candidatos = respuestas.flatMap((r) => r.results).filter(cumple(filtros))
+      .sort((a, b) => distancia(a.azar) - distancia(b.azar)).map((f) => f.id);
     for (let i = 0; i < candidatos.length && elegidos.length < tamano; i += MAX_CANDIDATOS) {
       const trozo = candidatos.slice(i, i + MAX_CANDIDATOS);
       const vistos = await db.prepare(
