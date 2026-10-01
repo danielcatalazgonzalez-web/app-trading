@@ -31,8 +31,9 @@ export function PanelDesplegable({ titulo, abierto, onCambiar, disparador, child
     <Popover.Root open={abierto} onOpenChange={onCambiar}>
       <Popover.Trigger asChild>{disparador}</Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="start" sideOffset={6} aria-label={titulo}
-          className="z-50 max-h-[70vh] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-linea bg-papel p-4 text-tinta shadow-lg">
+        {/* como mucho el alto que queda libre en la pantalla (con 22 activos el panel no cabe entero): lo demás se desplaza dentro */}
+        <Popover.Content align="start" sideOffset={6} collisionPadding={8} aria-label={titulo}
+          className="z-50 max-h-[min(70vh,var(--radix-popover-content-available-height))] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-linea bg-papel p-4 text-tinta shadow-lg">
           <div className="mb-3 flex items-center justify-between">
             <p className="etiqueta">{titulo}</p>
             <Popover.Close className="text-sm font-bold text-acento-texto">{T.comun.listo}</Popover.Close>
