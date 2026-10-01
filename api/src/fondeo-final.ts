@@ -12,7 +12,6 @@ import { pasosDeReto } from "./fondeo-jugar";
 import { ErrorHttp, ID_SESION, json } from "./http";
 
 export const PAGINA_RETOS = 20;
-const DIA_MS = 86_400_000;
 
 export interface FinalReto {
   id: string; capital: number; estilo: "intradia" | "swing"; activos: string[]; desde: string; hasta: string;   // "YYYY-MM-DD", incluidos
@@ -38,7 +37,8 @@ export async function verFinalReto(env: Env, usuario: Usuario, id: string): Prom
   };
   const final: FinalReto = {
     id, capital: f.capital, estilo: f.estilo, activos: JSON.parse(f.activos) as string[],
-    desde: f.desde.slice(0, 10), hasta: new Date(Date.parse(f.hasta) - DIA_MS).toISOString().slice(0, 10),   // la ventana no incluye su fin
+    // la ventana [desde, hasta) no incluye su fin, que no tiene por qué ser medianoche: el último día es el de un instante antes
+    desde: f.desde.slice(0, 10), hasta: new Date(Date.parse(f.hasta) - 1).toISOString().slice(0, 10),
     motivo: f.motivo, pct: f.pct ?? 0, saldo: f.saldo, curva, revision,
   };
   return json(final);

@@ -52,6 +52,20 @@ describe("final del reto", () => {
     expect(screen.getByText("Si hubieras operado así ese mes, habrías perdido 588 $ (−5,88 %)")).toBeInTheDocument();
   });
 
+  it("sin el resumen del catálogo, el mes se revela igual, con los ids (revisión final, 10)", async () => {
+    vi.stubGlobal("fetch", async () => { throw new TypeError("sin red"); });
+    renderizar(`/fondeo/${ID}`, { cliente: { finalReto: async () => final() } });
+    expect(await screen.findByText("Del 14 de marzo al 12 de abril de 2023 · xauusd y eurusd")).toBeInTheDocument();
+  });
+
+  it("el invitado ve el candado, no un error (revisión final, 10)", async () => {
+    renderizar(`/fondeo/${ID}`, {
+      cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+    });
+    expect(await screen.findByText("Regístrate gratis para desbloquear")).toBeInTheDocument();
+  });
+
   it("404 de un reto que sigue abierto: lleva a jugarlo; de otro: «Este reto no existe»", async () => {
     const noEncontrado = async () => { throw new ErrorApi(404, "no_encontrado", "No encontrado"); };
     const abierto = renderizar(`/fondeo/${ID}`, { cliente: { finalReto: noEncontrado, retoActual: async () => retoDePrueba() } });

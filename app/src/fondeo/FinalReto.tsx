@@ -9,10 +9,11 @@ import { Descargo } from "../componentes/Descargo";
 import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
 import { PuntosFuertes } from "../componentes/PuntosFuertes";
 import { Veredicto } from "../componentes/Veredicto";
-import { useCliente } from "../cuenta/Cuenta";
+import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { formatearR } from "../graficos/formato";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
+import { BloqueoInvitado } from "./BloqueoInvitado";
 import { CurvaSaldo } from "./CurvaSaldo";
 import { etiquetaRiesgo, formatearDolares, formatearPct } from "./formato";
 import { textoMes } from "./mes";
@@ -25,12 +26,14 @@ type Estado = { fase: "cargando" } | { fase: "error" } | { fase: "no_existe" } |
  */
 export function FinalReto() {
   const { id = "" } = useParams();
+  const { estado: cuenta } = useCuenta();
   const cliente = useCliente();
   const catalogo = useResumenCatalogo();
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [intento, setIntento] = useState(0);
 
   useEffect(() => {
+    if (cuenta.anonimo) return;
     let vivo = true;
     setEstado({ fase: "cargando" });
     cliente.finalReto(id).then((final) => vivo && setEstado({ fase: "lista", final })).catch(async (e) => {
@@ -42,8 +45,9 @@ export function FinalReto() {
     return () => {
       vivo = false;
     };
-  }, [cliente, id, intento]);
+  }, [cliente, cuenta.anonimo, id, intento]);
 
+  if (cuenta.anonimo) return <section className="flex max-w-2xl flex-col gap-6 py-6"><BloqueoInvitado /></section>;
   if (estado.fase === "cargando") return <Cargando etiqueta={T.fondeo.cargando} />;
   if (estado.fase === "abierto") return <Navigate to="/fondeo/jugar" replace />;
   if (estado.fase === "error") return <ErrorVista mensaje={T.fondeo.errorFinal} onReintentar={() => setIntento((i) => i + 1)} />;
@@ -62,7 +66,7 @@ export function FinalReto() {
         <h1 className="font-titular text-5xl leading-none">{f.motivo === "superado" ? T.fondeo.superado : T.fondeo.noSuperado}</h1>
         <p className="text-tinta-2">{T.fondeo.motivos[f.motivo]}</p>
       </header>
-      {catalogo.estado === "listo" && <p className="font-bold">{textoMes(f.desde, f.hasta, f.activos.map((a) => nombres[a] ?? a))}</p>}
+      {catalogo.estado !== "cargando" && <p className="font-bold">{textoMes(f.desde, f.hasta, f.activos.map((a) => nombres[a] ?? a))}</p>}
       <p className="cifras text-lg">{T.fondeo.habrias(cambio, formatearDolares(Math.abs(cambio)), formatearPct(f.pct))}</p>
       <CurvaSaldo capital={f.capital} curva={f.curva} />
 

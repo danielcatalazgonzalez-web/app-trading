@@ -5,8 +5,9 @@ import type { Decision, Nivel, ResultadoSetup } from "../api/tipos";
 import { Cargando, ErrorVista } from "../componentes/Estados";
 import { TarjetaResultado } from "../componentes/TarjetaResultado";
 import { useSinAnimarResultado } from "../contexto/Preferencias";
-import { useCliente } from "../cuenta/Cuenta";
+import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { explicar } from "../explicacion";
+import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { aResultadoSetup } from "../fondeo/resultado";
 import { PanelGraficos } from "../graficos/PanelGraficos";
 import { ladoDelResultado, vistaResultado } from "../resultado";
@@ -21,11 +22,14 @@ interface Datos { nivel: Nivel; setups: RevisionExamen["setups"]; antes: SetupAn
 export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
   const { id = "", setup = "" } = useParams();
   const cliente = useCliente();
+  const { estado: cuenta } = useCuenta();
+  const bloqueado = de === "fondeo" && cuenta.anonimo;   // el reto es solo para registrados
   const sinAnimar = useSinAnimarResultado();
   const [datos, setDatos] = useState<Datos | "cargando" | "error">("cargando");
   const [intento, setIntento] = useState(0);
 
   useEffect(() => {
+    if (bloqueado) return;
     let vivo = true;
     setDatos("cargando");
     const cargar: Promise<Datos> = de === "fondeo"
@@ -37,7 +41,9 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
     return () => {
       vivo = false;
     };
-  }, [cliente, de, id, setup, intento]);
+  }, [cliente, bloqueado, de, id, setup, intento]);
+
+  if (bloqueado) return <section className="flex max-w-2xl flex-col gap-6 py-6"><BloqueoInvitado /></section>;
 
   if (datos === "cargando") return <Cargando forma="ejercicio" etiqueta={T.repaso.cargando} />;
   if (datos === "error") return <ErrorVista mensaje={T.repaso.error} onReintentar={() => setIntento((i) => i + 1)} />;

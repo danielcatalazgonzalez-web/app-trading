@@ -28,6 +28,14 @@ describe("repaso de un setup del examen", () => {
 });
 
 describe("repaso de un setup del reto de fondeo", () => {
+  it("el invitado ve el candado, no un error (revisión final, 10)", async () => {
+    renderizar("/fondeo/r1/aaaaaaaaaaa2", {
+      cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+    });
+    expect(await screen.findByText("Regístrate gratis para desbloquear")).toBeInTheDocument();
+  });
+
   it("carga el final, el antes y el resultado recortado", async () => {
     const final = { id: "r1", capital: 1_000_000, estilo: "intradia", activos: ["xauusd"], desde: "2023-03-14", hasta: "2023-04-12",
       motivo: "abandonado", pct: 1, saldo: 1_010_000, curva: [1_010_000],

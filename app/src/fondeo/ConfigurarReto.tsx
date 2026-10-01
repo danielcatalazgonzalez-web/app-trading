@@ -116,6 +116,13 @@ export function ConfigurarReto() {
         {catalogo.estado === "listo" && (
           <PanelActivos activos={catalogo.resumen.activos} elegidos={activos} onCambiar={setActivos} maximo={MAX_ACTIVOS} />
         )}
+        {catalogo.estado === "cargando" && <p role="status" className="text-sm text-gris">{T.fondeo.cargandoActivos}</p>}
+        {catalogo.estado === "error" && (
+          <div role="alert" className="flex flex-col items-start gap-2 rounded-xl bg-hundido p-4 text-sm">
+            {T.fondeo.errorActivos}
+            <Boton variante="secundario" onClick={catalogo.reintentar}>{T.comun.reintentar}</Boton>
+          </div>
+        )}
         {activos.length >= MAX_ACTIVOS && <p className="text-xs text-gris">{T.fondeo.maximoActivos}</p>}
       </section>
       <section aria-labelledby="reglas" className="flex flex-col gap-2 rounded-2xl bg-hundido p-5">

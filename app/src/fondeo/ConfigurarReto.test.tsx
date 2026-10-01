@@ -68,6 +68,15 @@ describe("configurar el reto", () => {
     expect(screen.getByText("El mes es real y no sabrás cuál hasta el final.")).toBeInTheDocument();
   });
 
+  it("si no cargan los activos, lo dice y deja reintentar (revisión final, 10)", async () => {
+    vi.stubGlobal("fetch", async () => { throw new TypeError("sin red"); });
+    renderizar("/fondeo");
+    expect(await screen.findByText("No se pudieron cargar los activos.")).toBeInTheDocument();
+    vi.stubGlobal("fetch", async () => Response.json(resumen));
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("button", { name: "Oro" })).toBeInTheDocument();
+  });
+
   it("sin meses: enseña el mensaje del servidor", async () => {
     const mensaje = "No quedan meses con setups sin ver para esos activos; prueba con otros";
     renderizar("/fondeo", { cliente: { crearReto: async () => { throw new ErrorApi(422, "sin_meses", mensaje); } } });

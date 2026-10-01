@@ -77,3 +77,9 @@ it("Progreso: las decisiones del reto cuentan al cerrarse, y sube la versión (R
   expect(despues.decisiones.filter((d) => delReto.has(d.setup)).map((d) => [d.nivel, d.decision])).toEqual([[1, "entraria"], [1, "no_entraria"]]);
   expect(despues.version).toBe(antes.version + 1);
 });
+
+it("el mes revelado incluye su último día aunque la ventana no empiece a medianoche (revisión final, importante 3)", async () => {
+  const { t, reto } = await empezar("fin04", 763_000, { desde: "2024-03-14T15:27:00Z" });
+  await abandonar(t, reto.id);
+  expect(await (await pedir("GET", `/api/fondeo/${reto.id}`, { token: t })).json()).toMatchObject({ desde: "2024-03-14", hasta: "2024-04-13" });
+});

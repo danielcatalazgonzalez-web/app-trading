@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { renderizar } from "../test/renderizar";
+import { retoDePrueba } from "../test/reto";
 
 // Ajustes dibuja una vista previa con Lightweight Charts, que necesita un canvas real (no lo hay en jsdom).
 vi.mock("../graficos/Grafico", () => ({ Grafico: () => <div /> }));
@@ -40,6 +41,12 @@ describe("barra de navegación", () => {
   it("no sale en la bienvenida ni dentro de un ejercicio", async () => {
     renderizar("/bienvenida");
     await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("navigation", { name: "Principal" })).not.toBeInTheDocument();
+  });
+
+  it("no sale al jugar el reto de fondeo: tiene su propia barra abajo (revisión final, crítico 1)", async () => {
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba() } });
+    await screen.findByRole("main");
     expect(screen.queryByRole("navigation", { name: "Principal" })).not.toBeInTheDocument();
   });
 

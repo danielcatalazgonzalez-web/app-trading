@@ -248,6 +248,8 @@ export const T = {
     noExisteTexto: "Puede que sea de otra cuenta o que se haya borrado.",
     errorFinal: "No se pudo cargar el resultado.",
     errorHistorial: "No se pudo cargar el historial de retos.",
+    cargandoActivos: "Cargando los activos…",
+    errorActivos: "No se pudieron cargar los activos.",
   },
   descargo: "Formación con datos históricos. No es asesoramiento financiero. Los resultados simulados no garantizan resultados reales.",
   noEncontrado: { titulo: "Aquí no hay nada", texto: "La página que buscas no existe o ha cambiado de sitio." },

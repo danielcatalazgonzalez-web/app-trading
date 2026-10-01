@@ -123,7 +123,8 @@ export function vigilarReto(page: Page): string[] {
     const delReto = url.pathname.startsWith("/api/fondeo") || url.pathname === "/api/respuestas" || /^\/api\/sesiones\/[^/]+\/setups\//.test(url.pathname);
     if (!delReto || (metodo === "GET" && /^\/api\/fondeo(\/[0-9a-f-]{36})?$/.test(url.pathname))) return;
     const cuerpo = await r.text().catch(() => "");
-    if (/"momento"|"cierre"|"(compra|venta)":\{|"20\d\d-\d\d-\d\dT/.test(cuerpo)) fugas.push(`${metodo} ${url.pathname}`);
+    // solo como claves: «cierre» también es una sesión de mercado (etiquetas.sesion) y puede salir en un «antes»
+    if (/"(momento|cierre)":|"(compra|venta)":\{|"20\d\d-\d\d-\d\dT/.test(cuerpo)) fugas.push(`${metodo} ${url.pathname}`);
   });
   return fugas;
 }
