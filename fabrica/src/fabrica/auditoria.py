@@ -6,8 +6,6 @@ from pathlib import Path
 
 from fabrica.config import ACTIVOS
 
-SIMBOLOS_TRADINGVIEW = {"xauusd": "OANDA:XAUUSD", "eurusd": "OANDA:EURUSD", "btcusd": "BINANCE:BTCUSDT"}
-
 
 def ficha(id_setup: str, salida: Path) -> dict:
     with open(salida / "auditoria" / "setups.csv", newline="", encoding="utf-8") as f:
@@ -23,7 +21,7 @@ def ficha(id_setup: str, salida: Path) -> dict:
     return {
         "id": id_setup,
         "activo": activo.nombre,
-        "simbolo_tradingview": SIMBOLOS_TRADINGVIEW.get(activo.id, activo.simbolo_fuente),
+        "simbolo_tradingview": activo.tradingview or activo.simbolo_fuente,
         "estilo": fila["estilo"],
         "estrategia": fila["estrategia"],
         "direccion": "compra" if signo == 1 else "venta",

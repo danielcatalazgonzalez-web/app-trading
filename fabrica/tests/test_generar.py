@@ -143,7 +143,7 @@ def test_orden_generar_escribe_todos_los_ficheros(monkeypatch, tmp_path, carpeta
         assert not {"compra", "venta", "r", "toca"} & set(doc)
         assert not re.search(r"\d{4}-\d{2}-\d{2}", json.dumps(doc))
         assert (salida / "privado" / "despues" / f"{id_}.json.gz").exists()
-        assert len(doc["velas"]["M1"]) <= 500
+        assert len(doc["velas"]["M1"]) <= 400
     for id_ in reserva:
         assert (salida / "privado" / "reserva" / "antes" / f"{id_}.json.gz").exists()
         assert not (salida / "publico" / "antes" / f"{id_}.json.gz").exists()

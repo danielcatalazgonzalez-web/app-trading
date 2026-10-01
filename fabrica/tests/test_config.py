@@ -1,14 +1,42 @@
+from zoneinfo import ZoneInfo
+
 import pytest
 
-from fabrica.config import ACTIVOS, ESTILOS, MINUTOS_TF, TEMPORALIDADES
+from fabrica.config import ACTIVOS, ESTILOS, FAMILIAS, MINUTOS_TF, TEMPORALIDADES, VELAS_ANTES
 
 
-def test_activos_de_la_primera_tanda():
-    assert set(ACTIVOS) == {"xauusd", "eurusd", "btcusd"}
+IDS = ["eurusd", "gbpusd", "usdjpy", "usdchf", "audusd", "usdcad", "nzdusd", "eurgbp", "eurjpy", "gbpjpy",
+       "eurchf", "audjpy", "xauusd", "xagusd", "wtiusd", "brentusd", "spx500", "nas100", "ger40", "eu50",
+       "uk100", "jp225", "btcusd", "ethusd"]
+
+
+def test_los_24_activos_en_el_orden_de_la_spec():
+    assert list(ACTIVOS) == IDS
     assert ACTIVOS["btcusd"].fuente == "binance"
     assert ACTIVOS["btcusd"].simbolo_fuente == "BTCUSDT"
     assert (ACTIVOS["xauusd"].fuente, ACTIVOS["xauusd"].simbolo_fuente) == ("histdata", "XAUUSD")
     assert (ACTIVOS["eurusd"].fuente, ACTIVOS["eurusd"].simbolo_fuente) == ("histdata", "EURUSD")
+
+
+def test_cada_activo_esta_bien_configurado():
+    for a in ACTIVOS.values():
+        assert a.familia in FAMILIAS
+        assert a.fuente in {"histdata", "binance"}
+        ZoneInfo(a.zona_horario)
+        assert a.spread > 0 and a.tamano_unidad > 0
+        assert a.tradingview
+        assert all(x == x.lower() and x.isascii() for x in a.alias)
+
+
+def test_valores_de_la_spec():
+    assert (ACTIVOS["brentusd"].simbolo_fuente, ACTIVOS["brentusd"].familia) == ("BCOUSD", "materias_primas")
+    assert ACTIVOS["usdjpy"].tamano_unidad == 0.01 and ACTIVOS["gbpjpy"].tamano_unidad == 0.01
+    assert ACTIVOS["jp225"].decimales == 0 and ACTIVOS["jp225"].zona_horario == "Asia/Tokyo"
+    assert ACTIVOS["ger40"].zona_horario == "Europe/Berlin" and ACTIVOS["uk100"].zona_horario == "Europe/London"
+    assert ACTIVOS["ethusd"].spread_en_precio(2000.0) == pytest.approx(1.2)   # 0,06 %
+    assert ACTIVOS["usdjpy"].spread_en_precio(150.0) == pytest.approx(0.012)  # 1,2 pips de 0,01
+    assert "us500" in ACTIVOS["spx500"].alias and "crudo" in ACTIVOS["wtiusd"].alias
+    assert VELAS_ANTES == 400
 
 
 def test_spread_en_precio():

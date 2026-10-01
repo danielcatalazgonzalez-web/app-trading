@@ -11,14 +11,14 @@ from fabrica.cli import main
 ID = "abcdefghjkmn"
 
 
-def _preparar(tmp_path: Path) -> Path:
+def _preparar(tmp_path: Path, activo: str = "eurusd") -> Path:
     salida = tmp_path / "salida"
     (salida / "auditoria").mkdir(parents=True)
     (salida / "publico" / "antes").mkdir(parents=True)
     with open(salida / "auditoria" / "setups.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["id", "activo", "estilo", "estrategia", "direccion", "momento_utc", "precio_entrada", "reserva"])
-        w.writerow([ID, "eurusd", "intradia", "bollinger", "-1", "2023-03-01T05:05:00+00:00", "1.06543", "False"])
+        w.writerow([ID, activo, "intradia", "bollinger", "-1", "2023-03-01T05:05:00+00:00", "1.06543", "False"])
     (salida / "publico" / "antes" / f"{ID}.json.gz").write_bytes(
         gzip.compress(json.dumps({"stop": 3.3, "objetivo": 4.0}).encode("utf-8")))
     return salida
@@ -47,3 +47,7 @@ def test_la_orden_auditar_imprime_la_ficha(tmp_path, capsys):
     assert "2023-03-01 05:05 UTC" in texto
     assert "venta" in texto
     assert "1.06576" in texto
+
+
+def test_el_simbolo_de_tradingview_sale_de_la_configuracion(tmp_path):
+    assert ficha(ID, _preparar(tmp_path, "spx500"))["simbolo_tradingview"] == "OANDA:SPX500USD"

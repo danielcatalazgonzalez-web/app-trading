@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> None:
     g.add_argument("--activos", required=True)
     g.add_argument("--desde", default=str(INICIO_SETUPS.date()), help="AAAA-MM-DD")
     g.add_argument("--hasta", required=True, help="AAAA-MM-DD (no incluido)")
-    g.add_argument("--max-por-grupo", type=int, default=1000)
+    g.add_argument("--max-por-grupo", type=int, default=500)
     g.add_argument("--datos", default=str(CARPETA_DATOS))
     g.add_argument("--salida", default=str(CARPETA_SALIDA))
     g.add_argument("--secreto", default=str(CARPETA_DATOS.parent / "secreto-ids.txt"),
