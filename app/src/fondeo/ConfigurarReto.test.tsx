@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
+import type { EstadoReto } from "../api/tipos";
 import { renderizar } from "../test/renderizar";
 import { retoDePrueba } from "../test/reto";
 
@@ -52,14 +53,20 @@ describe("configurar el reto", () => {
   });
 
   it("configurar y empezar: llama a crearReto con lo elegido y va a jugar", async () => {
-    const crearReto = vi.fn(async () => retoDePrueba({ respondidos: 0 }));
-    const { router } = renderizar("/fondeo", { cliente: { crearReto } });
+    // como el servidor: sin reto hasta crearlo y, después, el creado (si no, jugar vuelve a /fondeo)
+    let creado: EstadoReto | null = null;
+    const crearReto = vi.fn(async () => (creado = retoDePrueba({ respondidos: 0 })));
+    const antes = vi.fn(() => new Promise<never>(() => {}));
+    const { router } = renderizar("/fondeo", { cliente: { crearReto, retoActual: async () => creado, antes } });
     await userEvent.click(await screen.findByRole("button", { name: "25.000 $" }));
     await userEvent.click(screen.getByRole("radio", { name: "Swing" }));
     await userEvent.click(await screen.findByRole("button", { name: "Oro" }));
     await userEvent.click(screen.getByRole("button", { name: "Empezar reto" }));
     expect(crearReto).toHaveBeenCalledWith({ capital: 25_000, estilo: "swing", activos: ["xauusd"] });
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/fondeo/jugar"));
+    // jugar encontró el reto creado y pide su primer setup: se queda jugando, no vuelve a configurar
+    await vi.waitFor(() => expect(antes).toHaveBeenCalledWith(retoDePrueba().id, retoDePrueba({ respondidos: 0 }).setupActual));
+    expect(router.state.location.pathname).toBe("/fondeo/jugar");
   });
 
   it("sin activos no se puede empezar; enseña las reglas", async () => {
