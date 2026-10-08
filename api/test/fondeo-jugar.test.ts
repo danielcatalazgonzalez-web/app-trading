@@ -1,7 +1,8 @@
-import type { SetupDespues } from "@app/nucleo";
+import { type SetupDespues, pctFinal } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import type { FilaSetup } from "../src/catalogo";
+import { cerrarReto, filaDeReto } from "../src/fondeo";
 import { despuesDe, fila, nuevaSesion, pedir, sembrarCompletos, sembrarMes, token } from "./ayudas";
 
 type Reto = { id: string; total: number; setupActual: string | null; saldo: number; respondidos: number };
@@ -151,6 +152,20 @@ it("abandonar: no superado con el % que llevaba, idempotente, y después nada m�
   expect((await pedir("GET", `/api/sesiones/${reto.id}/setups/${filas[1].id}/antes`, { token: t })).status).toBe(404);
   const otro = await token();
   expect((await pedir("POST", `/api/fondeo/${reto.id}/abandonar`, { token: otro })).status).toBe(404);
+});
+
+it("un abandono que leyó el reto antes de que se colara una decisión no pisa su saldo", async () => {
+  const { t, reto } = await empezar("jug14", 753_000, { n: 20 });
+  const vieja = (await filaDeReto(env.DB, reto.id))!;   // el abandono lee el reto...
+  await jugar(t, reto, 1, () => 1);                       // ...y entra una decisión que cambia el saldo
+  const tras = (await filaDeReto(env.DB, reto.id))!;
+  expect(tras.saldo).not.toBe(vieja.saldo);
+  expect(await cerrarReto(env.DB, vieja, "abandonado", vieja.saldo, new Date().toISOString())).toBe(false);
+  expect(await filaDeReto(env.DB, reto.id)).toMatchObject({ motivo: null, saldo: tras.saldo });
+  expect(await env.DB.prepare("SELECT estado FROM sesiones WHERE id = ?").bind(reto.id).first()).toEqual({ estado: "en_curso" });
+  const r = await pedir("POST", `/api/fondeo/${reto.id}/abandonar`, { token: t });
+  expect(await r.json()).toEqual({ final: { motivo: "abandonado", pct: pctFinal(tras.saldo, tras.capital) } });
+  expect(await filaDeReto(env.DB, reto.id)).toMatchObject({ motivo: "abandonado", saldo: tras.saldo });
 });
 
 it("una pestaña abierta más de 30 días: la jugada no cuenta (Review Focus 1)", async () => {

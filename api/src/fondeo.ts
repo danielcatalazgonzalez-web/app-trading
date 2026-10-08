@@ -66,20 +66,28 @@ export function caducado(f: FilaReto, ahora: number): string | null {
  * Cierra el reto (si nadie lo cerró antes) y su sesión, y sube la versión del progreso: sus decisiones pasan a contar
  * en Progreso. Todo en una transacción; repetirlo no cambia nada.
  */
-export async function cerrarReto(db: D1Database, f: FilaReto, motivo: MotivoFinal, saldo: number, terminada: string): Promise<void> {
-  await db.batch([
-    db.prepare("UPDATE retos_fondeo SET motivo = ?, pct = ?, saldo = ?, terminada = ? WHERE sesion = ? AND motivo IS NULL")
-      .bind(motivo, pctFinal(saldo, f.capital), saldo, terminada, f.sesion),
+/**
+ * Cierra el reto con lo leído en `f`. Si mientras tanto entró una decisión (otro `respondidos`) o ya se cerró, no
+ * toca nada y devuelve false: así no se escribe un saldo viejo.
+ */
+export async function cerrarReto(db: D1Database, f: FilaReto, motivo: MotivoFinal, saldo: number, terminada: string): Promise<boolean> {
+  const [cierre] = await db.batch([
+    db.prepare("UPDATE retos_fondeo SET motivo = ?, pct = ?, saldo = ?, terminada = ? WHERE sesion = ? AND motivo IS NULL AND respondidos = ?")
+      .bind(motivo, pctFinal(saldo, f.capital), saldo, terminada, f.sesion, f.respondidos),
     ...cierreDeSesion(db, f.sesion, f.usuario, terminada),
   ]);
+  return (cierre?.meta.changes ?? 0) > 0;
 }
 
-/** Cierra la sesión del reto y sube la versión del progreso, solo si seguía abierta. */
+/** Cierra la sesión del reto y sube la versión del progreso, solo si seguía abierta y el reto ya tiene motivo. */
 export function cierreDeSesion(db: D1Database, sesion: string, usuario: string, terminada: string): D1PreparedStatement[] {
+  const retoCerrado = "EXISTS (SELECT 1 FROM retos_fondeo WHERE sesion = ?2 AND motivo IS NOT NULL)";
   return [
-    db.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ? AND EXISTS (SELECT 1 FROM sesiones WHERE id = ? AND estado = 'en_curso')")
+    db.prepare(`UPDATE usuarios SET progreso_version = progreso_version + 1
+                WHERE id = ?1 AND EXISTS (SELECT 1 FROM sesiones WHERE id = ?2 AND estado = 'en_curso') AND ${retoCerrado}`)
       .bind(usuario, sesion),
-    db.prepare("UPDATE sesiones SET estado = 'terminada', terminada = ? WHERE id = ? AND estado = 'en_curso'").bind(terminada, sesion),
+    db.prepare(`UPDATE sesiones SET estado = 'terminada', terminada = ?1 WHERE id = ?2 AND estado = 'en_curso' AND ${retoCerrado}`)
+      .bind(terminada, sesion),
   ];
 }
 

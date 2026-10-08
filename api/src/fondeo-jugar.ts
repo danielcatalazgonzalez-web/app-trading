@@ -120,9 +120,11 @@ export async function abandonarReto(env: Env, usuario: Usuario, id: string): Pro
   if (!ID_SESION.test(id)) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   let f = await filaDeReto(env.DB, id);
   if (!f || f.usuario !== usuario.id) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
-  if (!f.motivo) {
-    await cerrarReto(env.DB, f, "abandonado", f.saldo, new Date().toISOString());
-    f = (await filaDeReto(env.DB, id))!;
+  // si se cuela una decisión entre leer y cerrar, se vuelve a leer y se cierra con su saldo
+  for (let intento = 0; f && !f.motivo && intento < 3; intento++) {
+    if (await cerrarReto(env.DB, f, "abandonado", f.saldo, new Date().toISOString())) break;
+    f = await filaDeReto(env.DB, id);
   }
+  f = (await filaDeReto(env.DB, id))!;
   return json({ final: { motivo: f.motivo, pct: f.pct } });
 }
