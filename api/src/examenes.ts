@@ -41,6 +41,7 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
   const activos: (string | null)[] = filtros.activos?.length ? [...new Set(filtros.activos)] : [null];
   const cursores = activos.map((activo) => ({ activo, desde: inicio, vuelta: false, fin: false }));
   const cada = porActivo(cursores.length);
+  const abiertos = await setupsAbiertos(db, usuarioId);   // también cuentan como vistos (spec del hito 7, §6)
   for (let tramo = 0; tramo < MAX_TRAMOS_EXAMEN && elegidos.length < tamano; tramo++) {
     const vivos = cursores.filter((c) => !c.fin);
     if (vivos.length === 0) break;
@@ -59,9 +60,8 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
       const vistos = await db.prepare(
         `SELECT setup FROM respuestas WHERE usuario = ? AND setup IN (${trozo.map(() => "?").join(", ")})`,
       ).bind(usuarioId, ...trozo).all<{ setup: string }>();
-      // también cuentan como vistos los del reto abierto (spec del hito 7, §6)
-      const yaVistos = new Set([...vistos.results.map((v) => v.setup), ...await setupsAbiertos(db, usuarioId, trozo)]);
-      for (const id of trozo) if (!yaVistos.has(id) && elegidos.length < tamano) elegidos.push(id);
+      const yaVistos = new Set(vistos.results.map((v) => v.setup));
+      for (const id of trozo) if (!yaVistos.has(id) && !abiertos.has(id) && elegidos.length < tamano) elegidos.push(id);
     }
     vivos.forEach((c, i) => {
       const filas = respuestas[i].results;

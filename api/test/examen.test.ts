@@ -103,6 +103,22 @@ describe("elegirNoVistos", () => {
     expect(ids).toHaveLength(60);
     expect(new Set(ids).size).toBe(60);
   });
+
+  it("los setups de lo abierto se piden una vez, no en cada trozo de candidatos (límite de consultas de D1)", async () => {
+    await sembrarFilas(catalogo24(100_000));
+    const consultas: string[] = [];
+    const db = new Proxy(env.DB, {
+      get(o, k) {
+        if (k === "prepare") return (sql: string) => (consultas.push(sql), o.prepare(sql));
+        const v = Reflect.get(o, k, o);
+        return typeof v === "function" ? v.bind(o) : v;
+      },
+    });
+    const ids = await elegirNoVistos(db, "lector7", { activos: ["act07"] }, 200, 123_456_789);
+    expect(ids).toHaveLength(200);
+    expect(consultas.filter((q) => q.includes("FROM respuestas")).length).toBeGreaterThan(1);   // varios trozos
+    expect(consultas.filter((q) => q.includes("sesion_setups"))).toHaveLength(1);
+  });
 });
 
 it("el examen no saca setups de un reto abierto", async () => {
