@@ -72,11 +72,12 @@ export function JugarReto() {
   const [antes, setAntes] = useState<SetupAntes | null>(null);
   const [respuesta, setRespuesta] = useState<{ datos: RespuestaReto; riesgo: number | null } | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [fallida, setFallida] = useState<{ riesgo: number | null } | null>(null);
+  const [fallida, setFallida] = useState<{ riesgo: number | null; mensaje: string } | null>(null);
   const [intento, setIntento] = useState(0);
   const [saltar, setSaltar] = useState(0);
   const [animado, setAnimado] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  const [errorAbandonar, setErrorAbandonar] = useState(false);
   const { indicadores, quitar, anadir } = useIndicadores(antes);
 
   useEffect(() => {
@@ -111,7 +112,9 @@ export function JugarReto() {
     } catch (e) {
       if (e instanceof ErrorApi && e.codigo === "reto_cerrado") navegar(`/fondeo/${reto.id}`, { replace: true });
       else if (e instanceof ErrorApi && e.codigo === "fuera_de_turno") setIntento((i) => i + 1);
-      else setFallida({ riesgo });
+      // sin red (estado 0), un límite (429, con el mensaje del servidor) o cualquier otro fallo
+      else setFallida({ riesgo, mensaje: e instanceof ErrorApi && e.estado === 429 ? e.message
+        : e instanceof ErrorApi && e.estado !== 0 ? T.fondeo.falloServidor : T.fondeo.falloRed });
     } finally {
       setEnviando(false);
     }
@@ -150,7 +153,12 @@ export function JugarReto() {
 
   async function abandonar(id: string) {
     setConfirmar(false);
-    await cliente.abandonarReto(id);
+    setErrorAbandonar(false);
+    try {
+      await cliente.abandonarReto(id);
+    } catch {
+      return setErrorAbandonar(true);
+    }
     navegar(`/fondeo/${id}`);
   }
 
@@ -179,6 +187,7 @@ export function JugarReto() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+      {errorAbandonar && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.fondeo.errorAbandonar}</p>}
       <DatosSetup antes={antes} nivel={1} zona={preferencias.zonaHoraria} />
       <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} bloqueado={false} />
       <PanelGraficos antes={antes} nivel={1} resultado={resultado} lado={resultado?.direccion ?? null} animar={animar} saltar={saltar}
@@ -197,7 +206,7 @@ export function JugarReto() {
       )}
       {fallida && (
         <div role="alert" className="flex flex-col gap-3 rounded-xl bg-aviso-suave p-4 text-sm text-aviso">
-          {T.fondeo.falloRed}
+          {fallida.mensaje}
           <Boton variante="tinta" className="self-start" onClick={() => void decidir(fallida.riesgo)}>{T.comun.reintentar}</Boton>
         </div>
       )}

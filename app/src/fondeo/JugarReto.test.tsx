@@ -71,6 +71,15 @@ describe("jugar el reto", () => {
     expect(screen.queryByText(/Te has perdido/)).not.toBeInTheDocument();
   });
 
+  it("si abandonar falla, lo dice y sigue en el reto", async () => {
+    const abandonarReto = vi.fn(async () => { throw new TypeError("sin red"); });
+    const { router } = renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), abandonarReto } });
+    await userEvent.click(await screen.findByRole("button", { name: "Abandonar reto" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Abandonar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo abandonar el reto. Vuelve a intentarlo.");
+    expect(router.state.location.pathname).toBe("/fondeo/jugar");
+  });
+
   it("si el reto termina, «Ver el resultado» lleva al final", async () => {
     const decidirReto = async () => respuesta({ final: { motivo: "superado", pct: 10.41 }, reto: retoDePrueba({ setupActual: null }) });
     const { router } = renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
@@ -113,6 +122,18 @@ describe("jugar el reto", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
     expect(decidirReto).toHaveBeenLastCalledWith(ID, "s7", 0.5);
     expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
+  });
+
+  it("si falla el servidor o un límite, no dice «no hay conexión»", async () => {
+    const limite = "Has respondido muchos setups seguidos: espera un minuto";
+    const decidirReto = vi.fn().mockRejectedValueOnce(new ErrorApi(429, "limite_minuto", limite))
+      .mockRejectedValueOnce(new ErrorApi(500, "interno", "Error interno"));
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    await userEvent.click(await screen.findByRole("button", { name: /^0,5 %/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(limite);
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await vi.waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("No se pudo enviar tu decisión. El setup sigue aquí."));
+    expect(screen.getByRole("alert")).not.toHaveTextContent("no hay conexión");
   });
 
   it("«Abandonar reto» pide confirmación y lleva al final", async () => {

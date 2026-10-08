@@ -21,6 +21,7 @@ export function HistorialRetos() {
   const navegar = useNavigate();
   const [filas, setFilas] = useState<FilaHistorialReto[] | "cargando" | "error">("cargando");
   const [hayMas, setHayMas] = useState(false);
+  const [errorMas, setErrorMas] = useState(false);
   const [intento, setIntento] = useState(0);
 
   useEffect(() => {
@@ -53,9 +54,14 @@ export function HistorialRetos() {
   const nombres: Record<string, string> = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
 
   async function verMas(actuales: FilaHistorialReto[]) {
-    const mas = await cliente.retos(actuales[actuales.length - 1].creada);
-    setFilas([...actuales, ...mas]);
-    setHayMas(mas.length === PAGINA);
+    setErrorMas(false);
+    try {
+      const mas = await cliente.retos(actuales[actuales.length - 1].creada);
+      setFilas([...actuales, ...mas]);
+      setHayMas(mas.length === PAGINA);
+    } catch {
+      setErrorMas(true);
+    }
   }
 
   return (
@@ -80,6 +86,7 @@ export function HistorialRetos() {
           </li>
         ))}
       </ul>
+      {errorMas && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.fondeo.errorVerMas}</p>}
       {hayMas && <Boton variante="secundario" className="self-center" onClick={() => void verMas(filas)}>{T.fondeo.verMas}</Boton>}
     </section>
   );

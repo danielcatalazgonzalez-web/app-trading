@@ -46,6 +46,15 @@ describe("configurar el reto", () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe(`/fondeo/${retoDePrueba().id}`));
   });
 
+  it("si abandonar falla, lo dice y sigue el reto a medias", async () => {
+    const abandonarReto = vi.fn(async () => { throw new TypeError("sin red"); });
+    const { router } = renderizar("/fondeo", { cliente: { retoActual: async () => retoDePrueba(), abandonarReto } });
+    await userEvent.click(await screen.findByRole("button", { name: "Abandonar" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Abandonar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo abandonar el reto. Vuelve a intentarlo.");
+    expect(router.state.location.pathname).toBe("/fondeo");
+  });
+
   it("Continuar lleva a jugar", async () => {
     const { router } = renderizar("/fondeo", { cliente: { retoActual: async () => retoDePrueba() } });
     await userEvent.click(await screen.findByRole("button", { name: "Continuar" }));

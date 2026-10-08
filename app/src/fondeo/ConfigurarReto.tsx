@@ -33,6 +33,7 @@ export function ConfigurarReto() {
   const [error, setError] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  const [errorAbandonar, setErrorAbandonar] = useState(false);
 
   useEffect(() => {
     if (cuenta.anonimo) return;
@@ -64,7 +65,12 @@ export function ConfigurarReto() {
 
   async function abandonar(reto: EstadoReto) {
     setConfirmar(false);
-    await cliente.abandonarReto(reto.id);
+    setErrorAbandonar(false);
+    try {
+      await cliente.abandonarReto(reto.id);
+    } catch {
+      return setErrorAbandonar(true);
+    }
     navegar(`/fondeo/${reto.id}`);
   }
 
@@ -92,6 +98,7 @@ export function ConfigurarReto() {
               </Dialog.Portal>
             </Dialog.Root>
           </div>
+          {errorAbandonar && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.fondeo.errorAbandonar}</p>}
         </div>
       </section>
     );

@@ -221,6 +221,7 @@ export const T = {
     barra: (saldo: string, objetivo: string, diario: string, total: string) =>
       `Saldo ${saldo}: objetivo ${objetivo}, límite diario ${diario}, límite total ${total}`,
     falloRed: "No se pudo enviar tu decisión: no hay conexión. El setup sigue aquí.",
+    falloServidor: "No se pudo enviar tu decisión. El setup sigue aquí.",
     superado: "Superado",
     noSuperado: "No superado",
     motivos: {
@@ -248,6 +249,8 @@ export const T = {
     noExisteTexto: "Puede que sea de otra cuenta o que se haya borrado.",
     errorFinal: "No se pudo cargar el resultado.",
     errorHistorial: "No se pudo cargar el historial de retos.",
+    errorVerMas: "No se pudieron cargar más retos.",
+    errorAbandonar: "No se pudo abandonar el reto. Vuelve a intentarlo.",
     cargandoActivos: "Cargando los activos…",
     errorActivos: "No se pudieron cargar los activos.",
   },

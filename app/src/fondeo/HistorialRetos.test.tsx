@@ -39,4 +39,15 @@ describe("historial de retos", () => {
     await userEvent.click(screen.getByRole("button", { name: "Empezar un reto" }));
     expect(router.state.location.pathname).toBe("/fondeo");
   });
+  it("si «Ver más» falla, lo dice y deja reintentar", async () => {
+    const primera = Array.from({ length: 20 }, (_, i) => fila(40 - i));
+    const retos = vi.fn().mockResolvedValueOnce(primera).mockRejectedValueOnce(new TypeError("sin red"))
+      .mockResolvedValueOnce([fila(1, { motivo: "superado", pct: 10.41 })]);
+    renderizar("/fondeos", { cliente: { retos } });
+    await userEvent.click(await screen.findByRole("button", { name: "Ver más" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudieron cargar más retos.");
+    await userEvent.click(screen.getByRole("button", { name: "Ver más" }));
+    await vi.waitFor(() => expect(screen.getAllByRole("link", { name: /25\.000 \$/ })).toHaveLength(21));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
