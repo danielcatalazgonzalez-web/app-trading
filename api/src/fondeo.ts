@@ -174,14 +174,20 @@ export async function crearReto(request: Request, env: Env, usuario: Usuario): P
     inserciones.push(env.DB.prepare(`INSERT INTO sesion_setups (sesion, setup, orden) VALUES ${trozo.map(() => "(?, ?, ?)").join(", ")}`)
       .bind(...trozo.flatMap((s, k) => [id, s.id, i + k])));
   }
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'fondeo', 1, ?, ?, ?)")
-      .bind(id, usuario.id, filtros, ahora, mes.lista.length),
-    ...inserciones,
-    env.DB.prepare(`INSERT INTO retos_fondeo (sesion, usuario, capital, estilo, activos, saldo, saldo_dia, desde, hasta, ultima)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(id, usuario.id, centimos, estilo, JSON.stringify(activos), centimos, centimos, mes.desde, mes.hasta, ahora),
-  ]);
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'fondeo', 1, ?, ?, ?)")
+        .bind(id, usuario.id, filtros, ahora, mes.lista.length),
+      ...inserciones,
+      env.DB.prepare(`INSERT INTO retos_fondeo (sesion, usuario, capital, estilo, activos, saldo, saldo_dia, desde, hasta, ultima)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(id, usuario.id, centimos, estilo, JSON.stringify(activos), centimos, centimos, mes.desde, mes.hasta, ahora),
+    ]);
+  } catch (e) {
+    // otra creación a la vez ganó el índice único «retos_fondeo_abierto»; el lote entero se deshace
+    if (String(e).includes("UNIQUE constraint failed: retos_fondeo.usuario")) throw new ErrorHttp(409, "reto_abierto", "Ya tienes un reto de fondeo a medias");
+    throw e;
+  }
   const fila: FilaReto = {
     sesion: id, usuario: usuario.id, capital: centimos, estilo, activos: JSON.stringify(activos), saldo: centimos, saldo_dia: centimos,
     dia: null, respondidos: 0, desde: mes.desde, hasta: mes.hasta, ultima: ahora, motivo: null, pct: null, terminada: null,

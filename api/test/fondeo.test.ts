@@ -44,6 +44,19 @@ it("un reto abierto a la vez: 409 reto_abierto", async () => {
   expect(await r.json()).toMatchObject({ codigo: "reto_abierto" });
 });
 
+it("dos creaciones a la vez (un reintento que se adelanta): una 201, otra 409 reto_abierto y un solo reto abierto", async () => {
+  await sembrarMes({ activo: "fon08", base: 707_000, n: 30 });
+  const t = await token();
+  const cuerpo = { capital: 10_000, estilo: "intradia", activos: ["fon08"] };
+  const respuestas = await Promise.all([crear(t, cuerpo), crear(t, cuerpo)]);
+  expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+  expect(await respuestas.find((r) => r.status === 409)!.json()).toMatchObject({ codigo: "reto_abierto" });
+  const abiertos = await env.DB.prepare("SELECT COUNT(*) AS n FROM retos_fondeo WHERE usuario = ? AND motivo IS NULL").bind(decodificarSub(t)).first();
+  expect(abiertos).toEqual({ n: 1 });
+  // la creación que pierde no deja nada a medias: ni su sesión ni su lista
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM sesiones WHERE usuario = ? AND tipo = 'fondeo'").bind(decodificarSub(t)).first()).toEqual({ n: 1 });
+});
+
 it("sin un mes con 20 setups: 422 sin_meses y el intento cuenta para el tope", async () => {
   await sembrarMes({ activo: "fon03", base: 702_000, n: 15 });
   const t = await token();

@@ -60,5 +60,7 @@ CREATE TABLE retos_fondeo (
   pct REAL,
   terminada TEXT
 );
+-- Un reto abierto por usuario también ante dos creaciones a la vez (un reintento del cliente que se adelanta).
+CREATE UNIQUE INDEX retos_fondeo_abierto ON retos_fondeo (usuario) WHERE motivo IS NULL;
 
 ALTER TABLE respuestas ADD COLUMN riesgo REAL;   -- % del saldo arriesgado en el reto; nulo fuera de él

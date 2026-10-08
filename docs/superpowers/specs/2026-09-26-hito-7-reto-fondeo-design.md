@@ -151,8 +151,8 @@ Todas las rutas son solo para registrados (403 `solo_registrados`).
   - El mes revelado perdía su último día si la ventana no empezaba a medianoche.
   - Faltaban estados de carga y error: configurar sin el catálogo, el final sin el mes y el invitado en el final o el repaso.
   - El vigilante de fugas de la prueba del navegador confundía la sesión de mercado «cierre» con el campo `cierre`.
+- **Dos retos abiertos a la vez** (un menor de la revisión, arreglado antes de fusionar para no necesitar otra migración): si el reintento del cliente se adelantaba a la primera creación, se abrían dos retos. Ahora el índice único `retos_fondeo_abierto` (un reto sin motivo por usuario) lo impide y la creación que pierde responde 409 `reto_abierto` sin dejar nada a medias.
 - **Menores aplazados de la revisión:**
-  - se pueden abrir dos retos si el reintento del cliente se adelanta a la primera creación; la propuesta es un índice único;
   - un abandono a la vez que una decisión puede guardar el saldo anterior;
   - el 409 «respondido» no repite la decisión guardada;
   - abandonar y «Ver más» fallan en silencio sin conexión;
