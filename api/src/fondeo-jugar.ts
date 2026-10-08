@@ -122,7 +122,9 @@ export async function abandonarReto(env: Env, usuario: Usuario, id: string): Pro
   if (!f || f.usuario !== usuario.id) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   // si se cuela una decisión entre leer y cerrar, se vuelve a leer y se cierra con su saldo
   for (let intento = 0; f && !f.motivo && intento < 3; intento++) {
-    if (await cerrarReto(env.DB, f, "abandonado", f.saldo, new Date().toISOString())) break;
+    // si ya había caducado, terminó al caducar, como lo habría cerrado retoAbierto
+    const ahora = Date.now();
+    if (await cerrarReto(env.DB, f, "abandonado", f.saldo, caducado(f, ahora) ?? new Date(ahora).toISOString())) break;
     f = await filaDeReto(env.DB, id);
   }
   f = (await filaDeReto(env.DB, id))!;

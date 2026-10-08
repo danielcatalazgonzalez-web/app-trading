@@ -168,6 +168,15 @@ it("un abandono que leyó el reto antes de que se colara una decisión no pisa s
   expect(await filaDeReto(env.DB, reto.id)).toMatchObject({ motivo: "abandonado", saldo: tras.saldo });
 });
 
+it("abandonar un reto que ya caducó lo cierra con la fecha de la caducidad, no con la de hoy", async () => {
+  const { t, reto } = await empezar("jug15", 754_000, { n: 20 });
+  const ultima = new Date(Date.now() - 40 * DIA_MS).toISOString();
+  await env.DB.prepare("UPDATE retos_fondeo SET ultima = ? WHERE sesion = ?").bind(ultima, reto.id).run();
+  expect((await pedir("POST", `/api/fondeo/${reto.id}/abandonar`, { token: t })).status).toBe(200);
+  const caducidad = new Date(Date.parse(ultima) + 30 * DIA_MS).toISOString();
+  expect(await filaDeReto(env.DB, reto.id)).toMatchObject({ motivo: "abandonado", terminada: caducidad });
+});
+
 it("una pestaña abierta más de 30 días: la jugada no cuenta (Review Focus 1)", async () => {
   const { t, reto, filas } = await empezar("jug12", 751_000);
   await env.DB.prepare("UPDATE retos_fondeo SET ultima = ? WHERE sesion = ?").bind(new Date(Date.now() - 31 * DIA_MS).toISOString(), reto.id).run();
