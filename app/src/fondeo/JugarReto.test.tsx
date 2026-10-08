@@ -53,6 +53,20 @@ describe("jugar el reto", () => {
     expect(await screen.findByRole("button", { name: /^No entrar/ })).toBeInTheDocument();
   });
 
+  it("tras decidir el último setup del día, la cabecera sigue en ese día con el saldo nuevo hasta «Siguiente»", async () => {
+    const manana = retoDePrueba({ saldo: 1_047_210, saldoInicioDia: 1_047_210, dia: 8, hoy: 1, hoyTotal: 4, respondidos: 31, setupActual: "s8" });
+    const decidirReto = vi.fn(async () => respuesta({ reto: manana }));
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
+    await userEvent.keyboard("2");
+    await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $");
+    const cabecera = screen.getAllByRole("banner").find((b) => b.textContent?.includes("Día"))!;
+    expect(cabecera).toHaveTextContent("Día 7 de 22 · 3 de 5 hoy");
+    expect(cabecera).toHaveTextContent("+472 $");   // lo ganado en el día 7, no los +0 $ del 8
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(await screen.findByText("Día 8 de 22 · 1 de 4 hoy")).toBeInTheDocument();
+  });
+
   it("N no entra", async () => {
     const decidirReto = vi.fn(async () => respuesta({ cambio: 0 }));
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });

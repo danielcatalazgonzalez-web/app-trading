@@ -172,7 +172,8 @@ export function JugarReto() {
   const animar = !!resultado && !reducir && !animado;
   return (
     <section className="flex flex-col gap-4 py-4">
-      <CabeceraReto reto={respuesta?.datos.reto ?? reto} />
+      {/* tras decidir sigue en el día del setup que se ve, con el saldo nuevo, hasta «Siguiente» */}
+      <CabeceraReto reto={respuesta ? { ...reto, saldo: respuesta.datos.reto.saldo } : reto} />
       <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
         <Dialog.Trigger asChild><Boton variante="fantasma" className="self-end">{T.fondeo.abandonarReto}</Boton></Dialog.Trigger>
         <Dialog.Portal>
