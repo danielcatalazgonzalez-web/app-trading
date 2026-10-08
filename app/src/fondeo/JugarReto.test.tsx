@@ -136,6 +136,21 @@ describe("jugar el reto", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent("no hay conexión");
   });
 
+  it("con el diálogo de abandonar abierto, los atajos no deciden ni pasan al siguiente", async () => {
+    const decidirReto = vi.fn(async () => respuesta());
+    const antes = vi.fn(async (_s: string, setup: string) => antesFalso(setup));
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes, decidirReto } });
+    await userEvent.click(await screen.findByRole("button", { name: "Abandonar reto" }));
+    await userEvent.keyboard("1");
+    expect(decidirReto).not.toHaveBeenCalled();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Seguir" }));
+    await userEvent.keyboard("2");
+    await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $");
+    await userEvent.click(screen.getByRole("button", { name: "Abandonar reto" }));
+    await userEvent.keyboard("{ArrowRight}");
+    expect(antes).toHaveBeenCalledTimes(1);   // solo el primero: no pasó al siguiente
+  });
+
   it("«Abandonar reto» pide confirmación y lleva al final", async () => {
     const abandonarReto = vi.fn(async () => ({ motivo: "abandonado" as const, pct: 4.2 }));
     const { router } = renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), abandonarReto } });

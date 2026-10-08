@@ -9,10 +9,12 @@ const TECLAS = ["1", "2", "3", "4"];
  * Barra fija abajo del reto (spec del hito 7, §9): «No entrar» en una fila y los cuatro riesgos en otra, cada uno con
  * los $ que arriesga del saldo actual. Teclas N, 1, 2, 3 y 4. Sin conexión, todo desactivado.
  */
-export function BarraRiesgo({ saldo, desactivada, onDecidir }: { saldo: number; desactivada: boolean; onDecidir: (riesgo: number | null) => void }) {
+/** `sinAtajos`: el teclado no decide (p. ej., con un diálogo abierto encima); los botones siguen igual. */
+export function BarraRiesgo({ saldo, desactivada, sinAtajos = false, onDecidir }:
+  { saldo: number; desactivada: boolean; sinAtajos?: boolean; onDecidir: (riesgo: number | null) => void }) {
   useEffect(() => {
     const alPulsar = (e: KeyboardEvent) => {
-      if (desactivada || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (desactivada || sinAtajos || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]")) return;
       const indice = TECLAS.indexOf(e.key);
       if (e.key.toUpperCase() === "N") onDecidir(null);
@@ -22,7 +24,7 @@ export function BarraRiesgo({ saldo, desactivada, onDecidir }: { saldo: number; 
     };
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);
-  }, [desactivada, onDecidir]);
+  }, [desactivada, sinAtajos, onDecidir]);
 
   const boton = "flex flex-col items-center gap-0.5 rounded-xl border px-2 py-3 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50";
   return (

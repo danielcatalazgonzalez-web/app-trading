@@ -137,7 +137,7 @@ export function JugarReto() {
   }, [cliente, respuesta, navegar]);
 
   useEffect(() => {
-    if (!respuesta) return;
+    if (!respuesta || confirmar) return;   // con el diálogo de abandonar abierto, el teclado es suyo
     const alPulsar = (e: KeyboardEvent) => {
       if (e.key === " ") {
         e.preventDefault();
@@ -149,7 +149,7 @@ export function JugarReto() {
     };
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);
-  }, [respuesta, siguiente]);
+  }, [respuesta, siguiente, confirmar]);
 
   async function abandonar(id: string) {
     setConfirmar(false);
@@ -210,7 +210,7 @@ export function JugarReto() {
           <Boton variante="tinta" className="self-start" onClick={() => void decidir(fallida.riesgo)}>{T.comun.reintentar}</Boton>
         </div>
       )}
-      {!respuesta && <BarraRiesgo saldo={reto.saldo} desactivada={!enLinea} onDecidir={(r) => void decidir(r)} />}
+      {!respuesta && <BarraRiesgo saldo={reto.saldo} desactivada={!enLinea} sinAtajos={confirmar} onDecidir={(r) => void decidir(r)} />}
     </section>
   );
 }
