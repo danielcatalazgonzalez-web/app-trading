@@ -152,15 +152,15 @@ Todas las rutas son solo para registrados (403 `solo_registrados`).
   - Faltaban estados de carga y error: configurar sin el catálogo, el final sin el mes y el invitado en el final o el repaso.
   - El vigilante de fugas de la prueba del navegador confundía la sesión de mercado «cierre» con el campo `cierre`.
 - **Dos retos abiertos a la vez** (un menor de la revisión, arreglado antes de fusionar para no necesitar otra migración): si el reintento del cliente se adelantaba a la primera creación, se abrían dos retos. Ahora el índice único `retos_fondeo_abierto` (un reto sin motivo por usuario) lo impide y la creación que pierde responde 409 `reto_abierto` sin dejar nada a medias.
-- **Menores aplazados de la revisión:**
-  - un abandono a la vez que una decisión puede guardar el saldo anterior;
-  - el 409 «respondido» no repite la decisión guardada;
-  - abandonar y «Ver más» fallan en silencio sin conexión;
-  - los atajos de teclado siguen activos detrás del diálogo de abandonar;
-  - la cabecera pasa al día siguiente justo tras decidir;
-  - las consultas de exclusión se duplican en el examen;
-  - la fecha de cierre al abandonar un reto ya caducado es incorrecta;
-  - los chips desactivados no lo parecen.
+- **Menores de la revisión, arreglados después** (rama `menores-hito-7`, 2026-10-08), cada uno con su prueba:
+  - un abandono a la vez que una decisión ya no guarda el saldo anterior: el cierre solo se aplica si `respondidos` no ha cambiado, y el abandono vuelve a leer;
+  - las respuestas del reto llevan el riesgo guardado, también el 409 «respondido», y la tarjeta se rotula con él;
+  - abandonar y «Ver más» avisan si fallan, y un fallo del servidor o un límite ya no dice «no hay conexión»;
+  - los atajos de teclado no actúan detrás del diálogo de abandonar;
+  - tras decidir, la cabecera sigue en el día del setup hasta «Siguiente»;
+  - los setups del examen y el reto abiertos se piden una vez por selección, no una vez por cada trozo de candidatos;
+  - abandonar un reto ya caducado guarda la fecha de la caducidad;
+  - los chips desactivados se ven desactivados.
 - **Distinto de la spec** (decisiones del plan):
   - el índice es `(reserva, activo, estilo, momento)`;
   - el reto nunca envía el resultado del lado contrario a la estrategia;
