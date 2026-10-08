@@ -107,7 +107,7 @@ export function JugarReto() {
     try {
       const datos = await cliente.decidirReto(reto.id, antes.id, riesgo);
       setAnimado(false);
-      setRespuesta({ datos, riesgo });
+      setRespuesta({ datos, riesgo: datos.riesgo });   // el guardado: si una respuesta anterior se perdió, manda esa
     } catch (e) {
       if (e instanceof ErrorApi && e.codigo === "reto_cerrado") navegar(`/fondeo/${reto.id}`, { replace: true });
       else if (e instanceof ErrorApi && e.codigo === "fuera_de_turno") setIntento((i) => i + 1);

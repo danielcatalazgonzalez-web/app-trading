@@ -19,7 +19,7 @@ const antesFalso = (id: string) => ({
 }) as unknown as SetupAntes;
 const respuesta = (o: Partial<RespuestaReto> = {}): RespuestaReto => ({
   despues: { v: 1, id: "s7", velas: {}, direccion: "compra", resultado: { r: 1, toca: "objetivo", minutos: 47 } },
-  r: 1, cambio: 5_210, reto: retoDePrueba({ saldo: 1_047_210, respondidos: 31, hoy: 4, setupActual: "s8" }), ...o,
+  r: 1, cambio: 5_210, reto: retoDePrueba({ saldo: 1_047_210, respondidos: 31, hoy: 4, setupActual: "s8" }), riesgo: 0.5, ...o,
 });
 const ponerEnLinea = (enLinea: boolean) => {
   Object.defineProperty(navigator, "onLine", { value: enLinea, configurable: true });
@@ -59,6 +59,16 @@ describe("jugar el reto", () => {
     await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
     await userEvent.keyboard("n");
     expect(decidirReto).toHaveBeenCalledWith(ID, "s7", null);
+  });
+
+  it("si la respuesta se perdió y se pulsa otra cosa, la tarjeta sigue la decisión guardada (el 409 respondido)", async () => {
+    // pulsa «No entrar», pero el servidor ya tenía «Entraría» al 1 % de un intento cuya respuesta no llegó
+    const decidirReto = vi.fn(async () => respuesta({ riesgo: 1 }));
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
+    await userEvent.keyboard("n");
+    expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
+    expect(screen.queryByText(/Te has perdido/)).not.toBeInTheDocument();
   });
 
   it("si el reto termina, «Ver el resultado» lleva al final", async () => {

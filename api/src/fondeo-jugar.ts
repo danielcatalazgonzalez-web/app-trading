@@ -20,6 +20,7 @@ import type { DatosSetupSesion } from "./setups";
 export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"]; direccion: "compra" | "venta"; resultado: ResultadoLado }
 export interface RespuestaReto {
   despues: ResultadoReto; r: number; cambio: number; reto: EstadoReto; final?: { motivo: MotivoFinal; pct: number };
+  riesgo: number | null;   // el guardado: nulo = «No entraría». En el 409 «respondido» manda sobre lo que se pulsó
 }
 
 const cerrado = () => new ErrorHttp(409, "reto_cerrado", "Este reto ya está cerrado");
@@ -55,7 +56,7 @@ async function respuestaGuardada(env: Env, f: FilaReto, lista: SetupLista[], set
   const { cambios } = repetirReto(f.capital / 100, pasos.map((p) => p.paso));
   const i = pasos.findIndex((p) => p.setup === setup);
   return { despues: await despuesDeReto(env, lista, setup, direccion), r: pasos[i].paso.r, cambio: cambios[i] ?? 0,
-           reto: estadoReto(f, lista), ...conFinal(f) };
+           reto: estadoReto(f, lista), ...conFinal(f), riesgo: pasos[i].paso.riesgo };
 }
 
 export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetupSesion, setup: string, decision: string,
@@ -110,7 +111,7 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
   const nueva: FilaReto = { ...f, saldo: estado.saldo, saldo_dia: estado.saldoDia, dia: estado.dia, respondidos: estado.respondidos,
                             ultima: momento, motivo: final, pct, terminada: final ? momento : null };
   const cuerpo: RespuestaReto = { despues: recortado(despues, lista, setup, datos.direccion), r, cambio, reto: estadoReto(nueva, lista),
-                                  ...conFinal(nueva) };
+                                  ...conFinal(nueva), riesgo: riesgoAplicado };
   return json(cuerpo, 201);
 }
 

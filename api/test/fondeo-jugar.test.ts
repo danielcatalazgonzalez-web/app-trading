@@ -91,6 +91,15 @@ it("la misma respuesta repetida devuelve lo mismo sin volver a cobrar", async ()
   expect(await (await actual(t)).json()).toMatchObject({ respondidos: 2, saldo: 1_000_000 + 20_000 + 10_200 });
 });
 
+it("si la respuesta se perdió y se pulsa otra cosa, el 409 dice la decisión y el riesgo guardados", async () => {
+  const { t, reto, filas } = await empezar("jug16", 755_000);
+  expect(await (await decidir(t, reto.id, filas[0].id, 2)).json()).toMatchObject({ riesgo: 2 });
+  const otra = await decidir(t, reto.id, filas[0].id);   // «No entraría» sobre el mismo setup
+  expect(otra.status).toBe(409);
+  expect(await otra.json()).toMatchObject({ codigo: "respondido", riesgo: 2 });
+  expect(await (await decidir(t, reto.id, filas[1].id)).json()).toMatchObject({ riesgo: null });
+});
+
 it("de dos dispositivos a la vez, solo cuenta una", async () => {
   const { t, reto, filas } = await empezar("jug05", 744_000);
   const respuestas = await Promise.all([decidir(t, reto.id, filas[0].id, 1), decidir(t, reto.id, filas[0].id, 2)]);

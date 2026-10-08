@@ -79,7 +79,8 @@ export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"];
 
 export interface FinalCorto { motivo: MotivoFinal; pct: number }
 
-export interface RespuestaReto { despues: ResultadoReto; r: number; cambio: number; reto: EstadoReto; final?: FinalCorto }
+/** `riesgo`: el guardado (nulo = «No entraría»); en un 409 «respondido» manda sobre el botón que se pulsó. */
+export interface RespuestaReto { despues: ResultadoReto; r: number; cambio: number; reto: EstadoReto; final?: FinalCorto; riesgo: number | null }
 
 export interface FinalReto {
   id: string; capital: number; estilo: "intradia" | "swing"; activos: string[]; desde: string; hasta: string;
