@@ -26,6 +26,12 @@ describe("Chip y Etiqueta", () => {
     render(<Chip activo onClick={() => {}}>RSI</Chip>);
     expect(screen.getByRole("button", { name: "RSI" })).toHaveAttribute("aria-pressed", "true");
   });
+  it("el chip desactivado se ve desactivado (atenuado, sin realce al pasar y con el cursor de prohibido)", () => {
+    render(<Chip activo={false} disabled onClick={() => {}}>Oro</Chip>);
+    const chip = screen.getByRole("button", { name: "Oro" });
+    expect(chip).toBeDisabled();
+    expect(chip).toHaveClass("disabled:opacity-40", "disabled:cursor-not-allowed", "disabled:hover:border-linea");
+  });
   it("la etiqueta se quita con su botón", async () => {
     const onQuitar = vi.fn();
     render(<Etiqueta onQuitar={onQuitar} textoQuitar="Quitar Oro">Oro</Etiqueta>);
