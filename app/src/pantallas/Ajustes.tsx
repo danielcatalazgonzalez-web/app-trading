@@ -3,7 +3,7 @@ import { Switch } from "radix-ui";
 import { useMemo } from "react";
 import { Boton } from "../componentes/Boton";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
-import { useModoOscuro, usePreferencias } from "../contexto/Preferencias";
+import { useEsMovil, useModoOscuro, usePreferencias } from "../contexto/Preferencias";
 import { setupDeEjemplo } from "../graficos/ejemplo";
 import { Grafico } from "../graficos/Grafico";
 import { coloresGrafico } from "../graficos/temas";
@@ -34,6 +34,7 @@ function nombreActual(zona: string): string {
 export function Ajustes() {
   const { preferencias: p, cambiar } = usePreferencias();
   const oscuro = useModoOscuro();
+  const movil = useEsMovil();
   const colores = useMemo(() => coloresGrafico(p.aMano, oscuro), [p.aMano, oscuro]);
   const ejemplo = useMemo(setupDeEjemplo, []);
   const zonas = useMemo(() => [...new Set(Intl.supportedValuesOf("timeZone").map(nombreActual))].sort(), []);
@@ -83,7 +84,8 @@ export function Ajustes() {
           <Boton variante="fantasma" className="self-start" onClick={() => cambiar({ aMano: {} })}>{T.ajustes.restablecer}</Boton>
         </div>
         <Grafico antes={ejemplo} temporalidad="M5" despues={null} animar={false} saltar={0} toque={null} nivel={1}
-          colores={colores} cuadricula={p.cuadricula} indicadores={INDICADORES_EJEMPLO} desfase={0} alto={220} etiqueta={T.ajustes.vistaPrevia} />
+          colores={colores} cuadricula={p.cuadricula} indicadores={INDICADORES_EJEMPLO} desfase={0} alto={220} etiqueta={T.ajustes.vistaPrevia}
+          titulos={!movil} />
       </section>
 
       <section aria-labelledby="graficos-defecto" className="flex flex-col gap-3">

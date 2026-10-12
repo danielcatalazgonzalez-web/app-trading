@@ -48,6 +48,7 @@ Este documento cubre las dos partes. El plan de 3a se escribe ahora. El de 3b se
 | 2026-09-24 | **Anuncios dentro de la app para usuarios gratuitos:** decisión aplazada a la fase 2, junto con Pro. | Implican un aviso de cookies más completo, cambios en la política de seguridad y cuidar la imagen de app seria. |
 | 2026-09-24 | **Sentry pasa al hito 10,** con la vigilancia de que la web esté activa. | En 3b solo usa la app el autor, y los fallos de la API ya se ven en el panel de Cloudflare. |
 | 2026-09-24 | **La reserva del 10 % no se sube a la nube en la fase 1:** ni sus ficheros a R2 ni sus filas a D1. | Nunca se usa en la fase 1 (hito 2). Sin subirla no hay nada que proteger, y la carga gasta menos escrituras. Se subirá en la fase 2 para el certificado. |
+| 2026-10-13 | **Pantalla del ejercicio en el móvil, más compacta** (sustituye a lo que dicen 6.1, 6.2 y 6.3 sobre el móvil, el eje y el logo): contador, barra y ✕ para abandonar en una fila; tarjeta del setup con dirección y activo, y stop, objetivo y ratio en tres columnas. En el móvil, **un solo gráfico** (el grande, con el alto que queda libre) y se cambia de temporalidad con las pestañas; en tablet y ordenador siguen los tres. El eje de precios va **sin la unidad en cada número** (sale una vez junto a las pestañas). En el móvil, las líneas de entrada, stop y objetivo solo llevan su etiqueta de color en el eje, sin nombre. La escala siempre incluye la entrada, el stop y el objetivo. **Sin el logo de TradingView encima del gráfico:** la atribución y el enlace que pide la licencia están en Legal. Los paneles de indicador van con números en español (el RSI sin decimales). | Petición del autor al probar la app en un simulador de móvil: la cabecera ocupaba media pantalla, «puntos» en cada número del eje se comía un tercio del gráfico y se cortaba, el logo tapaba el RSI, y la barra de decisión tapaba el segundo gráfico. Ahora todo cabe sin bajar. |
 
 ## 3. Alcance
 
@@ -231,10 +232,10 @@ Mientras tanto se ve «Preparando tu cuenta…».
   - swing: H1 (el grande), H4 y D1.
 - **Pestañas:** cada gráfico tiene M1, M5, M15, M30, H1, H4 y D1. La app recuerda la elección de cada estilo en el dispositivo.
 - **Ordenador:** el grande arriba, a todo el ancho, y los dos pequeños debajo, uno al lado del otro, como en el artefacto.
-- **Móvil:** el grande primero y los dos pequeños debajo.
+- **Móvil:** el grande primero y los dos pequeños debajo. *(Desde el 2026-10-13, solo el grande: ver decisiones.)*
 - **Vista inicial:** unas 100 velas. Se puede hacer zoom y desplazarse hacia atrás por las 500 del «antes». Hay cruz de precisión.
 - **En el móvil, arrastrar en vertical desplaza la página,** no el gráfico (`handleScroll.vertTouchDrag = false`).
-- Se mantiene el logo de atribución de Lightweight Charts (`attributionLogo`), como pide su licencia.
+- Se mantiene el logo de atribución de Lightweight Charts (`attributionLogo`), como pide su licencia. *(Desde el 2026-10-13, la atribución va en Legal, que la licencia también admite: ver decisiones.)*
 
 ### 6.2 Ejes
 

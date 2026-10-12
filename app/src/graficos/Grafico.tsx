@@ -1,13 +1,13 @@
 import type { IndicadorGrafico, SetupAntes, Temporalidad, Vela } from "@app/nucleo";
 import {
-  CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, type ISeriesApi, LineSeries, LineStyle, type Time,
+  type AutoscaleInfo, CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, type ISeriesApi, LineSeries, LineStyle, type Time,
   createChart, createSeriesMarkers,
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import { T } from "../textos";
 import { pasosAnimacion } from "./animacion";
-import { esDePanel, lineasPrecio, seriesIndicador, unirVelas, velaDelToque, velasDe, velasGrafico } from "./datos";
-import { formatearDistancia } from "./formato";
+import { decimalesIndicador, esDePanel, lineasPrecio, seriesIndicador, unirVelas, velaDelToque, velasDe, velasGrafico } from "./datos";
+import { formatearNumero } from "./formato";
 import { MarcoSetup, ZonaDespues } from "./marco";
 import type { ColoresGrafico } from "./temas";
 import { marcaEje, momentoSetup, textoHora, tiempoVela } from "./tiempo";
@@ -29,6 +29,7 @@ export interface PropsGrafico {
   desfase: number;                 // minutos que se suman a UTC (zona del usuario)
   alto: number;
   etiqueta: string;
+  titulos: boolean;                // «Entrada», «Stop» y «Objetivo» junto a sus líneas (en el móvil taparían las últimas velas)
 }
 
 /** Gráfico de velas del setup. Se vuelve a crear cuando cambian sus datos: es barato y evita estados a medias. */
@@ -49,7 +50,9 @@ export function Grafico(p: PropsGrafico) {
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: c.fondo }, textColor: c.texto,
-        fontFamily: "'JetBrains Mono Variable', monospace", fontSize: 11, attributionLogo: true,
+        // sin el logo encima del gráfico: la atribución que pide la licencia está en Legal, con su enlace
+        fontFamily: "'JetBrains Mono Variable', monospace", fontSize: 11, attributionLogo: false,
+        panes: { separatorColor: c.cuadricula, separatorHoverColor: c.cuadricula, enableResize: false },
       },
       grid: { vertLines: { color: c.cuadricula, visible: p.cuadricula }, horzLines: { color: c.cuadricula, visible: p.cuadricula } },
       crosshair: { mode: CrosshairMode.Normal },
@@ -62,17 +65,27 @@ export function Grafico(p: PropsGrafico) {
     const velas = despuesVisible ? unirVelas(velasAntes, despuesVisible) : velasAntes;
     const datos = velasGrafico(velas, momento, p.desfase);
 
+    const lineas = lineasPrecio(p.antes, p.nivel);
+    const precios = lineas.map((l) => l.precio);
     const serie = chart.addSeries(CandlestickSeries, {
       upColor: c.sube, downColor: c.baja, borderUpColor: c.sube, borderDownColor: c.baja, wickUpColor: c.sube, wickDownColor: c.baja,
       priceLineVisible: false, lastValueVisible: false,
-      priceFormat: { type: "custom", minMove: 10 ** -p.antes.decimales, formatter: (v: number) => formatearDistancia(v, p.antes.unidad, p.antes.decimales) },
+      // la unidad va una vez junto a las pestañas, no en cada número del eje
+      priceFormat: { type: "custom", minMove: 10 ** -p.antes.decimales, formatter: (v: number) => formatearNumero(v, p.antes.decimales) },
+      // la entrada, el stop y el objetivo siempre a la vista, aunque las velas no lleguen a ellos
+      autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
+        const info = original();
+        if (!info?.priceRange) return info;
+        const { minValue, maxValue } = info.priceRange;
+        return { ...info, priceRange: { minValue: Math.min(minValue, ...precios), maxValue: Math.max(maxValue, ...precios) } };
+      },
     });
     serie.setData(datos);
     serieVelas.current = serie;
 
-    for (const l of lineasPrecio(p.antes, p.nivel)) {
+    for (const l of lineas) {
       serie.createPriceLine({
-        price: l.precio, title: l.titulo, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true,
+        price: l.precio, title: p.titulos ? l.titulo : "", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true,
         color: l.tipo === "objetivo" ? c.sube : l.tipo === "stop" ? c.baja : c.texto,
       });
     }
@@ -87,18 +100,20 @@ export function Grafico(p: PropsGrafico) {
     let paneles = 0;
     p.indicadores.forEach((indicador, i) => {
       const panel = esDePanel(indicador) ? ++paneles : 0;
+      const decimales = decimalesIndicador(indicador, p.antes.decimales);
+      const priceFormat = { type: "custom" as const, minMove: 10 ** -decimales, formatter: (v: number) => formatearNumero(v, decimales, false) };
       seriesIndicador(indicador, velas, tiempos).forEach((parte, j) => {
         const color = c.lineas[(i + j) % c.lineas.length];
         const s = parte.tipo === "histograma"
-          ? chart.addSeries(HistogramSeries, { color, priceLineVisible: false, lastValueVisible: false }, panel)
-          : chart.addSeries(LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, panel);
+          ? chart.addSeries(HistogramSeries, { color, priceFormat, priceLineVisible: false, lastValueVisible: false }, panel)
+          : chart.addSeries(LineSeries, { color, priceFormat, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, panel);
         s.setData(parte.datos);
         for (const nivel of parte.niveles ?? []) {
           s.createPriceLine({ price: nivel, color: c.texto, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
         }
       });
     });
-    chart.panes().slice(1).forEach((pane) => pane.setHeight(Math.round(p.alto * 0.22)));
+    chart.panes().slice(1).forEach((pane) => pane.setHeight(Math.round(p.alto * 0.27)));
 
     if (despuesVisible && p.toque) {
       const t = velaDelToque(velas, p.temporalidad, p.toque.minutos);
@@ -114,7 +129,7 @@ export function Grafico(p: PropsGrafico) {
       chart.remove();
       serieVelas.current = null;
     };
-  }, [p.antes, p.temporalidad, despuesVisible, p.despues, p.indicadores, p.nivel, p.colores, p.cuadricula, p.desfase, p.toque, p.alto]);
+  }, [p.antes, p.temporalidad, despuesVisible, p.despues, p.indicadores, p.nivel, p.colores, p.cuadricula, p.desfase, p.toque, p.alto, p.titulos]);
 
   // Animación del resultado: el «después» entra vela a vela en unos 3 s.
   useEffect(() => {

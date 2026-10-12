@@ -1,6 +1,6 @@
 import { ESTRATEGIAS, type IdEstrategia, type IndicadorGrafico, type SetupAntes } from "@app/nucleo";
-import { CalendarClock, WifiOff } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { CalendarClock, WifiOff, X } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog } from "radix-ui";
 import { Navigate, useNavigate } from "react-router";
 import type { Decision, Nivel } from "../api/tipos";
@@ -23,18 +23,20 @@ import { ladoDelResultado, vistaResultado } from "../resultado";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
 
-function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen }: {
-  antes: SetupAntes; nivel: Nivel; posicion: number; total: number; pendientes: number; zona: string; examen: boolean;
+/** Contador, barra de progreso y la acción de salir (abandonar o terminar el examen) en una fila; debajo, el setup. */
+function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen, accion }: {
+  antes: SetupAntes; nivel: Nivel; posicion: number; total: number; pendientes: number; zona: string; examen: boolean; accion: ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-2">
-      <div className="cifras flex justify-between text-xs text-gris">
-        <span>{examen ? T.examen.cabecera(posicion, total) : `${posicion} / ${total}`}</span>
-        {pendientes > 0 && <span>{T.ejercicio.porLlegar(pendientes)}</span>}
+    <header className="flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <span className="cifras shrink-0 text-xs text-gris">{examen ? T.examen.cabecera(posicion, total) : `${posicion} / ${total}`}</span>
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-hundido">
+          <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${(posicion / total) * 100}%` }} />
+        </div>
+        {accion}
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-hundido">
-        <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${(posicion / total) * 100}%` }} />
-      </div>
+      {pendientes > 0 && <p className="cifras -mt-2 text-xs text-gris">{T.ejercicio.porLlegar(pendientes)}</p>}
       <DatosSetup antes={antes} nivel={nivel} zona={zona} />
     </header>
   );
@@ -174,48 +176,52 @@ export function Ejercicio() {
     if (!preferencias.indicadoresExtra.some((x) => claveIndicador(x) === clave)) cambiar({ indicadoresExtra: [...preferencias.indicadoresExtra, i] });
   }
 
+  // Abandonar (entrenamiento) o «Terminar ahora» (examen): en la fila de la cabecera, con su confirmación.
+  const accionSalir = s.tipo === "examen" ? (
+    <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
+      <Dialog.Trigger asChild>
+        <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-gris hover:bg-hundido hover:text-tinta">{T.examen.terminarAhora}</button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
+        <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
+          <Dialog.Title className="font-titular text-2xl leading-none">{T.examen.confirmarTitulo}</Dialog.Title>
+          <Dialog.Description className="text-sm text-tinta-2">{T.examen.confirmarTexto}</Dialog.Description>
+          <div className="flex flex-wrap gap-2">
+            <Boton variante="principal" onClick={() => void cerrarExamen()}>{T.examen.confirmar}</Boton>
+            <Dialog.Close asChild><Boton variante="secundario">{T.examen.seguir}</Boton></Dialog.Close>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  ) : (
+    <Dialog.Root open={abandonar} onOpenChange={setAbandonar}>
+      <Dialog.Trigger asChild>
+        <button type="button" aria-label={T.ejercicio.abandonar} title={T.ejercicio.abandonar}
+          className="-mr-2 shrink-0 rounded-lg p-2 text-gris hover:bg-hundido hover:text-tinta">
+          <X size={18} aria-hidden="true" />
+        </button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
+        <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
+          <Dialog.Title className="font-titular text-2xl leading-none">{T.ejercicio.abandonarTitulo}</Dialog.Title>
+          <Dialog.Description className="text-sm text-tinta-2">{T.ejercicio.abandonarTexto}</Dialog.Description>
+          <div className="flex flex-wrap gap-2">
+            <Boton variante="principal" onClick={() => void motor.abandonar().then(() => navegar("/", { replace: true }))}>
+              {T.ejercicio.abandonarConfirmar}
+            </Boton>
+            <Dialog.Close asChild><Boton variante="secundario">{T.ejercicio.abandonarSeguir}</Boton></Dialog.Close>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+
   return (
     <section className="flex flex-col gap-4 py-4">
       <Cabecera antes={antes} nivel={s.nivel} posicion={s.indice + 1} total={s.ids.length} pendientes={estado.pendientes} zona={preferencias.zonaHoraria}
-        examen={s.tipo === "examen"} />
-      {s.tipo === "examen" && (
-        <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
-          <Dialog.Trigger asChild>
-            <Boton variante="fantasma" className="self-end">{T.examen.terminarAhora}</Boton>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
-            <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
-              <Dialog.Title className="font-titular text-2xl leading-none">{T.examen.confirmarTitulo}</Dialog.Title>
-              <Dialog.Description className="text-sm text-tinta-2">{T.examen.confirmarTexto}</Dialog.Description>
-              <div className="flex flex-wrap gap-2">
-                <Boton variante="principal" onClick={() => void cerrarExamen()}>{T.examen.confirmar}</Boton>
-                <Dialog.Close asChild><Boton variante="secundario">{T.examen.seguir}</Boton></Dialog.Close>
-              </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-      )}
-      {s.tipo !== "examen" && (
-        <Dialog.Root open={abandonar} onOpenChange={setAbandonar}>
-          <Dialog.Trigger asChild>
-            <Boton variante="fantasma" className="self-end">{T.ejercicio.abandonar}</Boton>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
-            <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
-              <Dialog.Title className="font-titular text-2xl leading-none">{T.ejercicio.abandonarTitulo}</Dialog.Title>
-              <Dialog.Description className="text-sm text-tinta-2">{T.ejercicio.abandonarTexto}</Dialog.Description>
-              <div className="flex flex-wrap gap-2">
-                <Boton variante="principal" onClick={() => void motor.abandonar().then(() => navegar("/", { replace: true }))}>
-                  {T.ejercicio.abandonarConfirmar}
-                </Boton>
-                <Dialog.Close asChild><Boton variante="secundario">{T.ejercicio.abandonarSeguir}</Boton></Dialog.Close>
-              </div>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-      )}
+        examen={s.tipo === "examen"} accion={accionSalir} />
       {estado.limiteDia && <p role="status" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.ejercicio.limiteDia}</p>}
       <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} invitado={cuenta.anonimo} />
       <PanelGraficos antes={antes} nivel={s.nivel} resultado={resultado} lado={lado} animar={animar} saltar={saltar} indicadores={indicadores}

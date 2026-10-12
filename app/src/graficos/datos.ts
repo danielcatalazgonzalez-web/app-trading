@@ -48,6 +48,11 @@ export interface SerieIndicador {
   niveles?: number[];                                 // líneas fijas (RSI 30 y 70)
 }
 
+/** Decimales del eje de un indicador en su panel: el RSI (0-100) y el volumen sin decimales; el resto, los del activo. */
+export function decimalesIndicador(i: IndicadorGrafico, decimales: number): number {
+  return i.tipo === "rsi" || i.tipo === "volumen" ? 0 : decimales;
+}
+
 export function claveIndicador(i: IndicadorGrafico): string {
   switch (i.tipo) {
     case "bollinger": return `bollinger-${i.periodo}-${i.desviaciones}`;

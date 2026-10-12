@@ -32,6 +32,7 @@ Todo se construye y se prueba en local, sin cuentas reales. El registro real con
 | 2026-09-26 | **El acceso con Google usa la propia dirección de la app:** el Worker reenvía `/__/auth/*` al dominio de acceso de Firebase, y `authDomain` es la dirección de la app. | Es lo que recomienda Firebase para que funcione en Safari e iPhone, que bloquean el almacenamiento de terceros. Además, la política de seguridad apenas se relaja. |
 | 2026-09-26 | **Barra de navegación:** Inicio · Entrenar · Perfil. Ajustes y Legal pasan a Perfil. | Petición del autor: más menús. El diseño de rangos ya la preveía (§8 de aquel documento). |
 | 2026-10-12 | **El invitado pasa a 20 setups de prueba, en sesiones de 10 como mucho** (dos tandas). En Entrenar, más de 10 por sesión lleva candado y el servidor también lo limita. Para los registrados, «Setups por sesión» ofrece 10, 15, 20, 30 o 50. Sustituye al límite de 15 que aparece en el resto de este documento. | Petición del autor: más claro y simétrico. Antes el invitado veía 10, 20 y 50, y la sesión se recortaba sin explicar por qué. |
+| 2026-10-13 | **El invitado puede añadir un indicador a su elección** con «+ Indicador», además de los de la estrategia (que son parte del setup). Si elige otro, sustituye al anterior. El menú lo explica y ofrece crear la cuenta. Solo lo cuida la app: los indicadores se dibujan en el dispositivo. | Petición del autor: probar los indicadores sin registrarse, pero solo uno. |
 
 ## 3. Alcance
 
@@ -66,7 +67,7 @@ Aparece solo la primera vez que se abre la app, o después de cerrar sesión. Ti
 | Niveles | 1 | 1 y 2 |
 | Filtros | Activo, estilo y dificultad, **una opción en cada uno**; sin «Difícil» | Todos, con varias opciones |
 | Filtros avanzados (tendencia, volatilidad, sesión e indicadores) | 🔒 | Sí |
-| «+ Indicador» | 🔒 (ve los de la estrategia) | Sí |
+| «+ Indicador» | 1 a su elección, además de los de la estrategia (desde el 2026-10-13) | Sí |
 | Examen, veredicto y revisión | 🔒 | Sí |
 | Progreso (mapa de tu ojo e historial) | 🔒 | Sí |
 | Rankings y competiciones (hitos 8 y 9) | 🔒 | Sí |

@@ -28,12 +28,9 @@ export function MenuIndicadores({ activos, onQuitar, onAnadir, invitado = false 
   const { abrir } = useRegistro();
   const claves = new Set(activos.map(claveIndicador));
   return (
-    <div role="group" aria-label={T.graficos.indicadores} className="flex flex-wrap items-center gap-2">
-      {activos.map((i) => (
-        <Etiqueta key={claveIndicador(i)} suave onQuitar={() => onQuitar(i)} textoQuitar={T.graficos.quitar(nombreIndicador(i))}>
-          {nombreIndicador(i)}
-        </Etiqueta>
-      ))}
+    // «+ Indicador» primero: en el móvil la fila no se parte (se desliza) y así nunca queda fuera de la vista
+    <div role="group" aria-label={T.graficos.indicadores}
+      className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 [&>*]:shrink-0">
       <PanelDesplegable titulo={T.graficos.indicadores} abierto={abierto} onCambiar={setAbierto}
         disparador={<button type="button" className="rounded-full border border-dashed border-acento px-3 py-1 text-xs font-bold text-acento-texto">{T.graficos.anadirIndicador}</button>}>
         {invitado && (
@@ -58,6 +55,11 @@ export function MenuIndicadores({ activos, onQuitar, onAnadir, invitado = false 
           })}
         </div>
       </PanelDesplegable>
+      {activos.map((i) => (
+        <Etiqueta key={claveIndicador(i)} suave onQuitar={() => onQuitar(i)} textoQuitar={T.graficos.quitar(nombreIndicador(i))}>
+          {nombreIndicador(i)}
+        </Etiqueta>
+      ))}
     </div>
   );
 }

@@ -1,0 +1,88 @@
+import type { SetupAntes } from "@app/nucleo";
+import { render } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Grafico, type PropsGrafico } from "./Grafico";
+import { COLORES_GRAFICO } from "./temas";
+
+// Lo que el gráfico pide a lightweight-charts (sin lienzo en jsdom): sus opciones, sus series y sus líneas de precio.
+type Opciones = Record<string, any>;
+interface SerieFalsa { opciones: Opciones; panel: number; lineas: Opciones[] }
+const { graficos, series } = vi.hoisted(() => ({ graficos: [] as Opciones[], series: [] as SerieFalsa[] }));
+vi.mock("lightweight-charts", async (original) => {
+  const real = await original<typeof import("lightweight-charts")>();
+  return {
+    ...real,
+    createChart: (_caja: HTMLElement, opciones: Opciones) => {
+      graficos.push(opciones);
+      return {
+        addSeries: (_tipo: unknown, opciones: Opciones, panel = 0) => {
+          const s: SerieFalsa = { opciones, panel, lineas: [] };
+          series.push(s);
+          return { setData() {}, update() {}, attachPrimitive() {}, createPriceLine: (l: Opciones) => s.lineas.push(l) };
+        },
+        panes: () => [{ setHeight() {} }, { setHeight() {} }, { setHeight() {} }],
+        timeScale: () => ({ setVisibleLogicalRange() {} }),
+        remove() {},
+      };
+    },
+    createSeriesMarkers: () => {},
+  };
+});
+
+const velas = Array.from({ length: 40 }, (_, i) => [(i - 40) * 300, i, i + 1, i - 1, i, 0]);
+const antes = {
+  id: "s", nombre: "USD/JPY", estilo: "intradia", estrategia: "cruce_macd", direccion: "compra", unidad: "pips", decimales: 1,
+  stop: 8.1, objetivo: 12.1, ratio: 1.5, dia_semana: 2, hora_utc: "00:50", velas: { M5: velas },
+} as unknown as SetupAntes;
+const props = (cambios: Partial<PropsGrafico> = {}): PropsGrafico => ({
+  antes, temporalidad: "M5", despues: null, animar: false, saltar: 0, toque: null, nivel: 1, colores: COLORES_GRAFICO.oscuro,
+  cuadricula: false, indicadores: [], desfase: 0, alto: 300, etiqueta: "Gráfico", titulos: true, ...cambios,
+});
+const formato = (s: SerieFalsa) => s.opciones.priceFormat.formatter as (v: number) => string;
+
+beforeEach(() => {
+  graficos.length = 0;
+  series.length = 0;
+});
+
+describe("gráfico de velas", () => {
+  it("sin el logo de TradingView encima (la atribución está en Legal) y con un separador de paneles discreto", () => {
+    render(<Grafico {...props()} />);
+    expect(graficos[0].layout.attributionLogo).toBe(false);
+    expect(graficos[0].layout.panes).toMatchObject({ separatorColor: COLORES_GRAFICO.oscuro.cuadricula, enableResize: false });
+  });
+
+  it("el eje de precios va sin la unidad en cada número: «+5,0», «−10,0»", () => {
+    render(<Grafico {...props()} />);
+    expect(formato(series[0])(5)).toBe("+5,0");
+    expect(formato(series[0])(-10)).toBe("−10,0");
+  });
+
+  it("las líneas de entrada, objetivo y stop llevan nombre solo si se pide (en el móvil, solo su etiqueta de color en el eje)", () => {
+    const { unmount } = render(<Grafico {...props()} />);
+    expect(series[0].lineas.map((l) => l.title)).toEqual(["Entrada", "Objetivo", "Stop"]);
+    unmount();
+    series.length = 0;
+    render(<Grafico {...props({ titulos: false })} />);
+    expect(series[0].lineas.map((l) => l.title)).toEqual(["", "", ""]);
+    expect(series[0].lineas.every((l) => l.axisLabelVisible)).toBe(true);
+  });
+
+  it("la escala de precios siempre incluye la entrada, el stop y el objetivo (aunque las velas no lleguen)", () => {
+    render(<Grafico {...props()} />);
+    const escala = series[0].opciones.autoscaleInfoProvider as (original: () => unknown) => any;
+    expect(escala(() => ({ priceRange: { minValue: -2, maxValue: 3 } })).priceRange).toEqual({ minValue: -8.1, maxValue: 12.1 });
+    expect(escala(() => ({ priceRange: { minValue: -20, maxValue: 30 } })).priceRange).toEqual({ minValue: -20, maxValue: 30 });
+    expect(escala(() => null)).toBeNull();
+  });
+
+  it("los paneles de indicador con números en español: el RSI sin decimales y el MACD con los del activo", () => {
+    render(<Grafico {...props({ indicadores: [{ tipo: "rsi", periodo: 14 }, { tipo: "macd", rapida: 12, lenta: 26, senal: 9 }] })} />);
+    const rsi = series.filter((s) => s.panel === 1);
+    const macd = series.filter((s) => s.panel === 2);
+    expect(rsi.length).toBeGreaterThan(0);
+    expect(macd.length).toBeGreaterThan(0);
+    for (const s of rsi) expect(formato(s)(70)).toBe("70");
+    for (const s of macd) expect(formato(s)(-0.5)).toBe("−0,5");
+  });
+});

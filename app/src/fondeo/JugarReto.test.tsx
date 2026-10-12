@@ -37,7 +37,8 @@ describe("jugar el reto", () => {
     expect(screen.getByText("+420 $")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Saldo 10.420 $: objetivo 11.000 $, límite diario 9500 $, límite total 9000 $" })).toBeInTheDocument();
     expect(antes).toHaveBeenCalledWith(ID, "s7");
-    expect(screen.getByText(/Oro · intradía/)).toBeInTheDocument();
+    expect(screen.getByText("Oro")).toBeInTheDocument();
+    expect(screen.getByText(/^intradía · /)).toBeInTheDocument();
   });
 
   it("decidir con el teclado: «2» arriesga 0,5 % y enseña el resultado; «Siguiente» trae el siguiente", async () => {

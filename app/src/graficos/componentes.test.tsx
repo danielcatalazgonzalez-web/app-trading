@@ -1,5 +1,5 @@
 import type { SetupAntes } from "@app/nucleo";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ProveedorPreferencias } from "../contexto/Preferencias";
@@ -7,7 +7,7 @@ import { ContextoRegistro } from "../cuenta/registro-contexto";
 import { simularPantalla } from "../test/preparar";
 import type { PropsGrafico } from "./Grafico";
 import { MenuIndicadores } from "./MenuIndicadores";
-import { PanelGraficos } from "./PanelGraficos";
+import { PanelGraficos, RESTO_MOVIL } from "./PanelGraficos";
 
 const { recibidos } = vi.hoisted(() => ({ recibidos: [] as PropsGrafico[] }));
 vi.mock("./Grafico", () => ({
@@ -61,7 +61,30 @@ describe("panel de tres gráficos", () => {
     recibidos.length = 0;
     render(<ProveedorPreferencias><PanelGraficos antes={antes(5)} nivel={1} resultado={null} lado={null} animar={false} saltar={0}
       indicadores={[{ tipo: "rsi", periodo: 14 }, { tipo: "macd", rapida: 12, lenta: 26, senal: 9 }]} /></ProveedorPreferencias>);
-    expect(ultimos()[0].indicadores.map((i) => i.tipo)).toEqual(["macd"]);
+    expect(recibidos.at(-1)!.indicadores.map((i) => i.tipo)).toEqual(["macd"]);
+  });
+
+  it("en el móvil, un solo gráfico (el grande): su alto sale de la pantalla y las líneas van sin nombre", () => {
+    simularPantalla({ movil: true });
+    Object.defineProperty(window, "innerHeight", { value: 852, configurable: true });
+    recibidos.length = 0;
+    const { unmount } = render(<ProveedorPreferencias><PanelGraficos antes={antes()} nivel={1} resultado={null} lado={null} animar={false} saltar={0} indicadores={[]} /></ProveedorPreferencias>);
+    expect(screen.getAllByTestId("grafico")).toHaveLength(1);
+    expect(recibidos.at(-1)).toMatchObject({ temporalidad: "M1", titulos: false, alto: 852 - RESTO_MOVIL });
+    expect(screen.getAllByText("$")).toHaveLength(1);   // la unidad, una vez junto a las pestañas
+    unmount();
+    Object.defineProperty(window, "innerHeight", { value: 600, configurable: true });   // pantalla pequeña: nunca menos de 260
+    render(<ProveedorPreferencias><PanelGraficos antes={antes()} nivel={1} resultado={null} lado={null} animar={false} saltar={0} indicadores={[]} /></ProveedorPreferencias>);
+    expect(recibidos.at(-1)!.alto).toBe(260);
+    Object.defineProperty(window, "innerHeight", { value: 768, configurable: true });
+  });
+
+  it("en el ordenador, los tres gráficos, con la unidad en cada uno y nombre en las líneas", () => {
+    recibidos.length = 0;
+    render(<ProveedorPreferencias><PanelGraficos antes={antes()} nivel={1} resultado={null} lado={null} animar={false} saltar={0} indicadores={[]} /></ProveedorPreferencias>);
+    expect(screen.getAllByTestId("grafico")).toHaveLength(3);
+    expect(ultimos().map((p) => p.titulos)).toEqual([true, true, true]);
+    expect(screen.getAllByText("$")).toHaveLength(3);
   });
 });
 
@@ -80,6 +103,11 @@ describe("menú de indicadores", () => {
     expect(onAnadir).toHaveBeenCalledWith({ tipo: "rsi", periodo: 14 });
     await userEvent.click(screen.getByRole("button", { name: "Crea tu cuenta gratis" }));
     expect(abrir).toHaveBeenCalledWith("crear", "Regístrate gratis para añadir más indicadores");
+  });
+
+  it("«+ Indicador» va el primero de la fila (en el móvil la fila se desliza y no debe quedar fuera)", () => {
+    render(<ProveedorPreferencias><MenuIndicadores activos={[{ tipo: "ema", periodo: 9 }, { tipo: "rsi", periodo: 14 }]} onQuitar={() => {}} onAnadir={() => {}} /></ProveedorPreferencias>);
+    expect(within(screen.getByRole("group", { name: "Indicadores" })).getAllByRole("button")[0]).toHaveAccessibleName("+ Indicador");
   });
 
   it("muestra los activos, los quita y añade otros", async () => {
