@@ -14,6 +14,8 @@ export function ContadorInvitado() {
   const { estado, refrescar } = useCuenta();
   useEffect(() => {
     if (!estado.anonimo) return;
+    // en el ejercicio no se monta (no hay barra): al volver puede haber respuestas nuevas que no ha oído
+    void refrescar().catch(() => {});
     return motor.alLlegar(() => void refrescar().catch(() => {}));
   }, [motor, estado.anonimo, refrescar]);
   if (!estado.anonimo) return null;
