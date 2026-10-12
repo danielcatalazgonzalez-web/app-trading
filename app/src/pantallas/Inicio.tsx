@@ -86,7 +86,7 @@ export function Inicio() {
       </span>
       <span className="flex flex-col gap-1">
         <span className="flex items-center gap-2 font-titular text-2xl leading-none">{T.fondeo.titulo}{cuenta.anonimo && <IconoCandado />}</span>
-        <span className="cifras text-sm text-tinta-2">
+        <span className={reto ? "cifras text-sm text-tinta-2" : "text-sm text-tinta-2"}>
           {reto ? T.fondeo.continuar(formatearDolares(reto.saldo), reto.dia, reto.dias) : T.fondeo.tarjetaTexto}
         </span>
       </span>
