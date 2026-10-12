@@ -5,7 +5,7 @@ import { useAvisar } from "../componentes/Avisos";
 import { Boton } from "../componentes/Boton";
 import { T } from "../textos";
 import { marcarBienvenidaVista } from "./bienvenida";
-import { type FinRegistro, useCuenta } from "./Cuenta";
+import { type FinRegistro, esSinConexion, useCuenta } from "./Cuenta";
 import { ContextoRegistro, type ValorRegistro } from "./registro-contexto";
 
 type Modo = "crear" | "entrar";
@@ -32,17 +32,17 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
   const [mayor, setMayor] = useState(false);
   const [email, setEmail] = useState("");
   const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [enviado, setEnviado] = useState<string | null>(null);
 
   async function continuar(como: "google" | { email: string }) {
     setOcupado(true);
-    setError(false);
+    setError(null);
     let fin: FinRegistro;
     try {
       fin = await registrar(como);
-    } catch {
-      setError(true);
+    } catch (e) {
+      setError(esSinConexion(e) ? T.cuenta.sinConexion : T.registro.error);
       setOcupado(false);
       return;
     }
@@ -93,7 +93,7 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
                 </label>
                 <Boton type="submit" variante="secundario" disabled={!mayor || ocupado || !email.includes("@")}>{T.registro.conEmail}</Boton>
               </form>
-              {error && <p role="alert" className="rounded-xl bg-baja-suave p-3 text-sm text-baja">{T.registro.error}</p>}
+              {error && <p role="alert" className="rounded-xl bg-baja-suave p-3 text-sm text-baja">{error}</p>}
             </div>
           )}
         </Dialog.Content>

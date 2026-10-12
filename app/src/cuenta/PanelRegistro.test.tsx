@@ -52,6 +52,13 @@ describe("panel de registro", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("sin conexión con el servidor, lo dice (no el mensaje general)", async () => {
+    renderizar("/perfil", { acceso: { registrarConGoogle: async () => { throw new TypeError("Failed to fetch"); } }, cliente: invitado() });
+    const panel = await abrirYMarcar("Crea tu cuenta gratis");
+    await userEvent.click(within(panel).getByRole("button", { name: "Continuar con Google" }));
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("No hay conexión con el servidor. Comprueba tu conexión e inténtalo de nuevo.");
+  });
+
   it("un fallo lo dice sin detalles técnicos", async () => {
     renderizar("/perfil", { acceso: { registrarConGoogle: async () => { throw new Error("auth/network-request-failed"); } }, cliente: invitado() });
     const panel = await abrirYMarcar("Crea tu cuenta gratis");

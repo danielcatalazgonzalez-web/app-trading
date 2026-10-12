@@ -40,14 +40,18 @@ export function useCliente(): Cliente {
   return cliente;
 }
 
+/** Sin red: del cliente de la API o del acceso (Firebase o el de mentira en local), que no pasa por él. */
+export function esSinConexion(error: unknown): boolean {
+  if (error instanceof ErrorApi) return error.codigo === "red" || error.codigo === "tiempo";
+  return error instanceof TypeError || (error as { code?: unknown } | null)?.code === "auth/network-request-failed";
+}
+
 export function mensajeDeError(error: unknown): string {
+  if (esSinConexion(error)) return T.cuenta.sinConexion;
   if (error instanceof ErrorApi) {
-    if (error.codigo === "red" || error.codigo === "tiempo") return T.cuenta.sinConexion;
     if (error.codigo === "acceso_caido") return T.cuenta.accesoCaido;
     if (error.codigo === "turnstile") return T.cuenta.turnstile;
   }
-  // el acceso (Firebase o el de mentira en local) no pasa por el cliente de la API: su fallo de red llega así
-  if (error instanceof TypeError || (error as { code?: unknown } | null)?.code === "auth/network-request-failed") return T.cuenta.sinConexion;
   return T.cuenta.error;
 }
 
