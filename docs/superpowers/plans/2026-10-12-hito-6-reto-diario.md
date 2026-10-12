@@ -32,7 +32,7 @@
 - **Nada revelado antes de responder el 5.º:** ni resultados, ni «después», ni `momento`, ni `cierre`.
 - **El «después» del reto** lleva solo el lado de la estrategia y va recortado en el siguiente setup del bloque del mismo activo.
 - **Racha:** fechas seguidas con el reto completado, que terminan hoy o ayer; 0 si la última es anterior. Sin comodines.
-- **Invitados:** juegan el reto fuera de su límite de 15 setups y tienen racha.
+- **Invitados:** juegan el reto fuera de su límite de 20 setups de prueba y tienen racha.
 - **Avisos:**
   - a la hora elegida (por defecto 9:00);
   - recordatorio a las 20:00 locales solo con racha de 2 o más y sin haber jugado hoy;
@@ -76,7 +76,7 @@
 2. **Pedir el reto de mañana cuando aún no existe el de hoy:** se crean los dos, en orden, y en cada activo el setup de hoy es anterior al de mañana. Prueba en la tarea 3.
 3. **Suscripción con un endpoint de un host cualquiera o `http:`:** 400, y la tarea programada nunca lo llama. Prueba en la tarea 4.
 4. **Dos peticiones a la vez que crean el mismo reto:** una sola lista y ningún setup gastado de más. Prueba en la tarea 3.
-5. **El invitado con sus 15 gastados:** juega el reto entero, y `GET /api/yo` sigue diciendo 15. Pruebas en las tareas 2 y 3.
+5. **El invitado con sus 20 gastados:** juega el reto entero, y `GET /api/yo` sigue diciendo 20. Pruebas en las tareas 2 y 3.
 
 ---
 
@@ -198,7 +198,7 @@ export function proximoInstante(zona: string, hora: string, desde: number): numb
     - «quema los del bloque que caen dentro del margen del último público»: el último público es swing y hay 3 setups del bloque en los 16 días siguientes. Esos 3 quedan `quemado` y el resto `libre`.
     - «un activo sin tiempos no entra».
     - «la reserva 2 no sale en Entrenar, examen ni fondeo»: un activo con todos sus setups en `reserva = 2` da `sin_setups` en Entrenar, 422 en el examen y `sin_meses` en el fondeo.
-  - **`invitado.test.ts`**, «las respuestas del reto diario no cuentan para los 15» (Review Focus 5): con 15 respuestas de Entrenar y 3 de una sesión `diario` insertadas a mano, `GET /api/yo` da `respondidos: 15` y la sesión 16 de Entrenar da 403 `limite_invitado`.
+  - **`invitado.test.ts`**, «las respuestas del reto diario no cuentan para los 20» (Review Focus 5): con 20 respuestas de Entrenar y 3 de una sesión `diario` insertadas a mano, `GET /api/yo` da `respondidos: 20` y una sesión más de Entrenar da 403 `limite_invitado`.
   - **`cuenta.test.ts`:**
     - «borrar la cuenta borra sus retos diarios y suscripciones» (sin fallo de clave ajena);
     - «la fusión pasa los retos diarios del invitado salvo las fechas que ya tenía la cuenta, y sus suscripciones».
@@ -271,7 +271,7 @@ export async function despuesDeDiario(env: Env, setup: string, direccion: "compr
   - «resultado del día»: 404 sin completar. Completado, cada fila lleva `casilla`, `r`, `entraron` y `jugadores`, que suman las respuestas de todos los usuarios. Además, `rTotal`, `racha: 1` y `texto` con `Reto #${numeroReto(hoy, env.DIARIO_INICIO)}`. Las pruebas nunca dan por hecho que hoy es `DIARIO_INICIO`.
   - «no crea fechas viejas»: con `retos_diarios` vacío y `DIARIO_INICIO` 40 días atrás, pedir hoy crea solo ayer y hoy.
   - «racha»: completar ayer y hoy → `racha: 2, rachaMaxima: 2` en `GET /api/diario`.
-  - «invitado» (Review Focus 5): un invitado con 15 respuestas de Entrenar juega y completa el reto, y `GET /api/yo` sigue con 15.
+  - «invitado» (Review Focus 5): un invitado con 20 respuestas de Entrenar juega y completa el reto, y `GET /api/yo` sigue con 20.
   - «responder fuera de la ventana»: con la sesión de una fecha que ya salió de la ventana (fecha cambiada a mano en `filtros` y `diarios_jugados`), 409 `fecha_fuera`.
   - «historial»: tras dos retos completados, `GET /api/diarios` devuelve los dos, del más reciente al más antiguo, con `casillas` y `rTotal`. Con `?antes=<fecha>` pagina.
   - «reserva agotada»: sin colas suficientes, `GET /api/diario` da 503 `sin_reto`.

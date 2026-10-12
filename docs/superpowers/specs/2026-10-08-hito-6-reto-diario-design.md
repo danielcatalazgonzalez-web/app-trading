@@ -17,7 +17,7 @@ Un motivo para volver cada día:
 
 | Fecha | Decisión | Por qué |
 |---|---|---|
-| 2026-10-08 | **Los invitados juegan el reto diario** fuera de su límite de 15 setups, y tienen racha. | Es el gancho para volver; la racha da un motivo para registrarse y no perderla. |
+| 2026-10-08 | **Los invitados juegan el reto diario** fuera de su límite de 20 setups de prueba, y tienen racha. | Es el gancho para volver; la racha da un motivo para registrarse y no perderla. |
 | 2026-10-08 | **Las notificaciones entran en este hito.** En local se prueban de verdad en Chrome del PC; en el móvil, tras publicar (3b), porque push exige https. | Decisión del autor. |
 | 2026-10-08 | **La tarjeta para compartir lleva texto e imagen.** | Decisión del autor; la imagen es lo que se comparte en redes. |
 | 2026-10-12 | **Web Push estándar con claves VAPID** desde el Worker, en vez de Firebase Cloud Messaging (FCM). Cambia la arquitectura de la fase 1 (§6), que decía FCM. | FCM para web usa Web Push por debajo y solo añade el SDK de Firebase en la app y una cuenta de servicio en el servidor. Web Push estándar funciona en Chrome, Firefox, Edge y Safari (iPhone desde iOS 16.4, con la app en la pantalla de inicio), no añade dependencias y no manda datos a Google más allá del propio canal push del navegador. |
@@ -119,7 +119,7 @@ Un motivo para volver cada día:
   - Índices por `proximo_aviso` y `proximo_recordatorio`.
 - **Límite del invitado:**
   - `contarRespondidas` deja fuera las respuestas de sesiones `diario`: `JOIN sesiones` y `tipo <> 'diario'`.
-  - Hay una prueba de que el invitado que gastó sus 15 puede jugar el reto y de que el reto no le gasta ninguno.
+  - Hay una prueba de que el invitado que gastó sus 20 puede jugar el reto y de que el reto no le gasta ninguno.
 - **Borrar la cuenta:** borra también `diarios_jugados` y `suscripciones_push`.
 - **Fusión:** las filas de `diarios_jugados` del invitado pasan a la cuenta, salvo las fechas que la cuenta ya tenía (gana la cuenta, como en el hito 5). Sus suscripciones push también pasan.
 
@@ -228,7 +228,7 @@ Un motivo para volver cada día:
   - Ajustes con el permiso concedido, rechazado y en iPhone sin instalar.
 - **Navegador** (ordenador y móvil):
   - el reto de principio a fin;
-  - el invitado con sus 15 gastados juega el reto;
+  - el invitado con sus 20 gastados juega el reto;
   - axe en claro y oscuro;
   - el vigilante de fugas: nada de `momento`, `cierre`, activos ni resultados antes de completar.
 - **Manual:** un aviso real en Chrome del PC con la API local.
