@@ -46,6 +46,8 @@ export function mensajeDeError(error: unknown): string {
     if (error.codigo === "acceso_caido") return T.cuenta.accesoCaido;
     if (error.codigo === "turnstile") return T.cuenta.turnstile;
   }
+  // el acceso (Firebase o el de mentira en local) no pasa por el cliente de la API: su fallo de red llega así
+  if (error instanceof TypeError || (error as { code?: unknown } | null)?.code === "auth/network-request-failed") return T.cuenta.sinConexion;
   return T.cuenta.error;
 }
 
