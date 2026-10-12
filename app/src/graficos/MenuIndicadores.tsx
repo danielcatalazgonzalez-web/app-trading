@@ -1,8 +1,8 @@
 import type { IndicadorGrafico } from "@app/nucleo";
 import { useState } from "react";
-import { Candado, IconoCandado } from "../componentes/Candado";
 import { Chip, Etiqueta } from "../componentes/Chip";
 import { PanelDesplegable } from "../componentes/PanelDesplegable";
+import { useRegistro } from "../cuenta/registro-contexto";
 import { T } from "../textos";
 import { claveIndicador, nombreIndicador } from "./datos";
 
@@ -17,28 +17,36 @@ export const INDICADORES_BASICOS: IndicadorGrafico[] = [
   { tipo: "volumen" },
 ];
 
-/** `bloqueado` (invitado): se ven los indicadores de la estrategia, pero «+ Indicador» lleva candado. */
-export function MenuIndicadores({ activos, onQuitar, onAnadir, bloqueado = false }: {
-  activos: IndicadorGrafico[]; onQuitar: (i: IndicadorGrafico) => void; onAnadir: (i: IndicadorGrafico) => void; bloqueado?: boolean;
+/**
+ * `invitado`: además de los indicadores de la estrategia, puede añadir uno a su elección (quien lo usa sustituye el
+ * anterior al elegir otro); el menú lo explica y ofrece crear la cuenta.
+ */
+export function MenuIndicadores({ activos, onQuitar, onAnadir, invitado = false }: {
+  activos: IndicadorGrafico[]; onQuitar: (i: IndicadorGrafico) => void; onAnadir: (i: IndicadorGrafico) => void; invitado?: boolean;
 }) {
   const [abierto, setAbierto] = useState(false);
+  const { abrir } = useRegistro();
   const claves = new Set(activos.map(claveIndicador));
   return (
     <div role="group" aria-label={T.graficos.indicadores} className="flex flex-wrap items-center gap-2">
       {activos.map((i) => (
-        <Etiqueta key={claveIndicador(i)} onQuitar={() => onQuitar(i)} textoQuitar={T.graficos.quitar(nombreIndicador(i))}>
+        <Etiqueta key={claveIndicador(i)} suave onQuitar={() => onQuitar(i)} textoQuitar={T.graficos.quitar(nombreIndicador(i))}>
           {nombreIndicador(i)}
         </Etiqueta>
       ))}
-      {bloqueado ? (
-        <Candado motivo={T.candados.anadirIndicador}>
-          <button type="button" className="flex items-center gap-1 rounded-full border border-dashed border-acento px-3 py-1 text-xs font-bold text-acento-texto">
-            {T.graficos.anadirIndicador}<IconoCandado />
-          </button>
-        </Candado>
-      ) : (
       <PanelDesplegable titulo={T.graficos.indicadores} abierto={abierto} onCambiar={setAbierto}
         disparador={<button type="button" className="rounded-full border border-dashed border-acento px-3 py-1 text-xs font-bold text-acento-texto">{T.graficos.anadirIndicador}</button>}>
+        {invitado && (
+          <div className="mb-3 flex flex-col items-start gap-2 rounded-lg bg-hundido p-3 text-sm text-tinta-2">
+            <p>{T.graficos.unoInvitado}</p>
+            <button type="button" className="font-bold text-acento-texto underline" onClick={() => {
+              setAbierto(false);
+              abrir("crear", T.candados.anadirIndicador);
+            }}>
+              {T.invitado.crearCuenta}
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           {INDICADORES_BASICOS.map((i) => {
             const activo = claves.has(claveIndicador(i));
@@ -50,7 +58,6 @@ export function MenuIndicadores({ activos, onQuitar, onAnadir, bloqueado = false
           })}
         </div>
       </PanelDesplegable>
-      )}
     </div>
   );
 }

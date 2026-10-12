@@ -190,7 +190,7 @@ export function JugarReto() {
       </Dialog.Root>
       {errorAbandonar && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.fondeo.errorAbandonar}</p>}
       <DatosSetup antes={antes} nivel={1} zona={preferencias.zonaHoraria} />
-      <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} bloqueado={false} />
+      <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} />
       <PanelGraficos antes={antes} nivel={1} resultado={resultado} lado={resultado?.direccion ?? null} animar={animar} saltar={saltar}
         indicadores={indicadores} alTerminarAnimacion={() => setAnimado(true)} />
       {respuesta && resultado && (

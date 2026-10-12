@@ -82,6 +82,57 @@ describe("sesión de entrenamiento", () => {
     expect(screen.queryByRole("group", { name: "Tu decisión" })).not.toBeInTheDocument();
   });
 
+  it("invitado: además de los de la estrategia, un indicador a su elección; elegir otro sustituye al anterior", async () => {
+    renderizar("/entrenar", {
+      cliente: {
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }),
+        crearSesion: async () => ({ id: "s1", setups: IDS }),
+        antes: async (_s, setup) => antesFalso(setup),
+      },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText("COMPRA")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar RSI 14" })).toBeInTheDocument();   // el de la estrategia
+    await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
+    await userEvent.click(await screen.findByRole("button", { name: "MACD 12-26-9" }));
+    await userEvent.click(screen.getByRole("button", { name: "ATR 14" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Quitar RSI 14" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar ATR 14" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quitar MACD 12-26-9" })).not.toBeInTheDocument();
+  });
+
+  it("invitado con varios indicadores guardados (de otra versión): solo cuenta el último", async () => {
+    localStorage.setItem("preferencias", JSON.stringify({ indicadoresExtra: [{ tipo: "macd", rapida: 12, lenta: 26, senal: 9 }, { tipo: "atr", periodo: 14 }] }));
+    renderizar("/entrenar", {
+      cliente: {
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }),
+        crearSesion: async () => ({ id: "s1", setups: IDS }),
+        antes: async (_s, setup) => antesFalso(setup),
+      },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText("COMPRA")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar ATR 14" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quitar MACD 12-26-9" })).not.toBeInTheDocument();
+  });
+
+  it("registrado: puede añadir varios indicadores", async () => {
+    renderizar("/entrenar", {
+      cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup) },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText("COMPRA")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
+    await userEvent.click(await screen.findByRole("button", { name: "MACD 12-26-9" }));
+    await userEvent.click(screen.getByRole("button", { name: "ATR 14" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Quitar MACD 12-26-9" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar ATR 14" })).toBeInTheDocument();
+  });
+
   it("el ejercicio no enseña el identificador del setup", async () => {
     renderizar("/entrenar", { cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup) } });
     await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));

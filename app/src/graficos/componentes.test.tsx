@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ProveedorPreferencias } from "../contexto/Preferencias";
+import { ContextoRegistro } from "../cuenta/registro-contexto";
 import { simularPantalla } from "../test/preparar";
 import type { PropsGrafico } from "./Grafico";
 import { MenuIndicadores } from "./MenuIndicadores";
@@ -65,13 +66,20 @@ describe("panel de tres gráficos", () => {
 });
 
 describe("menú de indicadores", () => {
-  it("bloqueado (invitado): «+ Indicador» con candado y sin abrir el panel", async () => {
+  it("invitado: «+ Indicador» abre el menú con la nota de un solo indicador y «Crea tu cuenta gratis»", async () => {
     const onAnadir = vi.fn();
-    render(<ProveedorPreferencias><MenuIndicadores bloqueado activos={[]} onQuitar={() => {}} onAnadir={onAnadir} /></ProveedorPreferencias>);
-    const boton = screen.getByRole("button", { name: /Indicador/ });
-    expect(boton).toHaveAccessibleDescription(/Regístrate gratis/);
+    const abrir = vi.fn();
+    render(<ContextoRegistro.Provider value={{ abrir }}><ProveedorPreferencias>
+      <MenuIndicadores invitado activos={[]} onQuitar={() => {}} onAnadir={onAnadir} />
+    </ProveedorPreferencias></ContextoRegistro.Provider>);
+    const boton = screen.getByRole("button", { name: "+ Indicador" });
+    expect(boton).not.toHaveAccessibleDescription(/Regístrate gratis/);
     await userEvent.click(boton);
-    expect(screen.queryByRole("button", { name: "RSI 14" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Como invitado puedes añadir 1 indicador. Regístrate gratis para añadir más.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "RSI 14" }));
+    expect(onAnadir).toHaveBeenCalledWith({ tipo: "rsi", periodo: 14 });
+    await userEvent.click(screen.getByRole("button", { name: "Crea tu cuenta gratis" }));
+    expect(abrir).toHaveBeenCalledWith("crear", "Regístrate gratis para añadir más indicadores");
   });
 
   it("muestra los activos, los quita y añade otros", async () => {

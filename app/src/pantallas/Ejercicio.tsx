@@ -74,14 +74,16 @@ export function Ejercicio() {
     const quitadosAqui = quitados.setup === antes.id ? quitados.claves : [];
     const lista: IndicadorGrafico[] = [];
     const vistos = new Set<string>();
-    for (const i of [...(ESTRATEGIAS[antes.estrategia as IdEstrategia]?.grafico ?? []), ...preferencias.indicadoresExtra]) {
+    // el invitado añade uno como mucho (si quedaran varios guardados, solo cuenta el último)
+    const extra = cuenta.anonimo ? preferencias.indicadoresExtra.slice(-1) : preferencias.indicadoresExtra;
+    for (const i of [...(ESTRATEGIAS[antes.estrategia as IdEstrategia]?.grafico ?? []), ...extra]) {
       const clave = claveIndicador(i);
       if (vistos.has(clave) || quitadosAqui.includes(clave)) continue;
       vistos.add(clave);
       lista.push(i);
     }
     return lista;
-  }, [antes, quitados, preferencias.indicadoresExtra]);
+  }, [antes, quitados, preferencias.indicadoresExtra, cuenta.anonimo]);
 
   const decidir = useCallback((d: Decision) => void motor.responder(d), [motor]);
 
@@ -155,14 +157,21 @@ export function Ejercicio() {
   function quitar(i: IndicadorGrafico) {
     const clave = claveIndicador(i);
     if (preferencias.indicadoresExtra.some((x) => claveIndicador(x) === clave)) {
-      cambiar({ indicadoresExtra: preferencias.indicadoresExtra.filter((x) => claveIndicador(x) !== clave) });
+      cambiar({ indicadoresExtra: cuenta.anonimo ? [] : preferencias.indicadoresExtra.filter((x) => claveIndicador(x) !== clave) });
     } else {
       setQuitados((q) => ({ setup: antes!.id, claves: [...(q.setup === antes!.id ? q.claves : []), clave] }));
     }
   }
   function anadir(i: IndicadorGrafico) {
-    setQuitados((q) => ({ ...q, claves: q.claves.filter((c) => c !== claveIndicador(i)) }));
-    if (!preferencias.indicadoresExtra.some((x) => claveIndicador(x) === claveIndicador(i))) cambiar({ indicadoresExtra: [...preferencias.indicadoresExtra, i] });
+    const clave = claveIndicador(i);
+    setQuitados((q) => ({ ...q, claves: q.claves.filter((c) => c !== clave) }));
+    if (cuenta.anonimo) {
+      // uno a su elección: sustituye al anterior; volver a poner uno de la estrategia no lo gasta
+      const deLaEstrategia = (ESTRATEGIAS[antes!.estrategia as IdEstrategia]?.grafico ?? []).some((x) => claveIndicador(x) === clave);
+      if (!deLaEstrategia) cambiar({ indicadoresExtra: [i] });
+      return;
+    }
+    if (!preferencias.indicadoresExtra.some((x) => claveIndicador(x) === clave)) cambiar({ indicadoresExtra: [...preferencias.indicadoresExtra, i] });
   }
 
   return (
@@ -208,7 +217,7 @@ export function Ejercicio() {
         </Dialog.Root>
       )}
       {estado.limiteDia && <p role="status" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.ejercicio.limiteDia}</p>}
-      <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} bloqueado={cuenta.anonimo} />
+      <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} invitado={cuenta.anonimo} />
       <PanelGraficos antes={antes} nivel={s.nivel} resultado={resultado} lado={lado} animar={animar} saltar={saltar} indicadores={indicadores}
         alTerminarAnimacion={() => setAnimados((a) => new Set(a).add(id))} />
       {resultado && respuesta && (
