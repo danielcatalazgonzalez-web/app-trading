@@ -68,7 +68,7 @@ Torneo semanal, ligas, fondeo competitivo, duelos, medallas, la reserva de compe
 
 - Los 20 primeros setups sirven para situarte. La app muestra «Calibrando 7/20» en lugar del rango.
 - Al terminar la calibración aparece el rango, con su aviso.
-- **El invitado no llega a terminarla:** tiene 15 setups de prueba (hito 5). Encaja con que solo los registrados salgan en los rankings; su puntuación sigue contando y la conserva al registrarse.
+- **El invitado no llega a terminarla:** tiene 20 setups de prueba (hito 5, ampliado el 2026-10-12). Encaja con que solo los registrados salgan en los rankings; su puntuación sigue contando y la conserva al registrarse.
 
 ### 4.3 Rangos y divisiones
 

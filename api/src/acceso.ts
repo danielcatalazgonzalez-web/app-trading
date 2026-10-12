@@ -3,7 +3,8 @@ import type { Usuario } from "./auth";
 import { ErrorHttp } from "./http";
 import type { Filtros } from "./sesiones";
 
-export const MAX_INVITADO = 15;
+export const MAX_INVITADO = 20;
+export const TAMANO_INVITADO = 10;   // el invitado juega en sesiones de 10 como mucho: dos tandas
 
 export async function contarRespondidas(db: D1Database, usuarioId: string): Promise<number> {
   const fila = await db.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ?").bind(usuarioId).first<{ n: number }>();
@@ -16,7 +17,7 @@ export function exigirRegistrado(usuario: Usuario): void {
 
 const soloRegistrados = (que: string) => new ErrorHttp(403, "solo_registrados", `Regístrate gratis para ${que}`);
 
-/** Tamaño de sesión permitido: el pedido para un registrado; para un invitado, recortado a lo que le queda. */
+/** Tamaño de sesión permitido: el pedido para un registrado; para un invitado, 10 como mucho y lo que le quede. */
 export function tamanoPermitido(peticion: { tipo: string; nivel: number; tamano: number; filtros: Filtros },
                                 usuario: Usuario, respondidas: number): number {
   if (!usuario.anonimo) return peticion.tamano;
@@ -32,10 +33,10 @@ export function tamanoPermitido(peticion: { tipo: string; nivel: number; tamano:
   if (f.dificultades?.includes("dificil")) throw soloRegistrados("usar la dificultad «Difícil»");
   const quedan = MAX_INVITADO - respondidas;
   if (quedan <= 0) throw new ErrorHttp(403, "limite_invitado", `Has usado tus ${MAX_INVITADO} setups de prueba`);
-  return Math.min(peticion.tamano, quedan);
+  return Math.min(peticion.tamano, TAMANO_INVITADO, quedan);
 }
 
-/** El invitado no pasa de 15 respuestas aunque abriera varias sesiones antes de llegar al límite. */
+/** El invitado no pasa de 20 respuestas aunque abriera varias sesiones antes de llegar al límite. */
 export async function comprobarLimiteInvitado(db: D1Database, usuario: Usuario): Promise<void> {
   if (!usuario.anonimo) return;
   if (await contarRespondidas(db, usuario.id) >= MAX_INVITADO) {

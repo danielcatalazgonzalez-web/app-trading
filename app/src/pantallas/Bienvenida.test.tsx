@@ -7,7 +7,7 @@ describe("bienvenida", () => {
   it("la primera vez, / lleva a la bienvenida; «Entrar sin cuenta» la marca y vuelve a Inicio", async () => {
     const { router } = renderizar("/", { bienvenida: true });
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/bienvenida"));
-    expect(await screen.findByText("15 setups de prueba · nivel 1 · filtros básicos")).toBeInTheDocument();
+    expect(await screen.findByText("20 setups de prueba · nivel 1 · filtros básicos")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Entrar sin cuenta →" }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));

@@ -13,9 +13,9 @@ import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
 import { PanelDesplegable } from "../componentes/PanelDesplegable";
 import { usePreferencias } from "../contexto/Preferencias";
 import { useCuenta } from "../cuenta/Cuenta";
-import { limitarFiltrosInvitado, quedanInvitado, unaOpcion } from "../cuenta/invitado";
+import { TAMANO_INVITADO, limitarFiltrosInvitado, quedanInvitado, unaOpcion } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
-import { type FiltrosElegidos, OPCIONES_INDICADOR } from "../preferencias";
+import { type FiltrosElegidos, OPCIONES_INDICADOR, TAMANOS_SESION, type TamanoSesion } from "../preferencias";
 import { MAX_SESIONES } from "../sesion/motor";
 import { sesionesAMedias } from "../sesion/nombre";
 import { useMotor } from "../sesion/ProveedorMotor";
@@ -56,8 +56,6 @@ function Fila({ titulo, resumen, candado, ...resto }: { titulo: string; resumen:
     </button>
   );
 }
-
-const TAMANO_INVITADO = 10;
 
 export function Entrenar() {
   const { preferencias, cambiar } = usePreferencias();
@@ -125,11 +123,10 @@ export function Entrenar() {
             onCambiar={(v) => cambiar({ tamanoExamen: Number(v) as 30 | 60 | 100 })}
             opciones={[{ valor: "30", etiqueta: "30" }, { valor: "60", etiqueta: "60" }, { valor: "100", etiqueta: "100" }]} />
         ) : (
-          <ControlSegmentado etiqueta={T.entrenar.tamano} id="tamano" valor={String(tamanoElegido) as "10" | "20" | "50"}
-            onCambiar={(v) => cambiar({ tamano: Number(v) as 10 | 20 | 50 })}
-            opciones={[{ valor: "10", etiqueta: "10" },
-              { valor: "20", etiqueta: "20", bloqueada: invitado ? T.candados.tamano : undefined },
-              { valor: "50", etiqueta: "50", bloqueada: invitado ? T.candados.tamano : undefined }]} />
+          <ControlSegmentado etiqueta={T.entrenar.tamano} id="tamano" valor={String(tamanoElegido)}
+            onCambiar={(v) => cambiar({ tamano: Number(v) as TamanoSesion })}
+            opciones={TAMANOS_SESION.map((n) => ({ valor: String(n), etiqueta: String(n),
+              bloqueada: invitado && n > TAMANO_INVITADO ? T.candados.tamano : undefined }))} />
         )}
       </div>
 

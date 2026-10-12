@@ -1,7 +1,8 @@
 /** Límites del invitado en la app (spec del hito 5, §4). El servidor los impone igualmente. */
 import type { FiltrosElegidos } from "../preferencias";
 
-export const MAX_INVITADO = 15;
+export const MAX_INVITADO = 20;
+export const TAMANO_INVITADO = 10;   // juega en sesiones de 10 como mucho: dos tandas
 
 export const quedanInvitado = (respondidos: number) => Math.max(0, MAX_INVITADO - respondidos);
 

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { empezar, googleDePrueba, progreso, registrarseConGoogle, responderYSeguir } from "./ayudas";
 
-test("invitado: 15 setups de prueba; después, registrarse conserva lo jugado", async ({ page, context }, info) => {
+test("invitado: 20 setups de prueba en dos tandas de 10; después, registrarse conserva lo jugado", async ({ page, context }, info) => {
   const teclado = info.project.name === "ordenador";
   await googleDePrueba(context, `e2e-${crypto.randomUUID()}@prueba.local`);
   await page.goto("/");
@@ -10,12 +10,15 @@ test("invitado: 15 setups de prueba; después, registrarse conserva lo jugado", 
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/entrenar");
-  await expect(page.getByText("Te quedan 15 de 15 setups de prueba")).toBeVisible();
+  await expect(page.getByText("Te quedan 20 de 20 setups de prueba")).toBeVisible();
   await page.getByRole("radio", { name: /Dirección/ }).click();
   await expect(page.getByRole("dialog")).toContainText("Regístrate gratis para usar el nivel 2");
   await page.getByRole("dialog").getByRole("button", { name: "Cerrar" }).click();
+  await page.getByRole("radio", { name: /^20/ }).click();   // más de 10 por sesión lleva candado
+  await expect(page.getByRole("dialog")).toContainText("Regístrate gratis para sesiones de más de 10 setups");
+  await page.getByRole("dialog").getByRole("button", { name: "Cerrar" }).click();
 
-  for (const esperado of [10, 5]) {   // 10 en la primera sesión; en la segunda solo le quedan 5
+  for (const esperado of [10, 10]) {   // dos tandas de 10
     await empezar(page, { nivel: 1, tamano: 10 });
     const [, total] = await progreso(page);
     expect(total).toBe(esperado);
@@ -24,10 +27,10 @@ test("invitado: 15 setups de prueba; después, registrarse conserva lo jugado", 
   }
 
   await page.goto("/entrenar");
-  await expect(page.getByRole("heading", { name: "Has usado tus 15 setups de prueba" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Has usado tus 20 setups de prueba" })).toBeVisible();
   await registrarseConGoogle(page);
   await expect(page.getByText("Cuenta creada")).toBeVisible();
 
   await page.goto("/progreso");
-  await expect(page.getByRole("region", { name: "Con todo lo que has jugado" }).getByText("15 decisiones")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Con todo lo que has jugado" }).getByText("20 decisiones")).toBeVisible();
 });

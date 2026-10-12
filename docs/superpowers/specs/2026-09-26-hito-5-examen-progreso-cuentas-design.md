@@ -31,6 +31,7 @@ Todo se construye y se prueba en local, sin cuentas reales. El registro real con
 | 2026-09-26 | **El mapa de tu ojo lo calcula la app, con el núcleo,** a partir de tus decisiones ya reveladas. El veredicto del examen lo calcula el servidor. | El plan gratuito de Workers da 10 ms de CPU por petición. Un examen de hasta 100 setups cabe; el mapa, con miles de decisiones y unas 20 categorías, no. El mapa es personal y no cuenta para nada público; el veredicto del examen sí queda guardado. |
 | 2026-09-26 | **El acceso con Google usa la propia dirección de la app:** el Worker reenvía `/__/auth/*` al dominio de acceso de Firebase, y `authDomain` es la dirección de la app. | Es lo que recomienda Firebase para que funcione en Safari e iPhone, que bloquean el almacenamiento de terceros. Además, la política de seguridad apenas se relaja. |
 | 2026-09-26 | **Barra de navegación:** Inicio · Entrenar · Perfil. Ajustes y Legal pasan a Perfil. | Petición del autor: más menús. El diseño de rangos ya la preveía (§8 de aquel documento). |
+| 2026-10-12 | **El invitado pasa a 20 setups de prueba, en sesiones de 10 como mucho** (dos tandas). En Entrenar, más de 10 por sesión lleva candado y el servidor también lo limita. Para los registrados, «Setups por sesión» ofrece 10, 15, 20, 30 o 50. Sustituye al límite de 15 que aparece en el resto de este documento. | Petición del autor: más claro y simétrico. Antes el invitado veía 10, 20 y 50, y la sesión se recortaba sin explicar por qué. |
 
 ## 3. Alcance
 

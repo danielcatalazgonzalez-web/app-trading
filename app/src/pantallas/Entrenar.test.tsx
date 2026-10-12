@@ -83,6 +83,18 @@ describe("pantalla Entrenar", () => {
   });
 });
 
+describe("setups por sesión (registrado)", () => {
+  it("se elige entre 10, 15, 20, 30 y 50, sin candados, y la sesión es de los elegidos", async () => {
+    const crearSesion = vi.fn(async () => ({ id: "s1", setups: ["aaaaaaaaaaa2"] }));
+    renderizar("/entrenar", { cliente: { crearSesion } });
+    await screen.findByRole("radio", { name: "15" });
+    expect(screen.getAllByRole("radio", { name: /^(10|15|20|30|50)$/ }).map((r) => r.textContent)).toEqual(["10", "15", "20", "30", "50"]);
+    await userEvent.click(screen.getByRole("radio", { name: "15" }));
+    await userEvent.click(screen.getByRole("button", { name: "Empezar · 15 setups" }));
+    expect(crearSesion).toHaveBeenCalledWith(expect.objectContaining({ tipo: "entrenamiento", tamano: 15 }));
+  });
+});
+
 describe("Entrenar para el invitado", () => {
   const comoInvitado = (respondidos = 0, extra: Record<string, unknown> = {}) => ({
     cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos, mayorEdad: false }), ...extra },
@@ -91,7 +103,7 @@ describe("Entrenar para el invitado", () => {
 
   it("nivel 2 con candado (abre el registro con su motivo) y contador", async () => {
     renderizar("/entrenar", comoInvitado(6));
-    expect(await screen.findByText("Te quedan 9 de 15 setups de prueba")).toBeInTheDocument();
+    expect(await screen.findByText("Te quedan 14 de 20 setups de prueba")).toBeInTheDocument();
     const nivel2 = screen.getByRole("radio", { name: /Dirección/ });
     expect(nivel2).toHaveAccessibleDescription(/Regístrate gratis/);
     await userEvent.click(nivel2);
@@ -99,20 +111,21 @@ describe("Entrenar para el invitado", () => {
     expect(JSON.parse(localStorage.getItem("preferencias") ?? "{}").nivel ?? 1).toBe(1);
   });
 
-  it("setups por sesión: 20 y 50 con candado; juega de 10 en 10 aunque tuviera guardado otro tamaño", async () => {
+  it("setups por sesión: 15, 20, 30 y 50 con candado; juega de 10 en 10 aunque tuviera guardado otro tamaño", async () => {
     localStorage.setItem("preferencias", JSON.stringify({ tamano: 50 }));
     renderizar("/entrenar", comoInvitado(0));
-    const veinte = await screen.findByRole("radio", { name: /^20/ });
-    expect(veinte).toHaveAccessibleDescription(/Regístrate gratis/);
-    expect(screen.getByRole("radio", { name: /^50/ })).toHaveAccessibleDescription(/Regístrate gratis/);
+    const quince = await screen.findByRole("radio", { name: /^15/ });
+    for (const n of ["15", "20", "30", "50"]) {
+      expect(screen.getByRole("radio", { name: new RegExp(`^${n}`) })).toHaveAccessibleDescription(/Regístrate gratis/);
+    }
     expect(screen.getByRole("radio", { name: /^10/ })).toBeChecked();
     expect(screen.getByRole("button", { name: "Empezar · 10 setups" })).toBeInTheDocument();
-    await userEvent.click(veinte);
-    expect(await screen.findByRole("dialog")).toHaveTextContent("Regístrate gratis para sesiones de 20 y 50 setups");
+    await userEvent.click(quince);
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Regístrate gratis para sesiones de más de 10 setups");
   });
 
   it("con 5 setups de prueba restantes, la sesión es de 5", async () => {
-    renderizar("/entrenar", comoInvitado(10));
+    renderizar("/entrenar", comoInvitado(15));
     expect(await screen.findByRole("button", { name: "Empezar · 5 setups" })).toBeInTheDocument();
   });
 
@@ -141,9 +154,9 @@ describe("Entrenar para el invitado", () => {
     expect(crearSesion).toHaveBeenCalledWith(expect.objectContaining({ tipo: "entrenamiento", nivel: 1, filtros: { estilos: ["intradia"] } }));
   });
 
-  it("con 15: «Has usado tus 15 setups de prueba» en vez de «Empezar»", async () => {
-    renderizar("/entrenar", comoInvitado(15));
-    expect(await screen.findByRole("heading", { name: "Has usado tus 15 setups de prueba" })).toBeInTheDocument();
+  it("con 20: «Has usado tus 20 setups de prueba» en vez de «Empezar»", async () => {
+    renderizar("/entrenar", comoInvitado(20));
+    expect(await screen.findByRole("heading", { name: "Has usado tus 20 setups de prueba" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Empezar/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
   });

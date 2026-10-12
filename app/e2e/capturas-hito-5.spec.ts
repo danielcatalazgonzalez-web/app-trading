@@ -19,15 +19,15 @@ test("capturas de las pantallas del hito 5 @capturas", async ({ page, context },
 
   await page.getByRole("button", { name: "Entrar sin cuenta →" }).click();
   await page.goto("/entrenar");
-  await expect(page.getByText("Te quedan 15 de 15 setups de prueba")).toBeVisible();
+  await expect(page.getByText("Te quedan 20 de 20 setups de prueba")).toBeVisible();
   await foto("03-entrenar-invitado");
   await page.goto("/perfil");
   await expect(page.getByRole("button", { name: "Crea tu cuenta gratis" })).toBeVisible();
   await foto("04-perfil-invitado");
 
-  await page.route("**/api/yo", async (ruta) => ruta.fulfill({ json: { id: "u", anonimo: true, respondidos: 15, mayorEdad: false } }));
+  await page.route("**/api/yo", async (ruta) => ruta.fulfill({ json: { id: "u", anonimo: true, respondidos: 20, mayorEdad: false } }));
   await page.goto("/entrenar");
-  await expect(page.getByRole("heading", { name: "Has usado tus 15 setups de prueba" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Has usado tus 20 setups de prueba" })).toBeVisible();
   await foto("05-limite-invitado");
   await page.unroute("**/api/yo");
   await page.goto("/perfil");

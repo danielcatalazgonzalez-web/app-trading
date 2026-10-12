@@ -18,7 +18,7 @@ describe("límites del invitado en la app", () => {
   });
 
   it("lo que le queda, nunca negativo", () => {
-    expect(quedanInvitado(6)).toBe(9);
-    expect(quedanInvitado(20)).toBe(0);
+    expect(quedanInvitado(6)).toBe(14);
+    expect(quedanInvitado(25)).toBe(0);
   });
 });

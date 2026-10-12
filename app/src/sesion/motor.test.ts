@@ -139,7 +139,7 @@ describe("motor de sesión", () => {
     const almacen = almacenMemoria();
     const m = new MotorSesion({ cliente: f.cliente, almacen, esperar: esperarNunca });
     await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
-    f.erroresResponder.push(new ErrorApi(403, "limite_invitado", "Has usado tus 15 setups de prueba"));
+    f.erroresResponder.push(new ErrorApi(403, "limite_invitado", "Has usado tus 20 setups de prueba"));
     await m.responder("dudo");
     await hasta(() => m.obtener().limiteInvitado);
     await hasta(() => !m.obtener().sesion?.respuestas.setup0);   // al registrarse se podrá responder

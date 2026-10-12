@@ -6,7 +6,7 @@ import { marcarBienvenidaVista } from "../cuenta/bienvenida";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { T } from "../textos";
 
-/** Primera pantalla: crear la cuenta gratis (con todo) o probar como invitado (15 setups). */
+/** Primera pantalla: crear la cuenta gratis (con todo) o probar como invitado (20 setups). */
 export function Bienvenida() {
   const { abrir } = useRegistro();
   const navegar = useNavigate();

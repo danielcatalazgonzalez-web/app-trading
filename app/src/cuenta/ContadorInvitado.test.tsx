@@ -10,10 +10,10 @@ describe("contador del invitado", () => {
     // el servidor lleva la cuenta: 1 respondido al entrar y 2 después de responder otro en el ejercicio
     const yo = vi.fn().mockResolvedValueOnce(invitado(1)).mockResolvedValue(invitado(2));
     const { router } = renderizar("/", { cliente: { yo }, acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) } });
-    expect(await screen.findByRole("link", { name: "Te quedan 14 de 15 setups de prueba" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Te quedan 19 de 20 setups de prueba" })).toBeInTheDocument();
     await act(() => router.navigate("/sesion"));   // en el ejercicio no hay barra ni contador
     expect(screen.queryByRole("link", { name: /setups de prueba/ })).not.toBeInTheDocument();
     await act(() => router.navigate("/"));
-    expect(await screen.findByRole("link", { name: "Te quedan 13 de 15 setups de prueba" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Te quedan 18 de 20 setups de prueba" })).toBeInTheDocument();
   });
 });

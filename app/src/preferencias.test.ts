@@ -4,6 +4,11 @@ import { PREFERENCIAS_INICIALES, guardarPreferencias, leerPreferencias } from ".
 const almacen = (texto: string | null) => ({ getItem: () => texto });
 
 describe("preferencias", () => {
+  it("setups por sesión: se conservan 10, 15, 20, 30 y 50; otro valor vuelve a 20", () => {
+    for (const tamano of [10, 15, 20, 30, 50]) expect(leerPreferencias(almacen(JSON.stringify({ tamano }))).tamano).toBe(tamano);
+    expect(leerPreferencias(almacen(JSON.stringify({ tamano: 25 }))).tamano).toBe(20);
+  });
+
   it("sin nada guardado, las iniciales", () => {
     expect(leerPreferencias(almacen(null))).toEqual(PREFERENCIAS_INICIALES);
     expect(PREFERENCIAS_INICIALES.graficos).toEqual({ intradia: ["M1", "M15", "H1"], swing: ["H1", "H4", "D1"] });
@@ -40,7 +45,7 @@ describe("preferencias", () => {
     const p = leerPreferencias(almacen(JSON.stringify({
       modo: "oscuro", temaGrafico: "inventado", aMano: { sube: "#123456", baja: "rojo" },
       graficos: { intradia: ["M1", "X9", "H1"], swing: ["H4", "D1", "H1"] },
-      zonaHoraria: "Marte/Olympus", nivel: 2, tamano: 30,
+      zonaHoraria: "Marte/Olympus", nivel: 2, tamano: 25,
       filtros: { activos: ["xauusd", "MAL!"], estilos: ["swing", "otro"], indicadores: ["RSI", "Nada"] },
       indicadoresExtra: [{ tipo: "ema", periodo: 30 }, { tipo: "ema", periodo: -1 }, { tipo: "raro" }],
     })));

@@ -22,18 +22,22 @@ describe("invitado: lo que no puede hacer", () => {
   });
 });
 
-describe("invitado: 15 setups en total", () => {
-  it("el tamaño se recorta a lo que le queda y a los 15 se corta, también en respuestas", async () => {
+describe("invitado: 20 setups en total, en sesiones de 10 como mucho", () => {
+  it("cada sesión es de 10 como mucho, se recorta a lo que le queda y a los 20 se corta, también en respuestas", async () => {
     await sembrarCompletos(Array.from({ length: 40 }, (_, i) => fila(i + 1)));
     const t = await invitado();
     const a = await nuevaSesion(t, { tamano: 12 });
-    const b = await nuevaSesion(t, { tamano: 12 });   // abierta antes de responder nada: aún le quedan 15
+    expect(a.setups).toHaveLength(10);
+    const b = await nuevaSesion(t, { tamano: 12 });   // abierta antes de responder nada: aún le quedan 20
+    expect(b.setups).toHaveLength(10);
     for (const s of a.setups) expect((await responder(t, a.id, s, "entraria")).status).toBe(201);
-    expect((await nuevaSesion(t, { tamano: 12 })).setups).toHaveLength(3);
-    for (const s of b.setups.slice(0, 3)) expect((await responder(t, b.id, s, "dudo")).status).toBe(201);
-    const r16 = await responder(t, b.id, b.setups[3], "dudo");
-    expect(r16.status).toBe(403);
-    expect(await r16.json()).toMatchObject({ codigo: "limite_invitado" });
+    for (const s of b.setups.slice(0, 5)) expect((await responder(t, b.id, s, "dudo")).status).toBe(201);
+    const c = await nuevaSesion(t, { tamano: 12 });
+    expect(c.setups).toHaveLength(5);   // le quedan 5
+    for (const s of b.setups.slice(5)) expect((await responder(t, b.id, s, "dudo")).status).toBe(201);
+    const r21 = await responder(t, c.id, c.setups[0], "dudo");
+    expect(r21.status).toBe(403);
+    expect(await r21.json()).toMatchObject({ codigo: "limite_invitado", error: "Has usado tus 20 setups de prueba" });
     const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 1, tamano: 5 } });
     expect(r.status).toBe(403);
     expect(await r.json()).toMatchObject({ codigo: "limite_invitado" });

@@ -6,7 +6,7 @@ import { useCuenta } from "./Cuenta";
 import { MAX_INVITADO, quedanInvitado } from "./invitado";
 
 /**
- * Contador del invitado en la cabecera («9 de 15», que lleva a Perfil). Se pone al día cada vez que llega el
+ * Contador del invitado en la cabecera («14 de 20», que lleva a Perfil). Se pone al día cada vez que llega el
  * resultado de un setup (el servidor es quien cuenta).
  */
 export function ContadorInvitado() {

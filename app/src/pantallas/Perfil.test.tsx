@@ -11,7 +11,7 @@ const comoInvitado = (respondidos = 0) => ({
 describe("perfil", () => {
   it("invitado: contador, «Crea tu cuenta gratis» y candado en Progreso y en el historial; sin «Cerrar sesión»", async () => {
     renderizar("/perfil", comoInvitado(6));
-    expect(await screen.findByText("Te quedan 9 de 15 setups de prueba")).toBeInTheDocument();
+    expect(await screen.findByText("Te quedan 14 de 20 setups de prueba")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Progreso/ })).toHaveAccessibleDescription(/Regístrate gratis/);
     expect(screen.getByRole("link", { name: /Historial de exámenes/ })).toHaveAccessibleDescription(/Regístrate gratis/);

@@ -22,7 +22,7 @@ export interface EstadoMotor {
   antes: Readonly<Record<string, SetupAntes>>;     // «antes» descargados de la sesión (los que quedan por ver)
   errorCreacion: ErrorApi | null;
   limiteDia: boolean;
-  limiteInvitado: boolean;                          // el invitado ya usó sus 15 setups de prueba
+  limiteInvitado: boolean;                          // el invitado ya usó sus 20 setups de prueba
   examenCerrado: boolean;                           // el examen en curso ya está cerrado en el servidor (p. ej. desde otro dispositivo)
   sinConexion: boolean;
   pendientes: number;                               // respuestas en la cola (de esta sesión o de anteriores)

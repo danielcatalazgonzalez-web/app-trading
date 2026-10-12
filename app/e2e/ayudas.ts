@@ -56,7 +56,7 @@ export async function fijarModo(context: BrowserContext, modo: "claro" | "oscuro
 }
 
 /** Abre Entrenar, elige nivel y tamaño, y empieza (sin filtros). */
-export async function empezar(page: Page, { nivel = 1, tamano = 10 }: { nivel?: 1 | 2; tamano?: 10 | 20 | 50 } = {}) {
+export async function empezar(page: Page, { nivel = 1, tamano = 10 }: { nivel?: 1 | 2; tamano?: 10 | 15 | 20 | 30 | 50 } = {}) {
   await page.goto("/entrenar");
   await page.getByRole("radio", { name: nivel === 1 ? /¿Entrarías\?/ : /^Dirección/ }).click();
   await page.getByRole("radio", { name: String(tamano), exact: true }).click();

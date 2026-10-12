@@ -19,6 +19,9 @@ export interface FiltrosElegidos {
   sesiones: string[];
 }
 
+export const TAMANOS_SESION = [10, 15, 20, 30, 50] as const;
+export type TamanoSesion = (typeof TAMANOS_SESION)[number];
+
 export interface Preferencias {
   v: 1;
   modo: ModoTema;
@@ -28,7 +31,7 @@ export interface Preferencias {
   graficos: { intradia: TresGraficos; swing: TresGraficos };
   zonaHoraria: string;          // "dispositivo" o una zona IANA
   nivel: 1 | 2;
-  tamano: 10 | 20 | 50;
+  tamano: TamanoSesion;
   modoSesion: ModoSesion;
   tamanoExamen: TamanoExamen;
   filtros: FiltrosElegidos;
@@ -119,7 +122,7 @@ export function leerPreferencias(almacen?: Pick<Storage, "getItem">): Preferenci
     graficos: { intradia: tres(graficos.intradia, i.graficos.intradia), swing: tres(graficos.swing, i.graficos.swing) },
     zonaHoraria: zonaValida(g.zonaHoraria) ? g.zonaHoraria : "dispositivo",
     nivel: g.nivel === 2 ? 2 : 1,
-    tamano: g.tamano === 10 || g.tamano === 50 ? g.tamano : 20,
+    tamano: (TAMANOS_SESION as readonly unknown[]).includes(g.tamano) ? g.tamano as TamanoSesion : 20,
     modoSesion: g.modoSesion === "examen" ? "examen" : "entrenamiento",
     tamanoExamen: g.tamanoExamen === 60 || g.tamanoExamen === 100 ? g.tamanoExamen : 30,
     filtros: {
