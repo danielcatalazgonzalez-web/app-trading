@@ -117,6 +117,7 @@ export const T = {
   candados: {
     nivel2: "Regístrate gratis para usar el nivel 2",
     examen: "Regístrate gratis para hacer exámenes",
+    tamano: "Regístrate gratis para sesiones de 20 y 50 setups",
     indicadores: "Regístrate gratis para filtrar por indicadores",
     avanzados: "Regístrate gratis para usar los filtros avanzados",
     dificil: "Regístrate gratis para la dificultad «Difícil»",

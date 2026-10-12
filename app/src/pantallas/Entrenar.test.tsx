@@ -99,6 +99,23 @@ describe("Entrenar para el invitado", () => {
     expect(JSON.parse(localStorage.getItem("preferencias") ?? "{}").nivel ?? 1).toBe(1);
   });
 
+  it("setups por sesión: 20 y 50 con candado; juega de 10 en 10 aunque tuviera guardado otro tamaño", async () => {
+    localStorage.setItem("preferencias", JSON.stringify({ tamano: 50 }));
+    renderizar("/entrenar", comoInvitado(0));
+    const veinte = await screen.findByRole("radio", { name: /^20/ });
+    expect(veinte).toHaveAccessibleDescription(/Regístrate gratis/);
+    expect(screen.getByRole("radio", { name: /^50/ })).toHaveAccessibleDescription(/Regístrate gratis/);
+    expect(screen.getByRole("radio", { name: /^10/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Empezar · 10 setups" })).toBeInTheDocument();
+    await userEvent.click(veinte);
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Regístrate gratis para sesiones de 20 y 50 setups");
+  });
+
+  it("con 5 setups de prueba restantes, la sesión es de 5", async () => {
+    renderizar("/entrenar", comoInvitado(10));
+    expect(await screen.findByRole("button", { name: "Empezar · 5 setups" })).toBeInTheDocument();
+  });
+
   it("elegir otro estilo sustituye al anterior (una opción por filtro)", async () => {
     renderizar("/entrenar", comoInvitado(0));
     await userEvent.click(await screen.findByRole("button", { name: /Estilo/ }));

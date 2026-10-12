@@ -57,6 +57,8 @@ function Fila({ titulo, resumen, candado, ...resto }: { titulo: string; resumen:
   );
 }
 
+const TAMANO_INVITADO = 10;
+
 export function Entrenar() {
   const { preferencias, cambiar } = usePreferencias();
   const { motor, estado } = useMotor();
@@ -78,7 +80,9 @@ export function Entrenar() {
   const unaSiInvitado = <V extends string>(nuevo: V[], viejo: V[]) => (invitado ? unaOpcion(nuevo, viejo) : nuevo);
   const nivel = invitado ? 1 : preferencias.nivel;
   const modo = invitado ? "entrenamiento" : preferencias.modoSesion;
-  const tamano = invitado ? Math.min(preferencias.tamano, quedan) : preferencias.tamano;
+  // el invitado juega de 10 en 10 (20 y 50 llevan candado), o lo que le quede si son menos
+  const tamanoElegido = invitado ? TAMANO_INVITADO : preferencias.tamano;
+  const tamano = invitado ? Math.min(TAMANO_INVITADO, quedan) : preferencias.tamano;
   const sinPrueba = invitado && (quedan === 0 || estado.limiteInvitado || estado.errorCreacion?.codigo === "limite_invitado");
   const filtrosSesion = aFiltrosSesion(f);
   const n = contarSetups(resumen, filtrosSesion);
@@ -121,9 +125,11 @@ export function Entrenar() {
             onCambiar={(v) => cambiar({ tamanoExamen: Number(v) as 30 | 60 | 100 })}
             opciones={[{ valor: "30", etiqueta: "30" }, { valor: "60", etiqueta: "60" }, { valor: "100", etiqueta: "100" }]} />
         ) : (
-          <ControlSegmentado etiqueta={T.entrenar.tamano} id="tamano" valor={String(preferencias.tamano) as "10" | "20" | "50"}
+          <ControlSegmentado etiqueta={T.entrenar.tamano} id="tamano" valor={String(tamanoElegido) as "10" | "20" | "50"}
             onCambiar={(v) => cambiar({ tamano: Number(v) as 10 | 20 | 50 })}
-            opciones={[{ valor: "10", etiqueta: "10" }, { valor: "20", etiqueta: "20" }, { valor: "50", etiqueta: "50" }]} />
+            opciones={[{ valor: "10", etiqueta: "10" },
+              { valor: "20", etiqueta: "20", bloqueada: invitado ? T.candados.tamano : undefined },
+              { valor: "50", etiqueta: "50", bloqueada: invitado ? T.candados.tamano : undefined }]} />
         )}
       </div>
 
