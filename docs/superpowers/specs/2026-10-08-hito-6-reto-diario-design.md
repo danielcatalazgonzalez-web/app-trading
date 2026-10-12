@@ -1,6 +1,6 @@
 # Hito 6: reto diario, racha y notificaciones
 
-- **Estado:** borrador, pendiente de la revisión del autor (2026-10-08).
+- **Estado:** aprobada por el autor (2026-10-12), con las 6 recomendaciones de la §13.
 - **Parte de:** la spec de la fase 1, §4.13 (reto diario), §7.3 (API) y §8.4 (flujo).
 - **Lo cambian:** la spec de rangos y competiciones, §6.6 (reserva de competiciones) y §11 (cambios en el hito 6).
 
@@ -20,8 +20,12 @@ Un motivo para volver cada día:
 | 2026-10-08 | **Los invitados juegan el reto diario** fuera de su límite de 15 setups, y tienen racha. | Es el gancho para volver; la racha da un motivo para registrarse y no perderla. |
 | 2026-10-08 | **Las notificaciones entran en este hito.** En local se prueban de verdad en Chrome del PC; en el móvil, tras publicar (3b), porque push exige https. | Decisión del autor. |
 | 2026-10-08 | **La tarjeta para compartir lleva texto e imagen.** | Decisión del autor; la imagen es lo que se comparte en redes. |
-| Propuesta | **Web Push estándar con claves VAPID** desde el Worker, en vez de Firebase Cloud Messaging (FCM). | FCM para web usa Web Push por debajo y solo añade el SDK de Firebase en la app y una cuenta de servicio en el servidor. Web Push estándar funciona en Chrome, Firefox, Edge y Safari (iPhone desde iOS 16.4, con la app en la pantalla de inicio), no añade dependencias y no manda datos a Google más allá del propio canal push del navegador. Pendiente de la revisión del autor (pregunta 6). |
-| Propuesta | **La reserva del reto diario es un bloque temporal** al final de cada activo, servido en orden cronológico. | Así ningún «antes» ni «después» de otro setup enseña el futuro de un setup del reto (§5). |
+| 2026-10-12 | **Web Push estándar con claves VAPID** desde el Worker, en vez de Firebase Cloud Messaging (FCM). Cambia la arquitectura de la fase 1 (§6), que decía FCM. | FCM para web usa Web Push por debajo y solo añade el SDK de Firebase en la app y una cuenta de servicio en el servidor. Web Push estándar funciona en Chrome, Firefox, Edge y Safari (iPhone desde iOS 16.4, con la app en la pantalla de inicio), no añade dependencias y no manda datos a Google más allá del propio canal push del navegador. |
+| 2026-10-12 | **La reserva del reto diario es un bloque temporal** al final de cada activo, servido en orden cronológico, con 220 setups por activo (unos 2 años). | Así ningún «antes» ni «después» de otro setup enseña el futuro de un setup del reto (§5). |
+| 2026-10-12 | **Setups de intradía y swing mezclados.** | Más variedad; la cola de cada activo ya los lleva juntos y en orden. |
+| 2026-10-12 | **Aviso a las 9:00 por defecto,** cambiable en Ajustes. | |
+| 2026-10-12 | **La racha se pierde si un día no se juega,** sin comodines. | Simple y clara, como dice la fase 1. |
+| 2026-10-12 | **Las decisiones del reto cuentan en Progreso al completarlo,** como las del fondeo al cerrarse. | |
 
 ## 3. Alcance
 
@@ -42,7 +46,7 @@ Un motivo para volver cada día:
 
 ## 4. Reglas del reto (núcleo)
 
-- **Contenido:** 5 setups de nivel 1, de 5 activos distintos: 1 fácil, 3 medios y 1 difícil, mezclados al azar. Son los mismos para todos en cada fecha.
+- **Contenido:** 5 setups de nivel 1, de intradía y swing mezclados, de 5 activos distintos: 1 fácil, 3 medios y 1 difícil, mezclados al azar. Son los mismos para todos en cada fecha.
 - **Número:** «Reto #N», con N = días desde `DIARIO_INICIO` + 1. Es una variable del Worker: en local, una fecha fija; al publicar, la del lanzamiento.
 - **Fecha:** cada usuario juega la de su fecha local. La API solo acepta fechas entre ayer y mañana respecto a la fecha UTC del servidor, para cubrir todas las zonas.
 - **Sin revelar hasta el final:** cada respuesta solo se confirma. Al responder el 5.º setup se revelan:
@@ -77,7 +81,7 @@ Un motivo para volver cada día:
 
 **Tamaño:**
 - 220 por activo × 22 activos = 4.840 setups, el 4 % de los públicos.
-- Un año usa 5 × 365 = 1.825 setups. Con los quemados (estimados en un 30 %), da para unos 2 años (pregunta 3).
+- Un año usa 5 × 365 = 1.825 setups. Con los quemados (estimados en un 30 %), da para unos 2 años.
 - El hito 9 ampliará la reserva 2 con lo que necesiten las competiciones, tomando el bloque inmediatamente anterior y con el mismo margen.
 
 **Cómo se marca:**
@@ -129,7 +133,7 @@ Un motivo para volver cada día:
 - **«antes» y respuestas:** las mismas rutas de siempre.
   - `GET /api/sesiones/:id/setups/:setup/antes` y `POST /api/respuestas`.
   - En una sesión `diario`, la respuesta solo confirma, como en el examen.
-  - La 5.ª devuelve además `{ completado: true }`.
+  - La 5.ª devuelve además `{ completado: true }`. En el mismo lote, la sesión pasa a terminada, se apunta `completado` en `diarios_jugados` y se sube `progreso_version`. Desde ese momento sus decisiones cuentan en Progreso, como las del fondeo al cerrarse.
 - **`GET /api/diario/:fecha/resultado`** (solo con el reto completado) → para cada setup:
   - decisión, acierto, R;
   - % de usuarios que entró y número de jugadores;
@@ -157,7 +161,7 @@ Un motivo para volver cada día:
 - **Permiso:** solo se pide al pulsar «Activar avisos» (en Ajustes o en el resultado del reto), nunca al abrir la app. Si el usuario lo rechaza, la app no vuelve a preguntar y explica cómo activarlo desde el navegador.
 - **Ajustes, «Avisos del reto diario»:**
   - interruptor;
-  - hora del aviso (por defecto 9:00, pregunta 2);
+  - hora del aviso (por defecto 9:00);
   - «Recordarme a las 20:00 si no he jugado y tengo racha».
   - La zona se toma de `Intl.DateTimeFormat().resolvedOptions().timeZone` y se actualiza si cambia.
 - **Service worker:**
@@ -237,26 +241,12 @@ Un motivo para volver cada día:
 - **`DIARIO_INICIO` local:** la fecha del primer reto que se prepare.
 - **Tarea programada en local:** con `wrangler dev --test-scheduled` se lanza a mano (`/__scheduled`); las pruebas la llaman directamente.
 
-## 13. Preguntas abiertas para el autor
+## 13. Preguntas que se hicieron al autor (respondidas el 2026-10-12)
 
-1. **¿De qué estilos son los setups del reto?**
-   - (a) Mezclados, intradía y swing *(recomendado: más variedad y la cola de cada activo los incluye en orden)*;
-   - (b) solo intradía;
-   - (c) alternando por días.
-2. **¿Hora del aviso por defecto?**
-   - (a) 9:00 *(recomendado)*;
-   - (b) 8:00;
-   - (c) sin hora por defecto, la elige al activar.
-3. **¿Tamaño de la reserva del reto diario?**
-   - (a) Unos 2 años, 220 por activo y el 4 % de los públicos *(recomendado)*;
-   - (b) 1 año, 110 por activo;
-   - (c) lo mínimo ahora (6 meses) y que lo amplíe el hito 9.
-4. **¿Qué pasa con la racha si un día no juega?**
-   - (a) Se pierde, como dice la fase 1 *(recomendado: simple y clara)*;
-   - (b) un «comodín» por semana que salva un día.
-5. **¿Cuentan las decisiones del reto en Progreso (mapa del ojo)?**
-   - (a) Sí, al completar el reto *(recomendado, como el fondeo al cerrarse)*;
-   - (b) no.
-6. **¿Web Push estándar (VAPID) en vez de FCM?**
-   - (a) Sí *(recomendado, ver §2)*;
-   - (b) FCM, como decía la fase 1.
+El autor aceptó las 6 recomendaciones, que ahora están en la §2:
+1. estilos mezclados;
+2. aviso a las 9:00 por defecto;
+3. reserva para unos 2 años (220 por activo);
+4. la racha se pierde si un día no se juega;
+5. el reto cuenta en Progreso al completarlo;
+6. Web Push estándar en vez de FCM.
