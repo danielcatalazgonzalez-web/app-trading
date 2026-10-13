@@ -27,7 +27,8 @@ export function ProveedorAvisos({ children, duracion = 4000 }: { children: React
     <Contexto.Provider value={avisar}>
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-32 z-50 flex flex-col items-center gap-2 px-4">
-        <AnimatePresence>
+        {/* el que se va deja su sitio al momento: si llegan varios seguidos, no se apilan ni empujan al nuevo hacia arriba */}
+        <AnimatePresence mode="popLayout">
           {avisos.map((a) => (
             <motion.div key={a.id} role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}
               className={cn("rounded-xl px-4 py-2 text-sm font-bold shadow-lg", TONOS[a.tono])}>

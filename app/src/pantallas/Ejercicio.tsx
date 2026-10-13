@@ -1,6 +1,6 @@
 import { ESTRATEGIAS, type IdEstrategia, type IndicadorGrafico, type SetupAntes } from "@app/nucleo";
 import { CalendarClock, WifiOff, X } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
 import { Navigate, useNavigate } from "react-router";
 import type { Decision, Nivel } from "../api/tipos";
@@ -65,13 +65,18 @@ export function Ejercicio() {
   const antes = id ? estado.antes[id] : undefined;
   const respuesta = id && s ? s.respuestas[id] : undefined;
 
-  // Resultados que llegan tarde (tras un corte de red): aviso breve con sus euros y su R.
+  // Resultados que llegan tarde (tras un corte de red, o al pasar antes de que llegue): aviso breve con sus euros y
+  // su R. Los euros de 1 R se recuerdan al ver cada setup: su «antes» se borra al pasar al siguiente.
+  const eurosVistos = useRef(new Map<string, number | null>());
+  useEffect(() => {
+    if (antes) eurosVistos.current.set(antes.id, eurosDeDistancia(antes.activo, antes.stop));
+  }, [antes]);
   useEffect(() => motor.alLlegar((setup) => {
     const { sesion: ses, antes: descargados } = motor.obtener();
     const r = ses?.respuestas[setup];
     if (!ses || !r?.resultado || setup === motor.actual()) return;
     const datos = descargados[setup];
-    const eurosPorR = datos ? eurosDeDistancia(datos.activo, datos.stop) : null;
+    const eurosPorR = eurosVistos.current.get(setup) ?? (datos ? eurosDeDistancia(datos.activo, datos.stop) : null);
     const v = vistaResultado(ses.nivel, r.decision, r.resultado, eurosPorR);
     avisar(T.ejercicio.llego(ses.ids.indexOf(setup) + 1, formatearImporte(v.r, eurosPorR)), v.r > 0 ? "exito" : "neutro");
   }), [motor, avisar]);

@@ -5,14 +5,28 @@ import type { FilaExamen } from "../api/tipos";
 import { Boton } from "../componentes/Boton";
 import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
 import { usePreferencias } from "../contexto/Preferencias";
-import { useCliente } from "../cuenta/Cuenta";
+import { useCliente, useCuenta } from "../cuenta/Cuenta";
+import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { T } from "../textos";
 
 const PAGINA = 20;
 const fecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-/** Historial de exámenes (spec del hito 5, §7), de 20 en 20; cada fila abre su revisión. */
+/** Historial de exámenes (spec del hito 5, §7), de 20 en 20; cada fila abre su revisión. El invitado ve el candado. */
 export function Historial() {
+  const { estado: cuenta } = useCuenta();
+  if (cuenta.anonimo) {
+    return (
+      <section className="flex max-w-2xl flex-col gap-4 py-6">
+        <h1 className="font-titular text-4xl">{T.historial.titulo}</h1>
+        <BloqueoInvitado texto={T.inicio.examenTexto} motivo={T.candados.examen} />
+      </section>
+    );
+  }
+  return <HistorialRegistrado />;
+}
+
+function HistorialRegistrado() {
   const cliente = useCliente();
   const { cambiar } = usePreferencias();
   const navegar = useNavigate();

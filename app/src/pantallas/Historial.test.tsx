@@ -22,6 +22,20 @@ describe("historial de exámenes", () => {
     expect(screen.queryByRole("button", { name: "Ver más" })).not.toBeInTheDocument();
   });
 
+  it("invitado: el candado con «Crea tu cuenta gratis», como en «Retos de fondeo», sin pedir el historial", async () => {
+    const examenes = vi.fn(async () => []);
+    renderizar("/examenes", {
+      cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 3, mayorEdad: false }), examenes },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+    });
+    expect(await screen.findByRole("heading", { name: "Historial de exámenes" })).toBeInTheDocument();
+    expect(screen.getByText("Regístrate gratis para desbloquear")).toBeInTheDocument();
+    expect(screen.queryByText("No se pudo cargar el historial.")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Crea tu cuenta gratis" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Regístrate gratis para hacer exámenes");
+    expect(examenes).not.toHaveBeenCalled();
+  });
+
   it("vacío: «Aún no has hecho ningún examen» con «Hacer un examen»", async () => {
     const { router } = renderizar("/examenes", { cliente: { examenes: async () => [] } });
     await userEvent.click(await screen.findByRole("button", { name: "Hacer un examen" }));

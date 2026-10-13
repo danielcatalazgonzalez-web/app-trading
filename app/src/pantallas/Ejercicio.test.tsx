@@ -95,6 +95,22 @@ describe("sesión de entrenamiento", () => {
     expect(screen.queryByRole("group", { name: "Tu decisión" })).not.toBeInTheDocument();
   });
 
+  it("un resultado que llega cuando ya está en el siguiente setup avisa con sus euros y su R", async () => {
+    let llegar: () => void = () => {};
+    const responder = vi.fn((_s: string, setup: string) => new Promise<ResultadoSetup>((ok) => { llegar = () => ok(resultadoFalso(setup)); }));
+    renderizar("/entrenar", {
+      cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText("1 / 2")).toBeInTheDocument();
+    await userEvent.keyboard("s");
+    expect(await screen.findByText(/Resultado pendiente/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente →" }));
+    expect(await screen.findByText("2 / 2")).toBeInTheDocument();
+    llegar();
+    expect(await screen.findByText("Setup 1: +423 € (+1,17 R)")).toBeInTheDocument();
+  });
+
   it("invitado: ve un indicador; si elige otro, ve solo ese; si lo quita, vuelve el de la estrategia", async () => {
     renderizar("/entrenar", {
       cliente: {

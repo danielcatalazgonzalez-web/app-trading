@@ -1,5 +1,5 @@
 import { DIFICULTADES, ESTILOS, SESIONES, TENDENCIAS, VOLATILIDADES, contarSetups } from "@app/nucleo";
-import { FilterX } from "lucide-react";
+import { FilterX, Lock } from "lucide-react";
 import { type ComponentPropsWithRef, type ReactElement, type ReactNode, useState } from "react";
 import { useNavigate } from "react-router";
 import { aFiltrosSesion, resumirValores, sesionPuedeSalirCorta } from "../catalogo/filtros";
@@ -96,6 +96,18 @@ export function Entrenar() {
     </PanelDesplegable>
   );
 
+  // Sin setups de prueba no queda nada que configurar: solo el aviso, arriba, para que en el móvil se vea sin bajar.
+  if (sinPrueba) {
+    return (
+      <section className="flex max-w-xl flex-col gap-5 py-6">
+        <h1 className="font-titular text-4xl">{T.entrenar.titulo}</h1>
+        <Vacio icono={Lock} titulo={T.candados.limiteTitulo} texto={T.candados.limiteTexto}
+          accion={<Boton variante="principal" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>} />
+        <Descargo />
+      </section>
+    );
+  }
+
   async function empezar() {
     const tamanoSesion = modo === "examen" ? preferencias.tamanoExamen : tamano;
     if (await motor.empezar({ tipo: modo, nivel, tamano: tamanoSesion, filtros: filtrosSesion })) navegar("/sesion");
@@ -185,10 +197,7 @@ export function Entrenar() {
         <p className="text-xs text-gris">{abiertas >= MAX_SESIONES ? T.entrenar.demasiadas(abiertas) : T.entrenar.aMedias(abiertas)}</p>
       )}
 
-      {sinPrueba ? (
-        <Vacio icono={FilterX} titulo={T.candados.limiteTitulo} texto={T.candados.limiteTexto}
-          accion={<Boton variante="principal" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>} />
-      ) : n > 0 && (
+      {n > 0 && (
         <Boton variante="principal" onClick={empezar} aria-busy={estado.fase === "creando"}
           disabled={estado.fase === "creando" || (modo === "entrenamiento" && abiertas >= MAX_SESIONES)}>
           {estado.fase === "creando" ? T.entrenar.creando : modo === "examen" ? T.examen.empezar(preferencias.tamanoExamen) : T.entrenar.empezar(tamano)}

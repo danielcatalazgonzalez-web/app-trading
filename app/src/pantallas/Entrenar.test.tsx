@@ -154,11 +154,18 @@ describe("Entrenar para el invitado", () => {
     expect(crearSesion).toHaveBeenCalledWith(expect.objectContaining({ tipo: "entrenamiento", nivel: 1, filtros: { estilos: ["intradia"] } }));
   });
 
-  it("con 20: «Has usado tus 20 setups de prueba» en vez de «Empezar»", async () => {
+  it("con 20: «Has usado tus 20 setups de prueba» arriba, sin filtros ni «Empezar» (en el móvil se ve sin bajar)", async () => {
     renderizar("/entrenar", comoInvitado(20));
-    expect(await screen.findByRole("heading", { name: "Has usado tus 20 setups de prueba" })).toBeInTheDocument();
+    const aviso = await screen.findByRole("heading", { name: "Has usado tus 20 setups de prueba" });
+    const [titulo] = screen.getAllByRole("heading");
+    expect(titulo).toHaveTextContent("Entrenar");
+    expect(screen.getAllByRole("heading")[1]).toBe(aviso);   // justo debajo del título
     expect(screen.queryByRole("button", { name: /Empezar/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();          // ni modo, ni nivel, ni tamaño
+    expect(screen.queryByRole("button", { name: /Estilo/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Te quedan 0 de 20 setups de prueba")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Crea tu cuenta gratis" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Crea tu cuenta gratis");
   });
 });
 
