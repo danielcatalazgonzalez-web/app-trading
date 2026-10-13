@@ -144,7 +144,7 @@ describe("menú de indicadores", () => {
     const boton = screen.getByRole("button", { name: "+ Indicador" });
     expect(boton).not.toHaveAccessibleDescription(/Regístrate gratis/);
     await userEvent.click(boton);
-    expect(await screen.findByText("Como invitado ves 1 indicador: el de la estrategia o el que elijas. Regístrate gratis para combinar varios.")).toBeInTheDocument();
+    expect(await screen.findByText("Como invitado ves 1 indicador en cada setup: el de su estrategia o el que elijas para ese setup. Regístrate gratis para combinar varios y que se queden.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "RSI 14" }));
     expect(onAnadir).toHaveBeenCalledWith({ tipo: "rsi", periodo: 14 });
     await userEvent.click(screen.getByRole("button", { name: "Crea tu cuenta gratis" }));

@@ -53,6 +53,8 @@ export function Ejercicio() {
   const [saltar, setSaltar] = useState(0);
   const [animados, setAnimados] = useState<ReadonlySet<string>>(new Set());
   const [quitados, setQuitados] = useState<{ setup: string; claves: string[] }>({ setup: "", claves: [] });
+  // el indicador que eligió el invitado, solo para ese setup (no se guarda: el siguiente empieza con el de su estrategia)
+  const [elegido, setElegido] = useState<{ setup: string; indicador: IndicadorGrafico } | null>(null);
   const [confirmar, setConfirmar] = useState(false);
   const [abandonar, setAbandonar] = useState(false);
   const [cierre, setCierre] = useState<"cerrando" | "error" | null>(null);
@@ -90,10 +92,11 @@ export function Ejercicio() {
     const todos: IndicadorGrafico[] = [];
     const vistos = new Set<string>();
     // sin datos de volumen en el activo, el volumen no se dibuja: no cuenta
-    let extra = preferencias.indicadoresExtra.filter((i) => conVolumen || i.tipo !== "volumen");
-    // el invitado ve uno: el que eligió (el último, si quedaran varios guardados) o, si no eligió, el de la estrategia
-    if (cuenta.anonimo) extra = extra.slice(-1);
-    const base = cuenta.anonimo ? (extra.length ? extra : conjunto) : [...conjunto, ...extra];
+    const extra = preferencias.indicadoresExtra.filter((i) => conVolumen || i.tipo !== "volumen");
+    // el invitado ve uno en cada setup: el que eligió para este o, si no eligió, el de su estrategia (lo guardado no
+    // cuenta); con cuenta, los de la estrategia y los suyos, que se recuerdan
+    const suyo = elegido?.setup === antes.id ? elegido.indicador : null;
+    const base = cuenta.anonimo ? (suyo ? [suyo] : conjunto) : [...conjunto, ...extra];
     for (const i of base) {
       const clave = claveIndicador(i);
       if (vistos.has(clave)) continue;
@@ -102,7 +105,7 @@ export function Ejercicio() {
     }
     // los colores salen de todos, también de los quitados: quitar uno no cambia el color de los demás
     return { indicadores: todos.filter((i) => !quitadosAqui.includes(claveIndicador(i))), tonos: tonosIndicadores(todos) };
-  }, [antes, conjunto, quitados, preferencias.indicadoresExtra, cuenta.anonimo, conVolumen]);
+  }, [antes, conjunto, quitados, elegido, preferencias.indicadoresExtra, cuenta.anonimo, conVolumen]);
 
   const decidir = useCallback((d: Decision) => void motor.responder(d), [motor]);
 
@@ -176,21 +179,26 @@ export function Ejercicio() {
   function quitar(lista: IndicadorGrafico[]) {
     const claves = lista.map(claveIndicador);
     const delMenu = (x: IndicadorGrafico) => claves.includes(claveIndicador(x));
-    if (preferencias.indicadoresExtra.some(delMenu)) {
-      cambiar({ indicadoresExtra: cuenta.anonimo ? [] : preferencias.indicadoresExtra.filter((x) => !delMenu(x)) });
+    if (cuenta.anonimo && elegido?.setup === antes!.id && delMenu(elegido.indicador)) {
+      setElegido(null);   // quitar el que eligió devuelve el de la estrategia
+    } else if (!cuenta.anonimo && preferencias.indicadoresExtra.some(delMenu)) {
+      cambiar({ indicadoresExtra: preferencias.indicadoresExtra.filter((x) => !delMenu(x)) });
     } else {
       setQuitados((q) => ({ setup: antes!.id, claves: [...(q.setup === antes!.id ? q.claves : []), ...claves] }));
     }
   }
   function anadir(i: IndicadorGrafico) {
     const clave = claveIndicador(i);
-    setQuitados((q) => ({ ...q, claves: q.claves.filter((c) => c !== clave) }));
     if (cuenta.anonimo) {
-      // uno en total: el elegido sustituye a lo que hubiera; elegir uno de la estrategia es volver a los de la estrategia
+      // uno en el setup: el elegido sustituye a lo que hubiera; elegir uno de la estrategia es volver a los de la
+      // estrategia, enteros
       const deLaEstrategia = conjunto.some((x) => claveIndicador(x) === clave);
-      cambiar({ indicadoresExtra: deLaEstrategia ? [] : [i] });
+      const delConjunto = new Set(conjunto.map(claveIndicador));
+      setQuitados((q) => ({ ...q, claves: q.claves.filter((c) => c !== clave && !(deLaEstrategia && delConjunto.has(c))) }));
+      setElegido(deLaEstrategia ? null : { setup: antes!.id, indicador: i });
       return;
     }
+    setQuitados((q) => ({ ...q, claves: q.claves.filter((c) => c !== clave) }));
     if (!preferencias.indicadoresExtra.some((x) => claveIndicador(x) === clave)) cambiar({ indicadoresExtra: [...preferencias.indicadoresExtra, i] });
   }
 

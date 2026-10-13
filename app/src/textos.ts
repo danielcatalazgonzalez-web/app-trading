@@ -278,7 +278,7 @@ export const T = {
     sinVelas: "Sin velas en esta temporalidad",
     indicadores: "Indicadores",
     anadirIndicador: "+ Indicador",
-    unoInvitado: "Como invitado ves 1 indicador: el de la estrategia o el que elijas. Regístrate gratis para combinar varios.",
+    unoInvitado: "Como invitado ves 1 indicador en cada setup: el de su estrategia o el que elijas para ese setup. Regístrate gratis para combinar varios y que se queden.",
     sinVolumen: "Este activo no trae datos de volumen.",
     quitar: (nombre: string) => `Quitar ${nombre}`,
     objetivo: "Objetivo",

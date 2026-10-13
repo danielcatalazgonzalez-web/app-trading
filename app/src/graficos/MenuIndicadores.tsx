@@ -20,8 +20,8 @@ export const INDICADORES_BASICOS: IndicadorGrafico[] = [
 ];
 
 /**
- * `invitado`: ve un indicador, el de la estrategia o el que elija (quien lo usa sustituye lo que hubiera al elegir
- * otro); el menú lo explica y ofrece crear la cuenta. `conjunto`: los de la estrategia, que van en un chip
+ * `invitado`: ve un indicador en cada setup, el de su estrategia o el que elija para ese setup (quien lo usa sustituye
+ * lo que hubiera al elegir otro); el menú lo explica y ofrece crear la cuenta. `conjunto`: los de la estrategia, que van en un chip
  * («EMA 21 · 50 · 200») y se quitan juntos. Cada chip lleva un punto del color de cada línea que dibuja.
  */
 export function MenuIndicadores({ activos, conjunto = [], tonos, onQuitar, onAnadir, invitado = false, sinVolumen = false }: {

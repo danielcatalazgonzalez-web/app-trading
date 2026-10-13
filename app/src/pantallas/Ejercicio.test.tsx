@@ -164,7 +164,33 @@ describe("sesión de entrenamiento", () => {
     expect(tonos()["rsi-14"]).toEqual([3]);
   });
 
-  it("invitado con varios indicadores guardados (de otra versión): solo cuenta el último, en lugar del de la estrategia", async () => {
+  it("invitado: lo que elige vale solo para ese setup; el siguiente empieza con el de su estrategia y no se guarda nada", async () => {
+    renderizar("/entrenar", {
+      cliente: {
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }),
+        crearSesion: async () => ({ id: "s1", setups: IDS }),
+        antes: async (_s, setup) => (setup === IDS[0] ? antesFalso(setup) : { ...antesFalso(setup), estrategia: "retroceso_tendencia" }) as SetupAntes,
+        responder: async (_s: string, setup: string) => resultadoFalso(setup),
+      },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText("1 / 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
+    await userEvent.click(await screen.findByRole("button", { name: "MACD 12-26-9" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByTestId("graficos")).toHaveAttribute("data-indicadores", "macd");
+    await userEvent.keyboard("s");
+    expect(await screen.findByText("Tocó el objetivo en 47 min")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente →" }));
+    expect(await screen.findByText("2 / 2")).toBeInTheDocument();
+    // el segundo es un «Retroceso en tendencia»: sus 3 EMAs, no el MACD del anterior
+    expect(screen.getByTestId("graficos")).toHaveAttribute("data-indicadores", "ema21 ema50 ema200");
+    expect(screen.queryByRole("button", { name: "Quitar MACD 12-26-9" })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("preferencias") ?? "{}").indicadoresExtra ?? []).toEqual([]);
+  });
+
+  it("invitado con indicadores guardados (de otra versión): no cuentan, ve el de la estrategia", async () => {
     localStorage.setItem("preferencias", JSON.stringify({ indicadoresExtra: [{ tipo: "macd", rapida: 12, lenta: 26, senal: 9 }, { tipo: "atr", periodo: 14 }] }));
     renderizar("/entrenar", {
       cliente: {
@@ -177,7 +203,7 @@ describe("sesión de entrenamiento", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
     const grupo = screen.getByRole("group", { name: "Indicadores" });
-    expect(within(grupo).getAllByRole("button", { name: /^Quitar / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Quitar ATR 14"]);
+    expect(within(grupo).getAllByRole("button", { name: /^Quitar / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Quitar RSI 14"]);
   });
 
   it("en un activo sin datos de volumen, «Volumen» no se puede elegir y uno guardado no cuenta", async () => {
