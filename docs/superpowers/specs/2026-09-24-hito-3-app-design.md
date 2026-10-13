@@ -54,6 +54,8 @@ Este documento cubre las dos partes. El plan de 3a se escribe ahora. El de 3b se
 | 2026-10-13 | **El volumen va dentro del gráfico de velas** (sustituye a lo que dice 6.4 del volumen): abajo, en el 20 % inferior, con su propia escala y cada barra del color de su vela a media opacidad, como en TradingView. En los activos sin datos de volumen (divisas e índices de HistData), el menú lo dice y no deja elegirlo, y uno guardado no cuenta. | Petición del autor: el volumen «no aparecía bien»; en la mayoría de activos el chip salía y el gráfico no dibujaba nada. |
 | 2026-10-13 | **Cada setup nuevo empieza arriba** (también en el fondeo) y **los avisos de resultados que llegan tarde salen de uno en uno.** | Vistos al probar como invitado: tras «Siguiente», el setup aparecía desplazado; y varios avisos se apilaban encima del gráfico. |
 | 2026-10-13 | **El resultado en euros dice cuánto le quita el spread:** debajo del importe, «Incluye el spread: −27 €». La fábrica ya descuenta el spread de cada R; la app lo deduce del lado que tocó el stop (R bruta −1) o el objetivo (objetivo / stop), porque es el mismo en los dos lados. Si los dos acabaron por tiempo, no se enseña. | Petición del autor: en euros saltaba a la vista que el resultado no cuadraba con el stop o el objetivo de la tarjeta (stop −16 € y pérdida de −26 €). |
+| 2026-10-13 | **Las medias de la estrategia son un indicador:** las EMAs 21, 50 y 200 del retroceso (y las 9, 21 y 50 del cruce de medias) van en un chip, «EMA 21 · 50 · 200», con una sola ✕ que quita las tres; también en el fondeo. **Cada chip lleva un punto del color de cada línea que dibuja** (la leyenda del gráfico) y **los colores son fijos:** salen de la lista entera, antes de quitar nada, así que quitar un indicador no cambia el color de los demás, y son los mismos en los tres gráficos. | Petición del autor al probarlo como invitado: con tres chips de EMA parecía que fallaba la regla de 1 indicador; además, al quitar una media las otras cambiaban de color y no se sabía qué línea era cada una. Eligió un solo chip frente a ver solo la EMA 21 (perdía el contexto de la estrategia) o tres chips con color. |
+| 2026-10-13 | **En la tarjeta, los euros son lo que se pierde o se gana:** el stop siempre con − y el objetivo con +, también en una venta («Stop −26 € (+4,4 pips)»); entre paréntesis, la distancia, con el signo hacia donde va el precio. | Visto al probar las EMAs: en una venta salía «+449 €» en rojo para el stop y «−673 €» en verde para el objetivo. |
 
 ## 3. Alcance
 
@@ -267,7 +269,7 @@ Mientras tanto se ve «Preparando tu cuenta…».
 | Estrategia | Indicadores |
 |---|---|
 | Cruce de medias | EMA 9, 21 y 50 |
-| Retroceso en tendencia | EMA 21, 50 y 200 |
+| Retroceso en tendencia | EMA 21, 50 y 200 (un chip, «EMA 21 · 50 · 200», desde el 2026-10-13) |
 | Rebote de RSI | RSI 14 (con niveles 30 y 70) |
 | Cruce de MACD | MACD 12-26-9 |
 | Bollinger | Bandas 20-2 |

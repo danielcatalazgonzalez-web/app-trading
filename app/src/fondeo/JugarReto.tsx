@@ -12,7 +12,7 @@ import { TarjetaResultado } from "../componentes/TarjetaResultado";
 import { usePreferencias, useSinAnimarResultado } from "../contexto/Preferencias";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { explicar } from "../explicacion";
-import { claveIndicador } from "../graficos/datos";
+import { claveIndicador, tonosIndicadores } from "../graficos/datos";
 import { formatearR } from "../graficos/formato";
 import { MenuIndicadores } from "../graficos/MenuIndicadores";
 import { PanelGraficos } from "../graficos/PanelGraficos";
@@ -27,34 +27,41 @@ import { aResultadoSetup } from "./resultado";
 
 type Pantalla = "cargando" | "error" | "sin_reto" | "lista";
 
-/** Los indicadores del setup: los de su estrategia y los extra de las preferencias, menos los quitados aquí. */
+/**
+ * Los indicadores del setup: los de su estrategia (que van en un chip y se quitan juntos) y los extra de las
+ * preferencias, menos los quitados aquí; con el color de cada línea, sacado de todos para que quitar uno no cambie el
+ * de los demás.
+ */
 function useIndicadores(antes: SetupAntes | null) {
   const { preferencias, cambiar } = usePreferencias();
   const [quitados, setQuitados] = useState<{ setup: string; claves: string[] }>({ setup: "", claves: [] });
-  const indicadores = useMemo<IndicadorGrafico[]>(() => {
-    if (!antes) return [];
+  const conjunto = useMemo(() => (antes ? ESTRATEGIAS[antes.estrategia as IdEstrategia]?.grafico ?? [] : []), [antes]);
+  const { indicadores, tonos } = useMemo<{ indicadores: IndicadorGrafico[]; tonos: Record<string, number[]> }>(() => {
+    if (!antes) return { indicadores: [], tonos: {} };
     const quitadosAqui = quitados.setup === antes.id ? quitados.claves : [];
     const vistos = new Set<string>();
-    return [...(ESTRATEGIAS[antes.estrategia as IdEstrategia]?.grafico ?? []), ...preferencias.indicadoresExtra].filter((i) => {
+    const todos = [...conjunto, ...preferencias.indicadoresExtra].filter((i) => {
       const clave = claveIndicador(i);
-      if (vistos.has(clave) || quitadosAqui.includes(clave)) return false;
+      if (vistos.has(clave)) return false;
       vistos.add(clave);
       return true;
     });
-  }, [antes, quitados, preferencias.indicadoresExtra]);
-  const quitar = (i: IndicadorGrafico) => {
-    const clave = claveIndicador(i);
-    if (preferencias.indicadoresExtra.some((x) => claveIndicador(x) === clave)) {
-      cambiar({ indicadoresExtra: preferencias.indicadoresExtra.filter((x) => claveIndicador(x) !== clave) });
+    return { indicadores: todos.filter((i) => !quitadosAqui.includes(claveIndicador(i))), tonos: tonosIndicadores(todos) };
+  }, [antes, conjunto, quitados, preferencias.indicadoresExtra]);
+  const quitar = (lista: IndicadorGrafico[]) => {
+    const claves = lista.map(claveIndicador);
+    const delMenu = (x: IndicadorGrafico) => claves.includes(claveIndicador(x));
+    if (preferencias.indicadoresExtra.some(delMenu)) {
+      cambiar({ indicadoresExtra: preferencias.indicadoresExtra.filter((x) => !delMenu(x)) });
     } else if (antes) {
-      setQuitados((q) => ({ setup: antes.id, claves: [...(q.setup === antes.id ? q.claves : []), clave] }));
+      setQuitados((q) => ({ setup: antes.id, claves: [...(q.setup === antes.id ? q.claves : []), ...claves] }));
     }
   };
   const anadir = (i: IndicadorGrafico) => {
     setQuitados((q) => ({ ...q, claves: q.claves.filter((c) => c !== claveIndicador(i)) }));
     if (!preferencias.indicadoresExtra.some((x) => claveIndicador(x) === claveIndicador(i))) cambiar({ indicadoresExtra: [...preferencias.indicadoresExtra, i] });
   };
-  return { indicadores, quitar, anadir };
+  return { indicadores, conjunto, tonos, quitar, anadir };
 }
 
 /**
@@ -83,7 +90,7 @@ export function JugarReto() {
   const [animado, setAnimado] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
   const [errorAbandonar, setErrorAbandonar] = useState(false);
-  const { indicadores, quitar, anadir } = useIndicadores(antes);
+  const { indicadores, conjunto, tonos, quitar, anadir } = useIndicadores(antes);
 
   useEffect(() => {
     if (cuenta.anonimo) return;
@@ -201,9 +208,9 @@ export function JugarReto() {
       )} />
       {errorAbandonar && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.fondeo.errorAbandonar}</p>}
       <DatosSetup antes={antes} nivel={1} zona={preferencias.zonaHoraria} euros={false} />
-      <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} />
+      <MenuIndicadores activos={indicadores} conjunto={conjunto} tonos={tonos} onQuitar={quitar} onAnadir={anadir} />
       <PanelGraficos antes={antes} nivel={1} resultado={resultado} lado={resultado?.direccion ?? null} animar={animar} saltar={saltar}
-        indicadores={indicadores} alTerminarAnimacion={() => setAnimado(true)} />
+        indicadores={indicadores} tonos={tonos} alTerminarAnimacion={() => setAnimado(true)} />
       {respuesta && resultado && (
         <>
           <TarjetaResultado vista={vistaResultado(1, decision, resultado)} explicacion={explicar(antes, resultado.direccion)} />

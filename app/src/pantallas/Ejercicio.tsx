@@ -15,7 +15,7 @@ import { useCuenta } from "../cuenta/Cuenta";
 import { quedanInvitado } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { explicar } from "../explicacion";
-import { claveIndicador, tieneVolumen } from "../graficos/datos";
+import { claveIndicador, tieneVolumen, tonosIndicadores } from "../graficos/datos";
 import { formatearImporte } from "../graficos/formato";
 import { MenuIndicadores } from "../graficos/MenuIndicadores";
 import { PanelGraficos } from "../graficos/PanelGraficos";
@@ -81,25 +81,28 @@ export function Ejercicio() {
 
   const conVolumen = useMemo(() => !!antes && Object.values(antes.velas).some((v) => v && tieneVolumen(v)), [antes]);
 
-  const indicadores = useMemo<IndicadorGrafico[]>(() => {
-    if (!antes) return [];
+  // Los de la estrategia son un indicador: van en un chip («EMA 21 · 50 · 200») y se quitan juntos.
+  const conjunto = useMemo(() => (antes ? ESTRATEGIAS[antes.estrategia as IdEstrategia]?.grafico ?? [] : []), [antes]);
+
+  const { indicadores, tonos } = useMemo<{ indicadores: IndicadorGrafico[]; tonos: Record<string, number[]> }>(() => {
+    if (!antes) return { indicadores: [], tonos: {} };
     const quitadosAqui = quitados.setup === antes.id ? quitados.claves : [];
-    const lista: IndicadorGrafico[] = [];
+    const todos: IndicadorGrafico[] = [];
     const vistos = new Set<string>();
-    const deEstrategia = ESTRATEGIAS[antes.estrategia as IdEstrategia]?.grafico ?? [];
     // sin datos de volumen en el activo, el volumen no se dibuja: no cuenta
     let extra = preferencias.indicadoresExtra.filter((i) => conVolumen || i.tipo !== "volumen");
     // el invitado ve uno: el que eligió (el último, si quedaran varios guardados) o, si no eligió, el de la estrategia
     if (cuenta.anonimo) extra = extra.slice(-1);
-    const base = cuenta.anonimo ? (extra.length ? extra : deEstrategia) : [...deEstrategia, ...extra];
+    const base = cuenta.anonimo ? (extra.length ? extra : conjunto) : [...conjunto, ...extra];
     for (const i of base) {
       const clave = claveIndicador(i);
-      if (vistos.has(clave) || quitadosAqui.includes(clave)) continue;
+      if (vistos.has(clave)) continue;
       vistos.add(clave);
-      lista.push(i);
+      todos.push(i);
     }
-    return lista;
-  }, [antes, quitados, preferencias.indicadoresExtra, cuenta.anonimo, conVolumen]);
+    // los colores salen de todos, también de los quitados: quitar uno no cambia el color de los demás
+    return { indicadores: todos.filter((i) => !quitadosAqui.includes(claveIndicador(i))), tonos: tonosIndicadores(todos) };
+  }, [antes, conjunto, quitados, preferencias.indicadoresExtra, cuenta.anonimo, conVolumen]);
 
   const decidir = useCallback((d: Decision) => void motor.responder(d), [motor]);
 
@@ -170,12 +173,13 @@ export function Ejercicio() {
   const ultimo = s.ids.slice(s.indice + 1).every((x) => s.saltados.includes(x));
   const botonSiguiente = <Boton variante="tinta" onClick={siguiente}>{ultimo ? T.resultado.verResumen : T.resultado.siguiente}</Boton>;
 
-  function quitar(i: IndicadorGrafico) {
-    const clave = claveIndicador(i);
-    if (preferencias.indicadoresExtra.some((x) => claveIndicador(x) === clave)) {
-      cambiar({ indicadoresExtra: cuenta.anonimo ? [] : preferencias.indicadoresExtra.filter((x) => claveIndicador(x) !== clave) });
+  function quitar(lista: IndicadorGrafico[]) {
+    const claves = lista.map(claveIndicador);
+    const delMenu = (x: IndicadorGrafico) => claves.includes(claveIndicador(x));
+    if (preferencias.indicadoresExtra.some(delMenu)) {
+      cambiar({ indicadoresExtra: cuenta.anonimo ? [] : preferencias.indicadoresExtra.filter((x) => !delMenu(x)) });
     } else {
-      setQuitados((q) => ({ setup: antes!.id, claves: [...(q.setup === antes!.id ? q.claves : []), clave] }));
+      setQuitados((q) => ({ setup: antes!.id, claves: [...(q.setup === antes!.id ? q.claves : []), ...claves] }));
     }
   }
   function anadir(i: IndicadorGrafico) {
@@ -183,7 +187,7 @@ export function Ejercicio() {
     setQuitados((q) => ({ ...q, claves: q.claves.filter((c) => c !== clave) }));
     if (cuenta.anonimo) {
       // uno en total: el elegido sustituye a lo que hubiera; elegir uno de la estrategia es volver a los de la estrategia
-      const deLaEstrategia = (ESTRATEGIAS[antes!.estrategia as IdEstrategia]?.grafico ?? []).some((x) => claveIndicador(x) === clave);
+      const deLaEstrategia = conjunto.some((x) => claveIndicador(x) === clave);
       cambiar({ indicadoresExtra: deLaEstrategia ? [] : [i] });
       return;
     }
@@ -237,8 +241,9 @@ export function Ejercicio() {
       <Cabecera antes={antes} nivel={s.nivel} posicion={s.indice + 1} total={s.ids.length} pendientes={estado.pendientes} zona={preferencias.zonaHoraria}
         examen={s.tipo === "examen"} accion={accionSalir} />
       {estado.limiteDia && <p role="status" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.ejercicio.limiteDia}</p>}
-      <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} invitado={cuenta.anonimo} sinVolumen={!conVolumen} />
-      <PanelGraficos antes={antes} nivel={s.nivel} resultado={resultado} lado={lado} animar={animar} saltar={saltar} indicadores={indicadores}
+      <MenuIndicadores activos={indicadores} conjunto={conjunto} tonos={tonos} onQuitar={quitar} onAnadir={anadir} invitado={cuenta.anonimo}
+        sinVolumen={!conVolumen} />
+      <PanelGraficos antes={antes} nivel={s.nivel} resultado={resultado} lado={lado} animar={animar} saltar={saltar} indicadores={indicadores} tonos={tonos}
         alTerminarAnimacion={() => setAnimados((a) => new Set(a).add(id))} />
       {resultado && respuesta && (
         <>

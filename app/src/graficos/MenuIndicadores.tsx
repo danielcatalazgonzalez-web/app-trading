@@ -1,10 +1,12 @@
 import type { IndicadorGrafico } from "@app/nucleo";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Chip, Etiqueta } from "../componentes/Chip";
 import { PanelDesplegable } from "../componentes/PanelDesplegable";
+import { useModoOscuro, usePreferencias } from "../contexto/Preferencias";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { T } from "../textos";
-import { claveIndicador, nombreIndicador } from "./datos";
+import { agruparIndicadores, claveIndicador, nombreIndicador, tonosIndicadores } from "./datos";
+import { coloresGrafico } from "./temas";
 
 /** Los básicos del hito 3, con sus parámetros habituales (el editor completo llega en el hito 4). */
 export const INDICADORES_BASICOS: IndicadorGrafico[] = [
@@ -19,15 +21,22 @@ export const INDICADORES_BASICOS: IndicadorGrafico[] = [
 
 /**
  * `invitado`: ve un indicador, el de la estrategia o el que elija (quien lo usa sustituye lo que hubiera al elegir
- * otro); el menú lo explica y ofrece crear la cuenta.
+ * otro); el menú lo explica y ofrece crear la cuenta. `conjunto`: los de la estrategia, que van en un chip
+ * («EMA 21 · 50 · 200») y se quitan juntos. Cada chip lleva un punto del color de cada línea que dibuja.
  */
-export function MenuIndicadores({ activos, onQuitar, onAnadir, invitado = false, sinVolumen = false }: {
-  activos: IndicadorGrafico[]; onQuitar: (i: IndicadorGrafico) => void; onAnadir: (i: IndicadorGrafico) => void; invitado?: boolean;
+export function MenuIndicadores({ activos, conjunto = [], tonos, onQuitar, onAnadir, invitado = false, sinVolumen = false }: {
+  activos: IndicadorGrafico[]; conjunto?: readonly IndicadorGrafico[];
+  tonos?: Record<string, number[]>;   // los mismos que los gráficos; si no, por el orden de `activos`
+  onQuitar: (lista: IndicadorGrafico[]) => void; onAnadir: (i: IndicadorGrafico) => void; invitado?: boolean;
   sinVolumen?: boolean;   // el activo no trae datos de volumen: «Volumen» no se puede elegir
 }) {
   const idSinVolumen = useId();
   const [abierto, setAbierto] = useState(false);
   const { abrir } = useRegistro();
+  const { preferencias } = usePreferencias();
+  const oscuro = useModoOscuro();
+  const paleta = useMemo(() => coloresGrafico(preferencias.aMano, oscuro).lineas, [preferencias.aMano, oscuro]);
+  const porColor = tonos ?? tonosIndicadores(activos);
   const claves = new Set(activos.map(claveIndicador));
   return (
     // «+ Indicador» primero: en el móvil la fila no se parte (se desliza) y así nunca queda fuera de la vista
@@ -52,7 +61,7 @@ export function MenuIndicadores({ activos, onQuitar, onAnadir, invitado = false,
             const desactivado = sinVolumen && i.tipo === "volumen";
             return (
               <Chip key={claveIndicador(i)} activo={activo} disabled={desactivado} aria-describedby={desactivado ? idSinVolumen : undefined}
-                onClick={() => (activo ? onQuitar(i) : onAnadir(i))}>
+                onClick={() => (activo ? onQuitar([i]) : onAnadir(i))}>
                 {nombreIndicador(i)}
               </Chip>
             );
@@ -60,9 +69,10 @@ export function MenuIndicadores({ activos, onQuitar, onAnadir, invitado = false,
         </div>
         {sinVolumen && <p id={idSinVolumen} className="mt-3 text-xs text-gris">{T.graficos.sinVolumen}</p>}
       </PanelDesplegable>
-      {activos.map((i) => (
-        <Etiqueta key={claveIndicador(i)} suave onQuitar={() => onQuitar(i)} textoQuitar={T.graficos.quitar(nombreIndicador(i))}>
-          {nombreIndicador(i)}
+      {agruparIndicadores(activos, conjunto).map((g) => (
+        <Etiqueta key={g.clave} suave onQuitar={() => onQuitar(g.indicadores)} textoQuitar={T.graficos.quitar(g.nombre)}
+          colores={g.indicadores.flatMap((i) => (porColor[claveIndicador(i)] ?? []).map((t) => paleta[t % paleta.length]))}>
+          {g.nombre}
         </Etiqueta>
       ))}
     </div>

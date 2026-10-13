@@ -71,6 +71,56 @@ export function nombreIndicador(i: IndicadorGrafico): string {
   }
 }
 
+/** Un chip de «Indicadores»: un indicador suelto o el conjunto de la estrategia, que se ve y se quita entero. */
+export interface GrupoIndicador { clave: string; nombre: string; indicadores: IndicadorGrafico[] }
+
+/**
+ * El conjunto de la estrategia (las EMAs 21, 50 y 200 del retroceso) es un indicador: un chip «EMA 21 · 50 · 200»,
+ * en el sitio del primero. Si le falta alguno, o es de uno solo, cada indicador va suelto.
+ */
+export function agruparIndicadores(lista: IndicadorGrafico[], conjunto: readonly IndicadorGrafico[] = []): GrupoIndicador[] {
+  const claves = new Set(lista.map(claveIndicador));
+  const enConjunto = new Set(conjunto.map(claveIndicador));
+  const agrupar = conjunto.length > 1 && [...enConjunto].every((c) => claves.has(c));
+  const grupos: GrupoIndicador[] = [];
+  for (const i of lista) {
+    if (!agrupar || !enConjunto.has(claveIndicador(i))) {
+      grupos.push({ clave: claveIndicador(i), nombre: nombreIndicador(i), indicadores: [i] });
+    } else if (!grupos.some((g) => g.indicadores.length > 1)) {
+      grupos.push({ clave: conjunto.map(claveIndicador).join("+"), nombre: nombreConjunto(conjunto), indicadores: [...conjunto] });
+    }
+  }
+  return grupos;
+}
+
+/** «EMA 21 · 50 · 200» si son del mismo tipo; si no, sus nombres seguidos. */
+function nombreConjunto(conjunto: readonly IndicadorGrafico[]): string {
+  const periodos = conjunto.map((i) => ("periodo" in i && i.tipo !== "bollinger" ? i.periodo : null));
+  if (periodos.every((p) => p !== null) && conjunto.every((i) => i.tipo === conjunto[0].tipo)) {
+    return `${conjunto[0].tipo.toUpperCase()} ${periodos.join(" · ")}`;
+  }
+  return conjunto.map(nombreIndicador).join(" · ");
+}
+
+/** Líneas que dibuja cada indicador (el volumen va del color de sus velas: ninguna de la paleta). */
+const LINEAS: Partial<Record<IndicadorGrafico["tipo"], number>> = { bollinger: 3, macd: 3, volumen: 0 };
+
+/**
+ * El color de cada línea, como posición en la paleta: seguidos y sin repetir entre indicadores. Se calcula con la
+ * lista entera (antes de quitar ninguno), así que quitar uno no cambia el color de los demás; los chips enseñan los
+ * mismos.
+ */
+export function tonosIndicadores(lista: readonly IndicadorGrafico[]): Record<string, number[]> {
+  const tonos: Record<string, number[]> = {};
+  let siguiente = 0;
+  for (const i of lista) {
+    const lineas = LINEAS[i.tipo] ?? 1;
+    tonos[claveIndicador(i)] = Array.from({ length: lineas }, (_, j) => siguiente + j);
+    siguiente += lineas;
+  }
+  return tonos;
+}
+
 /** RSI, MACD y ATR van en su panel, debajo; las medias, Bollinger y el volumen (abajo, con su escala), sobre las velas. */
 export const esDePanel = (i: IndicadorGrafico) => i.tipo === "rsi" || i.tipo === "macd" || i.tipo === "atr";
 

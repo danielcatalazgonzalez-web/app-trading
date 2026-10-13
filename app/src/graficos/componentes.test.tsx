@@ -7,6 +7,7 @@ import { ContextoRegistro } from "../cuenta/registro-contexto";
 import { simularPantalla } from "../test/preparar";
 import type { PropsGrafico } from "./Grafico";
 import { MenuIndicadores } from "./MenuIndicadores";
+import { COLORES_GRAFICO } from "./temas";
 import { PanelGraficos, altoGraficoMovil } from "./PanelGraficos";
 
 const { recibidos } = vi.hoisted(() => ({ recibidos: [] as PropsGrafico[] }));
@@ -26,6 +27,35 @@ const antes = (volumen = 0) => ({
 
 const ultimos = () => recibidos.slice(-3);
 
+describe("chips de los indicadores", () => {
+  const emas = [{ tipo: "ema", periodo: 21 }, { tipo: "ema", periodo: 50 }, { tipo: "ema", periodo: 200 }] as const;
+  const puntos = (nombre: string) =>
+    [...screen.getByRole("button", { name: `Quitar ${nombre}` }).parentElement!.querySelectorAll<HTMLElement>("[data-punto]")].map((p) => p.style.backgroundColor);
+  const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+
+  it("las 3 EMAs de la estrategia son un chip «EMA 21 · 50 · 200» con un punto del color de cada línea y una sola ×", async () => {
+    const onQuitar = vi.fn();
+    render(<ProveedorPreferencias>
+      <MenuIndicadores activos={[...emas, { tipo: "rsi", periodo: 14 }]} conjunto={emas} onQuitar={onQuitar} onAnadir={() => {}} />
+    </ProveedorPreferencias>);
+    const grupo = screen.getByRole("group", { name: "Indicadores" });
+    expect(within(grupo).getAllByRole("button", { name: /^Quitar / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Quitar EMA 21 · 50 · 200", "Quitar RSI 14"]);
+    const { lineas } = COLORES_GRAFICO.oscuro;   // la app, en oscuro por defecto
+    expect(puntos("EMA 21 · 50 · 200")).toEqual([rgb(lineas[0]), rgb(lineas[1]), rgb(lineas[2])]);
+    expect(puntos("RSI 14")).toEqual([rgb(lineas[3])]);
+    await userEvent.click(screen.getByRole("button", { name: "Quitar EMA 21 · 50 · 200" }));
+    expect(onQuitar).toHaveBeenCalledWith([...emas]);
+  });
+
+  it("los colores son los que le dan (fijos aunque se quite algo); el volumen, del color de sus velas, sin punto", () => {
+    render(<ProveedorPreferencias>
+      <MenuIndicadores activos={[{ tipo: "rsi", periodo: 14 }, { tipo: "volumen" }]} tonos={{ "rsi-14": [3], volumen: [] }} onQuitar={() => {}} onAnadir={() => {}} />
+    </ProveedorPreferencias>);
+    expect(puntos("RSI 14")).toEqual([rgb(COLORES_GRAFICO.oscuro.lineas[3])]);
+    expect(puntos("Volumen")).toEqual([]);
+  });
+});
+
 describe("panel de tres gráficos", () => {
   it("intradía: M1 grande con M15 y H1; cambiar la pestaña se recuerda", async () => {
     recibidos.length = 0;
@@ -44,6 +74,18 @@ describe("panel de tres gráficos", () => {
     expect(grande.indicadores.map((i) => i.tipo)).toEqual(["ema", "rsi"]);
     expect(pequeno.indicadores.map((i) => i.tipo)).toEqual(["ema"]);
     expect(grande.despues).toBeNull();
+  });
+
+  it("los tres gráficos pintan cada indicador del mismo color: el que le dan o, si no, por su orden en la lista", () => {
+    recibidos.length = 0;
+    const indicadores = [{ tipo: "rsi", periodo: 14 }, { tipo: "ema", periodo: 9 }] as const;
+    const { unmount } = render(<ProveedorPreferencias><PanelGraficos antes={antes()} nivel={1} resultado={null} lado={null} animar={false} saltar={0}
+      indicadores={[...indicadores]} /></ProveedorPreferencias>);
+    for (const p of ultimos()) expect(p.tonos).toEqual({ "rsi-14": [0], "ema-9": [1] });
+    unmount();
+    render(<ProveedorPreferencias><PanelGraficos antes={antes()} nivel={1} resultado={null} lado={null} animar={false} saltar={0}
+      indicadores={[...indicadores]} tonos={{ "rsi-14": [2], "ema-9": [3] }} /></ProveedorPreferencias>);
+    for (const p of ultimos()) expect(p.tonos).toEqual({ "rsi-14": [2], "ema-9": [3] });
   });
 
   it("la cuadrícula va quitada salvo que se active en Ajustes", () => {
@@ -128,7 +170,7 @@ describe("menú de indicadores", () => {
     const onAnadir = vi.fn();
     render(<ProveedorPreferencias><MenuIndicadores activos={[{ tipo: "ema", periodo: 9 }]} onQuitar={onQuitar} onAnadir={onAnadir} /></ProveedorPreferencias>);
     await userEvent.click(screen.getByRole("button", { name: "Quitar EMA 9" }));
-    expect(onQuitar).toHaveBeenCalledWith({ tipo: "ema", periodo: 9 });
+    expect(onQuitar).toHaveBeenCalledWith([{ tipo: "ema", periodo: 9 }]);
     await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
     await userEvent.click(await screen.findByRole("button", { name: "RSI 14" }));
     expect(onAnadir).toHaveBeenCalledWith({ tipo: "rsi", periodo: 14 });

@@ -7,7 +7,12 @@ import type { ResultadoSetup } from "../api/tipos";
 import { simularPantalla } from "../test/preparar";
 import { renderizar } from "../test/renderizar";
 
-vi.mock("../graficos/PanelGraficos", () => ({ PanelGraficos: () => <div data-testid="graficos" /> }));
+// sin lienzo en jsdom: el panel solo dice qué indicadores dibujaría y de qué color (índice en la paleta)
+vi.mock("../graficos/PanelGraficos", () => ({
+  PanelGraficos: ({ indicadores, tonos }: { indicadores: { tipo: string; periodo?: number }[]; tonos?: Record<string, number[]> }) => (
+    <div data-testid="graficos" data-indicadores={indicadores.map((i) => `${i.tipo}${i.periodo ?? ""}`).join(" ")} data-tonos={JSON.stringify(tonos ?? null)} />
+  ),
+}));
 
 const IDS = ["aaaaaaaaaaa2", "aaaaaaaaaaa3"];
 const velas = Array.from({ length: 60 }, (_, i) => [(i - 60) * 300, i, i + 1, i - 1, i, 0]);
@@ -111,6 +116,52 @@ describe("sesión de entrenamiento", () => {
     expect(screen.queryByRole("button", { name: "Quitar RSI 14" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Quitar ATR 14" }));
     expect(screen.getByRole("button", { name: "Quitar RSI 14" })).toBeInTheDocument();
+  });
+
+  it("invitado en «Retroceso en tendencia»: sus 3 EMAs son un indicador, un chip «EMA 21 · 50 · 200» con una sola ×", async () => {
+    renderizar("/entrenar", {
+      cliente: {
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }),
+        crearSesion: async () => ({ id: "s1", setups: IDS }),
+        antes: async (_s, setup) => ({ ...antesFalso(setup), estrategia: "retroceso_tendencia" }) as SetupAntes,
+      },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText("COMPRA")).toBeInTheDocument();
+    const grupo = screen.getByRole("group", { name: "Indicadores" });
+    expect(within(grupo).getAllByRole("button", { name: /^Quitar / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Quitar EMA 21 · 50 · 200"]);
+    const graficos = screen.getByTestId("graficos");
+    expect(graficos).toHaveAttribute("data-indicadores", "ema21 ema50 ema200");
+    expect(JSON.parse(graficos.dataset.tonos!)).toEqual({ "ema-21": [0], "ema-50": [1], "ema-200": [2] });
+    // elegir otro lo sustituye; quitarlo devuelve las 3 EMAs
+    await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
+    await userEvent.click(await screen.findByRole("button", { name: "RSI 14" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByTestId("graficos")).toHaveAttribute("data-indicadores", "rsi14");
+    await userEvent.click(screen.getByRole("button", { name: "Quitar RSI 14" }));
+    expect(screen.getByTestId("graficos")).toHaveAttribute("data-indicadores", "ema21 ema50 ema200");
+    // y su × las quita las tres a la vez
+    await userEvent.click(screen.getByRole("button", { name: "Quitar EMA 21 · 50 · 200" }));
+    expect(screen.getByTestId("graficos")).toHaveAttribute("data-indicadores", "");
+    expect(screen.queryByRole("button", { name: /^Quitar / })).not.toBeInTheDocument();
+  });
+
+  it("registrado: si quita las EMAs de la estrategia, el color de los que añadió no cambia", async () => {
+    localStorage.setItem("preferencias", JSON.stringify({ indicadoresExtra: [{ tipo: "rsi", periodo: 14 }] }));
+    renderizar("/entrenar", {
+      cliente: {
+        crearSesion: async () => ({ id: "s1", setups: IDS }),
+        antes: async (_s, setup) => ({ ...antesFalso(setup), estrategia: "retroceso_tendencia" }) as SetupAntes,
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText("COMPRA")).toBeInTheDocument();
+    const tonos = () => JSON.parse(screen.getByTestId("graficos").dataset.tonos!);
+    expect(tonos()["rsi-14"]).toEqual([3]);
+    await userEvent.click(screen.getByRole("button", { name: "Quitar EMA 21 · 50 · 200" }));
+    expect(screen.getByTestId("graficos")).toHaveAttribute("data-indicadores", "rsi14");
+    expect(tonos()["rsi-14"]).toEqual([3]);
   });
 
   it("invitado con varios indicadores guardados (de otra versión): solo cuenta el último, en lugar del de la estrategia", async () => {

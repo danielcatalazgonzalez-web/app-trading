@@ -14,11 +14,21 @@ export function Chip({ activo, onClick, children, ...resto }: { activo: boolean;
   );
 }
 
-/** Valor elegido, con su botón para quitarlo (en las filas de filtros). `suave`: en gris, sin tanto peso (sobre el gráfico). */
-export function Etiqueta({ children, onQuitar, textoQuitar, suave = false }: { children: ReactNode; onQuitar: () => void; textoQuitar: string; suave?: boolean }) {
+/**
+ * Valor elegido, con su botón para quitarlo (en las filas de filtros). `suave`: en gris, sin tanto peso (sobre el
+ * gráfico). `colores`: un punto por línea, del color con que se dibuja (la leyenda de los indicadores).
+ */
+export function Etiqueta({ children, onQuitar, textoQuitar, suave = false, colores = [] }: {
+  children: ReactNode; onQuitar: () => void; textoQuitar: string; suave?: boolean; colores?: string[];
+}) {
   return (
     <span className={cn("inline-flex items-center gap-1 rounded-full py-1 pr-1 pl-3 text-xs",
       suave ? "border border-linea bg-hundido text-tinta" : "bg-tinta text-suelo")}>
+      {colores.length > 0 && (
+        <span aria-hidden="true" className="mr-0.5 flex items-center gap-0.5">
+          {colores.map((color, i) => <span key={i} data-punto className="size-2 rounded-full" style={{ backgroundColor: color }} />)}
+        </span>
+      )}
       {children}
       <button type="button" onClick={onQuitar} aria-label={textoQuitar} className={cn("rounded-full p-0.5", suave ? "hover:bg-linea" : "hover:bg-tinta-2")}>
         <X size={12} aria-hidden="true" />

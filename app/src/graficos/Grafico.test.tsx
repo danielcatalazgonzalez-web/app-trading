@@ -91,6 +91,17 @@ describe("gráfico de velas", () => {
     expect(series.some((s) => s.panel > 0)).toBe(false);   // ningún panel aparte
   });
 
+  it("cada línea con su color fijo: el que le dan (los mismos en los tres gráficos y en los chips) o, si no, por orden", () => {
+    const emas = [{ tipo: "ema", periodo: 21 }, { tipo: "ema", periodo: 50 }, { tipo: "ema", periodo: 200 }] as const;
+    const { lineas } = COLORES_GRAFICO.oscuro;
+    const { unmount } = render(<Grafico {...props({ indicadores: [emas[1], emas[2]], tonos: { "ema-21": [0], "ema-50": [1], "ema-200": [2] } })} />);
+    expect(series.slice(1).map((s) => s.opciones.color)).toEqual([lineas[1], lineas[2]]);   // sin la EMA 21, la 50 sigue gris
+    unmount();
+    series.length = 0;
+    render(<Grafico {...props({ indicadores: [{ tipo: "bollinger", periodo: 20, desviaciones: 2 }, emas[0]] })} />);
+    expect(series.slice(1).map((s) => s.opciones.color)).toEqual([lineas[0], lineas[1], lineas[2], lineas[3]]);
+  });
+
   it("los paneles de indicador con números en español: el RSI sin decimales y el MACD con los del activo", () => {
     render(<Grafico {...props({ indicadores: [{ tipo: "rsi", periodo: 14 }, { tipo: "macd", rapida: 12, lenta: 26, senal: 9 }] })} />);
     const rsi = series.filter((s) => s.panel === 1);

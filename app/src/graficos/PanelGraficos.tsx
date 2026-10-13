@@ -5,7 +5,7 @@ import { useEsMovil, useModoOscuro, usePreferencias } from "../contexto/Preferen
 import type { TresGraficos } from "../preferencias";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
-import { esDePanel, tieneVolumen } from "./datos";
+import { esDePanel, tieneVolumen, tonosIndicadores } from "./datos";
 import { Grafico, type ToqueResultado } from "./Grafico";
 import { coloresGrafico } from "./temas";
 import { desfaseMinutos } from "./tiempo";
@@ -44,9 +44,11 @@ function useAltoMovil(caja: RefObject<HTMLElement | null>, medirDeNuevo: unknown
  * Los tres gráficos del setup (el grande arriba y dos debajo), con sus pestañas de temporalidad. En el móvil, solo
  * el grande, con el alto que deja libre la pantalla: se cambia de temporalidad con las pestañas y cabe todo sin bajar.
  */
-export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, indicadores, alTerminarAnimacion }: {
+export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, indicadores, tonos, alTerminarAnimacion }: {
   antes: SetupAntes; nivel: 1 | 2; resultado: ResultadoSetup | null; lado: Direccion | null; animar: boolean; saltar: number;
-  indicadores: IndicadorGrafico[]; alTerminarAnimacion?: () => void;
+  indicadores: IndicadorGrafico[];
+  tonos?: Record<string, number[]>;   // los de los chips; si no, por el orden de `indicadores`
+  alTerminarAnimacion?: () => void;
 }) {
   const { preferencias, cambiar } = usePreferencias();
   const oscuro = useModoOscuro();
@@ -65,6 +67,8 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
     return lista;
   }, [indicadores, conVolumen, movil]);
   const pequenos = useMemo(() => grande.filter((i) => !esDePanel(i)), [grande]);
+  // cada indicador, del mismo color en los tres gráficos (aunque el pequeño no lleve los de panel)
+  const porOrden = useMemo(() => tonosIndicadores(indicadores), [indicadores]);
   const toque = useMemo<ToqueResultado | null>(() => {
     if (!resultado || !lado) return null;
     const r = resultado[lado];
@@ -93,7 +97,7 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
       <Grafico key={`${antes.id}-${i}-${tfs[i]}`} antes={antes} temporalidad={tfs[i]}
         despues={resultado ? resultado.velas[tfs[i]] ?? [] : null}
         animar={i === 0 && animar} saltar={saltar} alTerminarAnimacion={i === 0 ? alTerminarAnimacion : undefined}
-        toque={toque} nivel={nivel} colores={colores} cuadricula={preferencias.cuadricula} indicadores={i === 0 ? grande : pequenos} desfase={desfase} alto={alto}
+        toque={toque} nivel={nivel} colores={colores} cuadricula={preferencias.cuadricula} indicadores={i === 0 ? grande : pequenos} tonos={tonos ?? porOrden} desfase={desfase} alto={alto}
         titulos={!movil}
         etiqueta={T.graficos.descripcion(antes.nombre, tfs[i])} />
     </figure>

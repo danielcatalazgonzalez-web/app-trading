@@ -7,7 +7,11 @@ import type { RespuestaReto } from "../api/tipos";
 import { renderizar } from "../test/renderizar";
 import { retoDePrueba } from "../test/reto";
 
-vi.mock("../graficos/PanelGraficos", () => ({ PanelGraficos: () => <div data-testid="graficos" /> }));
+vi.mock("../graficos/PanelGraficos", () => ({
+  PanelGraficos: ({ indicadores }: { indicadores: { tipo: string; periodo?: number }[] }) => (
+    <div data-testid="graficos" data-indicadores={indicadores.map((i) => `${i.tipo}${i.periodo ?? ""}`).join(" ")} />
+  ),
+}));
 
 const ID = retoDePrueba().id;
 const velas = Array.from({ length: 60 }, (_, i) => [(i - 60) * 300, i, i + 1, i - 1, i, 0]);
@@ -42,6 +46,18 @@ describe("jugar el reto", () => {
     expect(salir.parentElement).toContainElement(screen.getByText("Día 7 de 22 · 3 de 5 hoy"));
     expect(screen.getByText("Oro")).toBeInTheDocument();
     expect(screen.getByText(/^Intradía · /)).toBeInTheDocument();
+  });
+
+  it("las 3 EMAs de la estrategia van en un chip «EMA 21 · 50 · 200», como en el ejercicio; al quitarlo se van las tres", async () => {
+    renderizar("/fondeo/jugar", {
+      cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => ({ ...antesFalso(id), estrategia: "retroceso_tendencia" }) as SetupAntes },
+    });
+    await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
+    const grupo = screen.getByRole("group", { name: "Indicadores" });
+    expect(within(grupo).getAllByRole("button", { name: /^Quitar / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Quitar EMA 21 · 50 · 200"]);
+    expect(screen.getByTestId("graficos")).toHaveAttribute("data-indicadores", "ema21 ema50 ema200");
+    await userEvent.click(within(grupo).getByRole("button", { name: "Quitar EMA 21 · 50 · 200" }));
+    expect(screen.getByTestId("graficos")).toHaveAttribute("data-indicadores", "");
   });
 
   it("decidir con el teclado: «2» arriesga 0,5 % y enseña el resultado; «Siguiente» trae el siguiente", async () => {

@@ -1,6 +1,6 @@
 import type { SetupAntes, Vela } from "@app/nucleo";
 import { describe, expect, it } from "vitest";
-import { lineasPrecio, seriesIndicador, unirVelas, velaDelToque, velasDe, velasGrafico } from "./datos";
+import { agruparIndicadores, lineasPrecio, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque, velasDe, velasGrafico } from "./datos";
 import { momentoSetup } from "./tiempo";
 
 const vela = (s: number, c: number, v = 0): Vela => [s, c, c + 1, c - 1, c, v];
@@ -44,6 +44,26 @@ describe("datos de los gráficos", () => {
     expect(seriesIndicador({ tipo: "macd", rapida: 12, lenta: 26, senal: 9 }, velas, tiempos).map((s) => s.tipo)).toEqual(["histograma", "linea", "linea"]);
     expect(seriesIndicador({ tipo: "bollinger", periodo: 20, desviaciones: 2 }, velas, tiempos)).toHaveLength(3);
     expect(seriesIndicador({ tipo: "volumen" }, velas, tiempos)[0].datos).toHaveLength(40);
+  });
+
+  it("las EMAs de la estrategia son un indicador: un chip «EMA 21 · 50 · 200», en el sitio de la primera", () => {
+    const conjunto = [{ tipo: "ema", periodo: 21 }, { tipo: "ema", periodo: 50 }, { tipo: "ema", periodo: 200 }] as const;
+    const rsi = { tipo: "rsi", periodo: 14 } as const;
+    const grupos = agruparIndicadores([rsi, ...conjunto, { tipo: "atr", periodo: 14 }], conjunto);
+    expect(grupos.map((g) => g.nombre)).toEqual(["RSI 14", "EMA 21 · 50 · 200", "ATR 14"]);
+    expect(grupos[1].indicadores).toEqual(conjunto);
+    expect(grupos[0].indicadores).toEqual([rsi]);
+    expect(new Set(grupos.map((g) => g.clave)).size).toBe(3);
+    // un indicador solo, o un conjunto al que le falta alguno (quitado), van sueltos
+    expect(agruparIndicadores([rsi], [rsi]).map((g) => g.nombre)).toEqual(["RSI 14"]);
+    expect(agruparIndicadores([conjunto[0], conjunto[2]], conjunto).map((g) => g.nombre)).toEqual(["EMA 21", "EMA 200"]);
+  });
+
+  it("cada línea tiene su color en la paleta, sin repetir entre indicadores (Bollinger y MACD dibujan tres; el volumen, ninguna)", () => {
+    expect(tonosIndicadores([
+      { tipo: "bollinger", periodo: 20, desviaciones: 2 }, { tipo: "volumen" }, { tipo: "ema", periodo: 9 },
+      { tipo: "macd", rapida: 12, lenta: 26, senal: 9 },
+    ])).toEqual({ "bollinger-20-2": [0, 1, 2], volumen: [], "ema-9": [3], "macd-12-26-9": [4, 5, 6] });
   });
 
   it("la marca del resultado cae en la vela que contiene ese minuto", () => {

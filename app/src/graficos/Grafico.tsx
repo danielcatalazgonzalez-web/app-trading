@@ -6,7 +6,9 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { T } from "../textos";
 import { pasosAnimacion } from "./animacion";
-import { decimalesIndicador, esDePanel, lineasPrecio, seriesIndicador, unirVelas, velaDelToque, velasDe, velasGrafico } from "./datos";
+import {
+  claveIndicador, decimalesIndicador, esDePanel, lineasPrecio, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque, velasDe, velasGrafico,
+} from "./datos";
 import { formatearNumero } from "./formato";
 import { MarcoSetup, ZonaDespues } from "./marco";
 import type { ColoresGrafico } from "./temas";
@@ -26,6 +28,7 @@ export interface PropsGrafico {
   colores: ColoresGrafico;
   cuadricula: boolean;
   indicadores: IndicadorGrafico[];
+  tonos?: Record<string, number[]>;   // color de cada línea (posición en la paleta), el mismo en los tres gráficos; si no, por orden
   desfase: number;                 // minutos que se suman a UTC (zona del usuario)
   alto: number;
   etiqueta: string;
@@ -97,8 +100,9 @@ export function Grafico(p: PropsGrafico) {
     }
 
     const tiempos = datos.map((d) => d.time);
+    const porOrden = tonosIndicadores(p.indicadores);
     let paneles = 0;
-    p.indicadores.forEach((indicador, i) => {
+    p.indicadores.forEach((indicador) => {
       if (indicador.tipo === "volumen") {
         // Dentro del gráfico de velas, como en TradingView: en el 20 % de abajo, con su propia escala (sin números) y
         // cada barra del color de su vela, a media opacidad para no tapar el precio.
@@ -112,8 +116,9 @@ export function Grafico(p: PropsGrafico) {
       const panel = esDePanel(indicador) ? ++paneles : 0;
       const decimales = decimalesIndicador(indicador, p.antes.decimales);
       const priceFormat = { type: "custom" as const, minMove: 10 ** -decimales, formatter: (v: number) => formatearNumero(v, decimales, false) };
+      const tonos = p.tonos?.[claveIndicador(indicador)] ?? porOrden[claveIndicador(indicador)];
       seriesIndicador(indicador, velas, tiempos).forEach((parte, j) => {
-        const color = c.lineas[(i + j) % c.lineas.length];
+        const color = c.lineas[(tonos[j] ?? j) % c.lineas.length];
         const s = parte.tipo === "histograma"
           ? chart.addSeries(HistogramSeries, { color, priceFormat, priceLineVisible: false, lastValueVisible: false }, panel)
           : chart.addSeries(LineSeries, { color, priceFormat, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, panel);
@@ -139,7 +144,7 @@ export function Grafico(p: PropsGrafico) {
       chart.remove();
       serieVelas.current = null;
     };
-  }, [p.antes, p.temporalidad, despuesVisible, p.despues, p.indicadores, p.nivel, p.colores, p.cuadricula, p.desfase, p.toque, p.alto, p.titulos]);
+  }, [p.antes, p.temporalidad, despuesVisible, p.despues, p.indicadores, p.tonos, p.nivel, p.colores, p.cuadricula, p.desfase, p.toque, p.alto, p.titulos]);
 
   // Animación del resultado: el «después» entra vela a vela en unos 3 s.
   useEffect(() => {
