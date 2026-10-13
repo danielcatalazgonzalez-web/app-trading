@@ -9,7 +9,7 @@ const comoInvitado = (respondidos = 0) => ({
 });
 
 describe("perfil", () => {
-  it("invitado: contador, «Crea tu cuenta gratis» y candado en Progreso y en el historial; sin «Cerrar sesión»", async () => {
+  it("invitado: contador, «Crea tu cuenta gratis» y candado en Progreso y en el historial; sin «Cerrar sesión» ni «Borrar mis datos»", async () => {
     renderizar("/perfil", comoInvitado(6));
     expect(await screen.findByText("Te quedan 14 de 20 setups de prueba")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
@@ -18,6 +18,8 @@ describe("perfil", () => {
     expect(screen.getByRole("link", { name: /Retos de fondeo/ })).toHaveAccessibleDescription(/Regístrate gratis/);
     expect(screen.getByRole("link", { name: /Ajustes/ })).not.toHaveAccessibleDescription(/Regístrate/);
     expect(screen.queryByRole("button", { name: "Cerrar sesión" })).not.toBeInTheDocument();
+    // borrar le daría otra cuenta de invitado con 20 setups de prueba nuevos: solo para quien tiene cuenta
+    expect(screen.queryByRole("button", { name: /^Borrar/ })).not.toBeInTheDocument();
   });
 
   it("registrado: su email, enlaces sin candado y «Cerrar sesión»", async () => {
@@ -28,6 +30,7 @@ describe("perfil", () => {
     expect(await screen.findByText("yo@prueba.local")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Progreso/ })).not.toHaveAccessibleDescription(/Regístrate/);
     expect(screen.getByRole("link", { name: /Retos de fondeo/ })).toHaveAttribute("href", "/fondeos");
+    expect(screen.getByRole("button", { name: "Borrar mi cuenta" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
     expect(cerrarSesion).toHaveBeenCalled();
     await vi.waitFor(() => expect(asignar).toHaveBeenCalledWith("/bienvenida"));

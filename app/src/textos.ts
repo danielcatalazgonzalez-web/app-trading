@@ -31,9 +31,7 @@ export const T = {
   marcador: "Esta pantalla está en construcción.",
   borrar: {
     cuenta: "Borrar mi cuenta",
-    datos: "Borrar mis datos",
     titulo: "¿Borrar tu cuenta para siempre?",
-    tituloDatos: "¿Borrar tus datos para siempre?",
     texto: "Se borra al momento todo lo que has jugado: respuestas, exámenes, progreso y preferencias. No se puede deshacer.",
     confirmar: "Escribe BORRAR para confirmar",
     boton: "Borrar para siempre",

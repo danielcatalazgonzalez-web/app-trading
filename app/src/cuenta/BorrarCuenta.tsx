@@ -7,8 +7,8 @@ import { useCuenta } from "./Cuenta";
 
 const PALABRA = "BORRAR";
 
-/** «Borrar mi cuenta» (o «Borrar mis datos» para el invitado), con confirmación escribiendo BORRAR. */
-export function BorrarCuenta({ invitado }: { invitado: boolean }) {
+/** «Borrar mi cuenta» (solo con cuenta registrada), con confirmación escribiendo BORRAR. */
+export function BorrarCuenta() {
   const { borrar } = useCuenta();
   const [abierto, setAbierto] = useState(false);
   const [texto, setTexto] = useState("");
@@ -29,12 +29,12 @@ export function BorrarCuenta({ invitado }: { invitado: boolean }) {
   return (
     <Dialog.Root open={abierto} onOpenChange={(a) => { setAbierto(a); setTexto(""); setError(null); }}>
       <Dialog.Trigger asChild>
-        <Boton variante="fantasma" className="text-baja">{invitado ? T.borrar.datos : T.borrar.cuenta}</Boton>
+        <Boton variante="fantasma" className="text-baja">{T.borrar.cuenta}</Boton>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
         <Dialog.Content className="fixed inset-x-4 top-1/4 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
-          <Dialog.Title className="font-titular text-2xl leading-none">{invitado ? T.borrar.tituloDatos : T.borrar.titulo}</Dialog.Title>
+          <Dialog.Title className="font-titular text-2xl leading-none">{T.borrar.titulo}</Dialog.Title>
           <Dialog.Description className="text-sm text-tinta-2">{T.borrar.texto}</Dialog.Description>
           <label className="flex flex-col gap-1 text-sm">
             {T.borrar.confirmar}

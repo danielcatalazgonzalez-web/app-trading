@@ -34,6 +34,7 @@ Todo se construye y se prueba en local, sin cuentas reales. El registro real con
 | 2026-10-12 | **El invitado pasa a 20 setups de prueba, en sesiones de 10 como mucho** (dos tandas). En Entrenar, más de 10 por sesión lleva candado y el servidor también lo limita. Para los registrados, «Setups por sesión» ofrece 10, 15, 20, 30 o 50. Sustituye al límite de 15 que aparece en el resto de este documento. | Petición del autor: más claro y simétrico. Antes el invitado veía 10, 20 y 50, y la sesión se recortaba sin explicar por qué. |
 | 2026-10-13 | **El invitado puede añadir un indicador a su elección** con «+ Indicador», además de los de la estrategia (que son parte del setup). Si elige otro, sustituye al anterior. El menú lo explica y ofrece crear la cuenta. Solo lo cuida la app: los indicadores se dibujan en el dispositivo. | Petición del autor: probar los indicadores sin registrarse, pero solo uno. |
 | 2026-10-13 | **El invitado ve 1 indicador en total** (sustituye a la fila anterior): viene puesto el de la estrategia (las 3 medias cuentan como uno). Si elige otro, ve solo ese, también en los setups siguientes; si lo quita, vuelve el de la estrategia. | Petición del autor al probarlo: con «estrategia + 1» veía dos y le parecía un fallo. El invitado es lo que más se va a tocar antes de crear la cuenta y tiene que ser perfecto. |
+| 2026-10-13 | **El invitado ya no puede borrar sus datos** (sustituye a lo que dicen 4.2 y 8.4): «Borrar mis datos» desaparece de Perfil y `DELETE /api/cuenta` responde 403 `solo_registrados` a un invitado. Borrar la cuenta queda para quien tiene cuenta. | Petición del autor: al borrar, el invitado empezaba otra cuenta con 20 setups de prueba nuevos y podía abusar. Pendiente de decidir: cómo ejerce el invitado su derecho de supresión (RGPD), y si se limitan las cuentas de invitado nuevas, porque una ventana privada también da otra. |
 
 ## 3. Alcance
 
@@ -73,7 +74,7 @@ Aparece solo la primera vez que se abre la app, o después de cerrar sesión. Ti
 | Progreso (mapa de tu ojo e historial) | 🔒 | Sí |
 | Rankings y competiciones (hitos 8 y 9) | 🔒 | Sí |
 | Preferencias | En el dispositivo | En la cuenta |
-| Borrar sus datos | Sí | Sí |
+| Borrar sus datos | No (desde el 2026-10-13) | Sí |
 
 ### 4.3 En la app
 
@@ -170,7 +171,7 @@ Está en Perfil y es solo para registrados.
 
 ### 8.4 Cerrar sesión y borrar
 - **Cerrar sesión,** en Perfil: vuelve a la bienvenida. Si después se entra como invitado, es una cuenta anónima nueva, con sus 15 setups.
-- **«Borrar mi cuenta»** (o «Borrar mis datos» para el invitado):
+- **«Borrar mi cuenta»** (o «Borrar mis datos» para el invitado; *desde el 2026-10-13, solo con cuenta: ver decisiones*):
   1. Pide confirmación escribiendo BORRAR.
   2. `DELETE /api/cuenta` borra en una transacción las respuestas, las sesiones, sus setups y la fila de usuario.
   3. La app borra después la cuenta de Firebase (`user.delete()`). Si Firebase pide un acceso reciente, vuelve a pedir Google o el enlace por email y lo repite.

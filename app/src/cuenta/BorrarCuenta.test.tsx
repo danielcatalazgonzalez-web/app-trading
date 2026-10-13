@@ -35,9 +35,10 @@ describe("borrar la cuenta", () => {
     expect(localStorage.getItem("bienvenida-vista")).toBeNull();
   });
 
-  it("el invitado ve «Borrar mis datos»", async () => {
+  it("el invitado no puede borrar (empezaría otra cuenta con 20 setups de prueba)", async () => {
     renderizar("/perfil", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
-    expect(await screen.findByRole("button", { name: "Borrar mis datos" })).toBeInTheDocument();
+    expect(await screen.findByText("Te quedan 20 de 20 setups de prueba")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Borrar/ })).not.toBeInTheDocument();
   });
 
   it("si el servidor falla no se borra nada más y lo dice", async () => {

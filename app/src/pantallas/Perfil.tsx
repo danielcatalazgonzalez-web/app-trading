@@ -48,7 +48,8 @@ export function Perfil() {
       </ul>
       <div className="flex flex-wrap gap-2">
         {!invitado && <Boton variante="secundario" onClick={() => void cerrarSesion()}>{T.perfil.cerrarSesion}</Boton>}
-        <BorrarCuenta invitado={invitado} />
+        {/* el invitado que borrara empezaría otra cuenta con 20 setups de prueba: solo para quien tiene cuenta */}
+        {!invitado && <BorrarCuenta />}
       </div>
     </section>
   );

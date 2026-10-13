@@ -80,7 +80,18 @@ describe("borrar la cuenta", () => {
     }
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM sesion_setups ss LEFT JOIN sesiones s ON s.id = ss.sesion WHERE s.id IS NULL").first())
       .toEqual({ n: 0 });
-    expect(await (await pedir("GET", "/api/yo", { token: b })).json()).toMatchObject({ respondidos: 1 });   // el invitado también puede borrar, pero aquí no lo hizo
+    expect(await (await pedir("GET", "/api/yo", { token: b })).json()).toMatchObject({ respondidos: 1 });
+  });
+
+  it("un invitado no puede borrar su cuenta (empezaría otra con 20 setups de prueba) → 403 solo_registrados; sus datos siguen", async () => {
+    await sembrarCompletos(Array.from({ length: 20 }, (_, i) => fila(i + 200)));
+    const inv = await token({ proveedor: "anonymous" });
+    const s = await nuevaSesion(inv, { tamano: 2 });
+    await responder(inv, s.id, s.setups[0], "dudo");
+    const r = await pedir("DELETE", "/api/cuenta", { token: inv });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ codigo: "solo_registrados" });
+    expect(await (await pedir("GET", "/api/yo", { token: inv })).json()).toMatchObject({ respondidos: 1 });
   });
 
   it("borrar la cuenta con un reto de fondeo lo borra todo (Review Focus 3)", async () => {

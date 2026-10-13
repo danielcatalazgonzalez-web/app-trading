@@ -39,8 +39,12 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
   return json({ movidas: movidas?.n ?? 0 });
 }
 
-/** Borra al momento todo lo del usuario (derecho de supresión); la cuenta de acceso la borra después la app. */
+/**
+ * Borra al momento todo lo del usuario (derecho de supresión); la cuenta de acceso la borra después la app. Solo para
+ * cuentas registradas: el invitado que borrara empezaría otra con 20 setups de prueba (decisión del 2026-10-13).
+ */
 export async function borrarCuenta(env: Env, usuario: Usuario): Promise<Response> {
+  exigirRegistrado(usuario);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM retos_fondeo WHERE usuario = ?").bind(usuario.id),   // antes que sus sesiones (clave ajena)
     env.DB.prepare("DELETE FROM respuestas WHERE usuario = ?").bind(usuario.id),
