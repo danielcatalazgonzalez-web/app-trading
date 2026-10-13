@@ -26,6 +26,7 @@ Un motivo para volver cada día:
 | 2026-10-12 | **Aviso a las 9:00 por defecto,** cambiable en Ajustes. | |
 | 2026-10-12 | **La racha se pierde si un día no se juega,** sin comodines. | Simple y clara, como dice la fase 1. |
 | 2026-10-12 | **Las decisiones del reto cuentan en Progreso al completarlo,** como las del fondeo al cerrarse. | |
+| 2026-10-13 | **La tarea programada también borra a los invitados sin actividad en 30 días,** con todo lo suyo, de 50 en 50. | El invitado ya no puede borrar sus datos (empezaría otra cuenta con 20 setups); así ejerce su derecho de supresión (spec del hito 5, decisión del 2026-10-13). |
 
 ## 3. Alcance
 

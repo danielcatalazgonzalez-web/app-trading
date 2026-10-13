@@ -69,6 +69,7 @@
     - la sesión pasa a terminada;
     - `diarios_jugados.completado` toma la hora;
     - sube `progreso_version`.
+13. **Los invitados sin actividad en 30 días se borran solos** (decisión del autor del 2026-10-13, spec del hito 5): el invitado ya no puede borrar sus datos (empezaría otra cuenta con 20 setups), y así ejerce su derecho de supresión. «Sin actividad»: creado hace más de 30 días y sin sesiones ni respuestas en los últimos 30. Lo hace la tarea programada, de 50 en 50, con las mismas sentencias que «Borrar mi cuenta» (más las tablas de este hito). La cuenta anónima de Firebase no se toca desde el Worker: en 3b se activa la limpieza automática de cuentas anónimas de Identity Platform.
 
 ## Review Focus
 
@@ -299,7 +300,7 @@ export async function despuesDeDiario(env: Env, setup: string, direccion: "compr
 ### Task 4: Avisos: Web Push, suscripciones y tarea programada
 
 **Files:**
-- Create: `api/src/push.ts`, `api/src/avisos.ts`, `api/scripts/claves-push.ts`
+- Create: `api/src/push.ts`, `api/src/avisos.ts`, `api/src/limpieza.ts`, `api/scripts/claves-push.ts`
 - Modify:
   - `api/src/app.ts` (rutas, y `scheduled` en `crearApp`);
   - `api/src/env.ts` (`VAPID_PUBLICA?: string; VAPID_PRIVADA?: string; VAPID_SUJETO: string`);
@@ -311,8 +312,9 @@ export async function despuesDeDiario(env: Env, setup: string, direccion: "compr
     - `"claves-push": "tsx scripts/claves-push.ts"`;
     - `dev:local` con `--test-scheduled`;
   - `api/src/http.ts` (código `sin_avisos`);
+  - `api/src/cuenta.ts` (`sentenciasBorrarUsuario`, que comparten `borrarCuenta` y la limpieza; incluye `suscripciones_push` y `diarios_jugados`);
   - `api/README.md`.
-- Test: `api/test/push.test.ts`, `api/test/avisos.test.ts`
+- Test: `api/test/push.test.ts`, `api/test/avisos.test.ts`, `api/test/limpieza.test.ts`
 
 **Interfaces:**
 - Consumes: `prepararHasta` y `rachaDe` (tarea 3); `proximoInstante`, `fechaLocal`, `zonaValida`, `HORA_RECORDATORIO`, `MAX_AVISOS_DIA` y `numeroReto` (tarea 1).
@@ -335,7 +337,12 @@ export async function borrarSuscripcion(request: Request, env: Env, usuario: Usu
 export const LOTE_AVISOS = 50;
 export const MAX_SUSCRIPCIONES = 5;
 export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeof fetch):
-  Promise<{ preparados: number; avisos: number; recordatorios: number; borradas: number }>;
+  Promise<{ preparados: number; avisos: number; recordatorios: number; borradas: number; invitadosBorrados: number }>;
+// cuenta.ts
+export function sentenciasBorrarUsuario(env: Env, usuarioId: string): D1PreparedStatement[];
+// limpieza.ts
+export const DIAS_INVITADO = 30;
+export async function borrarInvitadosInactivos(env: Env, ahora: number, lote?: number): Promise<number>;   // lote = 50; devuelve cuántos borró
 ```
 
 - [ ] **Step 1: Escribe las pruebas que fallan.**
@@ -363,6 +370,12 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
     - «lotes»: con 60 avisos vencidos, la primera ejecución envía 50 y la segunda 10.
     - «prepara 7 días»: con la reserva sembrada, la tarea deja creados los retos de hoy a hoy + 7 (UTC).
     - «avisa antes de agotarse»: con menos de 150 setups `libre` (30 días), la tarea hace un `console.warn` con el recuento (con un espía).
+  - **`limpieza.test.ts`** (decisión del plan 13):
+    - «borra al invitado sin actividad en 30 días, con todo lo suyo»: creado hace 31 días, con una sesión, respuestas y una suscripción de hace 31 días → `borrarInvitadosInactivos` devuelve 1 y no queda nada suyo en `usuarios`, `sesiones`, `sesion_setups`, `respuestas`, `suscripciones_push` ni `diarios_jugados`;
+    - «no toca al invitado con actividad reciente»: creado hace 40 días, con una respuesta de hace 10 → sigue;
+    - «no toca a los registrados»: uno registrado sin actividad en 60 días → sigue;
+    - «de 50 en 50»: con 60 invitados inactivos, la primera llamada borra 50 y la segunda 10;
+    - «la tarea programada lo hace»: `tareaProgramada` devuelve `invitadosBorrados: 1` con un invitado inactivo.
 - [ ] **Step 2:** `npx vitest run test/push.test.ts test/avisos.test.ts --testTimeout=30000`. Expected: FAIL.
 - [ ] **Step 3: Implementa.**
   - **`cifrarAviso`** (RFC 8291 con el formato de RFC 8188):
@@ -381,10 +394,11 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
     2. avisos (`WHERE proximo_aviso <= ? ORDER BY proximo_aviso LIMIT 50`);
     3. recordatorios (`recordatorio = 1 AND proximo_recordatorio <= ?`), con `rachaDe` y la fecha local para decidir;
     4. cada suscripción se reprograma siempre con `proximoInstante` y se cuentan los envíos del día local;
-    5. si quedan menos de 150 `libre` en `reserva_diario`, `console.warn`.
+    5. si quedan menos de 150 `libre` en `reserva_diario`, `console.warn`;
+    6. `borrarInvitadosInactivos(env, ahora)` (`anonimo = 1 AND creado < corte`, sin sesiones ni respuestas con fecha `>= corte`, `LIMIT 50`; cada uno con `sentenciasBorrarUsuario` en un lote).
   - **En `crearApp`:** `scheduled(controller, env, ctx) { ctx.waitUntil(tareaProgramada(env, controller.scheduledTime, dependencias.fetchExterno ?? fetch)) }`.
   - **`claves-push.ts`:** genera el par ECDSA P-256 con `crypto.subtle` y escribe o actualiza `VAPID_PUBLICA` y `VAPID_PRIVADA` en `api/.dev.vars`. Nunca las imprime.
-- [ ] **Step 4:** `npx vitest run --testTimeout=30000` y `npx tsc --noEmit` en `api/`. Después, `npm run claves-push -w @app/api`, y comprueba que `git status` no enseña `.dev.vars`. Expected: todo PASS y nada que subir.
+- [ ] **Step 4:** `npx vitest run --testTimeout=30000` y `npx tsc --noEmit` en `api/` (con `test/limpieza.test.ts`). Después, `npm run claves-push -w @app/api`, y comprueba que `git status` no enseña `.dev.vars`. Expected: todo PASS y nada que subir.
 - [ ] **Step 5: Commit** — `feat(api): avisos del reto diario (Web Push con VAPID, suscripciones y tarea programada cada 15 minutos)`.
 
 ---
