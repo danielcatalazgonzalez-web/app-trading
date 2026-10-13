@@ -459,6 +459,7 @@ borrarSuscripcion(endpoint: string): Promise<void>;
 
 **Interfaces:**
 - Consumes: el cliente de la tarea 5; `BarraDecision` (nivel 1), `PanelGraficos`, `DatosSetup`, `useEnLinea`, `aResultadoSetup` (`fondeo/resultado.ts`) y `textoTarjeta`.
+  - Desde el 2026-10-13 (main), la pantalla de jugar se ve como el ejercicio y el fondeo: «Setup 2 de 5», la barra de progreso y la ✕ para salir en una fila; debajo, `DatosSetup` (tarjeta con stop, objetivo y ratio), `MenuIndicadores` (con `invitado` para el invitado: uno a su elección) y `PanelGraficos` (en el móvil, un solo gráfico que mide su alto hasta la barra con `data-barra-abajo`, que `BarraDecision` ya lleva).
 - Produces:
   - `compartir(r: ResultadoDiario, enlace: string): Promise<"compartido" | "copiado" | "cancelado">`;
   - `dibujarTarjeta(r: ResultadoDiario, enlace: string): Promise<Blob>` (PNG de 1080 × 1080).
