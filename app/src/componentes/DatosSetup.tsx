@@ -1,8 +1,9 @@
 import { ESTRATEGIAS, type IdEstrategia, type SetupAntes } from "@app/nucleo";
 import type { ReactNode } from "react";
 import type { Nivel } from "../api/tipos";
-import { formatearNumero } from "../graficos/formato";
+import { formatearEuros, formatearNumero } from "../graficos/formato";
 import { desfaseMinutos, momentoSetup, textoHora, tiempoVela } from "../graficos/tiempo";
+import { eurosDeDistancia, textoLote } from "../lotes";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 
@@ -10,26 +11,35 @@ function Dato({ nombre, clase, children }: { nombre: string; clase?: string; chi
   return (
     <div className="min-w-0">
       <dt className="text-[11px] text-gris">{nombre}</dt>
-      <dd className={cn("cifras flex flex-wrap items-baseline gap-x-1 text-sm", clase)}>{children}</dd>
+      <dd className={cn("cifras flex flex-col text-sm", clase)}>{children}</dd>
     </div>
   );
 }
 
 /**
  * Tarjeta del setup: la dirección (en el nivel 1) con el activo, la línea «estilo · estrategia · hora» y, en tres
- * columnas que no se parten, stop, objetivo y ratio. En el nivel 2 no se sabe la dirección: van con ± a ambos lados.
+ * columnas, stop, objetivo y ratio. El stop y el objetivo van en euros con 1 lote y, debajo entre paréntesis, la
+ * distancia; al pie, qué es 1 lote en ese activo. En el nivel 2 no se sabe la dirección: van con ± a ambos lados.
+ * `euros={false}` (el fondeo, donde mandan los $ del saldo) o un activo sin lote conocido: solo la distancia.
  */
-export function DatosSetup({ antes, nivel, zona }: { antes: SetupAntes; nivel: Nivel; zona: string }) {
+export function DatosSetup({ antes, nivel, zona, euros = true }: { antes: SetupAntes; nivel: Nivel; zona: string; euros?: boolean }) {
   const hora = textoHora(tiempoVela(momentoSetup(antes.dia_semana, antes.hora_utc), 0, desfaseMinutos(zona)));
   const estrategia = ESTRATEGIAS[antes.estrategia as IdEstrategia]?.nombre ?? antes.estrategia;
   const conDireccion = nivel === 1 && !!antes.direccion;
   const signo = antes.direccion === "venta" ? -1 : 1;
-  const distancia = (valor: number) => (
-    <>
-      <span>{conDireccion ? formatearNumero(valor, antes.decimales) : `±${formatearNumero(Math.abs(valor), antes.decimales, false)}`}</span>{" "}
-      <span className="text-[11px] text-gris">{antes.unidad}</span>
-    </>
-  );
+  const lote = euros ? textoLote(antes.activo) : null;
+  const conSigno = (texto: string) => (conDireccion ? texto : `±${texto.replace(/^[+−]/, "")}`);
+  const distancia = (valor: number) => {
+    const texto = `${conSigno(formatearNumero(valor, antes.decimales))} ${antes.unidad}`;
+    const enEuros = lote ? eurosDeDistancia(antes.activo, valor) : null;
+    if (enEuros === null) return <span>{texto}</span>;
+    return (
+      <>
+        <span className="text-base leading-tight">{conSigno(formatearEuros(enEuros))}</span>{" "}
+        <span className="text-[11px] text-gris">({texto})</span>
+      </>
+    );
+  };
   return (
     <div className="rounded-xl border border-linea bg-papel px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -47,6 +57,7 @@ export function DatosSetup({ antes, nivel, zona }: { antes: SetupAntes; nivel: N
         <Dato nombre={T.ejercicio.ratio}>{`1:${String(antes.ratio).replace(".", ",")}`}</Dato>
       </dl>
       {!conDireccion && <p className="mt-1.5 text-[11px] text-gris">{T.ejercicio.ambosLados}</p>}
+      {lote && <p className="mt-1.5 text-[11px] text-gris">{lote}</p>}
     </div>
   );
 }

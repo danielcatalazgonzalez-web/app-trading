@@ -102,11 +102,20 @@ describe("menú de indicadores", () => {
     const boton = screen.getByRole("button", { name: "+ Indicador" });
     expect(boton).not.toHaveAccessibleDescription(/Regístrate gratis/);
     await userEvent.click(boton);
-    expect(await screen.findByText("Como invitado puedes añadir 1 indicador. Regístrate gratis para añadir más.")).toBeInTheDocument();
+    expect(await screen.findByText("Como invitado ves 1 indicador: el de la estrategia o el que elijas. Regístrate gratis para combinar varios.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "RSI 14" }));
     expect(onAnadir).toHaveBeenCalledWith({ tipo: "rsi", periodo: 14 });
     await userEvent.click(screen.getByRole("button", { name: "Crea tu cuenta gratis" }));
-    expect(abrir).toHaveBeenCalledWith("crear", "Regístrate gratis para añadir más indicadores");
+    expect(abrir).toHaveBeenCalledWith("crear", "Regístrate gratis para combinar varios indicadores");
+  });
+
+  it("sin datos de volumen en el activo: «Volumen» desactivado, con el motivo", async () => {
+    render(<ProveedorPreferencias><MenuIndicadores sinVolumen activos={[]} onQuitar={() => {}} onAnadir={() => {}} /></ProveedorPreferencias>);
+    await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
+    const volumen = await screen.findByRole("button", { name: "Volumen" });
+    expect(volumen).toBeDisabled();
+    expect(volumen).toHaveAccessibleDescription("Este activo no trae datos de volumen.");
+    expect(screen.getByRole("button", { name: "RSI 14" })).toBeEnabled();
   });
 
   it("«+ Indicador» va el primero de la fila (en el móvil la fila se desliza y no debe quedar fuera)", () => {

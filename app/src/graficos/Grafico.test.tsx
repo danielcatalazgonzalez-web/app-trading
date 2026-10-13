@@ -6,7 +6,7 @@ import { COLORES_GRAFICO } from "./temas";
 
 // Lo que el gráfico pide a lightweight-charts (sin lienzo en jsdom): sus opciones, sus series y sus líneas de precio.
 type Opciones = Record<string, any>;
-interface SerieFalsa { opciones: Opciones; panel: number; lineas: Opciones[] }
+interface SerieFalsa { opciones: Opciones; panel: number; lineas: Opciones[]; datos: Opciones[]; escala?: Opciones }
 const { graficos, series } = vi.hoisted(() => ({ graficos: [] as Opciones[], series: [] as SerieFalsa[] }));
 vi.mock("lightweight-charts", async (original) => {
   const real = await original<typeof import("lightweight-charts")>();
@@ -16,9 +16,12 @@ vi.mock("lightweight-charts", async (original) => {
       graficos.push(opciones);
       return {
         addSeries: (_tipo: unknown, opciones: Opciones, panel = 0) => {
-          const s: SerieFalsa = { opciones, panel, lineas: [] };
+          const s: SerieFalsa = { opciones, panel, lineas: [], datos: [] };
           series.push(s);
-          return { setData() {}, update() {}, attachPrimitive() {}, createPriceLine: (l: Opciones) => s.lineas.push(l) };
+          return {
+            setData: (d: Opciones[]) => { s.datos = d; }, update() {}, attachPrimitive() {}, createPriceLine: (l: Opciones) => s.lineas.push(l),
+            priceScale: () => ({ applyOptions: (o: Opciones) => { s.escala = o; } }),
+          };
         },
         panes: () => [{ setHeight() {} }, { setHeight() {} }, { setHeight() {} }],
         timeScale: () => ({ setVisibleLogicalRange() {} }),
@@ -30,6 +33,8 @@ vi.mock("lightweight-charts", async (original) => {
 });
 
 const velas = Array.from({ length: 40 }, (_, i) => [(i - 40) * 300, i, i + 1, i - 1, i, 0]);
+// con volumen: las pares suben (cierre > apertura) y las impares bajan
+const conVolumen = Array.from({ length: 40 }, (_, i) => [(i - 40) * 300, i, i + 2, i - 2, i % 2 ? i - 1 : i + 1, 100 + i]);
 const antes = {
   id: "s", nombre: "USD/JPY", estilo: "intradia", estrategia: "cruce_macd", direccion: "compra", unidad: "pips", decimales: 1,
   stop: 8.1, objetivo: 12.1, ratio: 1.5, dia_semana: 2, hora_utc: "00:50", velas: { M5: velas },
@@ -74,6 +79,16 @@ describe("gráfico de velas", () => {
     expect(escala(() => ({ priceRange: { minValue: -2, maxValue: 3 } })).priceRange).toEqual({ minValue: -8.1, maxValue: 12.1 });
     expect(escala(() => ({ priceRange: { minValue: -20, maxValue: 30 } })).priceRange).toEqual({ minValue: -20, maxValue: 30 });
     expect(escala(() => null)).toBeNull();
+  });
+
+  it("el volumen va dentro del gráfico de velas: abajo, con su propia escala, y cada barra del color de su vela", () => {
+    render(<Grafico {...props({ antes: { ...antes, velas: { M5: conVolumen } } as unknown as SetupAntes, indicadores: [{ tipo: "volumen" }] })} />);
+    const volumen = series.find((s) => s.opciones.priceScaleId === "volumen")!;
+    expect(volumen.panel).toBe(0);
+    expect(volumen.escala).toMatchObject({ scaleMargins: { top: 0.8, bottom: 0 } });
+    expect(volumen.datos[0]).toMatchObject({ value: 100, color: `${COLORES_GRAFICO.oscuro.sube}80` });
+    expect(volumen.datos[1]).toMatchObject({ value: 101, color: `${COLORES_GRAFICO.oscuro.baja}80` });
+    expect(series.some((s) => s.panel > 0)).toBe(false);   // ningún panel aparte
   });
 
   it("los paneles de indicador con números en español: el RSI sin decimales y el MACD con los del activo", () => {

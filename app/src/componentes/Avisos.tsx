@@ -15,12 +15,12 @@ const TONOS: Record<Tono, string> = {
   aviso: "bg-aviso-suave text-aviso",
 };
 
-/** Avisos breves abajo de la pantalla; se van solos. Como mucho 3 a la vez. */
+/** Avisos breves abajo de la pantalla; se van solos. Uno a la vez: el nuevo sustituye al anterior (no se apilan encima del gráfico). */
 export function ProveedorAvisos({ children, duracion = 4000 }: { children: ReactNode; duracion?: number }) {
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const avisar = useCallback<Avisar>((texto, tono = "neutro") => {
     const id = ++siguienteId;
-    setAvisos((a) => [...a.slice(-2), { id, texto, tono }]);
+    setAvisos([{ id, texto, tono }]);
     setTimeout(() => setAvisos((a) => a.filter((x) => x.id !== id)), duracion);
   }, [duracion]);
   return (

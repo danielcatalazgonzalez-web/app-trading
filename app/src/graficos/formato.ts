@@ -21,6 +21,20 @@ export function formatearNumero(valor: number, decimales: number, conSigno = tru
 export const formatearDistancia = (valor: number, unidad: string, decimales: number) => `${formatearNumero(valor, decimales)} ${unidad}`;
 export const formatearR = (r: number) => `${formatearNumero(r, 2)} R`;
 
+const conMiles = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0, useGrouping: "always" });
+
+/** Euros enteros con signo y punto de miles («+105 €», «−1.393 €»); por debajo de 10 €, con céntimos («+8,60 €»). */
+export function formatearEuros(euros: number, conSigno = true): string {
+  if (Math.abs(euros) < 10) return `${formatearNumero(euros, 2, conSigno)} €`;
+  const redondeado = Math.round(euros);
+  const signo = redondeado < 0 ? MENOS : conSigno ? "+" : "";
+  return `${signo}${conMiles.format(Math.abs(redondeado))} €`;
+}
+
+/** Un resultado en euros con su R entre paréntesis («+423 € (+1,17 R)»), o solo la R si no hay euros. */
+export const formatearImporte = (r: number, eurosPorR: number | null) =>
+  eurosPorR === null ? formatearR(r) : `${formatearEuros(r * eurosPorR)} (${formatearR(r)})`;
+
 export function formatearMinutos(minutos: number): string {
   if (minutos < 60) return `${minutos} min`;
   if (minutos < 1440) {

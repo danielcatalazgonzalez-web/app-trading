@@ -1,5 +1,5 @@
 import type { Explicacion } from "../explicacion";
-import { formatearR } from "../graficos/formato";
+import { formatearEuros, formatearR } from "../graficos/formato";
 import type { VistaResultado } from "../resultado";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
@@ -13,7 +13,11 @@ export function TarjetaResultado({ vista, explicacion }: { vista: VistaResultado
     <section aria-live="polite" className="flex flex-col gap-3 rounded-xl border border-linea bg-papel p-4">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-sm text-gris">{vista.titular}</p>
-        <p className={cn("font-titular text-4xl", vista.r > 0 ? "text-sube" : vista.r < 0 ? "text-baja" : "text-tinta")}>{formatearR(vista.r)}</p>
+        {/* con euros: el importe en grande y la R (la que usa el veredicto frente al azar) debajo, en pequeño */}
+        <div className={cn("flex flex-col items-end", vista.r > 0 ? "text-sube" : vista.r < 0 ? "text-baja" : "text-tinta")}>
+          <p className="font-titular text-4xl leading-none">{vista.euros === null ? formatearR(vista.r) : formatearEuros(vista.euros)}</p>
+          {vista.euros !== null && <p className="cifras mt-1 text-xs text-gris">{formatearR(vista.r)}</p>}
+        </div>
       </div>
       {vista.frase && <p className="text-sm font-semibold">{vista.frase}</p>}
       <dl className="grid gap-2 text-sm text-tinta-2">

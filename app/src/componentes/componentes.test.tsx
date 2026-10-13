@@ -69,6 +69,23 @@ describe("avisos", () => {
     vi.useRealTimers();
     await vi.waitFor(() => expect(screen.queryByText("Setup 4: +1,50 R")).not.toBeInTheDocument());
   });
+
+  it("como mucho uno a la vez: el nuevo sustituye al anterior (no se apilan encima del gráfico)", async () => {
+    function Disparador() {
+      const avisar = useAvisar();
+      return (
+        <>
+          <button type="button" onClick={() => avisar("Setup 3: +146 € (+1,46 R)", "exito")}>tres</button>
+          <button type="button" onClick={() => avisar("Setup 4: −109 € (−1,09 R)")}>cuatro</button>
+        </>
+      );
+    }
+    render(<ProveedorAvisos><Disparador /></ProveedorAvisos>);
+    act(() => screen.getByRole("button", { name: "tres" }).click());
+    act(() => screen.getByRole("button", { name: "cuatro" }).click());
+    expect(screen.getByText("Setup 4: −109 € (−1,09 R)")).toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.queryByText("Setup 3: +146 € (+1,46 R)")).not.toBeInTheDocument());
+  });
 });
 
 describe("panel desplegable", () => {

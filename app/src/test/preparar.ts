@@ -21,6 +21,8 @@ export function simularPantalla({ movil = false, oscuro = false, sinAnimaciones 
   })) as typeof window.matchMedia;
 }
 simularPantalla();
+// jsdom no desplaza la página (y avisa de que no lo implementa): las pantallas que vuelven arriba lo piden igual.
+window.scrollTo = (() => {}) as typeof window.scrollTo;
 afterEach(() => simularPantalla());
 
 // El módulo virtual de vite-plugin-pwa no existe en las pruebas: sin versión nueva que ofrecer.

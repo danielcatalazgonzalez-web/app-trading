@@ -48,14 +48,17 @@ describe("sesión de entrenamiento", () => {
     expect(screen.queryByText(/Tocó/)).not.toBeInTheDocument();       // nada del resultado antes de responder
     await userEvent.keyboard("s");                                      // «Entraría»
     expect(await screen.findByText("Tocó el objetivo en 47 min")).toBeInTheDocument();
+    expect(screen.getByText("+423 €")).toBeInTheDocument();   // 1,17 R × 1 lote de oro (4,20 $ × 100 onzas × 0,86)
     expect(screen.getByText("+1,17 R")).toBeInTheDocument();
     expect(screen.getByText(/El RSI 14 volvió a subir/)).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Tu decisión" })).not.toBeInTheDocument();   // definitiva
 
+    const arriba = vi.spyOn(window, "scrollTo");
     await userEvent.click(screen.getByRole("button", { name: "Siguiente →" }));
     expect(await screen.findByText("2 / 2")).toBeInTheDocument();
+    expect(arriba).toHaveBeenCalledWith({ top: 0 });   // el setup nuevo empieza arriba, con su cabecera a la vista
     await userEvent.click(screen.getByRole("button", { name: /^No entraría/ }));
-    expect(await screen.findByText("Te has perdido +1,17 R")).toBeInTheDocument();
+    expect(await screen.findByText("Te has perdido +423 € (+1,17 R)")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Ver resumen →" }));
 
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/sesion/resumen"));
@@ -85,7 +88,7 @@ describe("sesión de entrenamiento", () => {
     expect(screen.queryByRole("group", { name: "Tu decisión" })).not.toBeInTheDocument();
   });
 
-  it("invitado: además de los de la estrategia, un indicador a su elección; elegir otro sustituye al anterior", async () => {
+  it("invitado: ve un indicador; si elige otro, ve solo ese; si lo quita, vuelve el de la estrategia", async () => {
     renderizar("/entrenar", {
       cliente: {
         yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }),
@@ -101,12 +104,14 @@ describe("sesión de entrenamiento", () => {
     await userEvent.click(await screen.findByRole("button", { name: "MACD 12-26-9" }));
     await userEvent.click(screen.getByRole("button", { name: "ATR 14" }));
     await userEvent.keyboard("{Escape}");
-    expect(screen.getByRole("button", { name: "Quitar RSI 14" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Quitar ATR 14" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Quitar MACD 12-26-9" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quitar RSI 14" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Quitar ATR 14" }));
+    expect(screen.getByRole("button", { name: "Quitar RSI 14" })).toBeInTheDocument();
   });
 
-  it("invitado con varios indicadores guardados (de otra versión): solo cuenta el último", async () => {
+  it("invitado con varios indicadores guardados (de otra versión): solo cuenta el último, en lugar del de la estrategia", async () => {
     localStorage.setItem("preferencias", JSON.stringify({ indicadoresExtra: [{ tipo: "macd", rapida: 12, lenta: 26, senal: 9 }, { tipo: "atr", periodo: 14 }] }));
     renderizar("/entrenar", {
       cliente: {
@@ -118,8 +123,28 @@ describe("sesión de entrenamiento", () => {
     });
     await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Quitar ATR 14" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Quitar MACD 12-26-9" })).not.toBeInTheDocument();
+    const grupo = screen.getByRole("group", { name: "Indicadores" });
+    expect(within(grupo).getAllByRole("button", { name: /^Quitar / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Quitar ATR 14"]);
+  });
+
+  it("en un activo sin datos de volumen, «Volumen» no se puede elegir y uno guardado no cuenta", async () => {
+    localStorage.setItem("preferencias", JSON.stringify({ indicadoresExtra: [{ tipo: "volumen" }] }));
+    renderizar("/entrenar", {
+      cliente: {
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }),
+        crearSesion: async () => ({ id: "s1", setups: IDS }),
+        antes: async (_s, setup) => antesFalso(setup),   // sus velas traen volumen 0
+      },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByText("COMPRA")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar RSI 14" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quitar Volumen" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
+    const volumen = await screen.findByRole("button", { name: "Volumen" });
+    expect(volumen).toBeDisabled();
+    expect(volumen).toHaveAccessibleDescription("Este activo no trae datos de volumen.");
   });
 
   it("registrado: puede añadir varios indicadores", async () => {

@@ -29,7 +29,7 @@ test("nivel 2: sin dirección ni sello; el resultado dice hacia dónde iba la es
   await expect(page.getByText(/^La estrategia (compraba|vendía)$/)).toBeVisible();
   await page.getByRole("button", { name: /^Siguiente/ }).click();
   await page.getByRole("button", { name: /^No operar/ }).click();
-  await expect(page.getByText(/^Comprar habría dado .* R; vender, .* R$/)).toBeVisible();
+  await expect(page.getByText(/^Comprar habría dado .* € \(.* R\); vender, .* € \(.* R\)$/)).toBeVisible();
   expect(fugas).toEqual([]);
 });
 

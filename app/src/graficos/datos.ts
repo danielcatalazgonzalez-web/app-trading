@@ -71,7 +71,8 @@ export function nombreIndicador(i: IndicadorGrafico): string {
   }
 }
 
-export const esDePanel = (i: IndicadorGrafico) => i.tipo === "rsi" || i.tipo === "macd" || i.tipo === "atr" || i.tipo === "volumen";
+/** RSI, MACD y ATR van en su panel, debajo; las medias, Bollinger y el volumen (abajo, con su escala), sobre las velas. */
+export const esDePanel = (i: IndicadorGrafico) => i.tipo === "rsi" || i.tipo === "macd" || i.tipo === "atr";
 
 function aLinea(serie: Serie, tiempos: UTCTimestamp[]): LineData<UTCTimestamp>[] {
   const datos: LineData<UTCTimestamp>[] = [];
@@ -100,7 +101,7 @@ export function seriesIndicador(ind: IndicadorGrafico, velas: Vela[], tiempos: U
       return [{ ...linea("-hist", " (histograma)", m.hist, true), tipo: "histograma" }, linea("-linea", "", m.macd, true), linea("-senal", " (señal)", m.senal, true)];
     }
     case "atr": return [linea("", "", atr(velas.map((v) => v[2]), velas.map((v) => v[3]), cierres, ind.periodo), true)];
-    case "volumen": return [{ clave, nombre, panel: true, tipo: "histograma", datos: velas.map((v, i) => ({ time: tiempos[i], value: v[5] })) }];
+    case "volumen": return [{ clave, nombre, panel: false, tipo: "histograma", datos: velas.map((v, i) => ({ time: tiempos[i], value: v[5] })) }];
   }
 }
 

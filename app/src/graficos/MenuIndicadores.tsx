@@ -1,5 +1,5 @@
 import type { IndicadorGrafico } from "@app/nucleo";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Chip, Etiqueta } from "../componentes/Chip";
 import { PanelDesplegable } from "../componentes/PanelDesplegable";
 import { useRegistro } from "../cuenta/registro-contexto";
@@ -18,12 +18,14 @@ export const INDICADORES_BASICOS: IndicadorGrafico[] = [
 ];
 
 /**
- * `invitado`: además de los indicadores de la estrategia, puede añadir uno a su elección (quien lo usa sustituye el
- * anterior al elegir otro); el menú lo explica y ofrece crear la cuenta.
+ * `invitado`: ve un indicador, el de la estrategia o el que elija (quien lo usa sustituye lo que hubiera al elegir
+ * otro); el menú lo explica y ofrece crear la cuenta.
  */
-export function MenuIndicadores({ activos, onQuitar, onAnadir, invitado = false }: {
+export function MenuIndicadores({ activos, onQuitar, onAnadir, invitado = false, sinVolumen = false }: {
   activos: IndicadorGrafico[]; onQuitar: (i: IndicadorGrafico) => void; onAnadir: (i: IndicadorGrafico) => void; invitado?: boolean;
+  sinVolumen?: boolean;   // el activo no trae datos de volumen: «Volumen» no se puede elegir
 }) {
+  const idSinVolumen = useId();
   const [abierto, setAbierto] = useState(false);
   const { abrir } = useRegistro();
   const claves = new Set(activos.map(claveIndicador));
@@ -47,13 +49,16 @@ export function MenuIndicadores({ activos, onQuitar, onAnadir, invitado = false 
         <div className="flex flex-wrap gap-2">
           {INDICADORES_BASICOS.map((i) => {
             const activo = claves.has(claveIndicador(i));
+            const desactivado = sinVolumen && i.tipo === "volumen";
             return (
-              <Chip key={claveIndicador(i)} activo={activo} onClick={() => (activo ? onQuitar(i) : onAnadir(i))}>
+              <Chip key={claveIndicador(i)} activo={activo} disabled={desactivado} aria-describedby={desactivado ? idSinVolumen : undefined}
+                onClick={() => (activo ? onQuitar(i) : onAnadir(i))}>
                 {nombreIndicador(i)}
               </Chip>
             );
           })}
         </div>
+        {sinVolumen && <p id={idSinVolumen} className="mt-3 text-xs text-gris">{T.graficos.sinVolumen}</p>}
       </PanelDesplegable>
       {activos.map((i) => (
         <Etiqueta key={claveIndicador(i)} suave onQuitar={() => onQuitar(i)} textoQuitar={T.graficos.quitar(nombreIndicador(i))}>

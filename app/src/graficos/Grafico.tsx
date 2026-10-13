@@ -99,6 +99,16 @@ export function Grafico(p: PropsGrafico) {
     const tiempos = datos.map((d) => d.time);
     let paneles = 0;
     p.indicadores.forEach((indicador, i) => {
+      if (indicador.tipo === "volumen") {
+        // Dentro del gráfico de velas, como en TradingView: en el 20 % de abajo, con su propia escala (sin números) y
+        // cada barra del color de su vela, a media opacidad para no tapar el precio.
+        const volumen = chart.addSeries(HistogramSeries, {
+          priceScaleId: "volumen", priceFormat: { type: "volume" }, priceLineVisible: false, lastValueVisible: false,
+        }, 0);
+        volumen.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+        volumen.setData(velas.map((v, j) => ({ time: tiempos[j], value: v[5], color: `${v[4] >= v[1] ? c.sube : c.baja}80` })));
+        return;
+      }
       const panel = esDePanel(indicador) ? ++paneles : 0;
       const decimales = decimalesIndicador(indicador, p.antes.decimales);
       const priceFormat = { type: "custom" as const, minMove: 10 ** -decimales, formatter: (v: number) => formatearNumero(v, decimales, false) };

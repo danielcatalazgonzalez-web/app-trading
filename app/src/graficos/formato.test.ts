@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatearDistancia, formatearMinutos, formatearR } from "./formato";
+import { formatearDistancia, formatearEuros, formatearMinutos, formatearR } from "./formato";
 
 describe("formato", () => {
   it.each([
@@ -11,6 +11,13 @@ describe("formato", () => {
     [-1234.5, "puntos", 1, "−1234,5 puntos"],
   ])("%d %s con %d decimales → %s", (v, unidad, d, esperado) => {
     expect(formatearDistancia(v, unidad, d)).toBe(esperado);
+  });
+  it("euros: enteros con signo; por debajo de 10 €, con céntimos", () => {
+    expect(formatearEuros(104.92)).toBe("+105 €");
+    expect(formatearEuros(-46.98)).toBe("−47 €");
+    expect(formatearEuros(8.6)).toBe("+8,60 €");
+    expect(formatearEuros(25000, false)).toBe("25.000 €");
+    expect(formatearEuros(-1393.4)).toBe("−1.393 €");   // con punto de miles también en las de 4 cifras: se lee mejor
   });
   it("R con dos decimales y signo", () => {
     expect(formatearR(1.4712)).toBe("+1,47 R");

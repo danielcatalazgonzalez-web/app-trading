@@ -15,10 +15,11 @@ import { useCuenta } from "../cuenta/Cuenta";
 import { quedanInvitado } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { explicar } from "../explicacion";
-import { claveIndicador } from "../graficos/datos";
-import { formatearR } from "../graficos/formato";
+import { claveIndicador, tieneVolumen } from "../graficos/datos";
+import { formatearImporte } from "../graficos/formato";
 import { MenuIndicadores } from "../graficos/MenuIndicadores";
 import { PanelGraficos } from "../graficos/PanelGraficos";
+import { eurosDeDistancia } from "../lotes";
 import { ladoDelResultado, vistaResultado } from "../resultado";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
@@ -62,30 +63,43 @@ export function Ejercicio() {
   const antes = id ? estado.antes[id] : undefined;
   const respuesta = id && s ? s.respuestas[id] : undefined;
 
-  // Resultados que llegan tarde (tras un corte de red): aviso breve con su R.
+  // Resultados que llegan tarde (tras un corte de red): aviso breve con sus euros y su R.
   useEffect(() => motor.alLlegar((setup) => {
-    const ses = motor.obtener().sesion;
+    const { sesion: ses, antes: descargados } = motor.obtener();
     const r = ses?.respuestas[setup];
     if (!ses || !r?.resultado || setup === motor.actual()) return;
-    const v = vistaResultado(ses.nivel, r.decision, r.resultado);
-    avisar(T.ejercicio.llego(ses.ids.indexOf(setup) + 1, formatearR(v.r)), v.r > 0 ? "exito" : "neutro");
+    const datos = descargados[setup];
+    const eurosPorR = datos ? eurosDeDistancia(datos.activo, datos.stop) : null;
+    const v = vistaResultado(ses.nivel, r.decision, r.resultado, eurosPorR);
+    avisar(T.ejercicio.llego(ses.ids.indexOf(setup) + 1, formatearImporte(v.r, eurosPorR)), v.r > 0 ? "exito" : "neutro");
   }), [motor, avisar]);
+
+  // Cada setup nuevo empieza arriba, con su cabecera a la vista (el «Siguiente» queda abajo, tras el resultado).
+  useEffect(() => {
+    if (id) window.scrollTo({ top: 0 });
+  }, [id]);
+
+  const conVolumen = useMemo(() => !!antes && Object.values(antes.velas).some((v) => v && tieneVolumen(v)), [antes]);
 
   const indicadores = useMemo<IndicadorGrafico[]>(() => {
     if (!antes) return [];
     const quitadosAqui = quitados.setup === antes.id ? quitados.claves : [];
     const lista: IndicadorGrafico[] = [];
     const vistos = new Set<string>();
-    // el invitado añade uno como mucho (si quedaran varios guardados, solo cuenta el último)
-    const extra = cuenta.anonimo ? preferencias.indicadoresExtra.slice(-1) : preferencias.indicadoresExtra;
-    for (const i of [...(ESTRATEGIAS[antes.estrategia as IdEstrategia]?.grafico ?? []), ...extra]) {
+    const deEstrategia = ESTRATEGIAS[antes.estrategia as IdEstrategia]?.grafico ?? [];
+    // sin datos de volumen en el activo, el volumen no se dibuja: no cuenta
+    let extra = preferencias.indicadoresExtra.filter((i) => conVolumen || i.tipo !== "volumen");
+    // el invitado ve uno: el que eligió (el último, si quedaran varios guardados) o, si no eligió, el de la estrategia
+    if (cuenta.anonimo) extra = extra.slice(-1);
+    const base = cuenta.anonimo ? (extra.length ? extra : deEstrategia) : [...deEstrategia, ...extra];
+    for (const i of base) {
       const clave = claveIndicador(i);
       if (vistos.has(clave) || quitadosAqui.includes(clave)) continue;
       vistos.add(clave);
       lista.push(i);
     }
     return lista;
-  }, [antes, quitados, preferencias.indicadoresExtra, cuenta.anonimo]);
+  }, [antes, quitados, preferencias.indicadoresExtra, cuenta.anonimo, conVolumen]);
 
   const decidir = useCallback((d: Decision) => void motor.responder(d), [motor]);
 
@@ -168,9 +182,9 @@ export function Ejercicio() {
     const clave = claveIndicador(i);
     setQuitados((q) => ({ ...q, claves: q.claves.filter((c) => c !== clave) }));
     if (cuenta.anonimo) {
-      // uno a su elección: sustituye al anterior; volver a poner uno de la estrategia no lo gasta
+      // uno en total: el elegido sustituye a lo que hubiera; elegir uno de la estrategia es volver a los de la estrategia
       const deLaEstrategia = (ESTRATEGIAS[antes!.estrategia as IdEstrategia]?.grafico ?? []).some((x) => claveIndicador(x) === clave);
-      if (!deLaEstrategia) cambiar({ indicadoresExtra: [i] });
+      cambiar({ indicadoresExtra: deLaEstrategia ? [] : [i] });
       return;
     }
     if (!preferencias.indicadoresExtra.some((x) => claveIndicador(x) === clave)) cambiar({ indicadoresExtra: [...preferencias.indicadoresExtra, i] });
@@ -223,12 +237,13 @@ export function Ejercicio() {
       <Cabecera antes={antes} nivel={s.nivel} posicion={s.indice + 1} total={s.ids.length} pendientes={estado.pendientes} zona={preferencias.zonaHoraria}
         examen={s.tipo === "examen"} accion={accionSalir} />
       {estado.limiteDia && <p role="status" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.ejercicio.limiteDia}</p>}
-      <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} invitado={cuenta.anonimo} />
+      <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} invitado={cuenta.anonimo} sinVolumen={!conVolumen} />
       <PanelGraficos antes={antes} nivel={s.nivel} resultado={resultado} lado={lado} animar={animar} saltar={saltar} indicadores={indicadores}
         alTerminarAnimacion={() => setAnimados((a) => new Set(a).add(id))} />
       {resultado && respuesta && (
         <>
-          <TarjetaResultado vista={vistaResultado(s.nivel, respuesta.decision, resultado)} explicacion={explicar(antes, resultado.direccion)} />
+          <TarjetaResultado vista={vistaResultado(s.nivel, respuesta.decision, resultado, eurosDeDistancia(antes.activo, antes.stop))}
+            explicacion={explicar(antes, resultado.direccion)} />
           <div className="flex flex-wrap gap-2">
             {animar && <Boton variante="fantasma" onClick={() => setSaltar((n) => n + 1)}>{T.resultado.saltar}</Boton>}
             {botonSiguiente}

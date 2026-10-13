@@ -52,8 +52,11 @@ describe("jugar el reto", () => {
     await userEvent.keyboard("2");
     expect(decidirReto).toHaveBeenCalledWith(ID, "s7", 0.5);
     expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
+    expect(screen.queryByText(/€/)).not.toBeInTheDocument();   // en el reto mandan los $ del saldo, no 1 lote en euros
+    const arriba = vi.spyOn(window, "scrollTo");
     await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
     await vi.waitFor(() => expect(antes).toHaveBeenLastCalledWith(ID, "s8"));
+    await vi.waitFor(() => expect(arriba).toHaveBeenCalledWith({ top: 0 }));
     expect(await screen.findByRole("button", { name: /^No entrar/ })).toBeInTheDocument();
   });
 

@@ -19,6 +19,13 @@ describe("vista del resultado", () => {
   it("nivel 2: el lado elegido, y hacia dónde iba la estrategia", () => {
     expect(vistaResultado(2, "venta", res("compra"))).toMatchObject({ lado: "venta", r: -1.03, operado: true, frase: "La estrategia compraba" });
   });
+  it("con los euros de 1 R (1 lote), el resultado y las frases van en euros y R", () => {
+    expect(vistaResultado(1, "entraria", res(), 100).euros).toBeCloseTo(147);
+    expect(vistaResultado(1, "no_entraria", res(), 100).frase).toBe("Te has perdido +147 € (+1,47 R)");
+    expect(vistaResultado(1, "dudo", res("venta"), 100).frase).toBe("Te has librado de −103 € (−1,03 R)");
+    expect(vistaResultado(2, "no_operar", res(), 100).frase).toBe("Comprar habría dado +147 € (+1,47 R); vender, −103 € (−1,03 R)");
+    expect(vistaResultado(1, "entraria", res()).euros).toBeNull();
+  });
   it("nivel 2, no operar: lo que habría dado cada lado", () => {
     expect(vistaResultado(2, "no_operar", res()).frase).toBe("Comprar habría dado +1,47 R; vender, −1,03 R");
   });
