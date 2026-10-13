@@ -25,6 +25,7 @@ Una cuenta de fondeo simulada, como las de las empresas que financian a traders:
 | 2026-09-26 | **Entrenar, el examen y los retos nunca sacan setups de tu examen o tu reto abiertos.** | Evita ver en Entrenar cómo acaba un setup y encontrárselo después (resuelve también un menor del hito 5). |
 | 2026-09-26 | **El día del reto es el día UTC del setup.** | Sencillo y sin ambigüedad; el límite diario y los 5 por día usan ese día. |
 | 2026-09-26 | **Sin conexión no se juega el reto.** No hay cola de respuestas. | El saldo decide los $ de cada operación y el final; lo calcula el servidor. |
+| 2026-10-13 | **El reto se ve como el ejercicio:** arriba, «Día 7 de 22 · 3 de 5 hoy» y una ✕ para abandonar (con su confirmación) en una fila; debajo, el saldo, la barra y la tarjeta del setup. Abajo, «No entrar» y los cuatro riesgos en **una sola fila**. En el móvil, un gráfico con el alto que queda libre. | Petición del autor: que quede igual en todos los sitios y quepa en la pantalla del móvil sin bajar. |
 
 ## 3. Alcance
 
@@ -106,9 +107,9 @@ Todas las rutas son solo para registrados (403 `solo_registrados`).
 - **Configurar (`/fondeo`):** capital en chips, estilo, de 1 a 3 activos y un recuadro con las reglas (objetivo +10 %, límite diario 5 %, total 10 %, riesgo de 0,25 a 2 % y «el mes es real y no sabrás cuál hasta el final»). «Empezar reto». Si ya hay uno abierto, se muestra ese con «Continuar» y «Abandonar».
 - **Jugar (`/fondeo/jugar`):** el ejercicio de siempre (gráfico, pestañas, indicadores) con:
   - arriba, el saldo, el resultado del día, una barra hacia el +10 % con los dos límites marcados, y «Día 7 de 22 · 3 de 5 hoy»;
-  - abajo, «No entrar» en una fila y «0,25 % · 0,5 % · 1 % · 2 %» en otra, cada uno con sus $; teclado N, 1, 2, 3 y 4;
+  - abajo, «No entrar» en una fila y «0,25 % · 0,5 % · 1 % · 2 %» en otra, cada uno con sus $; teclado N, 1, 2, 3 y 4 *(desde el 2026-10-13, los cinco en una sola fila: ver decisiones)*;
   - tras decidir, la proyección del «después» recortado, «+2,0 R · +200 $ · Saldo 10.200 $» y «Siguiente» (Intro o →); si el reto termina, «Ver el resultado»;
-  - en el menú, «Abandonar reto» con confirmación;
+  - en el menú, «Abandonar reto» con confirmación *(desde el 2026-10-13, la ✕ de la cabecera)*;
   - sin conexión, los botones se desactivan con «Sin conexión» y el setup se queda.
 - **Final (`/fondeo/:id`):** «Superado» o «No superado» y el motivo; el mes revelado; «Si hubieras operado así ese mes, habrías ganado (o perdido) X $ (±Y %)»; la curva del saldo con las líneas del objetivo y los límites; la revisión como la del examen (veredicto frente al azar si hay datos, puntos fuertes y débiles, lista de setups con decisión, riesgo, R y $, y repaso); y el aviso «En real influyen además la psicología y la ejecución».
 - **Historial (`/fondeos`)**, desde Perfil: «Retos de fondeo», con fecha, capital, activos, estado y %. Al tocar uno se abre su final (o el reto, si está abierto).

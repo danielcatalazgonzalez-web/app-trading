@@ -1,4 +1,5 @@
 import { ESTRATEGIAS, type IdEstrategia, type IndicadorGrafico, type SetupAntes } from "@app/nucleo";
+import { X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
@@ -173,21 +174,27 @@ export function JugarReto() {
   return (
     <section className="flex flex-col gap-4 py-4">
       {/* tras decidir sigue en el día del setup que se ve, con el saldo nuevo, hasta «Siguiente» */}
-      <CabeceraReto reto={respuesta ? { ...reto, saldo: respuesta.datos.reto.saldo } : reto} />
-      <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
-        <Dialog.Trigger asChild><Boton variante="fantasma" className="self-end">{T.fondeo.abandonarReto}</Boton></Dialog.Trigger>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
-          <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
-            <Dialog.Title className="font-titular text-2xl leading-none">{T.fondeo.abandonarTitulo}</Dialog.Title>
-            <Dialog.Description className="text-sm text-tinta-2">{T.fondeo.abandonarTexto}</Dialog.Description>
-            <div className="flex flex-wrap gap-2">
-              <Boton variante="principal" onClick={() => void abandonar(reto.id)}>{T.fondeo.abandonarConfirmar}</Boton>
-              <Dialog.Close asChild><Boton variante="secundario">{T.fondeo.seguir}</Boton></Dialog.Close>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <CabeceraReto reto={respuesta ? { ...reto, saldo: respuesta.datos.reto.saldo } : reto} accion={(
+        <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
+          <Dialog.Trigger asChild>
+            <button type="button" aria-label={T.fondeo.abandonarReto} title={T.fondeo.abandonarReto}
+              className="-mr-2 shrink-0 rounded-lg p-2 text-gris hover:bg-hundido hover:text-tinta">
+              <X size={18} aria-hidden="true" />
+            </button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
+            <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
+              <Dialog.Title className="font-titular text-2xl leading-none">{T.fondeo.abandonarTitulo}</Dialog.Title>
+              <Dialog.Description className="text-sm text-tinta-2">{T.fondeo.abandonarTexto}</Dialog.Description>
+              <div className="flex flex-wrap gap-2">
+                <Boton variante="principal" onClick={() => void abandonar(reto.id)}>{T.fondeo.abandonarConfirmar}</Boton>
+                <Dialog.Close asChild><Boton variante="secundario">{T.fondeo.seguir}</Boton></Dialog.Close>
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      )} />
       {errorAbandonar && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.fondeo.errorAbandonar}</p>}
       <DatosSetup antes={antes} nivel={1} zona={preferencias.zonaHoraria} />
       <MenuIndicadores activos={indicadores} onQuitar={quitar} onAnadir={anadir} />

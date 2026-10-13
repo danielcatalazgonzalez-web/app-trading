@@ -49,6 +49,7 @@ Este documento cubre las dos partes. El plan de 3a se escribe ahora. El de 3b se
 | 2026-09-24 | **Sentry pasa al hito 10,** con la vigilancia de que la web esté activa. | En 3b solo usa la app el autor, y los fallos de la API ya se ven en el panel de Cloudflare. |
 | 2026-09-24 | **La reserva del 10 % no se sube a la nube en la fase 1:** ni sus ficheros a R2 ni sus filas a D1. | Nunca se usa en la fase 1 (hito 2). Sin subirla no hay nada que proteger, y la carga gasta menos escrituras. Se subirá en la fase 2 para el certificado. |
 | 2026-10-13 | **Pantalla del ejercicio en el móvil, más compacta** (sustituye a lo que dicen 6.1, 6.2 y 6.3 sobre el móvil, el eje y el logo): contador, barra y ✕ para abandonar en una fila; tarjeta del setup con dirección y activo, y stop, objetivo y ratio en tres columnas. En el móvil, **un solo gráfico** (el grande, con el alto que queda libre) y se cambia de temporalidad con las pestañas; en tablet y ordenador siguen los tres. El eje de precios va **sin la unidad en cada número** (sale una vez junto a las pestañas). En el móvil, las líneas de entrada, stop y objetivo solo llevan su etiqueta de color en el eje, sin nombre. La escala siempre incluye la entrada, el stop y el objetivo. **Sin el logo de TradingView encima del gráfico:** la atribución y el enlace que pide la licencia están en Legal. Los paneles de indicador van con números en español (el RSI sin decimales). | Petición del autor al probar la app en un simulador de móvil: la cabecera ocupaba media pantalla, «puntos» en cada número del eje se comía un tercio del gráfico y se cortaba, el logo tapaba el RSI, y la barra de decisión tapaba el segundo gráfico. Ahora todo cabe sin bajar. |
+| 2026-10-13 | **Mayúscula inicial en el estilo y en los días:** «Swing · Bollinger · Jue 22:00», también en el eje de tiempo y en la cruz del gráfico. | Petición del autor: es una app profesional y tiene que ser agradable a la vista, no solo útil. |
 
 ## 3. Alcance
 
@@ -243,7 +244,7 @@ Mientras tanto se ve «Preparando tu cuenta…».
 - **Tiempo:** nunca se muestran fechas.
   - La librería necesita marcas de tiempo absolutas, así que las velas se colocan sobre una semana ficticia: el lunes 1 de enero de 2001, más `dia_semana` (0 = lunes, en UTC), más `hora_utc`, más el desfase de cada vela (el primer número de cada vela, en segundos respecto al setup).
   - A eso se suma la diferencia horaria actual del usuario.
-  - Los formateadores de la librería solo escriben el día de la semana abreviado en español y la hora (`mié 15:45`); en H4 y D1, solo el día.
+  - Los formateadores de la librería solo escriben el día de la semana abreviado en español y la hora (`Mié 15:45`, con mayúscula desde el 2026-10-13); en H4 y D1, solo el día.
   - *Limitación aceptada:* como la fecha real está oculta, se usa la diferencia horaria de hoy. En semanas de cambio de hora, la hora puede salir desplazada una hora.
 - **Vela a medio formar:** la última de cada temporalidad superior se dibuja tal como llega del «antes».
 

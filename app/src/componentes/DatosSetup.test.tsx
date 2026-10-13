@@ -14,7 +14,7 @@ describe("datos del setup", () => {
     render(<DatosSetup antes={antes()} nivel={1} zona="UTC" />);
     expect(screen.getByText("COMPRA")).toBeInTheDocument();
     expect(screen.getByText("USD/JPY")).toBeInTheDocument();
-    expect(screen.getByText("intradía · Cruce de MACD · mié 00:50")).toBeInTheDocument();
+    expect(screen.getByText("Intradía · Cruce de MACD · Mié 00:50")).toBeInTheDocument();
     expect(dato("Stop")).toHaveTextContent("−8,1 pips");
     expect(within(dato("Stop")).getByText("pips")).toBeInTheDocument();
     expect(dato("Objetivo")).toHaveTextContent("+12,1 pips");

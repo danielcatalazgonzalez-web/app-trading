@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { BarraRiesgo } from "./BarraRiesgo";
 
-it("«No entrar» en una fila y los cuatro riesgos en otra, cada uno con sus $", () => {
+it("«No entrar» y los cuatro riesgos en una sola fila (como la barra del ejercicio), cada uno con sus $", () => {
   render(<BarraRiesgo saldo={1_042_000} desactivada={false} onDecidir={() => {}} />);
-  expect(screen.getByRole("button", { name: /^No entrar/ })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^No entrar/ }).parentElement).toBe(screen.getByRole("button", { name: /^0,25 %/ }).parentElement);
   const importes = { "0,25 %": "26 $", "0,5 %": "52 $", "1 %": "104 $", "2 %": "208 $" };
   for (const [riesgo, dolares] of Object.entries(importes)) {
     expect(screen.getByRole("button", { name: new RegExp(`^${riesgo}`) })).toHaveTextContent(dolares);

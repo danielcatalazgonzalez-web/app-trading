@@ -2,7 +2,7 @@ import { TickMarkType, type UTCTimestamp } from "lightweight-charts";
 
 /** Un lunes cualquiera: la librería necesita fechas, pero la app nunca las muestra (solo día de la semana y hora). */
 const ANCLA = Date.UTC(2001, 0, 1) / 1000;
-const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const dos = (n: number) => String(n).padStart(2, "0");
 
 /** Momento del setup en la semana ficticia (dia_semana: 0 = lunes, en UTC). */

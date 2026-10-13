@@ -1,5 +1,5 @@
 import type { IndicadorGrafico, SetupAntes, Temporalidad } from "@app/nucleo";
-import { useEffect, useMemo, useState } from "react";
+import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Direccion, ResultadoSetup } from "../api/tipos";
 import { useEsMovil, useModoOscuro, usePreferencias } from "../contexto/Preferencias";
 import type { TresGraficos } from "../preferencias";
@@ -12,17 +12,31 @@ import { desfaseMinutos } from "./tiempo";
 
 const TEMPORALIDADES: Temporalidad[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
 
-/** En el móvil, lo que ocupan la cabecera, la tarjeta del setup, los indicadores y la barra de decisión: el gráfico se queda el resto. */
-export const RESTO_MOVIL = 440;
-const altoMovil = () => Math.round(Math.min(440, Math.max(260, window.innerHeight - RESTO_MOVIL)));
+const MARCO = 48;   // pestañas, márgenes y borde de la tarjeta del gráfico
+const AIRE = 16;    // hueco entre el gráfico y la barra de abajo
 
-function useAltoMovil(): number {
-  const [alto, setAlto] = useState(altoMovil);
-  useEffect(() => {
-    const alCambiar = () => setAlto(altoMovil());
-    window.addEventListener("resize", alCambiar);
-    return () => window.removeEventListener("resize", alCambiar);
-  }, []);
+/** En el móvil, el gráfico se queda lo que dejan libre lo de arriba y la barra fija de abajo; entre 260 y 440 px. */
+export function altoGraficoMovil(ventana: number, arriba: number, barra: number): number {
+  return Math.round(Math.min(440, Math.max(260, ventana - arriba - MARCO - barra - AIRE)));
+}
+
+/**
+ * Mide dónde empieza el gráfico y lo que ocupa la barra fija de abajo (`data-barra-abajo`: la de decisión o la de
+ * riesgo, que en cada pantalla tienen su alto): así cabe sin bajar en el ejercicio, en el nivel 2 y en el fondeo.
+ */
+function useAltoMovil(caja: RefObject<HTMLElement | null>, medirDeNuevo: unknown): number {
+  const [alto, setAlto] = useState(300);
+  useLayoutEffect(() => {
+    const medir = () => {
+      if (!caja.current) return;
+      const arriba = caja.current.getBoundingClientRect().top + window.scrollY;
+      const barra = document.querySelector<HTMLElement>("[data-barra-abajo]")?.offsetHeight ?? 0;
+      setAlto(altoGraficoMovil(window.innerHeight, arriba, barra));
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, [caja, medirDeNuevo]);
   return alto;
 }
 
@@ -37,7 +51,8 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
   const { preferencias, cambiar } = usePreferencias();
   const oscuro = useModoOscuro();
   const movil = useEsMovil();
-  const alto = useAltoMovil();
+  const caja = useRef<HTMLElement>(null);
+  const alto = useAltoMovil(caja, antes.id);
   const colores = useMemo(() => coloresGrafico(preferencias.aMano, oscuro), [preferencias.aMano, oscuro]);
   const desfase = useMemo(() => desfaseMinutos(preferencias.zonaHoraria), [preferencias.zonaHoraria]);
   const tfs = preferencias.graficos[antes.estilo];
@@ -63,7 +78,7 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
   }
 
   const grafico = (i: 0 | 1 | 2, alto: number) => (
-    <figure className="m-0 flex min-w-0 flex-col gap-1 rounded-xl border border-linea bg-papel p-2">
+    <figure ref={i === 0 ? caja : undefined} className="m-0 flex min-w-0 flex-col gap-1 rounded-xl border border-linea bg-papel p-2">
       <div className="flex items-center gap-2 px-1">
         <div role="group" aria-label={T.graficos.temporalidad(i + 1)} className="flex min-w-0 gap-0.5 overflow-x-auto sm:gap-1">
           {TEMPORALIDADES.map((tf) => (

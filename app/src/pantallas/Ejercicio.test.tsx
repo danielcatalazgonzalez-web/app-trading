@@ -41,7 +41,10 @@ describe("sesión de entrenamiento", () => {
 
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
     expect(screen.getByText("1 / 2")).toBeInTheDocument();
-    expect(screen.getByText(/mié \d{2}:45/)).toBeInTheDocument();
+    const salir = screen.getByRole("button", { name: "Abandonar sesión" });   // la ✕, en la fila del contador
+    expect(salir).toHaveTextContent("");
+    expect(salir.parentElement).toContainElement(screen.getByText("1 / 2"));
+    expect(screen.getByText(/Mié \d{2}:45/)).toBeInTheDocument();
     expect(screen.queryByText(/Tocó/)).not.toBeInTheDocument();       // nada del resultado antes de responder
     await userEvent.keyboard("s");                                      // «Entraría»
     expect(await screen.findByText("Tocó el objetivo en 47 min")).toBeInTheDocument();

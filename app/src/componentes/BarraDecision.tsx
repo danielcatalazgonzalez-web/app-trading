@@ -30,7 +30,7 @@ export function BarraDecision({ nivel, onDecidir }: { nivel: Nivel; onDecidir: (
   }, [nivel, onDecidir]);
 
   return (
-    <div role="group" aria-label={T.ejercicio.decision}
+    <div role="group" aria-label={T.ejercicio.decision} data-barra-abajo=""
       className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-papel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
       <div className="mx-auto grid max-w-3xl grid-cols-3 gap-2">
         {OPCIONES[nivel].map((o) => (

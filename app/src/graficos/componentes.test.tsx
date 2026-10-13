@@ -7,7 +7,7 @@ import { ContextoRegistro } from "../cuenta/registro-contexto";
 import { simularPantalla } from "../test/preparar";
 import type { PropsGrafico } from "./Grafico";
 import { MenuIndicadores } from "./MenuIndicadores";
-import { PanelGraficos, RESTO_MOVIL } from "./PanelGraficos";
+import { PanelGraficos, altoGraficoMovil } from "./PanelGraficos";
 
 const { recibidos } = vi.hoisted(() => ({ recibidos: [] as PropsGrafico[] }));
 vi.mock("./Grafico", () => ({
@@ -64,19 +64,23 @@ describe("panel de tres gráficos", () => {
     expect(recibidos.at(-1)!.indicadores.map((i) => i.tipo)).toEqual(["macd"]);
   });
 
-  it("en el móvil, un solo gráfico (el grande): su alto sale de la pantalla y las líneas van sin nombre", () => {
+  it("en el móvil, un solo gráfico (el grande), con el alto que queda libre hasta la barra de abajo y las líneas sin nombre", () => {
     simularPantalla({ movil: true });
     Object.defineProperty(window, "innerHeight", { value: 852, configurable: true });
+    const medir = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 300 } as DOMRect);
     recibidos.length = 0;
-    const { unmount } = render(<ProveedorPreferencias><PanelGraficos antes={antes()} nivel={1} resultado={null} lado={null} animar={false} saltar={0} indicadores={[]} /></ProveedorPreferencias>);
-    expect(screen.getAllByTestId("grafico")).toHaveLength(1);
-    expect(recibidos.at(-1)).toMatchObject({ temporalidad: "M1", titulos: false, alto: 852 - RESTO_MOVIL });
-    expect(screen.getAllByText("$")).toHaveLength(1);   // la unidad, una vez junto a las pestañas
-    unmount();
-    Object.defineProperty(window, "innerHeight", { value: 600, configurable: true });   // pantalla pequeña: nunca menos de 260
     render(<ProveedorPreferencias><PanelGraficos antes={antes()} nivel={1} resultado={null} lado={null} animar={false} saltar={0} indicadores={[]} /></ProveedorPreferencias>);
-    expect(recibidos.at(-1)!.alto).toBe(260);
+    expect(screen.getAllByTestId("grafico")).toHaveLength(1);
+    expect(recibidos.at(-1)).toMatchObject({ temporalidad: "M1", titulos: false, alto: altoGraficoMovil(852, 300, 0) });
+    expect(screen.getAllByText("$")).toHaveLength(1);   // la unidad, una vez junto a las pestañas
+    medir.mockRestore();
     Object.defineProperty(window, "innerHeight", { value: 768, configurable: true });
+  });
+
+  it("alto del gráfico en el móvil: la pantalla menos lo de arriba, el marco de pestañas y la barra de abajo; entre 260 y 440", () => {
+    expect(altoGraficoMovil(852, 300, 72)).toBe(852 - 300 - 48 - 72 - 16);
+    expect(altoGraficoMovil(667, 300, 72)).toBe(260);
+    expect(altoGraficoMovil(1300, 200, 72)).toBe(440);
   });
 
   it("en el ordenador, los tres gráficos, con la unidad en cada uno y nombre en las líneas", () => {

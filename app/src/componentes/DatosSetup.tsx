@@ -40,7 +40,7 @@ export function DatosSetup({ antes, nivel, zona }: { antes: SetupAntes; nivel: N
         )}
         <span className="font-bold">{antes.nombre}</span>
       </div>
-      <p className="mt-1 text-xs text-gris">{antes.estilo === "intradia" ? "intradía" : "swing"} · {estrategia} · {hora}</p>
+      <p className="mt-1 text-xs text-gris">{T.filtros.estilos[antes.estilo] ?? antes.estilo} · {estrategia} · {hora}</p>
       <dl className="mt-2 grid grid-cols-3 gap-2 border-t border-linea pt-2">
         <Dato nombre={T.ejercicio.stop} clase={conDireccion ? "text-baja" : undefined}>{distancia(-signo * antes.stop)}</Dato>
         <Dato nombre={T.ejercicio.objetivo} clase={conDireccion ? "text-sube" : undefined}>{distancia(signo * antes.objetivo)}</Dato>

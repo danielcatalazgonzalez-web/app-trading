@@ -1,13 +1,14 @@
+import type { ReactNode } from "react";
 import type { EstadoReto } from "../api/tipos";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 import { formatearDolares } from "./formato";
 
 /**
- * Arriba del reto (spec del hito 7, §9): el saldo, el resultado del día, una barra del límite total (−10 %) al objetivo
- * (+10 %) con la marca del límite diario, y «Día 7 de 22 · 3 de 5 hoy».
+ * Arriba del reto (spec del hito 7, §9): «Día 7 de 22 · 3 de 5 hoy» con la acción de salir (como en el ejercicio),
+ * el saldo, el resultado del día y una barra del límite total (−10 %) al objetivo (+10 %) con la marca del límite diario.
  */
-export function CabeceraReto({ reto }: { reto: EstadoReto }) {
+export function CabeceraReto({ reto, accion }: { reto: EstadoReto; accion?: ReactNode }) {
   const objetivo = Math.round(reto.capital * 1.1);
   const total = Math.round(reto.capital * 0.9);
   const diario = Math.round(reto.saldoInicioDia * 0.95);
@@ -15,6 +16,10 @@ export function CabeceraReto({ reto }: { reto: EstadoReto }) {
   const hoy = reto.saldo - reto.saldoInicioDia;
   return (
     <header className="flex flex-col gap-2">
+      <div className="flex items-center gap-3">
+        <span className="cifras flex-1 text-xs text-gris">{T.fondeo.dia(reto.dia, reto.dias, reto.hoy, reto.hoyTotal)}</span>
+        {accion}
+      </div>
       <div className="flex items-baseline justify-between gap-3">
         <p className="flex flex-col">
           <span className="etiqueta">{T.fondeo.saldo}</span>
@@ -33,7 +38,6 @@ export function CabeceraReto({ reto }: { reto: EstadoReto }) {
       </div>
       <div className="cifras flex justify-between gap-2 text-xs text-gris">
         <span>{formatearDolares(total)}</span>
-        <span>{T.fondeo.dia(reto.dia, reto.dias, reto.hoy, reto.hoyTotal)}</span>
         <span>{formatearDolares(objetivo)}</span>
       </div>
     </header>

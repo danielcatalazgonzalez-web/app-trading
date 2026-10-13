@@ -4,17 +4,17 @@ import { desfaseMinutos, marcaEje, momentoSetup, textoHora, tiempoVela } from ".
 
 describe("eje de tiempo", () => {
   it("el setup cae en su día de la semana y hora (0 = lunes)", () => {
-    expect(textoHora(momentoSetup(2, "15:45"))).toBe("mié 15:45");
-    expect(textoHora(momentoSetup(0, "00:05"))).toBe("lun 00:05");
-    expect(textoHora(momentoSetup(6, "23:59"), false)).toBe("dom");
+    expect(textoHora(momentoSetup(2, "15:45"))).toBe("Mié 15:45");
+    expect(textoHora(momentoSetup(0, "00:05"))).toBe("Lun 00:05");
+    expect(textoHora(momentoSetup(6, "23:59"), false)).toBe("Dom");
   });
   it("las velas se desplazan a la zona del usuario", () => {
     const m = momentoSetup(4, "21:30");
-    expect(textoHora(tiempoVela(m, -300, 120))).toBe("vie 23:25");
-    expect(textoHora(tiempoVela(m, 0, 180))).toBe("sáb 00:30");
+    expect(textoHora(tiempoVela(m, -300, 120))).toBe("Vie 23:25");
+    expect(textoHora(tiempoVela(m, 0, 180))).toBe("Sáb 00:30");
   });
   it("nunca escribe una fecha (ni año, ni mes, ni día del mes)", () => {
-    const valido = /^((lun|mar|mié|jue|vie|sáb|dom)( \d{2}:\d{2})?|\d{2}:\d{2})$/;
+    const valido = /^((Lun|Mar|Mié|Jue|Vie|Sáb|Dom)( \d{2}:\d{2})?|\d{2}:\d{2})$/;
     const tipos = [TickMarkType.Year, TickMarkType.Month, TickMarkType.DayOfMonth, TickMarkType.Time, TickMarkType.TimeWithSeconds];
     for (let i = 0; i < 2000; i++) {
       const t = momentoSetup(i % 7, "12:00") - i * 7919;
