@@ -20,7 +20,7 @@ import { formatearImporte } from "../graficos/formato";
 import { MenuIndicadores } from "../graficos/MenuIndicadores";
 import { PanelGraficos } from "../graficos/PanelGraficos";
 import { eurosDeDistancia } from "../lotes";
-import { ladoDelResultado, vistaResultado } from "../resultado";
+import { costeSpreadR, ladoDelResultado, vistaResultado } from "../resultado";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
 
@@ -242,7 +242,7 @@ export function Ejercicio() {
         alTerminarAnimacion={() => setAnimados((a) => new Set(a).add(id))} />
       {resultado && respuesta && (
         <>
-          <TarjetaResultado vista={vistaResultado(s.nivel, respuesta.decision, resultado, eurosDeDistancia(antes.activo, antes.stop))}
+          <TarjetaResultado vista={vistaResultado(s.nivel, respuesta.decision, resultado, eurosDeDistancia(antes.activo, antes.stop), costeSpreadR(antes, resultado))}
             explicacion={explicar(antes, resultado.direccion)} />
           <div className="flex flex-wrap gap-2">
             {animar && <Boton variante="fantasma" onClick={() => setSaltar((n) => n + 1)}>{T.resultado.saltar}</Boton>}

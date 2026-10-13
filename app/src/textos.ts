@@ -330,6 +330,7 @@ export const T = {
     librado: (r: string) => `Te has librado de ${r}`,
     perdido: (r: string) => `Te has perdido ${r}`,
     tablas: "Habría salido en tablas (0 R)",
+    spread: (euros: string) => `Incluye el spread: ${euros}`,
     noOperar: (compra: string, venta: string) => `Comprar habría dado ${compra}; vender, ${venta}`,
     estrategia: (d: "compra" | "venta") => (d === "compra" ? "La estrategia compraba" : "La estrategia vendía"),
     porQue: "Por qué salió", contexto: "Contexto", indicadores: "Indicadores", dificultad: "Dificultad",

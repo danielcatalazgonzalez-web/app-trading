@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ResultadoSetup } from "./api/tipos";
-import { vistaResultado } from "./resultado";
+import { costeSpreadR, vistaResultado } from "./resultado";
 
 const res = (direccion: "compra" | "venta" = "compra") => ({
   id: "x", direccion, velas: {},
@@ -8,7 +8,34 @@ const res = (direccion: "compra" | "venta" = "compra") => ({
   venta: { r: -1.03, toca: "stop", minutos: 12 },
 }) as unknown as ResultadoSetup;
 
+describe("coste del spread en R (la fábrica lo descuenta de cada resultado)", () => {
+  const lados = (compra: [number, string], venta: [number, string]) => ({
+    id: "x", direccion: "compra", velas: {},
+    compra: { r: compra[0], toca: compra[1], minutos: 10 }, venta: { r: venta[0], toca: venta[1], minutos: 10 },
+  }) as unknown as ResultadoSetup;
+  const antes = { stop: 2.6, objetivo: 3.9 };   // objetivo / stop = 1,5
+
+  it("si un lado tocó el stop: lo que pierde de más sobre −1 R", () => {
+    expect(costeSpreadR(antes, lados([-1.62, "stop"], [0.88, "objetivo"]))).toBeCloseTo(0.62);
+  });
+  it("si tocó el objetivo: lo que le falta para objetivo / stop", () => {
+    expect(costeSpreadR(antes, lados([1.3, "objetivo"], [-1.2, "stop"]))).toBeCloseTo(0.2);
+  });
+  it("si un lado acabó por tiempo, sale del otro (el spread es el mismo en los dos lados)", () => {
+    expect(costeSpreadR(antes, lados([0.4, "tiempo"], [-1.62, "stop"]))).toBeCloseTo(0.62);
+  });
+  it("si los dos acabaron por tiempo, no se puede saber", () => {
+    expect(costeSpreadR(antes, lados([0.4, "tiempo"], [-0.6, "tiempo"]))).toBeNull();
+  });
+});
+
 describe("vista del resultado", () => {
+  it("con euros, el spread que incluye el resultado, en euros (negativo); sin euros, nada", () => {
+    expect(vistaResultado(1, "entraria", res(), 100, 0.62).spread).toBeCloseTo(-62);
+    expect(vistaResultado(1, "entraria", res(), null, 0.62).spread).toBeNull();
+    expect(vistaResultado(1, "entraria", res(), 100, null).spread).toBeNull();
+    expect(vistaResultado(1, "entraria", res(), 100, 0).spread).toBeNull();
+  });
   it("nivel 1, entró: la R del setup cuenta como operación", () => {
     expect(vistaResultado(1, "entraria", res())).toMatchObject({ lado: "compra", r: 1.47, operado: true, titular: "Tocó el objetivo en 47 min", frase: null });
   });

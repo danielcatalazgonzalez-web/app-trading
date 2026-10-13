@@ -17,6 +17,7 @@ export function TarjetaResultado({ vista, explicacion }: { vista: VistaResultado
         <div className={cn("flex flex-col items-end", vista.r > 0 ? "text-sube" : vista.r < 0 ? "text-baja" : "text-tinta")}>
           <p className="font-titular text-4xl leading-none">{vista.euros === null ? formatearR(vista.r) : formatearEuros(vista.euros)}</p>
           {vista.euros !== null && <p className="cifras mt-1 text-xs text-gris">{formatearR(vista.r)}</p>}
+          {vista.spread !== null && <p className="mt-0.5 text-[11px] text-gris">{T.resultado.spread(formatearEuros(vista.spread))}</p>}
         </div>
       </div>
       {vista.frase && <p className="text-sm font-semibold">{vista.frase}</p>}

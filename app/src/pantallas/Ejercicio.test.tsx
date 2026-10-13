@@ -50,6 +50,8 @@ describe("sesión de entrenamiento", () => {
     expect(await screen.findByText("Tocó el objetivo en 47 min")).toBeInTheDocument();
     expect(screen.getByText("+423 €")).toBeInTheDocument();   // 1,17 R × 1 lote de oro (4,20 $ × 100 onzas × 0,86)
     expect(screen.getByText("+1,17 R")).toBeInTheDocument();
+    // tocó el objetivo (5,04 / 4,2 = 1,2 R) y dio 1,17 R: 0,03 R de spread × 361,2 € por R
+    expect(screen.getByText("Incluye el spread: −11 €")).toBeInTheDocument();
     expect(screen.getByText(/El RSI 14 volvió a subir/)).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Tu decisión" })).not.toBeInTheDocument();   // definitiva
 
