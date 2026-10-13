@@ -70,6 +70,10 @@ describe("sesión de entrenamiento", () => {
 
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/sesion/resumen"));
     expect(await screen.findByRole("heading", { name: "Sesión terminada" })).toBeInTheDocument();
+    // el total en euros, como cada resultado: entró en el primero (+1,17 R × 361,2 €); el segundo lo descartó
+    const total = screen.getByText("Total").parentElement!;
+    expect(within(total).getByText("+423 €")).toBeInTheDocument();
+    expect(within(total).getByText("+1,17 R")).toBeInTheDocument();
     expect(screen.getByText("De los setups que descartaste, 1 habrían ganado y 0 habrían perdido.")).toBeInTheDocument();
     expect(responder.mock.calls.map((c) => c[2])).toEqual(["entraria", "no_entraria"]);
   });

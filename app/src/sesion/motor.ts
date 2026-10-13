@@ -1,6 +1,7 @@
 import type { FiltrosSesion, SetupAntes } from "@app/nucleo";
 import { type Cliente, ErrorApi } from "../api/cliente";
 import type { Decision, Nivel, ExamenActual } from "../api/tipos";
+import { eurosDeDistancia } from "../lotes";
 import type { Almacen, EnvioPendiente, RespuestaGuardada, SesionGuardada } from "./tipos";
 
 /** Versión gratuita: como mucho 5 setups descargados sin responder (lo impone también la API). */
@@ -197,7 +198,10 @@ export class MotorSesion {
     const s = this.estado.sesion;
     const setup = this.actual();
     if (!s || !setup || s.respuestas[setup]) return;
-    const sesion: SesionGuardada = { ...s, respuestas: { ...s.respuestas, [setup]: { decision, estado: "pendiente" } } };
+    // los euros de 1 R se guardan ya: el resultado puede llegar con el setup ya pasado y su «antes» borrado
+    const datos = this.estado.antes[setup];
+    const eurosPorR = datos ? eurosDeDistancia(datos.activo, datos.stop) : null;
+    const sesion: SesionGuardada = { ...s, respuestas: { ...s.respuestas, [setup]: { decision, estado: "pendiente", eurosPorR } } };
     this.cola = [...this.cola, { sesion: s.id, setup, decision }];
     this.emitir({ sesion, pendientes: this.cola.length });   // antes de esperar a nada: así el segundo toque ya lo ve
     await Promise.all([this.dep.almacen.guardarSesion(sesion), this.dep.almacen.guardarCola(this.cola)]);

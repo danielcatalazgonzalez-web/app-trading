@@ -15,7 +15,24 @@ describe("estadísticas de la sesión", () => {
       e: { decision: "entraria", estado: "pendiente" },
       f: { decision: "dudo", estado: "fallida" },
     } } as unknown as SesionGuardada;
-    expect(estadisticas(s)).toEqual({ decisiones: 5, operaciones: 2, rTotal: 0.5, rMedia: 0.25, descartadasGanadoras: 1, descartadasPerdedoras: 1, pendientes: 1 });
+    expect(estadisticas(s)).toEqual({ decisiones: 5, operaciones: 2, rTotal: 0.5, rMedia: 0.25, eurosTotal: null, descartadasGanadoras: 1, descartadasPerdedoras: 1, pendientes: 1 });
+  });
+
+  it("el total en euros suma lo operado con 1 lote en cada setup; los descartes no cuentan", () => {
+    const s = { nivel: 1, respuestas: {
+      a: { decision: "entraria", estado: "enviada", resultado: res(1.5), eurosPorR: 100 },
+      b: { decision: "entraria", estado: "enviada", resultado: res(-1), eurosPorR: 200 },
+      c: { decision: "no_entraria", estado: "enviada", resultado: res(1.2), eurosPorR: 1000 },
+    } } as unknown as SesionGuardada;
+    expect(estadisticas(s).eurosTotal).toBeCloseTo(-50);   // 1,5 × 100 − 1 × 200
+  });
+
+  it("sin euros en alguna operación (una sesión guardada antes), el total se queda en R", () => {
+    const s = { nivel: 1, respuestas: {
+      a: { decision: "entraria", estado: "enviada", resultado: res(1.5), eurosPorR: 100 },
+      b: { decision: "entraria", estado: "enviada", resultado: res(-1) },
+    } } as unknown as SesionGuardada;
+    expect(estadisticas(s).eurosTotal).toBeNull();
   });
   it("sin operaciones, sin R media", () => {
     expect(estadisticas({ nivel: 2, respuestas: {} } as unknown as SesionGuardada).rMedia).toBeNull();

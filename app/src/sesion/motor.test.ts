@@ -6,7 +6,7 @@ import { MotorSesion } from "./motor";
 import { clienteQuieto } from "../test/renderizar";
 import type { Almacen, EnvioPendiente, SesionGuardada } from "./tipos";
 
-const antesFalso = (id: string) => ({ id, velas: {} }) as unknown as SetupAntes;
+const antesFalso = (id: string) => ({ id, activo: "xauusd", stop: 4.2, velas: {} }) as unknown as SetupAntes;
 const resultadoFalso = (id: string) => ({ id, direccion: "compra", compra: { r: 1.5, toca: "objetivo", minutos: 10 }, venta: { r: -1, toca: "stop", minutos: 10 }, velas: {} }) as unknown as ResultadoSetup;
 
 function almacenMemoria(): Almacen {
@@ -86,6 +86,19 @@ describe("motor de sesión", () => {
     expect(m.obtener().sesion?.respuestas.setup0?.resultado?.id).toBe("setup0");
     expect(llegadas).toEqual(["setup0"]);
     await hasta(() => f.llamadas.antes.includes("setup5"));
+  });
+
+  it("responder guarda los euros de 1 R del setup (1 lote), para cuando su «antes» ya no esté", async () => {
+    const f = clienteFalso();
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    await hasta(() => !!m.obtener().antes.setup0);
+    await m.responder("entraria");
+    expect(m.obtener().sesion?.respuestas.setup0?.eurosPorR).toBeCloseTo(361.2);   // 4,20 $ × 100 onzas × 0,86
+    await hasta(() => m.obtener().sesion?.respuestas.setup0?.estado === "enviada");
+    await m.siguiente();
+    expect(m.obtener().antes.setup0).toBeUndefined();
+    expect(m.obtener().sesion?.respuestas.setup0?.eurosPorR).toBeCloseTo(361.2);
   });
 
   it("un doble toque guarda una sola respuesta", async () => {
@@ -169,7 +182,8 @@ describe("motor de sesión", () => {
     expect(m.obtener().sesion?.tipo).toBe("examen");
     await m.responder("entraria");
     await hasta(() => m.obtener().sesion?.respuestas.a?.estado === "enviada");
-    expect(m.obtener().sesion!.respuestas.a).toEqual({ decision: "entraria", estado: "enviada" });
+    expect(m.obtener().sesion!.respuestas.a).toMatchObject({ decision: "entraria", estado: "enviada" });
+    expect(m.obtener().sesion!.respuestas.a).not.toHaveProperty("resultado");
   });
 
   it("terminarExamen espera a que la cola se vacíe antes de cerrar (Review Focus 1)", async () => {

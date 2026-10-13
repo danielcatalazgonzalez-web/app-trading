@@ -3,15 +3,16 @@ import { Boton } from "../componentes/Boton";
 import { Descargo } from "../componentes/Descargo";
 import { Cargando } from "../componentes/Estados";
 import { estadisticas } from "../estadisticas";
-import { formatearR } from "../graficos/formato";
+import { formatearEuros, formatearR } from "../graficos/formato";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
 
-function Cifra({ titulo, valor }: { titulo: string; valor: string }) {
+function Cifra({ titulo, valor, detalle }: { titulo: string; valor: string; detalle?: string }) {
   return (
     <div className="rounded-xl bg-hundido p-4">
       <p className="text-xs text-gris">{titulo}</p>
       <p className="font-titular text-4xl">{valor}</p>
+      {detalle && <p className="cifras text-xs text-gris">{detalle}</p>}
     </div>
   );
 }
@@ -39,7 +40,10 @@ export function Resumen() {
       <div className="grid grid-cols-2 gap-3">
         <Cifra titulo={T.resumen.decisiones} valor={String(e.decisiones)} />
         <Cifra titulo={s.nivel === 1 ? T.resumen.entraste : T.resumen.operaste} valor={String(e.operaciones)} />
-        <Cifra titulo={T.resumen.rTotal} valor={formatearR(e.rTotal)} />
+        {/* en euros, como cada resultado (1 lote en cada setup), con la R debajo; sin euros, en R */}
+        {e.eurosTotal !== null && e.operaciones > 0
+          ? <Cifra titulo={T.resumen.total} valor={formatearEuros(e.eurosTotal)} detalle={formatearR(e.rTotal)} />
+          : <Cifra titulo={T.resumen.rTotal} valor={formatearR(e.rTotal)} />}
         <Cifra titulo={T.resumen.rMedia} valor={e.rMedia === null ? "—" : formatearR(e.rMedia)} />
       </div>
       {s.nivel === 1 && <p className="text-sm text-tinta-2">{T.resumen.descartadas(e.descartadasGanadoras, e.descartadasPerdedoras)}</p>}

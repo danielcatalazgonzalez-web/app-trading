@@ -5,6 +5,7 @@ export interface RespuestaGuardada {
   decision: Decision;
   estado: "pendiente" | "enviada" | "fallida";   // fallida: el servidor no pudo resolver ese setup (400/404)
   resultado?: ResultadoSetup;
+  eurosPorR?: number | null;   // euros de 1 R con 1 lote (lotes.ts), guardados al responder: el «antes» se borra al pasar
 }
 
 export interface SesionGuardada {

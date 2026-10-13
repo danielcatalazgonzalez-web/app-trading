@@ -377,6 +377,7 @@ export const T = {
     entraste: "En las que entraste",
     operaste: "En las que operaste",
     rTotal: "R total",
+    total: "Total",
     rMedia: "R por operación",
     descartadas: (g: number, p: number) => `De los setups que descartaste, ${g} habrían ganado y ${p} habrían perdido.`,
     pendientes: (n: number) => `${n} ${n === 1 ? "resultado aún no ha llegado" : "resultados aún no han llegado"}; se rellenarán solos cuando haya conexión.`,
