@@ -18,8 +18,9 @@ function Dato({ nombre, clase, children }: { nombre: string; clase?: string; chi
 
 /**
  * Tarjeta del setup: la dirección (en el nivel 1) con el activo, la línea «estilo · estrategia · hora» y, en tres
- * columnas, stop, objetivo y ratio. El stop y el objetivo van en euros con 1 lote y, debajo entre paréntesis, la
- * distancia; al pie, qué es 1 lote en ese activo. En el nivel 2 no se sabe la dirección: van con ± a ambos lados.
+ * columnas, stop, objetivo y ratio. El stop y el objetivo van en euros con 1 lote (lo que se pierde o se gana: el
+ * stop siempre con −, también en una venta) y, debajo entre paréntesis, la distancia, con el signo hacia donde va el
+ * precio; al pie, qué es 1 lote en ese activo. En el nivel 2 no se sabe la dirección: van con ± a ambos lados.
  * `euros={false}` (el fondeo, donde mandan los $ del saldo) o un activo sin lote conocido: solo la distancia.
  */
 export function DatosSetup({ antes, nivel, zona, euros = true }: { antes: SetupAntes; nivel: Nivel; zona: string; euros?: boolean }) {
@@ -29,9 +30,10 @@ export function DatosSetup({ antes, nivel, zona, euros = true }: { antes: SetupA
   const signo = antes.direccion === "venta" ? -1 : 1;
   const lote = euros ? textoLote(antes.activo) : null;
   const conSigno = (texto: string) => (conDireccion ? texto : `±${texto.replace(/^[+−]/, "")}`);
-  const distancia = (valor: number) => {
+  const distancia = (valor: number, ganancia: boolean) => {
     const texto = `${conSigno(formatearNumero(valor, antes.decimales))} ${antes.unidad}`;
-    const enEuros = lote ? eurosDeDistancia(antes.activo, valor) : null;
+    const euros = lote ? eurosDeDistancia(antes.activo, Math.abs(valor)) : null;
+    const enEuros = euros === null ? null : ganancia ? euros : -euros;
     if (enEuros === null) return <span>{texto}</span>;
     return (
       <>
@@ -52,8 +54,8 @@ export function DatosSetup({ antes, nivel, zona, euros = true }: { antes: SetupA
       </div>
       <p className="mt-1 text-xs text-gris">{T.filtros.estilos[antes.estilo] ?? antes.estilo} · {estrategia} · {hora}</p>
       <dl className="mt-2 grid grid-cols-3 gap-2 border-t border-linea pt-2">
-        <Dato nombre={T.ejercicio.stop} clase={conDireccion ? "text-baja" : undefined}>{distancia(-signo * antes.stop)}</Dato>
-        <Dato nombre={T.ejercicio.objetivo} clase={conDireccion ? "text-sube" : undefined}>{distancia(signo * antes.objetivo)}</Dato>
+        <Dato nombre={T.ejercicio.stop} clase={conDireccion ? "text-baja" : undefined}>{distancia(-signo * antes.stop, false)}</Dato>
+        <Dato nombre={T.ejercicio.objetivo} clase={conDireccion ? "text-sube" : undefined}>{distancia(signo * antes.objetivo, true)}</Dato>
         <Dato nombre={T.ejercicio.ratio}>{`1:${String(antes.ratio).replace(".", ",")}`}</Dato>
       </dl>
       {!conDireccion && <p className="mt-1.5 text-[11px] text-gris">{T.ejercicio.ambosLados}</p>}

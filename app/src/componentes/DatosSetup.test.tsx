@@ -23,11 +23,11 @@ describe("datos del setup", () => {
     expect(screen.getByText("1 lote = 100.000 USD · cambio aproximado")).toBeInTheDocument();
   });
 
-  it("en una venta, el stop va arriba (+) y el objetivo abajo (−)", () => {
+  it("en una venta, el stop va arriba (+) y el objetivo abajo (−), pero el stop sigue siendo una pérdida y el objetivo una ganancia", () => {
     render(<DatosSetup antes={antes({ direccion: "venta" })} nivel={1} zona="UTC" />);
     expect(screen.getByText("VENTA")).toBeInTheDocument();
-    expect(dato("Stop")).toHaveTextContent("+47 € (+8,1 pips)");
-    expect(dato("Objetivo")).toHaveTextContent("−70 € (−12,1 pips)");
+    expect(dato("Stop")).toHaveTextContent("−47 € (+8,1 pips)");
+    expect(dato("Objetivo")).toHaveTextContent("+70 € (−12,1 pips)");
   });
 
   it("nivel 2: sin dirección; stop y objetivo con ± y la nota de que van a ambos lados", () => {
