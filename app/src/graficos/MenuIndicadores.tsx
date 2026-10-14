@@ -1,5 +1,7 @@
 import type { IndicadorGrafico } from "@app/nucleo";
-import { useId, useMemo, useState } from "react";
+import { type FormEvent, useId, useMemo, useState } from "react";
+import { Boton } from "../componentes/Boton";
+import { Candado, IconoCandado } from "../componentes/Candado";
 import { Chip, Etiqueta } from "../componentes/Chip";
 import { PanelDesplegable } from "../componentes/PanelDesplegable";
 import { useModoOscuro, usePreferencias } from "../contexto/Preferencias";
@@ -7,22 +9,98 @@ import { useRegistro } from "../cuenta/registro-contexto";
 import { T } from "../textos";
 import { agruparIndicadores, claveIndicador, nombreIndicador, tonosIndicadores } from "./datos";
 import { coloresGrafico } from "./temas";
+import { TIPOS_INDICADOR, type TipoIndicador, crearIndicador, valoresIndicador, valoresIniciales } from "./tipos";
 
-/** Los básicos del hito 3, con sus parámetros habituales (el editor completo llega en el hito 4). */
-export const INDICADORES_BASICOS: IndicadorGrafico[] = [
-  { tipo: "sma", periodo: 20 },
-  { tipo: "ema", periodo: 20 },
-  { tipo: "bollinger", periodo: 20, desviaciones: 2 },
-  { tipo: "rsi", periodo: 14 },
-  { tipo: "macd", rapida: 12, lenta: 26, senal: 9 },
-  { tipo: "atr", periodo: 14 },
-  { tipo: "volumen" },
-];
+/** Para ordenar los chips de una fila por sus valores (9, 20, 21, 50…). */
+const valoresDe = (i: IndicadorGrafico): number[] =>
+  i.tipo === "macd" ? [i.rapida, i.lenta, i.senal] : i.tipo === "bollinger" ? [i.periodo, i.desviaciones] : i.tipo === "volumen" ? [] : [i.periodo];
+const porValores = (a: IndicadorGrafico, b: IndicadorGrafico) => {
+  const [x, y] = [valoresDe(a), valoresDe(b)];
+  for (let k = 0; k < Math.max(x.length, y.length); k++) if ((x[k] ?? 0) !== (y[k] ?? 0)) return (x[k] ?? 0) - (y[k] ?? 0);
+  return 0;
+};
 
 /**
- * `invitado`: ve un indicador en cada setup, el de su estrategia o el que elija para ese setup (quien lo usa sustituye
- * lo que hubiera al elegir otro); el menú lo explica y ofrece crear la cuenta. `conjunto`: los de la estrategia, que van en un chip
- * («EMA 21 · 50 · 200») y se quitan juntos. Cada chip lleva un punto del color de cada línea que dibuja.
+ * Una fila del menú: el indicador y sus chips (los períodos habituales y los puestos de otro período, pulsados), con
+ * «Otro» para poner cualquiera. El invitado elige el de por defecto; los demás se ven con candado (son de la cuenta).
+ */
+function FilaIndicador({ tipo: t, activos, claves, invitado, desactivado, idSinVolumen, onQuitar, onAnadir }: {
+  tipo: TipoIndicador; activos: IndicadorGrafico[]; claves: Set<string>; invitado: boolean; desactivado: boolean; idSinVolumen: string;
+  onQuitar: (lista: IndicadorGrafico[]) => void; onAnadir: (i: IndicadorGrafico) => void;
+}) {
+  const [editando, setEditando] = useState(false);
+  const [valores, setValores] = useState(() => valoresIniciales(t));
+  const [error, setError] = useState<string | null>(null);
+  const opciones = useMemo(() => {
+    const vistas = new Set<string>();
+    return [...t.rapidos, ...activos.filter((a) => a.tipo === t.tipo)].filter((i) => {
+      const clave = claveIndicador(i);
+      if (vistas.has(clave)) return false;
+      vistas.add(clave);
+      return true;
+    }).sort(porValores);
+  }, [t, activos]);
+  const porDefecto = claveIndicador(t.porDefecto);
+
+  function anadir(e: FormEvent) {
+    e.preventDefault();
+    const nuevo = crearIndicador(t.tipo, valores);
+    if ("error" in nuevo) return setError(nuevo.error);
+    if (claves.has(claveIndicador(nuevo))) return setError(T.graficos.yaPuesto);
+    onAnadir(nuevo);
+    setEditando(false);
+    setError(null);
+    setValores(valoresIniciales(t));
+  }
+
+  const otro = (
+    <button type="button" aria-label={T.graficos.otroDe(t.nombre)} aria-expanded={editando} onClick={() => { setEditando(!editando); setError(null); }}
+      className="flex items-center gap-1 rounded-full border border-dashed border-gris px-3 py-1.5 text-sm text-tinta-2 hover:border-tinta hover:text-tinta">
+      {T.graficos.otro}{invitado && <IconoCandado />}
+    </button>
+  );
+  return (
+    <div role="group" aria-label={t.nombre} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+      <p aria-hidden="true" className="text-xs font-bold text-tinta-2">{t.nombre}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {opciones.map((i) => {
+          const clave = claveIndicador(i);
+          const activo = claves.has(clave);
+          const bloqueado = invitado && !activo && clave !== porDefecto;   // el puesto siempre se puede quitar
+          const chip = (
+            <Chip key={clave} activo={activo} aria-label={nombreIndicador(i)} disabled={desactivado}
+              aria-describedby={desactivado ? idSinVolumen : undefined} onClick={() => (activo ? onQuitar([i]) : onAnadir(i))}>
+              <span className="flex items-center gap-1">{i.tipo === "volumen" ? T.graficos.mostrar : valoresIndicador(i)}{bloqueado && <IconoCandado />}</span>
+            </Chip>
+          );
+          return bloqueado ? <Candado key={clave} motivo={T.candados.periodo}>{chip}</Candado> : chip;
+        })}
+        {t.campos.length > 0 && (invitado ? <Candado motivo={T.candados.periodo}>{otro}</Candado> : otro)}
+      </div>
+      {editando && (
+        <form onSubmit={anadir} className="flex flex-wrap items-end gap-2">
+          {t.campos.map((c) => (
+            <label key={c.clave} className="flex flex-col gap-1 text-xs text-gris">
+              {c.etiqueta}
+              <input inputMode={c.decimales ? "decimal" : "numeric"} value={valores[c.clave]} autoComplete="off"
+                onChange={(e) => setValores({ ...valores, [c.clave]: e.target.value })}
+                className="cifras w-20 rounded-lg border border-linea bg-hundido px-2 py-1.5 text-sm text-tinta" />
+            </label>
+          ))}
+          <Boton type="submit" variante="tinta" className="px-4 py-1.5">{T.graficos.anadir}</Boton>
+          {error && <p role="alert" className="w-full text-xs text-baja">{error}</p>}
+        </form>
+      )}
+    </div>
+  );
+}
+
+/**
+ * El menú «+ Indicador»: con cuenta, cualquier período y varias copias (EMA 9, 50 y 200 a la vez). `invitado`: ve un
+ * indicador en cada setup, el de su estrategia o el que elija para ese setup (quien lo usa sustituye lo que hubiera al
+ * elegir otro), con el período por defecto; el menú lo explica y ofrece crear la cuenta. `conjunto`: los de la
+ * estrategia, que van en un chip («EMA 21 · 50 · 200») y se quitan juntos. Cada chip lleva un punto del color de cada
+ * línea que dibuja.
  */
 export function MenuIndicadores({ activos, conjunto = [], tonos, onQuitar, onAnadir, invitado = false, sinVolumen = false }: {
   activos: IndicadorGrafico[]; conjunto?: readonly IndicadorGrafico[];
@@ -55,19 +133,13 @@ export function MenuIndicadores({ activos, conjunto = [], tonos, onQuitar, onAna
             </button>
           </div>
         )}
-        <div className="flex flex-wrap gap-2">
-          {INDICADORES_BASICOS.map((i) => {
-            const activo = claves.has(claveIndicador(i));
-            const desactivado = sinVolumen && i.tipo === "volumen";
-            return (
-              <Chip key={claveIndicador(i)} activo={activo} disabled={desactivado} aria-describedby={desactivado ? idSinVolumen : undefined}
-                onClick={() => (activo ? onQuitar([i]) : onAnadir(i))}>
-                {nombreIndicador(i)}
-              </Chip>
-            );
-          })}
+        <div className="flex flex-col divide-y divide-linea">
+          {TIPOS_INDICADOR.map((t) => (
+            <FilaIndicador key={t.tipo} tipo={t} activos={activos} claves={claves} invitado={invitado}
+              desactivado={sinVolumen && t.tipo === "volumen"} idSinVolumen={idSinVolumen} onQuitar={onQuitar} onAnadir={onAnadir} />
+          ))}
         </div>
-        {sinVolumen && <p id={idSinVolumen} className="mt-3 text-xs text-gris">{T.graficos.sinVolumen}</p>}
+        {sinVolumen && <p id={idSinVolumen} className="mt-2 text-xs text-gris">{T.graficos.sinVolumen}</p>}
       </PanelDesplegable>
       {agruparIndicadores(activos, conjunto).map((g) => (
         <Etiqueta key={g.clave} suave onQuitar={() => onQuitar(g.indicadores)} textoQuitar={T.graficos.quitar(g.nombre)}

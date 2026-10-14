@@ -64,7 +64,7 @@ export function claveIndicador(i: IndicadorGrafico): string {
 
 export function nombreIndicador(i: IndicadorGrafico): string {
   switch (i.tipo) {
-    case "bollinger": return `Bollinger ${i.periodo}-${i.desviaciones}`;
+    case "bollinger": return `Bollinger ${i.periodo}-${String(i.desviaciones).replace(".", ",")}`;
     case "macd": return `MACD ${i.rapida}-${i.lenta}-${i.senal}`;
     case "volumen": return "Volumen";
     default: return `${i.tipo.toUpperCase()} ${i.periodo}`;

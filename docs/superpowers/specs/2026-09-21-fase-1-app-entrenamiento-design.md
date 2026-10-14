@@ -543,7 +543,7 @@ Cada hito termina con algo que se puede probar y enseñar.
    - avisos de gasto en Cloudflare al activar R2, que pide tarjeta aunque sea gratis;
    - elegir la librería de componentes y animaciones (candidatas del autor: Kokonut UI y BKlit UI) y capturas automáticas de cada pantalla para revisar la evolución visual;
    - al crear las cuentas de los servicios (lista del autor del 24-09-2026): protección de Firebase contra la enumeración de emails, clave de Cloudflare con permisos mínimos para publicar, y comprobar que ningún bucket de R2 ni carpeta de la web se puede listar ni leer desde fuera.
-4. **Gráficos de nivel TradingView:** catálogo completo de indicadores con editor y plantillas, herramientas de dibujo y tipos de gráfico.
+4. **Gráficos de nivel TradingView:** catálogo completo de indicadores con editor y plantillas, herramientas de dibujo y tipos de gráfico. *(El 14-10-2026 se adelanta una parte: con cuenta, cualquier período y varias copias de los 7 indicadores que ya había; ver la spec del hito 3.)*
 5. **Examen, revisión y progreso.** Las listas largas (historial) se paginan. Incluye el registro opcional (Google o enlace por email), «Borrar mi cuenta» y guardar en la cuenta las preferencias, como los colores de los gráficos (decisión del 24-09-2026). También la barra de navegación con Inicio, Entrenar y Perfil (decisión del 26-09-2026).
 6. **Reto diario y notificaciones.** Los setups del reto diario salen de la reserva de competiciones (decisión del 26-09-2026).
 7. **Reto de fondeo simulado.** Solo un reto abierto a la vez; se cierra solo tras 30 días sin jugarse (decisión del 26-09-2026). Diseño en `2026-09-26-hito-7-reto-fondeo-design.md`, que concreta la §4.12.

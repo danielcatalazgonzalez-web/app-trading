@@ -13,6 +13,14 @@ describe("colores de los gráficos", () => {
       expect(modo.lineas.length).toBeGreaterThanOrEqual(4);
     }
   });
+  it("8 colores de línea distintos (con cuenta se ponen varias medias a la vez), ninguno el de las velas", () => {
+    for (const modo of [COLORES_GRAFICO.claro, COLORES_GRAFICO.oscuro]) {
+      expect(new Set(modo.lineas.map((c) => c.toLowerCase())).size).toBe(8);
+      expect(modo.lineas).not.toContain(modo.sube);
+      expect(modo.lineas).not.toContain(modo.baja);
+    }
+  });
+
   it("por defecto, los del estilo editorial: fondo blanco, verde y rojo apagados y acento en tinta", () => {
     expect(coloresGrafico({}, false)).toMatchObject({ fondo: "#ffffff", sube: "#3f7d63", baja: "#a8534a", acento: "#0a0a0a" });
     expect(coloresGrafico({}, true)).toMatchObject({ fondo: "#0c0c0c", cuadricula: "#171717", texto: "#9e9e9e", sube: "#6fb393", baja: "#d27b70", acento: "#fafafa" });

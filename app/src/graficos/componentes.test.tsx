@@ -135,6 +135,101 @@ describe("panel de tres gráficos", () => {
 });
 
 describe("menú de indicadores", () => {
+  const abrirMenu = async () => userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
+  const fila = async (nombre: string) => screen.findByRole("group", { name: nombre });
+  const escribir = async (etiqueta: string, valor: string) => {
+    const campo = screen.getByLabelText(etiqueta);
+    await userEvent.clear(campo);
+    await userEvent.type(campo, valor);
+  };
+
+  it("con cuenta: cada indicador con sus períodos habituales y «Otro»; EMA 50 se pone de un toque", async () => {
+    const onAnadir = vi.fn();
+    render(<ProveedorPreferencias><MenuIndicadores activos={[]} onQuitar={() => {}} onAnadir={onAnadir} /></ProveedorPreferencias>);
+    await abrirMenu();
+    const ema = await fila("EMA");
+    expect(within(ema).getAllByRole("button").map((b) => b.textContent)).toEqual(["9", "20", "50", "100", "200", "Otro"]);
+    expect(within(await fila("MACD")).getAllByRole("button").map((b) => b.textContent)).toEqual(["12 · 26 · 9", "Otro"]);
+    await userEvent.click(within(ema).getByRole("button", { name: "EMA 50" }));
+    expect(onAnadir).toHaveBeenCalledWith({ tipo: "ema", periodo: 50 });
+  });
+
+  it("con cuenta: «Otro» deja poner cualquier período (EMA 13) y avisa de lo que no vale", async () => {
+    const onAnadir = vi.fn();
+    render(<ProveedorPreferencias><MenuIndicadores activos={[{ tipo: "ema", periodo: 50 }]} onQuitar={() => {}} onAnadir={onAnadir} /></ProveedorPreferencias>);
+    await abrirMenu();
+    await userEvent.click(await screen.findByRole("button", { name: "Otro período de EMA" }));
+    await escribir("Período", "1");
+    await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Período: un número entero de 2 a 500");
+    await escribir("Período", "50");
+    await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Ya lo tienes puesto");
+    await escribir("Período", "13");
+    await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(onAnadir).toHaveBeenCalledTimes(1);
+    expect(onAnadir).toHaveBeenCalledWith({ tipo: "ema", periodo: 13 });
+    expect(screen.queryByLabelText("Período")).not.toBeInTheDocument();   // puesto, el formulario se cierra
+  });
+
+  it("con cuenta: MACD y Bollinger, con todos sus parámetros", async () => {
+    const onAnadir = vi.fn();
+    render(<ProveedorPreferencias><MenuIndicadores activos={[]} onQuitar={() => {}} onAnadir={onAnadir} /></ProveedorPreferencias>);
+    await abrirMenu();
+    await userEvent.click(await screen.findByRole("button", { name: "Otro período de MACD" }));
+    await escribir("Rápida", "30");
+    await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("La rápida tiene que ser menor que la lenta");
+    await escribir("Rápida", "8");
+    await escribir("Lenta", "21");
+    await escribir("Señal", "5");
+    await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(onAnadir).toHaveBeenLastCalledWith({ tipo: "macd", rapida: 8, lenta: 21, senal: 5 });
+    await userEvent.click(screen.getByRole("button", { name: "Otro período de Bollinger" }));
+    await escribir("Desviaciones", "2,5");
+    await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(onAnadir).toHaveBeenLastCalledWith({ tipo: "bollinger", periodo: 20, desviaciones: 2.5 });
+  });
+
+  it("los puestos salen pulsados en su fila, también los de otro período (la EMA 21 de una estrategia), y se quitan desde ahí", async () => {
+    const onQuitar = vi.fn();
+    render(<ProveedorPreferencias>
+      <MenuIndicadores activos={[{ tipo: "ema", periodo: 21 }, { tipo: "ema", periodo: 50 }]} onQuitar={onQuitar} onAnadir={() => {}} />
+    </ProveedorPreferencias>);
+    await abrirMenu();
+    const ema = await fila("EMA");
+    expect(within(ema).getAllByRole("button").map((b) => b.textContent)).toEqual(["9", "20", "21", "50", "100", "200", "Otro"]);
+    expect(within(ema).getByRole("button", { name: "EMA 21" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(ema).getByRole("button", { name: "EMA 50" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(ema).getByRole("button", { name: "EMA 20" })).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(within(ema).getByRole("button", { name: "EMA 21" }));
+    expect(onQuitar).toHaveBeenCalledWith([{ tipo: "ema", periodo: 21 }]);
+  });
+
+  it("invitado: el período por defecto se elige; los demás y «Otro» se ven con candado y abren el registro", async () => {
+    const onAnadir = vi.fn();
+    const abrir = vi.fn();
+    render(<ContextoRegistro.Provider value={{ abrir }}><ProveedorPreferencias>
+      <MenuIndicadores invitado activos={[{ tipo: "ema", periodo: 21 }]} onQuitar={() => {}} onAnadir={onAnadir} />
+    </ProveedorPreferencias></ContextoRegistro.Provider>);
+    await abrirMenu();
+    const ema = await fila("EMA");
+    const veinte = within(ema).getByRole("button", { name: "EMA 20" });
+    expect(veinte).not.toHaveAccessibleDescription(/Regístrate/);
+    expect(within(ema).getByRole("button", { name: "EMA 21" })).not.toHaveAccessibleDescription(/Regístrate/);   // la puesta se puede quitar
+    const cincuenta = within(ema).getByRole("button", { name: "EMA 50" });
+    expect(cincuenta).toHaveAccessibleDescription("Regístrate gratis para desbloquear");
+    await userEvent.click(cincuenta);
+    expect(abrir).toHaveBeenCalledWith("crear", "Regístrate gratis para elegir el período");
+    expect(onAnadir).not.toHaveBeenCalled();
+    const otro = within(ema).getByRole("button", { name: "Otro período de EMA" });
+    expect(otro).toHaveAccessibleDescription("Regístrate gratis para desbloquear");
+    await userEvent.click(otro);
+    expect(screen.queryByLabelText("Período")).not.toBeInTheDocument();
+    await userEvent.click(veinte);
+    expect(onAnadir).toHaveBeenCalledWith({ tipo: "ema", periodo: 20 });
+  });
+
   it("invitado: «+ Indicador» abre el menú con la nota de un solo indicador y «Crea tu cuenta gratis»", async () => {
     const onAnadir = vi.fn();
     const abrir = vi.fn();
@@ -144,7 +239,7 @@ describe("menú de indicadores", () => {
     const boton = screen.getByRole("button", { name: "+ Indicador" });
     expect(boton).not.toHaveAccessibleDescription(/Regístrate gratis/);
     await userEvent.click(boton);
-    expect(await screen.findByText("Como invitado ves 1 indicador en cada setup: el de su estrategia o el que elijas para ese setup. Regístrate gratis para combinar varios y que se queden.")).toBeInTheDocument();
+    expect(await screen.findByText("Como invitado ves 1 indicador en cada setup: el de su estrategia o el que elijas para ese setup. Regístrate gratis para elegir el período, combinar varios y que se queden.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "RSI 14" }));
     expect(onAnadir).toHaveBeenCalledWith({ tipo: "rsi", periodo: 14 });
     await userEvent.click(screen.getByRole("button", { name: "Crea tu cuenta gratis" }));
