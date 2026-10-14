@@ -149,7 +149,7 @@ describe("menú de indicadores", () => {
     await abrirMenu();
     const ema = await fila("EMA");
     expect(within(ema).getAllByRole("button").map((b) => b.textContent)).toEqual(["9", "20", "50", "100", "200", "Otro"]);
-    expect(within(await fila("MACD")).getAllByRole("button").map((b) => b.textContent)).toEqual(["12 · 26 · 9", "Otro"]);
+    expect(within(await fila("MACD")).getAllByRole("button").map((b) => b.textContent)).toEqual(["12-26-9", "Otro"]);   // como en su chip: «MACD 12-26-9»
     await userEvent.click(within(ema).getByRole("button", { name: "EMA 50" }));
     expect(onAnadir).toHaveBeenCalledWith({ tipo: "ema", periodo: 50 });
   });

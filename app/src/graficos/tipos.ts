@@ -48,11 +48,14 @@ export const TIPOS_INDICADOR: TipoIndicador[] = [
 
 const conComa = (n: number) => String(n).replace(".", ",");
 
-/** Lo que enseña el chip dentro de su fila: solo los valores («20», «12 · 26 · 9», «20 · 2,5»). */
+/**
+ * Lo que enseña el chip dentro de su fila: solo los valores («20», «12-26-9», «20-2,5»), con el guion del nombre del
+ * indicador («MACD 12-26-9»); el punto medio queda para separar indicadores de un conjunto («EMA 21 · 50 · 200»).
+ */
 export function valoresIndicador(i: IndicadorGrafico): string {
   switch (i.tipo) {
-    case "bollinger": return `${i.periodo} · ${conComa(i.desviaciones)}`;
-    case "macd": return `${i.rapida} · ${i.lenta} · ${i.senal}`;
+    case "bollinger": return `${i.periodo}-${conComa(i.desviaciones)}`;
+    case "macd": return `${i.rapida}-${i.lenta}-${i.senal}`;
     case "volumen": return "";
     default: return String(i.periodo);
   }

@@ -29,8 +29,8 @@ describe("tipos de indicador", () => {
 
   it("el chip enseña solo los valores; el nombre lleva la coma decimal", () => {
     expect(valoresIndicador({ tipo: "ema", periodo: 9 })).toBe("9");
-    expect(valoresIndicador({ tipo: "macd", rapida: 12, lenta: 26, senal: 9 })).toBe("12 · 26 · 9");
-    expect(valoresIndicador({ tipo: "bollinger", periodo: 20, desviaciones: 2.5 })).toBe("20 · 2,5");
+    expect(valoresIndicador({ tipo: "macd", rapida: 12, lenta: 26, senal: 9 })).toBe("12-26-9");   // el guion, como en el nombre; el punto medio separa indicadores («EMA 21 · 50 · 200»)
+    expect(valoresIndicador({ tipo: "bollinger", periodo: 20, desviaciones: 2.5 })).toBe("20-2,5");
     expect(nombreIndicador({ tipo: "bollinger", periodo: 20, desviaciones: 2.5 })).toBe("Bollinger 20-2,5");
   });
 });

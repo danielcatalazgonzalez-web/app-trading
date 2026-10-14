@@ -4,8 +4,8 @@ import { useRegistro } from "../cuenta/registro-contexto";
 import { T } from "../textos";
 
 /**
- * Lo que es solo para registrados (el reto; también el historial de exámenes): el invitado ve el candado y el
- * registro en vez de la pantalla. Por defecto, con los textos del reto.
+ * Lo que es solo para registrados (el reto; también el historial de exámenes y el progreso): el invitado ve el
+ * candado y el registro en vez de la pantalla, la misma tarjeta en todas. Por defecto, con los textos del reto.
  */
 export function BloqueoInvitado({ texto = T.fondeo.tarjetaTexto, motivo = T.candados.fondeo }: { texto?: string; motivo?: string }) {
   const { abrir } = useRegistro();

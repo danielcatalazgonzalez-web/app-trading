@@ -1,14 +1,12 @@
 import { DIMENSIONES, type DecisionRevelada } from "@app/nucleo";
-import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
-import { Boton } from "../componentes/Boton";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
-import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
+import { Cargando, ErrorVista } from "../componentes/Estados";
 import { Veredicto } from "../componentes/Veredicto";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
-import { useRegistro } from "../cuenta/registro-contexto";
 import { etiquetaValor } from "../examen/practicar";
+import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { cargarDecisiones } from "../progreso/almacen";
 import { type Mapa, calcularMapa } from "../progreso/mapa";
 import { T } from "../textos";
@@ -16,13 +14,11 @@ import { T } from "../textos";
 /** Progreso (spec del hito 5, §7): el veredicto con todo lo jugado y el mapa de tu ojo, calculados en la app. */
 export function Progreso() {
   const { estado: cuenta } = useCuenta();
-  const { abrir } = useRegistro();
   if (cuenta.anonimo) {
     return (
       <section className="flex max-w-2xl flex-col gap-4 py-6">
         <h1 className="font-titular text-4xl">{T.progreso.titulo}</h1>
-        <Vacio icono={Lock} titulo={T.invitado.crearCuenta} texto={T.progreso.invitado}
-          accion={<Boton variante="principal" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>} />
+        <BloqueoInvitado texto={T.progreso.invitado} motivo={T.perfil.motivoProgreso} />
       </section>
     );
   }

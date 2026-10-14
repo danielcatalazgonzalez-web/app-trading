@@ -82,7 +82,7 @@ export const T = {
     faltan: (n: number) => `Faltan ${n} decisiones`,
     mapa: "Mapa de tu ojo",
     explicacion: "El veredicto por categoría. Con tantas categorías, el verde exige más (probabilidad de suerte por debajo del 1 %).",
-    invitado: "Regístrate gratis para ver tu progreso: el veredicto frente al azar con todo lo que juegues y el mapa de tu ojo.",
+    invitado: "El veredicto frente al azar con todo lo que juegues y el mapa de tu ojo.",
   },
   historial: {
     titulo: "Historial de exámenes",
@@ -407,7 +407,7 @@ export const T = {
     animacionSistema: "Según el móvil", animacionSiempre: "Siempre",
     animacionNota: "Con «Según el móvil», si tu móvil tiene activado «Quitar animaciones» o «Reducir movimiento», el resultado aparece de golpe.",
     mostrarCuadricula: "Mostrar cuadrícula",
-    elegirColores: "Elegir colores de los gráficos",
+    elegirColores: "Colores de los gráficos",
     sube: "Velas que suben", baja: "Velas que bajan", fondo: "Fondo", cuadricula: "Cuadrícula",
     restablecer: "Restablecer",
     vistaPrevia: "Vista previa de los colores",

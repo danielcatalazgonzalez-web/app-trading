@@ -81,7 +81,7 @@ export function Ajustes() {
               </label>
             ))}
           </div>
-          <Boton variante="fantasma" className="self-start" onClick={() => cambiar({ aMano: {} })}>{T.ajustes.restablecer}</Boton>
+          <Boton variante="fantasma" className="-ml-3 self-start px-3" onClick={() => cambiar({ aMano: {} })}>{T.ajustes.restablecer}</Boton>
         </div>
         <Grafico antes={ejemplo} temporalidad="M5" despues={null} animar={false} saltar={0} toque={null} nivel={1}
           colores={colores} cuadricula={p.cuadricula} indicadores={INDICADORES_EJEMPLO} desfase={0} alto={220} etiqueta={T.ajustes.vistaPrevia}

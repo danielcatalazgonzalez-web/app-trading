@@ -55,10 +55,13 @@ describe("progreso", () => {
     expect(pedidos).toEqual([{ ds: [expect.objectContaining({ setup: expect.any(String) })], nivel: 1 }]);
   });
 
-  it("invitado: candado con «Crea tu cuenta gratis», sin pedir nada", async () => {
+  it("invitado: el candado con «Crea tu cuenta gratis», como en el historial y los retos, sin pedir nada", async () => {
     const decisiones = vi.fn();
     renderizar("/progreso", { cliente: { decisiones, yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
-    expect(await screen.findByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
+    expect(await screen.findByText("Regístrate gratis para desbloquear")).toBeInTheDocument();
+    expect(screen.getByText("El veredicto frente al azar con todo lo que juegues y el mapa de tu ojo.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Crea tu cuenta gratis" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Regístrate gratis para ver tu progreso");
     expect(decisiones).not.toHaveBeenCalled();
   });
 });

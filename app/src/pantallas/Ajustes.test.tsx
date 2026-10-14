@@ -20,7 +20,7 @@ describe("ajustes", () => {
 
   it("colores de los gráficos: solo a mano, con «Restablecer»; la vista previa cambia en directo", async () => {
     renderizar("/ajustes");
-    expect(await screen.findByRole("heading", { name: "Elegir colores de los gráficos" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Colores de los gráficos" })).toBeInTheDocument();   // un nombre, como las demás secciones
     expect(screen.queryByRole("radio", { name: /Papel y oro|TradingView|Monocromo|Daltónicos/ })).not.toBeInTheDocument();
     expect(screen.getByTestId("vista-previa")).toHaveTextContent("#6fb393");   // oscuro por defecto: el verde del modo oscuro
     fireEvent.input(screen.getByLabelText("Velas que suben"), { target: { value: "#000000" } });
