@@ -29,11 +29,13 @@ const VELAS_A_LA_VISTA = 90;
 /**
  * Lo que enseña el gráfico (índices de vela): la entrada a tres cuartos del ancho, para ver hacia dónde puede ir y que
  * las etiquetas de entrada, stop y objetivo caigan en el hueco y no tapen la vela del setup. Al revelar, el «después»
- * rellena el hueco sin mover el gráfico; si no cabe, se abre dejando 4 velas de margen.
+ * rellena el hueco sin mover el gráfico; si no cabe, se abre dejando vacío un octavo del ancho (un séptimo de las velas
+ * a la vista), para que las etiquetas tampoco tapen las últimas.
  */
 export function rangoVisible(antes: number, total: number): { from: number; to: number } {
   const visibles = Math.min(antes, VELAS_A_LA_VISTA);
-  return { from: antes - visibles, to: Math.max(antes - 1 + Math.round(visibles / 3), total - 1 + 4) };
+  const from = antes - visibles;
+  return { from, to: Math.max(antes - 1 + Math.round(visibles / 3), total - 1 + Math.round((total - from) / 7)) };
 }
 
 export const tieneVolumen = (velas: Vela[]) => velas.some((v) => v[5] > 0);

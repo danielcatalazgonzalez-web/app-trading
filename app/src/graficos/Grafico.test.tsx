@@ -69,7 +69,7 @@ describe("gráfico de velas", () => {
     act(() => vi.advanceTimersByTime(5000));
     rerender(<Grafico {...p} />);
     expect(rangos[0]).toEqual({ from: 0, to: 52 });
-    expect(rangos.at(-1)).toEqual({ from: 0, to: 73 });   // 70 velas y 4 de margen
+    expect(rangos.at(-1)).toEqual({ from: 0, to: 79 });   // 70 velas y 10 de hueco (un octavo del ancho)
     for (const r of rangos) expect(r.from).toBe(0);    // la entrada no se mueve
     const finales = rangos.map((r) => r.to);
     expect(finales).toEqual([...finales].sort((a, b) => a - b));   // solo se abre, nunca vuelve atrás

@@ -18,10 +18,10 @@ describe("datos de los gráficos", () => {
     expect(rangoVisible(60, 60)).toEqual({ from: 0, to: 79 });        // con menos velas, el hueco sigue siendo un cuarto
   });
 
-  it("al revelar, el «después» rellena el hueco; si no cabe, el gráfico se abre dejando 4 de margen", () => {
+  it("al revelar, el «después» rellena el hueco; si no cabe, el gráfico se abre con un octavo del ancho vacío", () => {
     expect(rangoVisible(500, 510)).toEqual({ from: 410, to: 529 });   // 10 velas después: el gráfico no se mueve
-    expect(rangoVisible(500, 526)).toEqual({ from: 410, to: 529 });   // justo caben
-    expect(rangoVisible(500, 560)).toEqual({ from: 410, to: 563 });   // no caben: se abre, sin saltos
+    expect(rangoVisible(500, 515)).toEqual({ from: 410, to: 529 });   // justo caben
+    expect(rangoVisible(500, 560)).toEqual({ from: 410, to: 580 });   // no caben: se abre, sin saltos, con 21 de hueco
   });
 
   it("el «después» sustituye la vela a medio formar y añade las nuevas", () => {
