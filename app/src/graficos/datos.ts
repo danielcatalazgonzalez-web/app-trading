@@ -23,6 +23,19 @@ export function velasGrafico(velas: Vela[], momento: number, desfase: number): C
   return velas.map(([s, open, high, low, close]) => ({ time: tiempoVela(momento, s, desfase), open, high, low, close }));
 }
 
+/** Velas de antes a la vista al empezar; a su derecha queda un hueco de un tercio de ellas (un cuarto del ancho). */
+const VELAS_A_LA_VISTA = 90;
+
+/**
+ * Lo que enseña el gráfico (índices de vela): la entrada a tres cuartos del ancho, para ver hacia dónde puede ir y que
+ * las etiquetas de entrada, stop y objetivo caigan en el hueco y no tapen la vela del setup. Al revelar, el «después»
+ * rellena el hueco sin mover el gráfico; si no cabe, se abre dejando 4 velas de margen.
+ */
+export function rangoVisible(antes: number, total: number): { from: number; to: number } {
+  const visibles = Math.min(antes, VELAS_A_LA_VISTA);
+  return { from: antes - visibles, to: Math.max(antes - 1 + Math.round(visibles / 3), total - 1 + 4) };
+}
+
 export const tieneVolumen = (velas: Vela[]) => velas.some((v) => v[5] > 0);
 
 export interface LineaPrecio { precio: number; tipo: "entrada" | "objetivo" | "stop"; titulo: string }

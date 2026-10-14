@@ -1,13 +1,13 @@
-import type { SetupAntes } from "@app/nucleo";
-import { render } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SetupAntes, Vela } from "@app/nucleo";
+import { act, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Grafico, type PropsGrafico } from "./Grafico";
 import { COLORES_GRAFICO } from "./temas";
 
 // Lo que el gráfico pide a lightweight-charts (sin lienzo en jsdom): sus opciones, sus series y sus líneas de precio.
 type Opciones = Record<string, any>;
 interface SerieFalsa { opciones: Opciones; panel: number; lineas: Opciones[]; datos: Opciones[]; escala?: Opciones }
-const { graficos, series } = vi.hoisted(() => ({ graficos: [] as Opciones[], series: [] as SerieFalsa[] }));
+const { graficos, series, rangos } = vi.hoisted(() => ({ graficos: [] as Opciones[], series: [] as SerieFalsa[], rangos: [] as Opciones[] }));
 vi.mock("lightweight-charts", async (original) => {
   const real = await original<typeof import("lightweight-charts")>();
   return {
@@ -19,12 +19,14 @@ vi.mock("lightweight-charts", async (original) => {
           const s: SerieFalsa = { opciones, panel, lineas: [], datos: [] };
           series.push(s);
           return {
-            setData: (d: Opciones[]) => { s.datos = d; }, update() {}, attachPrimitive() {}, createPriceLine: (l: Opciones) => s.lineas.push(l),
+            setData: (d: Opciones[]) => { s.datos = d; }, attachPrimitive() {}, createPriceLine: (l: Opciones) => s.lineas.push(l),
+            update: (v: Opciones) => { s.datos = [...s.datos.filter((d) => d.time !== v.time), v]; },   // misma hora: la sustituye
+            data: () => s.datos,
             priceScale: () => ({ applyOptions: (o: Opciones) => { s.escala = o; } }),
           };
         },
         panes: () => [{ setHeight() {} }, { setHeight() {} }, { setHeight() {} }],
-        timeScale: () => ({ setVisibleLogicalRange() {} }),
+        timeScale: () => ({ setVisibleLogicalRange: (r: Opciones) => rangos.push(r) }),
         remove() {},
       };
     },
@@ -48,9 +50,32 @@ const formato = (s: SerieFalsa) => s.opciones.priceFormat.formatter as (v: numbe
 beforeEach(() => {
   graficos.length = 0;
   series.length = 0;
+  rangos.length = 0;
 });
+afterEach(() => vi.useRealTimers());
 
 describe("gráfico de velas", () => {
+  it("al empezar, la entrada a tres cuartos del ancho: a su derecha, un hueco para las etiquetas y para ver", () => {
+    render(<Grafico {...props()} />);
+    expect(rangos).toEqual([{ from: 0, to: 52 }]);   // 40 velas de antes y 13 de hueco
+    expect(graficos[0].timeScale.shiftVisibleRangeOnNewBar).toBe(false);   // el hueco lo lleva el gráfico, no la librería
+  });
+
+  it("al revelar, el «después» rellena el hueco y luego abre el gráfico, sin saltos ni al terminar", () => {
+    vi.useFakeTimers();
+    const despues = Array.from({ length: 30 }, (_, i): Vela => [i * 300, i, i + 1, i - 1, i, 0]);
+    const p = props({ despues, animar: true });
+    const { rerender } = render(<Grafico {...p} />);
+    act(() => vi.advanceTimersByTime(5000));
+    rerender(<Grafico {...p} />);
+    expect(rangos[0]).toEqual({ from: 0, to: 52 });
+    expect(rangos.at(-1)).toEqual({ from: 0, to: 73 });   // 70 velas y 4 de margen
+    for (const r of rangos) expect(r.from).toBe(0);    // la entrada no se mueve
+    const finales = rangos.map((r) => r.to);
+    expect(finales).toEqual([...finales].sort((a, b) => a - b));   // solo se abre, nunca vuelve atrás
+    expect(finales.filter((t) => t === 52).length).toBeGreaterThan(1);   // las primeras rellenan el hueco sin abrirlo
+  });
+
   it("sin el logo de TradingView encima (la atribución está en Legal) y con un separador de paneles discreto", () => {
     render(<Grafico {...props()} />);
     expect(graficos[0].layout.attributionLogo).toBe(false);

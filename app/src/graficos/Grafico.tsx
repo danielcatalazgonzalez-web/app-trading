@@ -1,13 +1,14 @@
 import type { IndicadorGrafico, SetupAntes, Temporalidad, Vela } from "@app/nucleo";
 import {
-  type AutoscaleInfo, CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, type ISeriesApi, LineSeries, LineStyle, type Time,
+  type AutoscaleInfo, CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, type IChartApi, type ISeriesApi, LineSeries, LineStyle, type Time,
   createChart, createSeriesMarkers,
 } from "lightweight-charts";
 import { useEffect, useRef, useState } from "react";
 import { T } from "../textos";
 import { pasosAnimacion } from "./animacion";
 import {
-  claveIndicador, decimalesIndicador, esDePanel, lineasPrecio, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque, velasDe, velasGrafico,
+  claveIndicador, decimalesIndicador, esDePanel, lineasPrecio, rangoVisible, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque, velasDe,
+  velasGrafico,
 } from "./datos";
 import { formatearNumero } from "./formato";
 import { MarcoSetup, ZonaDespues } from "./marco";
@@ -38,6 +39,7 @@ export interface PropsGrafico {
 /** Gráfico de velas del setup. Se vuelve a crear cuando cambian sus datos: es barato y evita estados a medias. */
 export function Grafico(p: PropsGrafico) {
   const caja = useRef<HTMLDivElement>(null);
+  const grafico = useRef<IChartApi | null>(null);
   const serieVelas = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const alTerminar = useRef(p.alTerminarAnimacion);
   alTerminar.current = p.alTerminarAnimacion;
@@ -61,7 +63,8 @@ export function Grafico(p: PropsGrafico) {
       crosshair: { mode: CrosshairMode.Normal },
       handleScroll: { vertTouchDrag: false },       // en el móvil, arrastrar en vertical mueve la página
       rightPriceScale: { borderColor: c.cuadricula },
-      timeScale: { borderColor: c.cuadricula, rightOffset: 4, timeVisible: true, tickMarkFormatter: marcaEje },
+      // el hueco a la derecha de la entrada lo pone `rangoVisible`; la librería no desplaza el gráfico al llegar velas
+      timeScale: { borderColor: c.cuadricula, rightOffset: 4, shiftVisibleRangeOnNewBar: false, timeVisible: true, tickMarkFormatter: marcaEje },
       localization: { locale: "es-ES", timeFormatter: (t: Time) => textoHora(t as number) },
     });
     const momento = momentoSetup(p.antes.dia_semana, p.antes.hora_utc);
@@ -84,6 +87,7 @@ export function Grafico(p: PropsGrafico) {
       },
     });
     serie.setData(datos);
+    grafico.current = chart;
     serieVelas.current = serie;
 
     for (const l of lineas) {
@@ -139,14 +143,15 @@ export function Grafico(p: PropsGrafico) {
         }]);
       }
     }
-    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, velasAntes.length - 100), to: velas.length + 4 });
+    chart.timeScale().setVisibleLogicalRange(rangoVisible(velasAntes.length, velas.length));
     return () => {
       chart.remove();
+      grafico.current = null;
       serieVelas.current = null;
     };
   }, [p.antes, p.temporalidad, despuesVisible, p.despues, p.indicadores, p.tonos, p.nivel, p.colores, p.cuadricula, p.desfase, p.toque, p.alto, p.titulos]);
 
-  // Animación del resultado: el «después» entra vela a vela en unos 3 s.
+  // Animación del resultado: el «después» entra vela a vela en unos 3 s, rellenando el hueco a la derecha de la entrada.
   useEffect(() => {
     if (!p.animar || !p.despues || animado) return;
     const momento = momentoSetup(p.antes.dia_semana, p.antes.hora_utc);
@@ -163,6 +168,7 @@ export function Grafico(p: PropsGrafico) {
       if (!serie) return;
       const hasta = Math.min(nuevas.length, i + porPaso);
       for (; i < hasta; i++) serie.update(nuevas[i]);   // misma hora: sustituye la vela a medio formar
+      grafico.current?.timeScale().setVisibleLogicalRange(rangoVisible(velasDe(p.antes, p.temporalidad).length, serie.data().length));
       if (i >= nuevas.length) {
         window.clearInterval(reloj);
         setAnimado(true);
@@ -170,7 +176,7 @@ export function Grafico(p: PropsGrafico) {
       }
     }, intervalo);
     return () => window.clearInterval(reloj);
-  }, [p.animar, p.despues, animado, p.antes, p.desfase]);
+  }, [p.animar, p.despues, animado, p.antes, p.temporalidad, p.desfase]);
 
   useEffect(() => {
     if (p.saltar > 0 && p.animar && p.despues && !animado) {

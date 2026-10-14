@@ -1,6 +1,6 @@
 import type { SetupAntes, Vela } from "@app/nucleo";
 import { describe, expect, it } from "vitest";
-import { agruparIndicadores, lineasPrecio, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque, velasDe, velasGrafico } from "./datos";
+import { agruparIndicadores, lineasPrecio, rangoVisible, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque, velasDe, velasGrafico } from "./datos";
 import { momentoSetup } from "./tiempo";
 
 const vela = (s: number, c: number, v = 0): Vela => [s, c, c + 1, c - 1, c, v];
@@ -11,6 +11,17 @@ describe("datos de los gráficos", () => {
   it("una temporalidad que falta da una lista vacía (la pestaña lo dice, no se rompe)", () => {
     expect(velasDe(antes(), "D1")).toEqual([]);
     expect(velasDe(antes(), "M5")).toHaveLength(2);
+  });
+
+  it("al empezar, 90 velas de antes y un hueco de 30 a la derecha de la entrada (un cuarto del ancho)", () => {
+    expect(rangoVisible(500, 500)).toEqual({ from: 410, to: 529 });   // la entrada (499) a tres cuartos
+    expect(rangoVisible(60, 60)).toEqual({ from: 0, to: 79 });        // con menos velas, el hueco sigue siendo un cuarto
+  });
+
+  it("al revelar, el «después» rellena el hueco; si no cabe, el gráfico se abre dejando 4 de margen", () => {
+    expect(rangoVisible(500, 510)).toEqual({ from: 410, to: 529 });   // 10 velas después: el gráfico no se mueve
+    expect(rangoVisible(500, 526)).toEqual({ from: 410, to: 529 });   // justo caben
+    expect(rangoVisible(500, 560)).toEqual({ from: 410, to: 563 });   // no caben: se abre, sin saltos
   });
 
   it("el «después» sustituye la vela a medio formar y añade las nuevas", () => {
