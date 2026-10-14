@@ -75,6 +75,45 @@ describe("varias sesiones a medias", () => {
     expect(screen.queryByRole("list", { name: "Sesiones a medias" })).not.toBeInTheDocument();
   });
 
+  it("«Borrar» desde Inicio, con confirmación: «Cancelar» la deja; «Borrar» la quita y la lista se va con la última", async () => {
+    const { router } = renderizar("/entrenar", { cliente: clienteSesiones() });
+    await empezarDesdeEntrenar(router);
+    await act(() => router.navigate("/"));
+    await empezarDesdeEntrenar(router);
+    await act(() => router.navigate("/"));
+    const lista = await screen.findByRole("list", { name: "Sesiones a medias" });
+
+    await userEvent.click(within(lista).getByRole("button", { name: "Borrar la sesión 1" }));
+    let dialogo = await screen.findByRole("dialog", { name: "¿Borrar la sesión 1?" });
+    expect(dialogo).toHaveTextContent("Lo que ya has respondido sigue contando en tu progreso; los setups que faltan se descartan.");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(within(lista).getAllByRole("listitem")).toHaveLength(2);
+
+    await userEvent.click(within(lista).getByRole("button", { name: "Borrar la sesión 1" }));
+    dialogo = await screen.findByRole("dialog", { name: "¿Borrar la sesión 1?" });
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Borrar" }));
+    await waitFor(() => expect(within(lista).getAllByRole("listitem")).toHaveLength(1));
+    expect(lista).toHaveTextContent("Sesión 2");
+    expect(router.state.location.pathname).toBe("/");
+
+    await userEvent.click(within(lista).getByRole("button", { name: "Borrar la sesión 2" }));   // la activa
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Borrar" }));
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Sesiones a medias" })).not.toBeInTheDocument());
+  });
+
+  it("el invitado también puede borrar una sesión a medias", async () => {
+    const { router } = renderizar("/entrenar", {
+      cliente: { ...clienteSesiones(), yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) },
+    });
+    await empezarDesdeEntrenar(router);
+    await act(() => router.navigate("/"));
+    const lista = await screen.findByRole("list", { name: "Sesiones a medias" });
+    await userEvent.click(within(lista).getByRole("button", { name: "Borrar la sesión 1" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Borrar" }));
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Sesiones a medias" })).not.toBeInTheDocument());
+  });
+
   it("Entrenar avisa de que la nueva no borra las otras; con 5 a medias no deja empezar otra", async () => {
     const { router } = renderizar("/entrenar", { cliente: clienteSesiones() });
     await empezarDesdeEntrenar(router);
@@ -82,7 +121,7 @@ describe("varias sesiones a medias", () => {
     expect(await screen.findByText("Tienes 1 sesión a medias. La nueva no la borra: las sigues desde Inicio.")).toBeInTheDocument();
     for (let i = 0; i < 4; i++) await empezarDesdeEntrenar(router);
     await act(() => router.navigate("/entrenar"));
-    expect(await screen.findByText("Tienes 5 sesiones a medias: abandona alguna para empezar otra.")).toBeInTheDocument();
+    expect(await screen.findByText("Tienes 5 sesiones a medias: borra alguna desde Inicio para empezar otra.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Empezar/ })).toBeDisabled();
   }, 30_000);
 });

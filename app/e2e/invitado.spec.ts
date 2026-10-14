@@ -34,3 +34,25 @@ test("invitado: 20 setups de prueba en dos tandas de 10; después, registrarse c
   await page.goto("/progreso");
   await expect(page.getByRole("region", { name: "Con todo lo que has jugado" }).getByText("20 decisiones")).toBeVisible();
 });
+
+test("invitado: borra una sesión a medias desde Inicio y no pierde setups de prueba", async ({ page, context }, info) => {
+  await googleDePrueba(context, `e2e-${crypto.randomUUID()}@prueba.local`);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Entrar sin cuenta →" }).click();
+  await empezar(page, { nivel: 1, tamano: 10 });
+  for (let i = 0; i < 2; i++) await responderYSeguir(page, { teclado: info.project.name === "ordenador", tecla: "d", boton: /^Dudo/ });
+
+  await page.goto("/");
+  const lista = page.getByRole("list", { name: "Sesiones a medias" });
+  await lista.getByRole("button", { name: "Borrar la sesión 1" }).click();
+  const dialogo = page.getByRole("dialog", { name: "¿Borrar la sesión 1?" });
+  await expect(dialogo).toContainText("Lo que ya has respondido sigue contando en tu progreso");
+  await dialogo.getByRole("button", { name: "Borrar" }).click();
+  await expect(lista).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(lista).toHaveCount(0);
+
+  await page.goto("/entrenar");
+  await expect(page.getByText("Te quedan 18 de 20 setups de prueba")).toBeVisible();   // los 8 que faltaban no se gastan
+});

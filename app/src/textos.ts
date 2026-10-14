@@ -167,6 +167,11 @@ export const T = {
     sesion: (n: number) => `Sesión ${n}`,
     seguir: "Continuar",
     seguirSesion: (n: number) => `Continuar la sesión ${n}`,
+    borrarSesion: (n: number) => `Borrar la sesión ${n}`,
+    borrarTitulo: (n: number) => `¿Borrar la sesión ${n}?`,
+    borrarTexto: "Lo que ya has respondido sigue contando en tu progreso; los setups que faltan se descartan.",
+    borrar: "Borrar",
+    cancelar: "Cancelar",
     continuarExamen: (posicion: number, total: number) => `Continuar examen (${posicion} / ${total})`,
     examenTitulo: "Haz un examen",
     examenTexto: "30, 60 o 100 setups que nunca has visto y, al final, tu veredicto frente al azar.",
@@ -307,7 +312,7 @@ export const T = {
     aMedias: (n: number) => (n === 1
       ? "Tienes 1 sesión a medias. La nueva no la borra: las sigues desde Inicio."
       : `Tienes ${n} sesiones a medias. La nueva no las borra: las sigues desde Inicio.`),
-    demasiadas: (n: number) => `Tienes ${n} sesiones a medias: abandona alguna para empezar otra.`,
+    demasiadas: (n: number) => `Tienes ${n} sesiones a medias: borra alguna desde Inicio para empezar otra.`,
     cargandoCatalogo: "Cargando el catálogo",
     errorCatalogo: "No se ha podido cargar el catálogo. Comprueba tu conexión.",
     sinSetupsTitulo: "Filtros muy estrechos",

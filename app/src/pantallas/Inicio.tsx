@@ -1,4 +1,5 @@
-import { CalendarCheck, ClipboardCheck, type LucideIcon, Swords, Trophy, Wallet } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, type LucideIcon, Swords, Trash2, Trophy, Wallet } from "lucide-react";
+import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import type { EstadoReto, ExamenActual } from "../api/tipos";
@@ -12,6 +13,7 @@ import { formatearDolares } from "../fondeo/formato";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { detalleSesion, sesionesAMedias } from "../sesion/nombre";
 import { useMotor } from "../sesion/ProveedorMotor";
+import type { SesionGuardada } from "../sesion/tipos";
 import { T } from "../textos";
 
 /** Lo que llega en los próximos hitos; cada tarjeta se convierte en un acceso de verdad cuando llega el suyo. */
@@ -30,6 +32,7 @@ export function Inicio() {
   const catalogo = useResumenCatalogo();
   const [examenServidor, setExamenServidor] = useState<ExamenActual | null>(null);
   const [reto, setReto] = useState<EstadoReto | null>(null);
+  const [borrando, setBorrando] = useState<SesionGuardada | null>(null);   // la que pide confirmación para borrarse
   const examenLocal = estado.fase === "en_curso" && estado.sesion?.tipo === "examen" ? estado.sesion : null;
   const abiertas = sesionesAMedias(estado.sesion, estado.aparcadas);
   const nombres = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
@@ -63,6 +66,10 @@ export function Inicio() {
   async function seguirSesion(id: string) {
     if (estado.sesion?.id !== id) await motor.cambiarA(id);
     navegar("/sesion");
+  }
+  async function borrarSesion() {
+    if (borrando) await motor.borrar(borrando.id);
+    setBorrando(null);
   }
 
   const tarjetaExamen = (
@@ -120,14 +127,35 @@ export function Inicio() {
                   <span className="font-bold">{T.inicio.sesion(s.numero ?? 1)}</span>
                   <span className="cifras text-sm text-gris">{detalleSesion(s, nombres)}</span>
                 </span>
-                <Boton variante="secundario" aria-label={T.inicio.seguirSesion(s.numero ?? 1)} onClick={() => void seguirSesion(s.id)}>
-                  {T.inicio.seguir}
-                </Boton>
+                <span className="flex shrink-0 items-center gap-1">
+                  <Boton variante="secundario" aria-label={T.inicio.seguirSesion(s.numero ?? 1)} onClick={() => void seguirSesion(s.id)}>
+                    {T.inicio.seguir}
+                  </Boton>
+                  <button type="button" aria-label={T.inicio.borrarSesion(s.numero ?? 1)} title={T.inicio.borrarSesion(s.numero ?? 1)}
+                    onClick={() => setBorrando(s)} className="-mr-2 rounded-lg p-2 text-gris hover:bg-hundido hover:text-tinta">
+                    <Trash2 size={18} aria-hidden="true" />
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
         </section>
       )}
+      <Dialog.Root open={!!borrando} onOpenChange={(abierto) => !abierto && setBorrando(null)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
+          <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
+            <Dialog.Title className="font-titular text-2xl leading-none">{T.inicio.borrarTitulo(borrando?.numero ?? 1)}</Dialog.Title>
+            <Dialog.Description className="text-sm text-tinta-2">{T.inicio.borrarTexto}</Dialog.Description>
+            <div className="flex flex-wrap gap-2">
+              <Boton variante="principal" onClick={() => void borrarSesion()}>
+                {T.inicio.borrar}
+              </Boton>
+              <Dialog.Close asChild><Boton variante="secundario">{T.inicio.cancelar}</Boton></Dialog.Close>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
       {cuenta.anonimo ? <Candado motivo={T.candados.examen}>{tarjetaExamen}</Candado> : tarjetaExamen}
       {cuenta.anonimo ? <Candado motivo={T.candados.fondeo}>{tarjetaReto}</Candado> : tarjetaReto}
       <section aria-labelledby="proximamente" className="flex flex-col gap-3">

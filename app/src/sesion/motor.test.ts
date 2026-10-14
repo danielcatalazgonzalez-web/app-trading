@@ -450,6 +450,67 @@ describe("motor: varias sesiones a medias", () => {
     expect(m.obtener().aparcadas.map((s) => s.id)).toEqual(["sesA"]);
   });
 
+  it("borrar una aparcada la quita con sus gráficos; la activa sigue igual", async () => {
+    const f = conSesionesDistintas(clienteFalso());
+    const almacen = almacenMemoria();
+    const m = new MotorSesion({ cliente: f.cliente, almacen, esperar: esperarNunca });
+    await m.empezar(nueva);
+    await hasta(() => !!m.obtener().antes.A0);
+    await m.empezar(nueva);
+    await hasta(() => !!m.obtener().antes.B0);
+    await m.borrar("sesA");
+    expect(m.obtener().aparcadas).toEqual([]);
+    expect(await almacen.leerAparcadas()).toEqual([]);
+    expect(await almacen.leerAntes("A0")).toBeUndefined();
+    expect(m.obtener()).toMatchObject({ fase: "en_curso", sesion: expect.objectContaining({ id: "sesB" }) });
+    expect(await almacen.leerAntes("B0")).toBeDefined();
+    expect(await m.empezar(nueva)).toBe(true);
+    expect(m.obtener().sesion).toMatchObject({ id: "sesC", numero: 1 });   // su número queda libre
+  });
+
+  it("borrar la activa es como abandonarla; las aparcadas siguen", async () => {
+    const f = conSesionesDistintas(clienteFalso());
+    const almacen = almacenMemoria();
+    const m = new MotorSesion({ cliente: f.cliente, almacen, esperar: esperarNunca });
+    await m.empezar(nueva);
+    await m.empezar(nueva);
+    await hasta(() => !!m.obtener().antes.B0);
+    await m.borrar("sesB");
+    expect(m.obtener()).toMatchObject({ fase: "sin_sesion", sesion: null });
+    expect(await almacen.leerSesion()).toBeUndefined();
+    expect(await almacen.leerAntes("B0")).toBeUndefined();
+    expect(m.obtener().aparcadas.map((s) => s.id)).toEqual(["sesA"]);
+  });
+
+  it("al borrar una aparcada, lo que ya respondió en ella se sigue enviando", async () => {
+    const f = conSesionesDistintas(clienteFalso());
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar(nueva);
+    f.erroresResponder.push(RED);            // la respuesta se queda en la cola
+    await m.responder("entraria");
+    await hasta(() => m.obtener().sinConexion);
+    await m.empezar(nueva);
+    await m.borrar("sesA");
+    m.reanudar();
+    await hasta(() => m.obtener().pendientes === 0);
+    expect(f.llamadas.responder).toEqual(["A0", "A0"]);
+    expect(m.obtener().aparcadas).toEqual([]);
+  });
+
+  it("borrar una aparcada no borra los gráficos que comparte con otra sesión", async () => {
+    const f = clienteFalso();
+    let n = 0;
+    f.cliente.crearSesion = async () => ({ id: `ses${++n}`, setups: n === 1 ? ["X0", "comun"] : ["comun", "Y1"] });
+    const almacen = almacenMemoria();
+    const m = new MotorSesion({ cliente: f.cliente, almacen, esperar: esperarNunca });
+    await m.empezar(nueva);
+    await m.empezar(nueva);
+    await hasta(() => !!m.obtener().antes.comun);
+    await m.borrar("ses1");
+    expect(await almacen.leerAntes("X0")).toBeUndefined();
+    expect(await almacen.leerAntes("comun")).toBeDefined();
+  });
+
   it("con 5 a medias no deja empezar otra (sin llamar al servidor); el número es el más bajo libre", async () => {
     const f = conSesionesDistintas(clienteFalso());
     const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });

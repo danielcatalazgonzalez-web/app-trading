@@ -235,6 +235,23 @@ export class MotorSesion {
     return this.terminar();
   }
 
+  /**
+   * «Borrar» una sesión a medias desde Inicio, la activa o una aparcada: como abandonarla. Lo ya respondido cuenta (y lo
+   * que quede en la cola se sigue enviando); se borran sus gráficos, menos los que comparta con otra sesión.
+   */
+  async borrar(id: string): Promise<void> {
+    if (this.estado.sesion?.id === id) return this.terminar();
+    const borrada = this.estado.aparcadas.find((a) => a.id === id);
+    if (!borrada) return;
+    const aparcadas = this.estado.aparcadas.filter((a) => a !== borrada);
+    const enUso = new Set([...(this.estado.sesion?.ids ?? []), ...aparcadas.flatMap((a) => a.ids)]);
+    this.emitir({ aparcadas });
+    await Promise.all([
+      this.dep.almacen.guardarAparcadas(aparcadas),
+      this.dep.almacen.borrarAntes(borrada.ids.filter((setup) => !enUso.has(setup))),
+    ]);
+  }
+
   /** Sigue una sesión aparcada donde se dejó; la activa, si estaba a medias, pasa a las aparcadas. */
   async cambiarA(id: string): Promise<void> {
     const elegida = this.estado.aparcadas.find((a) => a.id === id);
