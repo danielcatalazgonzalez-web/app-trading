@@ -25,6 +25,34 @@ describe("repaso de un setup del examen", () => {
     expect(screen.getByText("+1,17 R")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Tu decisión" })).not.toBeInTheDocument();
   });
+
+  it("como en el ejercicio: «Setup 1 · Entraría», la tarjeta del setup y el resultado en euros con 1 lote", async () => {
+    renderizar("/examenes/e1/aaaaaaaaaaa2", { cliente: { revision: async () => revision, antes: async () => antes, resultado: async () => resultado } });
+    expect(await screen.findByText("Setup 1 · Entraría")).toBeInTheDocument();
+    expect(screen.getByText("COMPRA")).toBeInTheDocument();
+    expect(screen.getByText("Stop")).toBeInTheDocument();
+    expect(screen.getByText("1:1,2")).toBeInTheDocument();
+    expect(screen.getByText("−361 €")).toBeInTheDocument();     // stop de 4,20 $ con 100 onzas
+    expect(screen.getByText("+423 €")).toBeInTheDocument();     // +1,17 R
+  });
+
+  it("«Anterior» y «Siguiente» llevan a los setups de al lado; el primero no tiene anterior ni el último siguiente", async () => {
+    const tres = { ...revision, setups: ["aaaaaaaaaaa1", "aaaaaaaaaaa2", "aaaaaaaaaaa3"].map((setup) => ({ setup, decision: "entraria", r: 1.17, acierto: true })) };
+    const cliente = { revision: async () => tres as unknown as RevisionConPosicion, antes: async () => antes, resultado: async () => resultado };
+    const { unmount } = renderizar("/examenes/e1/aaaaaaaaaaa2", { cliente });
+    expect(await screen.findByText("Setup 2 · Entraría")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Anterior/ })).toHaveAttribute("href", "/examenes/e1/aaaaaaaaaaa1");
+    expect(screen.getByRole("link", { name: /Siguiente/ })).toHaveAttribute("href", "/examenes/e1/aaaaaaaaaaa3");
+    unmount();
+    const ultimo = renderizar("/examenes/e1/aaaaaaaaaaa3", { cliente });
+    expect(await screen.findByText("Setup 3 · Entraría")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Siguiente/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Anterior/ })).toBeInTheDocument();
+    ultimo.unmount();
+    renderizar("/examenes/e1/aaaaaaaaaaa1", { cliente });
+    expect(await screen.findByText("Setup 1 · Entraría")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Anterior/ })).not.toBeInTheDocument();
+  });
 });
 
 describe("repaso de un setup del reto de fondeo", () => {
@@ -47,5 +75,19 @@ describe("repaso de un setup del reto de fondeo", () => {
     expect(screen.getByTestId("graficos")).toHaveTextContent("con resultado");
     expect(screen.getByText("+1,17 R")).toBeInTheDocument();
     expect(resultadoReto).toHaveBeenCalledWith("r1", "aaaaaaaaaaa2");
+  });
+
+  it("como en el reto: «Setup 1 · Entraría · 1 %» y la tarjeta en R, sin euros", async () => {
+    const final = { id: "r1", capital: 1_000_000, estilo: "intradia", activos: ["xauusd"], desde: "2023-03-14", hasta: "2023-04-12",
+      motivo: "abandonado", pct: 1, saldo: 1_010_000, curva: [1_010_000],
+      revision: { ...revision, setups: [{ setup: "aaaaaaaaaaa2", decision: "entraria", r: 1.17, acierto: true, riesgo: 1, cambio: 11_700 }] } };
+    const resultadoReto = async () => ({ v: 1 as const, id: "aaaaaaaaaaa2", velas: {}, direccion: "compra" as const,
+      resultado: { r: 1.17, toca: "objetivo" as const, minutos: 47 } });
+    renderizar("/fondeo/r1/aaaaaaaaaaa2", { cliente: { finalReto: async () => final as never, antes: async () => antes, resultadoReto } });
+    expect(await screen.findByText("Setup 1 · Entraría · 1 %")).toBeInTheDocument();
+    expect(screen.getByText("−1 R")).toBeInTheDocument();
+    expect(screen.getByText("+1,2 R")).toBeInTheDocument();
+    expect(screen.queryByText(/€/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Anterior|Siguiente/ })).not.toBeInTheDocument();   // es el único
   });
 });

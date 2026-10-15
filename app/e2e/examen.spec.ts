@@ -33,6 +33,11 @@ test("examen de 30 completo: sin resultados hasta cerrarlo, revisión y repaso",
   expect(await fallosGraves(page)).toEqual([]);
   await page.getByRole("list", { name: "Repaso" }).getByRole("link").first().click();
   await expect(page.getByText(/^(Tocó el|Se cerró)/)).toBeVisible();
+  await expect(page.getByText(/^Setup 1 · /)).toBeVisible();
+  await expect(page.getByText("Stop", { exact: true })).toBeVisible();      // la tarjeta del setup, como al jugarlo
+  await page.getByRole("link", { name: "Siguiente →" }).click();
+  await expect(page.getByText(/^Setup 2 · /)).toBeVisible();
+  await expect(page.getByText(/^(Tocó el|Se cerró)/)).toBeVisible();
   expect(bloqueos).toEqual([]);
 });
 

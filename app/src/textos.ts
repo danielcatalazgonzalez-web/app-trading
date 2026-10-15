@@ -76,7 +76,7 @@ export const T = {
     setup: (n: number) => `Setup ${n}`,
     acierto: "Acierto", fallo: "Fallo", duda: "Duda",
   },
-  repaso: { cargando: "Cargando el setup…", error: "No se pudo cargar el setup." },
+  repaso: { cargando: "Cargando el setup…", error: "No se pudo cargar el setup.", otros: "Otros setups", anterior: "← Anterior", siguiente: "Siguiente →" },
   progreso: {
     titulo: "Progreso",
     cargando: "Cargando tu progreso…",

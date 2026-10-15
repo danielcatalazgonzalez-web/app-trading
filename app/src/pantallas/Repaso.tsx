@@ -2,27 +2,35 @@ import { ESTRATEGIAS, type IdEstrategia, type RevisionExamen, type SetupAntes } 
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import type { Decision, Nivel, ResultadoSetup } from "../api/tipos";
+import { BotonEnlace } from "../componentes/Boton";
+import { DatosSetup } from "../componentes/DatosSetup";
 import { Cargando, ErrorVista } from "../componentes/Estados";
 import { TarjetaResultado } from "../componentes/TarjetaResultado";
-import { useSinAnimarResultado } from "../contexto/Preferencias";
+import { usePreferencias, useSinAnimarResultado } from "../contexto/Preferencias";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { explicar } from "../explicacion";
 import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
+import { etiquetaRiesgo } from "../fondeo/formato";
 import { aResultadoSetup } from "../fondeo/resultado";
 import { PanelGraficos } from "../graficos/PanelGraficos";
-import { ladoDelResultado, vistaResultado } from "../resultado";
+import { eurosDeDistancia } from "../lotes";
+import { costeSpreadR, ladoDelResultado, vistaResultado } from "../resultado";
 import { T } from "../textos";
 
-interface Datos { nivel: Nivel; setups: RevisionExamen["setups"]; antes: SetupAntes; resultado: ResultadoSetup }
+type Fila = RevisionExamen["setups"][number] & { riesgo?: number | null };
+interface Datos { nivel: Nivel; setups: Fila[]; antes: SetupAntes; resultado: ResultadoSetup }
 
 /**
- * Un setup del examen o del reto de fondeo, en modo lectura: sus gráficos con el «después» animado, el resultado y la
- * explicación. En el reto, el «después» llega recortado y solo con el lado de la estrategia (nivel 1).
+ * Un setup del examen o del reto de fondeo, en modo lectura y con la misma cara que al jugarlo: la tarjeta del setup,
+ * sus gráficos con el «después» animado, el resultado y la explicación; debajo, el anterior y el siguiente. El examen,
+ * en euros con 1 lote como el ejercicio; el reto, en R como al jugarlo, con el «después» recortado y solo con el lado
+ * de la estrategia (nivel 1).
  */
 export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
   const { id = "", setup = "" } = useParams();
   const cliente = useCliente();
   const { estado: cuenta } = useCuenta();
+  const { preferencias } = usePreferencias();
   const bloqueado = de === "fondeo" && cuenta.anonimo;   // el reto es solo para registrados
   const sinAnimar = useSinAnimarResultado();
   const [datos, setDatos] = useState<Datos | "cargando" | "error">("cargando");
@@ -48,16 +56,33 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
   if (datos === "cargando") return <Cargando forma="ejercicio" etiqueta={T.repaso.cargando} />;
   if (datos === "error") return <ErrorVista mensaje={T.repaso.error} onReintentar={() => setIntento((i) => i + 1)} />;
   const { nivel, setups, antes, resultado } = datos;
-  const decision = (setups.find((s) => s.setup === setup)?.decision ?? "dudo") as Decision;
+  const indice = setups.findIndex((s) => s.setup === setup);
+  const fila = setups[indice];
+  const decision = (fila?.decision ?? "dudo") as Decision;
   const estrategia = ESTRATEGIAS[antes.estrategia as IdEstrategia];
+  const euros = de === "examen";
+  const vista = euros
+    ? vistaResultado(nivel, decision, resultado, eurosDeDistancia(antes.activo, antes.stop), costeSpreadR(antes, resultado))
+    : vistaResultado(nivel, decision, resultado);
+  const base = de === "examen" ? `/examenes/${id}` : `/fondeo/${id}`;
+  const anterior = indice > 0 ? setups[indice - 1] : null;
+  const siguiente = indice >= 0 && indice < setups.length - 1 ? setups[indice + 1] : null;
   return (
     <section className="flex flex-col gap-4 py-4">
       <p className="text-sm text-gris">
-        {antes.nombre} · {estrategia?.nombre ?? antes.estrategia} · {T.decisiones[decision] ?? decision}
+        {indice >= 0 && <>{T.revision.setup(indice + 1)} · </>}{T.decisiones[decision] ?? decision}
+        {fila?.riesgo != null && <> · {etiquetaRiesgo(fila.riesgo)}</>}
       </p>
+      <DatosSetup antes={antes} nivel={nivel} zona={preferencias.zonaHoraria} euros={euros} />
       <PanelGraficos antes={antes} nivel={nivel} resultado={resultado} lado={ladoDelResultado(nivel, decision, resultado)}
         animar={!sinAnimar} saltar={0} indicadores={estrategia?.grafico ?? []} />
-      <TarjetaResultado vista={vistaResultado(nivel, decision, resultado)} explicacion={explicar(antes, resultado.direccion)} />
+      <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} />
+      {(anterior || siguiente) && (
+        <nav aria-label={T.repaso.otros} className="flex flex-wrap justify-between gap-2">
+          {anterior ? <BotonEnlace to={`${base}/${anterior.setup}`} variante="secundario">{T.repaso.anterior}</BotonEnlace> : <span />}
+          {siguiente && <BotonEnlace to={`${base}/${siguiente.setup}`} variante="secundario">{T.repaso.siguiente}</BotonEnlace>}
+        </nav>
+      )}
     </section>
   );
 }
