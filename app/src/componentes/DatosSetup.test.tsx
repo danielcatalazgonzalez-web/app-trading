@@ -38,12 +38,25 @@ describe("datos del setup", () => {
     expect(screen.getByText(/a ambos lados/)).toBeInTheDocument();
   });
 
-  it("sin euros (en el fondeo manda el % del saldo) o con un activo sin lote conocido: solo la distancia", () => {
+  it("sin euros (en el fondeo los $ dependen del riesgo elegido) o con un activo sin lote conocido: en R, con la distancia", () => {
     const { unmount } = render(<DatosSetup antes={antes()} nivel={1} zona="UTC" euros={false} />);
-    expect(dato("Stop")).toHaveTextContent(/^−8,1 pips$/);
+    expect(dato("Stop")).toHaveTextContent("−1 R (−8,1 pips)");
+    expect(dato("Objetivo")).toHaveTextContent("+1,5 R (+12,1 pips)");
     expect(screen.queryByText(/1 lote/)).not.toBeInTheDocument();
     unmount();
     render(<DatosSetup antes={antes({ activo: "nuevo" })} nivel={1} zona="UTC" />);
-    expect(dato("Stop")).toHaveTextContent(/^−8,1 pips$/);
+    expect(dato("Stop")).toHaveTextContent("−1 R (−8,1 pips)");
+  });
+
+  it("en el reto, en una venta: el stop es −1 R aunque el precio suba («Stop +1,49 $» se leía como dinero ganado)", () => {
+    render(<DatosSetup antes={antes({ direccion: "venta", unidad: "$", decimales: 2, stop: 1.49, objetivo: 2.24 })} nivel={1} zona="UTC" euros={false} />);
+    expect(dato("Stop")).toHaveTextContent("−1 R (+1,49 $)");
+    expect(dato("Objetivo")).toHaveTextContent("+1,5 R (−2,24 $)");
+  });
+
+  it("nivel 2 sin euros: ± en la R y en la distancia", () => {
+    render(<DatosSetup antes={antes()} nivel={2} zona="UTC" euros={false} />);
+    expect(dato("Stop")).toHaveTextContent("±1 R (±8,1 pips)");
+    expect(dato("Objetivo")).toHaveTextContent("±1,5 R (±12,1 pips)");
   });
 });

@@ -26,6 +26,7 @@ Una cuenta de fondeo simulada, como las de las empresas que financian a traders:
 | 2026-09-26 | **El día del reto es el día UTC del setup.** | Sencillo y sin ambigüedad; el límite diario y los 5 por día usan ese día. |
 | 2026-09-26 | **Sin conexión no se juega el reto.** No hay cola de respuestas. | El saldo decide los $ de cada operación y el final; lo calcula el servidor. |
 | 2026-10-13 | **El reto se ve como el ejercicio:** arriba, «Día 7 de 22 · 3 de 5 hoy» y una ✕ para abandonar (con su confirmación) en una fila; debajo, el saldo, la barra y la tarjeta del setup. Abajo, «No entrar» y los cuatro riesgos en **una sola fila**. En el móvil, un gráfico con el alto que queda libre. | Petición del autor: que quede igual en todos los sitios y quepa en la pantalla del móvil sin bajar. |
+| 2026-10-15 | **La tarjeta del setup del reto, en R:** «Stop −1 R (+1,49 $)» y «Objetivo +1,5 R (−2,24 $)»: el número grande es lo que se pierde o se gana (en R, porque los $ dependen del riesgo que se elija) y entre paréntesis la distancia, con el signo hacia donde va el precio, como en el ejercicio. | Decisión del autor: en una venta, «Stop +1,49 $» se leía como dinero ganado, y la cuenta del reto también va en dólares. |
 
 ## 3. Alcance
 

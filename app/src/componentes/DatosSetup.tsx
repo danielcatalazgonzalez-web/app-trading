@@ -21,7 +21,8 @@ function Dato({ nombre, clase, children }: { nombre: string; clase?: string; chi
  * columnas, stop, objetivo y ratio. El stop y el objetivo van en euros con 1 lote (lo que se pierde o se gana: el
  * stop siempre con −, también en una venta) y, debajo entre paréntesis, la distancia, con el signo hacia donde va el
  * precio; al pie, qué es 1 lote en ese activo. En el nivel 2 no se sabe la dirección: van con ± a ambos lados.
- * `euros={false}` (el fondeo, donde mandan los $ del saldo) o un activo sin lote conocido: solo la distancia.
+ * `euros={false}` (el fondeo, donde los $ dependen del riesgo que se elija) o un activo sin lote conocido: lo mismo en
+ * R («Stop −1 R (+1,49 $)», «Objetivo +1,5 R (−2,24 $)»), para que la distancia no se lea como dinero.
  */
 export function DatosSetup({ antes, nivel, zona, euros = true }: { antes: SetupAntes; nivel: Nivel; zona: string; euros?: boolean }) {
   const hora = textoHora(tiempoVela(momentoSetup(antes.dia_semana, antes.hora_utc), 0, desfaseMinutos(zona)));
@@ -30,14 +31,15 @@ export function DatosSetup({ antes, nivel, zona, euros = true }: { antes: SetupA
   const signo = antes.direccion === "venta" ? -1 : 1;
   const lote = euros ? textoLote(antes.activo) : null;
   const conSigno = (texto: string) => (conDireccion ? texto : `±${texto.replace(/^[+−]/, "")}`);
+  const enR = (r: number) => `${formatearNumero(r, 2).replace(/,?0+$/, "")} R`;   // «−1 R», «+1,5 R»
   const distancia = (valor: number, ganancia: boolean) => {
     const texto = `${conSigno(formatearNumero(valor, antes.decimales))} ${antes.unidad}`;
     const euros = lote ? eurosDeDistancia(antes.activo, Math.abs(valor)) : null;
     const enEuros = euros === null ? null : ganancia ? euros : -euros;
-    if (enEuros === null) return <span>{texto}</span>;
+    const grande = enEuros === null ? enR(ganancia ? antes.ratio : -1) : formatearEuros(enEuros);
     return (
       <>
-        <span className="text-base leading-tight">{conSigno(formatearEuros(enEuros))}</span>{" "}
+        <span className="text-base leading-tight">{conSigno(grande)}</span>{" "}
         <span className="text-[11px] text-gris">({texto})</span>
       </>
     );
