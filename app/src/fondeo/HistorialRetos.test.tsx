@@ -20,7 +20,7 @@ describe("historial de retos", () => {
     const retos = vi.fn().mockResolvedValueOnce(primera).mockResolvedValueOnce([fila(1, { motivo: "superado", pct: 10.41 })]);
     renderizar("/fondeos", { cliente: { retos } });
     expect(await screen.findByRole("heading", { level: 1, name: "Retos de fondeo" })).toBeInTheDocument();
-    const enlaces = await screen.findAllByRole("link", { name: /25\.000 \$/ });
+    const enlaces = await screen.findAllByRole("link", { name: /25\.000\s\$/ });
     expect(enlaces[0]).toHaveAttribute("href", "/fondeo/jugar");
     expect(enlaces[0]).toHaveTextContent("En curso");
     expect(enlaces[1]).toHaveAttribute("href", "/fondeo/r39");
@@ -28,9 +28,9 @@ describe("historial de retos", () => {
     expect(enlaces[1]).toHaveTextContent("−10,20 %");
     expect(enlaces[1]).toHaveTextContent("Oro");
     await userEvent.click(screen.getByRole("button", { name: "Ver más" }));
-    await vi.waitFor(() => expect(screen.getAllByRole("link", { name: /25\.000 \$/ })).toHaveLength(21));
+    await vi.waitFor(() => expect(screen.getAllByRole("link", { name: /25\.000\s\$/ })).toHaveLength(21));
     expect(retos).toHaveBeenLastCalledWith(primera[19].creada);
-    expect(screen.getAllByRole("link", { name: /25\.000 \$/ })[20]).toHaveTextContent("Superado");
+    expect(screen.getAllByRole("link", { name: /25\.000\s\$/ })[20]).toHaveTextContent("Superado");
   });
 
   it("vacío: «Aún no has hecho ningún reto» con «Empezar un reto»", async () => {
@@ -47,7 +47,7 @@ describe("historial de retos", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Ver más" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudieron cargar más retos.");
     await userEvent.click(screen.getByRole("button", { name: "Ver más" }));
-    await vi.waitFor(() => expect(screen.getAllByRole("link", { name: /25\.000 \$/ })).toHaveLength(21));
+    await vi.waitFor(() => expect(screen.getAllByRole("link", { name: /25\.000\s\$/ })).toHaveLength(21));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

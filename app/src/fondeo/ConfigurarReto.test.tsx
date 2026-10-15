@@ -67,7 +67,7 @@ describe("configurar el reto", () => {
     const crearReto = vi.fn(async () => (creado = retoDePrueba({ respondidos: 0 })));
     const antes = vi.fn(() => new Promise<never>(() => {}));
     const { router } = renderizar("/fondeo", { cliente: { crearReto, retoActual: async () => creado, antes } });
-    await userEvent.click(await screen.findByRole("button", { name: "25.000 $" }));
+    await userEvent.click(await screen.findByRole("button", { name: "25.000\u00a0$" }));
     await userEvent.click(screen.getByRole("radio", { name: "Swing" }));
     await userEvent.click(await screen.findByRole("button", { name: "Oro" }));
     await userEvent.click(screen.getByRole("button", { name: "Empezar reto" }));

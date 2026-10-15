@@ -39,7 +39,7 @@ describe("jugar el reto", () => {
     expect(await screen.findByText("Día 7 de 22 · 3 de 5 hoy")).toBeInTheDocument();
     expect(screen.getByText("10.420 $")).toBeInTheDocument();
     expect(screen.getByText("+420 $")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Saldo 10.420 $: objetivo 11.000 $, límite diario 9500 $, límite total 9000 $" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Saldo 10.420\u00a0$: objetivo 11.000\u00a0$, límite diario 9500\u00a0$, límite total 9000\u00a0$" })).toBeInTheDocument();
     expect(antes).toHaveBeenCalledWith(ID, "s7");
     const salir = screen.getByRole("button", { name: "Abandonar reto" });   // la ✕, en la fila del día, como en el ejercicio
     expect(salir).toHaveTextContent("");
@@ -120,7 +120,7 @@ describe("jugar el reto", () => {
   it("si el reto termina, «Ver el resultado» lleva al final", async () => {
     const decidirReto = async () => respuesta({ final: { motivo: "superado", pct: 10.41 }, reto: retoDePrueba({ setupActual: null }) });
     const { router } = renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
-    await userEvent.click(await screen.findByRole("button", { name: /^2 %/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^2\s%/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Ver el resultado" }));
     expect(router.state.location.pathname).toBe(`/fondeo/${ID}`);
   });
@@ -128,14 +128,14 @@ describe("jugar el reto", () => {
   it("409 reto_cerrado al decidir: va al final; 409 fuera_de_turno: recarga el estado", async () => {
     const cerrado = renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id),
       decidirReto: async () => { throw new ErrorApi(409, "reto_cerrado", "cerrado"); } } });
-    await userEvent.click(await screen.findByRole("button", { name: /^1 %/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^1\s%/ }));
     await vi.waitFor(() => expect(cerrado.router.state.location.pathname).toBe(`/fondeo/${ID}`));
     cerrado.unmount();
 
     const retoActual = vi.fn(async () => retoDePrueba());
     renderizar("/fondeo/jugar", { cliente: { retoActual, antes: async (_s, id) => antesFalso(id),
       decidirReto: async () => { throw new ErrorApi(409, "fuera_de_turno", "no toca"); } } });
-    await userEvent.click(await screen.findByRole("button", { name: /^1 %/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^1\s%/ }));
     await vi.waitFor(() => expect(retoActual).toHaveBeenCalledTimes(2));
   });
 
@@ -149,13 +149,13 @@ describe("jugar el reto", () => {
     await userEvent.keyboard("1");
     expect(decidirReto).not.toHaveBeenCalled();
     act(() => ponerEnLinea(true));
-    expect(within(grupo).getByRole("button", { name: /^1 %/ })).not.toBeDisabled();
+    expect(within(grupo).getByRole("button", { name: /^1\s%/ })).not.toBeDisabled();
   });
 
   it("si falla la red al decidir, el setup se queda y se puede reintentar", async () => {
     const decidirReto = vi.fn().mockRejectedValueOnce(new ErrorApi(0, "red", "sin red")).mockResolvedValueOnce(respuesta());
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
-    await userEvent.click(await screen.findByRole("button", { name: /^0,5 %/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^0,5\s%/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
     expect(decidirReto).toHaveBeenLastCalledWith(ID, "s7", 0.5);
     expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
@@ -166,7 +166,7 @@ describe("jugar el reto", () => {
     const decidirReto = vi.fn().mockRejectedValueOnce(new ErrorApi(429, "limite_minuto", limite))
       .mockRejectedValueOnce(new ErrorApi(500, "interno", "Error interno"));
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
-    await userEvent.click(await screen.findByRole("button", { name: /^0,5 %/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^0,5\s%/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(limite);
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await vi.waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("No se pudo enviar tu decisión. El setup sigue aquí."));

@@ -35,7 +35,7 @@ describe("final del reto", () => {
     expect(screen.getByText("Has llegado al +10 %.")).toBeInTheDocument();
     expect(await screen.findByText("Del 14 de marzo al 12 de abril de 2023 · Oro y EUR/USD")).toBeInTheDocument();
     expect(screen.getByText("Si hubieras operado así ese mes, habrías ganado 1041 $ (+10,41 %)")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Curva del saldo: de 10.000 $ a 11.041 $" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Curva del saldo: de 10.000\u00a0$ a 11.041\u00a0$" })).toBeInTheDocument();
     const lista = screen.getByRole("list", { name: "Repaso" });
     const enlaces = within(lista).getAllByRole("link");
     expect(enlaces[0]).toHaveAttribute("href", `/fondeo/${ID}/aaaaaaaaaaa2`);

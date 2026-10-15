@@ -1,5 +1,5 @@
 import type { Veredicto as DatosVeredicto } from "@app/nucleo";
-import { formatearR } from "../graficos/formato";
+import { UNIDAD, formatearR } from "../graficos/formato";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 
@@ -9,7 +9,7 @@ const PUNTO: Record<string, string> = { verde: "bg-sube", amarillo: "bg-aviso", 
 export function fraseVeredicto(v: DatosVeredicto): string | null {
   if (v.ventaja === null || v.p === null) return null;
   const p = Math.round(v.p * 100);
-  return T.veredicto.frase(formatearR(v.ventaja), p === 0 ? T.veredicto.menosDeUno : `${p} %`);
+  return T.veredicto.frase(formatearR(v.ventaja), p === 0 ? T.veredicto.menosDeUno : `${p}${UNIDAD}%`);
 }
 
 /** Semáforo con su frase. `tamano`: «grande» en la revisión, «pequeño» en el mapa de tu ojo. */

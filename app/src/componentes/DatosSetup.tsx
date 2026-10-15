@@ -1,7 +1,7 @@
 import { ESTRATEGIAS, type IdEstrategia, type SetupAntes } from "@app/nucleo";
 import type { ReactNode } from "react";
 import type { Nivel } from "../api/tipos";
-import { formatearEuros, formatearNumero } from "../graficos/formato";
+import { UNIDAD, formatearEuros, formatearNumero } from "../graficos/formato";
 import { desfaseMinutos, momentoSetup, textoHora, tiempoVela } from "../graficos/tiempo";
 import { eurosDeDistancia, textoLote } from "../lotes";
 import { T } from "../textos";
@@ -31,9 +31,9 @@ export function DatosSetup({ antes, nivel, zona, euros = true }: { antes: SetupA
   const signo = antes.direccion === "venta" ? -1 : 1;
   const lote = euros ? textoLote(antes.activo) : null;
   const conSigno = (texto: string) => (conDireccion ? texto : `±${texto.replace(/^[+−]/, "")}`);
-  const enR = (r: number) => `${formatearNumero(r, 2).replace(/,?0+$/, "")} R`;   // «−1 R», «+1,5 R»
+  const enR = (r: number) => `${formatearNumero(r, 2).replace(/,?0+$/, "")}${UNIDAD}R`;   // «−1 R», «+1,5 R»
   const distancia = (valor: number, ganancia: boolean) => {
-    const texto = `${conSigno(formatearNumero(valor, antes.decimales))} ${antes.unidad}`;
+    const texto = `${conSigno(formatearNumero(valor, antes.decimales))}${UNIDAD}${antes.unidad}`;
     const euros = lote ? eurosDeDistancia(antes.activo, Math.abs(valor)) : null;
     const enEuros = euros === null ? null : ganancia ? euros : -euros;
     const grande = enEuros === null ? enR(ganancia ? antes.ratio : -1) : formatearEuros(enEuros);

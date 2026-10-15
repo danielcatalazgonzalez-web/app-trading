@@ -55,7 +55,7 @@ describe("inicio: tarjeta del reto de fondeo", () => {
 
   it("con un reto abierto, «Continuar reto · 10.420 $ · Día 7 de 22» lleva a jugar", async () => {
     const { router } = renderizar("/", { cliente: { retoActual: async () => reto } });
-    await userEvent.click(await screen.findByRole("button", { name: /Continuar reto · 10\.420 \$ · Día 7 de 22/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Continuar reto · 10\.420\s\$ · Día 7 de 22/ }));
     expect(router.state.location.pathname).toBe("/fondeo/jugar");
   });
 

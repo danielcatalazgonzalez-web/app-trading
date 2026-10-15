@@ -19,8 +19,8 @@ for (const modo of ["oscuro", "claro"] as const) {
     test("sin fallos graves de accesibilidad en el reto de fondeo: jugar, resultado y final", async ({ page }) => {
       await empezarReto(page);
       expect(await fallosGraves(page)).toEqual([]);
-      await page.getByRole("button", { name: /^0,25 %/ }).click();
-      await expect(page.getByText(/ · Saldo [\d.]+ \$$/)).toBeVisible();
+      await page.getByRole("button", { name: /^0,25\s%/ }).click();
+      await expect(page.getByText(/ · Saldo [\d.]+\s\$$/)).toBeVisible();
       expect(await fallosGraves(page)).toEqual([]);
       await page.getByRole("button", { name: "Abandonar reto" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Abandonar" }).click();

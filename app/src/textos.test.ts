@@ -30,3 +30,14 @@ describe("textos con número: singular con 1, plural con el resto (también con 
     expect(T.historial.fila(30, 1)).toBe("30 setups · Nivel 1");
   });
 });
+
+describe("al partir la línea, lo que va junto no se separa (espacio que no se parte)", () => {
+  it("«R media: −1,09 R» va entero a la línea siguiente", () => {
+    expect(T.revision.rMedia("−1,09\u00a0R")).toBe("R\u00a0media:\u00a0−1,09\u00a0R");
+  });
+
+  it("los porcentajes fijos del reto y del veredicto", () => {
+    expect(T.veredicto.menosDeUno).toBe("menos del 1\u00a0%");
+    expect(T.fondeo.motivos.limite_diario).toBe("Tocaste el límite diario (−5\u00a0%).");
+  });
+});
