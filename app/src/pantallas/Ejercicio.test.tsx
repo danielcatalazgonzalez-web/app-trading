@@ -74,7 +74,7 @@ describe("sesión de entrenamiento", () => {
     const total = screen.getByText("Total").parentElement!;
     expect(within(total).getByText("+423 €")).toBeInTheDocument();
     expect(within(total).getByText("+1,17 R")).toBeInTheDocument();
-    expect(screen.getByText("De los setups que descartaste, 1 habrían ganado y 0 habrían perdido.")).toBeInTheDocument();
+    expect(screen.getByText("De los setups que descartaste, 1 habría ganado y 0 habrían perdido.")).toBeInTheDocument();
     expect(responder.mock.calls.map((c) => c[2])).toEqual(["entraria", "no_entraria"]);
   });
 

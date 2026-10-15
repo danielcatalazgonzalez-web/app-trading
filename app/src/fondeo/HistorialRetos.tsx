@@ -7,11 +7,11 @@ import { Boton } from "../componentes/Boton";
 import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { T } from "../textos";
+import { fechaHistorial } from "../utilidades/fecha";
 import { BloqueoInvitado } from "./BloqueoInvitado";
 import { formatearDolares, formatearPct } from "./formato";
 
 const PAGINA = 20;
-const fecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", year: "numeric" });
 
 /** Historial de retos de fondeo (spec del hito 7, §9), de 20 en 20; cada fila abre su final, o el reto si está abierto. */
 export function HistorialRetos() {
@@ -76,7 +76,7 @@ export function HistorialRetos() {
                 <span className="font-bold">
                   {formatearDolares(f.capital)} · {f.activos.map((a) => nombres[a] ?? a).join(", ")} · {f.estilo === "intradia" ? T.fondeo.intradia : T.fondeo.swing}
                 </span>
-                <span className="cifras text-xs text-gris">{fecha.format(new Date(f.creada))}</span>
+                <span className="cifras text-xs text-gris">{fechaHistorial(f.creada)}</span>
               </span>
               <span className="cifras text-sm text-tinta-2">
                 {f.estado === "en_curso" ? T.fondeo.enCurso : f.motivo === "superado" ? T.fondeo.superado : T.fondeo.noSuperado}

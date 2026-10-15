@@ -8,9 +8,9 @@ import { usePreferencias } from "../contexto/Preferencias";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { T } from "../textos";
+import { fechaHistorial } from "../utilidades/fecha";
 
 const PAGINA = 20;
-const fecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Historial de exámenes (spec del hito 5, §7), de 20 en 20; cada fila abre su revisión. El invitado ve el candado. */
 export function Historial() {
@@ -74,7 +74,7 @@ function HistorialRegistrado() {
             <Link to={f.estado === "terminada" ? `/examenes/${f.id}` : "/"} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-hundido">
               <span className="flex flex-col">
                 <span className="font-bold">{T.historial.fila(f.tamano, f.nivel)}</span>
-                <span className="cifras text-xs text-gris">{fecha.format(new Date(f.creada))}</span>
+                <span className="cifras text-xs text-gris">{fechaHistorial(f.creada)}</span>
               </span>
               <span className="text-sm text-tinta-2">
                 {f.estado !== "terminada" ? T.historial.enCurso

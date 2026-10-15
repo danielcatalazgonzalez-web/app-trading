@@ -32,7 +32,7 @@ describe("progreso", () => {
 
   it("nivel 2: su propio mapa", async () => {
     renderizar("/progreso", { cliente: { yo: registrado, decisiones: async () => ({ decisiones: [dec("xauusd", true, 1)], siguiente: null, version: 0 }) } });
-    await within(await screen.findByRole("region", { name: "Con todo lo que has jugado" })).findByText("1 decisiones");
+    await within(await screen.findByRole("region", { name: "Con todo lo que has jugado" })).findByText("1 decisión");
     await userEvent.click(screen.getByRole("radio", { name: /Nivel 2/ }));
     expect(await screen.findByText("0 decisiones")).toBeInTheDocument();
   });

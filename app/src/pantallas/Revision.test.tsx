@@ -38,7 +38,7 @@ describe("revisión del examen", () => {
       veredicto: { estado: "datos_insuficientes", ventaja: null, p: null, n: 5, operaciones: 1 }, completa: false, respondidas: 5 }) } });
     expect(await screen.findByText("Aún no hay datos suficientes")).toBeInTheDocument();
     expect(screen.getByText("Aparecerá cuando haya 50 exámenes comparables")).toBeInTheDocument();
-    expect(screen.getByText("Dudaste en 4: 1 habrían ganado y 3 habrían perdido.")).toBeInTheDocument();
+    expect(screen.getByText("Dudaste en 4: 1 habría ganado y 3 habrían perdido.")).toBeInTheDocument();
     expect(screen.getByText(/No es asesoramiento financiero/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/eres rentable/i);
   });

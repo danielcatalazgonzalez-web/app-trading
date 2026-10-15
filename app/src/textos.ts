@@ -1,3 +1,8 @@
+/** «1 decisión», «0 decisiones», «30 decisiones»: singular solo con 1. */
+const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+/** «1 habría ganado», «3 habrían ganado». */
+const habria = (n: number, que: string) => `${n} ${n === 1 ? "habría" : "habrían"} ${que}`;
+
 /** Todas las frases de la app (preparadas para traducir; en la fase 1 solo hay español). */
 export const T = {
   marca: { antes: "¿Le ganas al ", azar: "azar", despues: "?", nombre: "¿Le ganas al azar?" },
@@ -53,10 +58,10 @@ export const T = {
     cargando: "Cargando la revisión…",
     error: "No se pudo cargar la revisión.",
     numeros: "Tus números",
-    decisiones: (n: number) => `${n} decisiones`,
-    operaciones: (n: number) => `${n} operaciones`,
+    decisiones: (n: number) => cuenta(n, "decisión", "decisiones"),
+    operaciones: (n: number) => cuenta(n, "operación", "operaciones"),
     rMedia: (r: string) => `R media: ${r}`,
-    dudas: (total: number, ganaron: number, perdieron: number) => `Dudaste en ${total}: ${ganaron} habrían ganado y ${perdieron} habrían perdido.`,
+    dudas: (total: number, ganaron: number, perdieron: number) => `Dudaste en ${total}: ${habria(ganaron, "ganado")} y ${habria(perdieron, "perdido")}.`,
     incompleto: (respondidas: number, tamano: number) => `Examen incompleto: respondiste ${respondidas} de ${tamano}.`,
     posicionTitulo: "Posición",
     posicion: (p: number, tamano: number, nivel: number) => `Mejor que el ${p} % de los exámenes de ${tamano} setups de nivel ${nivel}`,
@@ -78,8 +83,8 @@ export const T = {
     calculando: "Calculando tu mapa…",
     error: "No se pudo cargar tu progreso.",
     global: "Con todo lo que has jugado",
-    decisiones: (n: number) => `${n} decisiones`,
-    faltan: (n: number) => `Faltan ${n} decisiones`,
+    decisiones: (n: number) => cuenta(n, "decisión", "decisiones"),
+    faltan: (n: number) => `${n === 1 ? "Falta" : "Faltan"} ${cuenta(n, "decisión", "decisiones")}`,
     mapa: "Mapa de tu ojo",
     explicacion: "El veredicto por categoría. Con tantas categorías, el verde exige más (probabilidad de suerte por debajo del 1 %).",
     invitado: "El veredicto frente al azar con todo lo que juegues y el mapa de tu ojo.",
@@ -91,7 +96,7 @@ export const T = {
     vacioTitulo: "Aún no has hecho ningún examen",
     vacioTexto: "Un examen de 30 setups que nunca has visto te da tu primer veredicto frente al azar.",
     hacer: "Hacer un examen",
-    fila: (tamano: number, nivel: number) => `${tamano} setups · nivel ${nivel}`,
+    fila: (tamano: number, nivel: number) => `${tamano} setups · Nivel ${nivel}`,
     incompleto: "Incompleto",
     enCurso: "En curso",
     verMas: "Ver más",
@@ -135,7 +140,7 @@ export const T = {
       "Tu progreso en todos tus dispositivos",
     ],
     invitadoTitulo: "Probar como invitado",
-    invitadoTexto: "20 setups de prueba · nivel 1 · filtros básicos",
+    invitadoTexto: "20 setups de prueba · Nivel 1 · Filtros básicos",
     entrarSinCuenta: "Entrar sin cuenta →",
     yaTienes: "¿Ya tienes cuenta?",
     entrar: "Entrar",
@@ -306,7 +311,7 @@ export const T = {
     tamano: "Setups por sesión",
     empezar: (n: number) => `Empezar · ${n} setups`,
     creando: "Preparando la sesión…",
-    contador: (n: number) => `Unos ${n.toLocaleString("es-ES")} setups cumplen estos filtros`,
+    contador: (n: number) => (n === 1 ? "1 setup cumple estos filtros" : `Unos ${n.toLocaleString("es-ES")} setups cumplen estos filtros`),
     ninguno: "Ningún setup cumple todos estos filtros. Quita alguno para poder empezar.",
     corta: "Con tan pocos setups, la sesión puede salir más corta.",
     aMedias: (n: number) => (n === 1
@@ -322,7 +327,7 @@ export const T = {
   },
   filtros: {
     activos: "Activos", estilo: "Estilo", indicadores: "Indicadores", mas: "Más filtros",
-    todos: "Todos", ninguno: "Ninguno", elegidos: (n: number) => `${n} elegidos`,
+    todos: "Todos", ninguno: "Ninguno", elegidos: (n: number) => cuenta(n, "elegido", "elegidos"),
     buscar: "Buscar activo", buscarEjemplo: "eur, oro, us500…", todaFamilia: "Toda la familia", sinResultados: "Ningún activo coincide",
     quitar: (nombre: string) => `Quitar ${nombre}`, anadirActivo: "Añadir activo", yMas: (n: number) => `y ${n} más`,
     dificultad: "Dificultad", tendencia: "Tendencia", volatilidad: "Volatilidad", sesion: "Sesión",
@@ -393,7 +398,7 @@ export const T = {
     rTotal: "R total",
     total: "Total",
     rMedia: "R por operación",
-    descartadas: (g: number, p: number) => `De los setups que descartaste, ${g} habrían ganado y ${p} habrían perdido.`,
+    descartadas: (g: number, p: number) => `De los setups que descartaste, ${habria(g, "ganado")} y ${habria(p, "perdido")}.`,
     pendientes: (n: number) => `${n} ${n === 1 ? "resultado aún no ha llegado" : "resultados aún no han llegado"}; se rellenarán solos cuando haya conexión.`,
     veredicto: "El veredicto frente al azar necesita al menos 30 decisiones y lo verás en el modo Examen.",
     otra: "Otra sesión", cambiarFiltros: "Cambiar filtros", inicio: "Inicio",
