@@ -26,7 +26,7 @@ export function Perfil() {
   const invitado = estado.anonimo;
 
   return (
-    <section className="flex max-w-xl flex-col gap-6 py-6">
+    <section className="pagina flex flex-col gap-6 py-6">
       <h1 className="font-titular text-4xl">{T.perfil.titulo}</h1>
       <div className="flex flex-col gap-3 rounded-2xl border border-linea bg-papel p-5">
         <p className="etiqueta">{invitado ? T.perfil.invitado : T.perfil.tuCuenta}</p>

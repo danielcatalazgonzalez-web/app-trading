@@ -16,7 +16,7 @@ export function Progreso() {
   const { estado: cuenta } = useCuenta();
   if (cuenta.anonimo) {
     return (
-      <section className="flex max-w-2xl flex-col gap-4 py-6">
+      <section className="pagina flex flex-col gap-4 py-6">
         <h1 className="font-titular text-4xl">{T.progreso.titulo}</h1>
         <BloqueoInvitado texto={T.progreso.invitado} motivo={T.perfil.motivoProgreso} />
       </section>
@@ -56,7 +56,7 @@ function ProgresoRegistrado({ usuarioId }: { usuarioId: string }) {
   const nombres = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
 
   return (
-    <section className="flex max-w-2xl flex-col gap-6 py-6">
+    <section className="pagina flex flex-col gap-6 py-6">
       <h1 className="font-titular text-4xl">{T.progreso.titulo}</h1>
       <ControlSegmentado etiqueta={T.entrenar.nivel} id="nivel-progreso" valor={String(nivel) as "1" | "2"} onCambiar={(v) => setNivel(v === "2" ? 2 : 1)}
         opciones={[{ valor: "1", etiqueta: "Nivel 1", detalle: T.entrenar.nivel1 }, { valor: "2", etiqueta: "Nivel 2", detalle: T.entrenar.nivel2 }]} />

@@ -45,7 +45,7 @@ export function ConfigurarReto() {
     };
   }, [cliente, cuenta.anonimo, intento]);
 
-  if (cuenta.anonimo) return <section className="flex max-w-2xl flex-col gap-6 py-6">{titulo}<BloqueoInvitado /></section>;
+  if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6">{titulo}<BloqueoInvitado /></section>;
   if (abierto === "cargando") return <Cargando etiqueta={T.fondeo.cargando} />;
   if (abierto === "error") return <ErrorVista mensaje={T.fondeo.errorCargar} onReintentar={() => setIntento((i) => i + 1)} />;
 
@@ -76,7 +76,7 @@ export function ConfigurarReto() {
 
   if (abierto) {
     return (
-      <section className="flex max-w-2xl flex-col gap-6 py-6">
+      <section className="pagina flex flex-col gap-6 py-6">
         {titulo}
         <div className="flex flex-col gap-3 rounded-2xl border border-tinta bg-papel p-5">
           <p className="font-bold">{T.fondeo.aMedias}</p>
@@ -105,7 +105,7 @@ export function ConfigurarReto() {
   }
 
   return (
-    <section className="flex max-w-2xl flex-col gap-6 py-6">
+    <section className="pagina flex flex-col gap-6 py-6">
       {titulo}
       <section aria-labelledby="capital" className="flex flex-col gap-2">
         <h2 id="capital" className="etiqueta">{T.fondeo.capital}</h2>

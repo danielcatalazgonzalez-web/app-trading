@@ -47,7 +47,7 @@ export function Ajustes() {
   }
 
   return (
-    <section className="flex max-w-2xl flex-col gap-8 py-6">
+    <section className="pagina flex flex-col gap-8 py-6">
       <h1 className="font-titular text-4xl">{T.ajustes.titulo}</h1>
 
       <section aria-labelledby="apariencia" className="flex flex-col gap-4">

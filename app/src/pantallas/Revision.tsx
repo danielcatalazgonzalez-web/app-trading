@@ -37,7 +37,7 @@ export function Revision() {
   const nombres = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
 
   return (
-    <section className="flex max-w-2xl flex-col gap-6 py-6">
+    <section className="pagina flex flex-col gap-6 py-6">
       <h1 className="font-titular text-4xl">{T.revision.titulo}</h1>
       <Veredicto veredicto={rev.veredicto} />
       {!rev.completa && <p className="text-sm text-gris">{T.revision.incompleto(rev.respondidas, rev.tamano)}</p>}

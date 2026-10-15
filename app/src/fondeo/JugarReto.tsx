@@ -174,7 +174,7 @@ export function JugarReto() {
     navegar(`/fondeo/${id}`);
   }
 
-  if (cuenta.anonimo) return <section className="flex max-w-2xl flex-col gap-6 py-6"><BloqueoInvitado /></section>;
+  if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6"><BloqueoInvitado /></section>;
   if (pantalla === "sin_reto") return <Navigate to="/fondeo" replace />;
   if (pantalla === "error") return <ErrorVista mensaje={T.fondeo.errorCargar} onReintentar={() => setIntento((i) => i + 1)} />;
   if (pantalla === "cargando" || !reto || !antes) return <Cargando forma="ejercicio" etiqueta={T.fondeo.cargando} />;

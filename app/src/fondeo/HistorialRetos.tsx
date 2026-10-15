@@ -39,12 +39,12 @@ export function HistorialRetos() {
   }, [cliente, cuenta.anonimo, intento]);
 
   const titulo = <h1 className="font-titular text-4xl">{T.fondeo.historialTitulo}</h1>;
-  if (cuenta.anonimo) return <section className="flex max-w-2xl flex-col gap-4 py-6">{titulo}<BloqueoInvitado /></section>;
+  if (cuenta.anonimo) return <section className="pagina flex flex-col gap-4 py-6">{titulo}<BloqueoInvitado /></section>;
   if (filas === "cargando") return <Cargando etiqueta={T.fondeo.cargando} />;
   if (filas === "error") return <ErrorVista mensaje={T.fondeo.errorHistorial} onReintentar={() => setIntento((i) => i + 1)} />;
   if (filas.length === 0) {
     return (
-      <section className="flex max-w-2xl flex-col gap-4 py-6">
+      <section className="pagina flex flex-col gap-4 py-6">
         {titulo}
         <Vacio icono={Wallet} titulo={T.fondeo.vacioTitulo} texto={T.fondeo.vacioTexto}
           accion={<Boton variante="principal" onClick={() => navegar("/fondeo")}>{T.fondeo.hacer}</Boton>} />
@@ -65,7 +65,7 @@ export function HistorialRetos() {
   }
 
   return (
-    <section className="flex max-w-2xl flex-col gap-4 py-6">
+    <section className="pagina flex flex-col gap-4 py-6">
       {titulo}
       <ul className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
         {filas.map((f) => (

@@ -17,7 +17,7 @@ export function Historial() {
   const { estado: cuenta } = useCuenta();
   if (cuenta.anonimo) {
     return (
-      <section className="flex max-w-2xl flex-col gap-4 py-6">
+      <section className="pagina flex flex-col gap-4 py-6">
         <h1 className="font-titular text-4xl">{T.historial.titulo}</h1>
         <BloqueoInvitado texto={T.inicio.examenTexto} motivo={T.candados.examen} />
       </section>
@@ -51,7 +51,7 @@ function HistorialRegistrado() {
   if (filas === "error") return <ErrorVista mensaje={T.historial.error} onReintentar={() => setIntento((i) => i + 1)} />;
   if (filas.length === 0) {
     return (
-      <section className="flex max-w-2xl flex-col gap-4 py-6">
+      <section className="pagina flex flex-col gap-4 py-6">
         <h1 className="font-titular text-4xl">{T.historial.titulo}</h1>
         <Vacio icono={ClipboardList} titulo={T.historial.vacioTitulo} texto={T.historial.vacioTexto}
           accion={<Boton variante="principal" onClick={() => { cambiar({ modoSesion: "examen" }); navegar("/entrenar"); }}>{T.historial.hacer}</Boton>} />
@@ -66,7 +66,7 @@ function HistorialRegistrado() {
   }
 
   return (
-    <section className="flex max-w-2xl flex-col gap-4 py-6">
+    <section className="pagina flex flex-col gap-4 py-6">
       <h1 className="font-titular text-4xl">{T.historial.titulo}</h1>
       <ul className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
         {filas.map((f) => (

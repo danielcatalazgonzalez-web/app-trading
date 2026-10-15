@@ -35,7 +35,7 @@ export function Resumen() {
   }
 
   return (
-    <section className="flex max-w-xl flex-col gap-5 py-6">
+    <section className="pagina flex flex-col gap-5 py-6">
       <h1 className="font-titular text-4xl">{T.resumen.titulo}</h1>
       <div className="grid grid-cols-2 gap-3">
         <Cifra titulo={T.resumen.decisiones} valor={String(e.decisiones)} />

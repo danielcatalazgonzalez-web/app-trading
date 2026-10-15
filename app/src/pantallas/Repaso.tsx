@@ -51,7 +51,7 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
     };
   }, [cliente, bloqueado, de, id, setup, intento]);
 
-  if (bloqueado) return <section className="flex max-w-2xl flex-col gap-6 py-6"><BloqueoInvitado /></section>;
+  if (bloqueado) return <section className="pagina flex flex-col gap-6 py-6"><BloqueoInvitado /></section>;
 
   if (datos === "cargando") return <Cargando forma="ejercicio" etiqueta={T.repaso.cargando} />;
   if (datos === "error") return <ErrorVista mensaje={T.repaso.error} onReintentar={() => setIntento((i) => i + 1)} />;

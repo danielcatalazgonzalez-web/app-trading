@@ -47,7 +47,7 @@ export function FinalReto() {
     };
   }, [cliente, cuenta.anonimo, id, intento]);
 
-  if (cuenta.anonimo) return <section className="flex max-w-2xl flex-col gap-6 py-6"><BloqueoInvitado /></section>;
+  if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6"><BloqueoInvitado /></section>;
   if (estado.fase === "cargando") return <Cargando etiqueta={T.fondeo.cargando} />;
   if (estado.fase === "abierto") return <Navigate to="/fondeo/jugar" replace />;
   if (estado.fase === "error") return <ErrorVista mensaje={T.fondeo.errorFinal} onReintentar={() => setIntento((i) => i + 1)} />;
@@ -61,7 +61,7 @@ export function FinalReto() {
   const cambio = f.saldo - f.capital;
 
   return (
-    <section className="flex max-w-2xl flex-col gap-6 py-6">
+    <section className="pagina flex flex-col gap-6 py-6">
       <header className="flex flex-col gap-2">
         <h1 className="font-titular text-5xl leading-none">{f.motivo === "superado" ? T.fondeo.superado : T.fondeo.noSuperado}</h1>
         <p className="text-tinta-2">{T.fondeo.motivos[f.motivo]}</p>

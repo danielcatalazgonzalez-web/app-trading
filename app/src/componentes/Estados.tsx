@@ -5,10 +5,10 @@ import { Boton } from "./Boton";
 
 const bloque = "animate-pulse rounded-lg bg-hundido";
 
-/** Siluetas grises con la forma del contenido mientras carga. */
+/** Siluetas grises con la forma del contenido mientras carga (una lista, con el ancho de la pantalla que va a llegar). */
 export function Cargando({ etiqueta, forma = "lista" }: { etiqueta: string; forma?: "lista" | "ejercicio" }) {
   return (
-    <div role="status" aria-label={etiqueta} className="flex flex-col gap-3 py-4">
+    <div role="status" aria-label={etiqueta} className={`flex flex-col gap-3 py-4 ${forma === "lista" ? "pagina" : ""}`}>
       <div className={`${bloque} h-5 w-1/2`} />
       <div className={`${bloque} h-3 w-3/4`} />
       {forma === "ejercicio" ? (

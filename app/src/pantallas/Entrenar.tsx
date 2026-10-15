@@ -99,7 +99,7 @@ export function Entrenar() {
   // Sin setups de prueba no queda nada que configurar: solo el aviso, arriba, para que en el móvil se vea sin bajar.
   if (sinPrueba) {
     return (
-      <section className="flex max-w-xl flex-col gap-5 py-6">
+      <section className="pagina flex flex-col gap-5 py-6">
         <h1 className="font-titular text-4xl">{T.entrenar.titulo}</h1>
         <Vacio icono={Lock} titulo={T.candados.limiteTitulo} texto={T.candados.limiteTexto}
           accion={<Boton variante="principal" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>} />
@@ -114,7 +114,7 @@ export function Entrenar() {
   }
 
   return (
-    <section className="flex max-w-xl flex-col gap-5 py-6">
+    <section className="pagina flex flex-col gap-5 py-6">
       <h1 className="font-titular text-4xl">{T.entrenar.titulo}</h1>
 
       {invitado && <p className="text-sm text-tinta-2">{T.invitado.quedan(quedan)}</p>}

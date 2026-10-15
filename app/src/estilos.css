@@ -61,6 +61,11 @@ body { margin: 0; font-family: var(--font-texto); -webkit-font-smoothing: antial
   font-family: var(--font-texto); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gris);
 }
 .cifras { font-family: var(--font-cifras); font-variant-numeric: tabular-nums; }
+/* Pantalla de una columna (Entrenar, Perfil, Progreso…): todas del mismo ancho y, en el ordenador, centradas bajo la
+   cabecera. Inicio, el ejercicio, el reto y el repaso usan todo el ancho. */
+@utility pagina {
+  width: 100%; max-width: 42rem; margin-inline: auto;
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
