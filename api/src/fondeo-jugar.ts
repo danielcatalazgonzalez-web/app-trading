@@ -3,7 +3,7 @@
  * servidor. El «después» llega recortado y sin el lado contrario a la estrategia (decisión 2 del plan).
  */
 import {
-  type MotivoFinal, type PasoReto, RIESGOS, type ResultadoLado, type SetupDespues, aplicarDecision, pctFinal, recortarVelas,
+  type MotivoFinal, type PasoReto, type ResultadoLado, type SetupDespues, aplicarDecision, pctFinal, recortarVelas, riesgoValido,
   recorteDespues, repetirReto,
 } from "@app/nucleo";
 import { exigirRegistrado } from "./acceso";
@@ -63,8 +63,8 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
                                     riesgo: number | undefined): Promise<Response> {
   exigirRegistrado(usuario);
   const entra = decision === "entraria";
-  const riesgoValido = entra ? (RIESGOS as readonly number[]).includes(riesgo ?? -1) : riesgo === undefined;
-  if ((!entra && decision !== "no_entraria") || !riesgoValido) throw new ErrorHttp(400, "peticion", "Decisión no válida para el reto");
+  const valido = entra ? typeof riesgo === "number" && riesgoValido(riesgo) : riesgo === undefined;
+  if ((!entra && decision !== "no_entraria") || !valido) throw new ErrorHttp(400, "peticion", "Decisión no válida para el reto");
   let f = await filaDeReto(env.DB, datos.id);
   if (!f) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   const lista = await listaDeReto(env.DB, f.sesion);
@@ -83,7 +83,7 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
 
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
   const r = despues[datos.direccion].r;
-  const riesgoAplicado = entra ? riesgo! : null;
+  const riesgoAplicado = entra ? Math.round(riesgo! * 100) / 100 : null;   // 0,15000000000000002 → 0,15
   const paso = aplicarDecision({ capital: f.capital, saldo: f.saldo, saldoDia: f.saldo_dia, dia: f.dia, respondidos: f.respondidos },
                                { riesgo: riesgoAplicado, r, dia: lista[datos.orden].momento.slice(0, 10) });
   const { estado, cambio } = paso;

@@ -7,7 +7,8 @@ import type { RevisionExamen } from "./progreso";
 import type { Temporalidad, Vela } from "./tipos";
 
 export const CAPITALES = [10_000, 25_000, 50_000, 100_000, 200_000] as const;   // $
-export const RIESGOS = [0.25, 0.5, 1, 2] as const;                              // % del saldo
+export const RIESGO_MIN = 0.1;                                                  // % del saldo
+export const RIESGO_MAX = 10;
 export const MIN_SETUPS_RETO = 20;
 export const MAX_POR_DIA_RETO = 5;
 export const DIAS_VENTANA = 30;
@@ -15,6 +16,15 @@ export const CANDIDATOS_RETO = 12;
 export const DIAS_INACTIVIDAD = 30;
 
 export type MotivoFinal = "superado" | "limite_total" | "limite_diario" | "fin_mes" | "abandonado";
+
+/**
+ * El riesgo de una operación del reto (cambio del 2026-10-16): libre del 0,1 % al 10 % del saldo, en pasos de 0,05 %.
+ * Admite el error de coma flotante de las sumas (0,1 + 0,05); quien lo guarde, que lo redondee a centésimas.
+ */
+export function riesgoValido(riesgo: number): boolean {
+  if (!Number.isFinite(riesgo) || riesgo < RIESGO_MIN - 1e-9 || riesgo > RIESGO_MAX + 1e-9) return false;
+  return Math.abs(riesgo * 20 - Math.round(riesgo * 20)) < 1e-6;
+}
 
 /** Importes en céntimos; `dia` es el día UTC ("YYYY-MM-DD") del último setup jugado. */
 export interface EstadoFondeo { capital: number; saldo: number; saldoDia: number; dia: string | null; respondidos: number }

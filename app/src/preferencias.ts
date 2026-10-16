@@ -1,5 +1,5 @@
 import {
-  DIFICULTADES, ESTILOS, type IndicadorGrafico, type OpcionIndicador, SESIONES, TENDENCIAS, type Temporalidad, VOLATILIDADES,
+  DIFICULTADES, ESTILOS, type IndicadorGrafico, type OpcionIndicador, SESIONES, TENDENCIAS, type Temporalidad, VOLATILIDADES, riesgoValido,
 } from "@app/nucleo";
 
 export type ModoTema = "claro" | "oscuro" | "sistema";
@@ -36,6 +36,7 @@ export interface Preferencias {
   tamanoExamen: TamanoExamen;
   filtros: FiltrosElegidos;
   indicadoresExtra: IndicadorGrafico[];   // añadidos con «+ Indicador»; se recuerdan entre setups
+  riesgoReto: number;                     // el último riesgo del reto de fondeo, en % del saldo
 }
 
 export const OPCIONES_INDICADOR: readonly OpcionIndicador[] = ["EMA", "RSI", "MACD", "Bollinger", "solo_precio"];
@@ -59,6 +60,7 @@ export const PREFERENCIAS_INICIALES: Preferencias = {
   tamanoExamen: 30,
   filtros: { activos: [], estilos: [], indicadores: [], dificultades: [], tendencias: [], volatilidades: [], sesiones: [] },
   indicadoresExtra: [],
+  riesgoReto: 1,
 };
 
 const uno = <V extends string>(valor: unknown, validos: readonly V[], porDefecto: V): V =>
@@ -135,6 +137,7 @@ export function leerPreferencias(almacen?: Pick<Storage, "getItem">): Preferenci
       sesiones: lista(f.sesiones, en(SESIONES)),
     },
     indicadoresExtra: Array.isArray(g.indicadoresExtra) ? g.indicadoresExtra.filter(esIndicadorGrafico) : [],
+    riesgoReto: typeof g.riesgoReto === "number" && riesgoValido(g.riesgoReto) ? g.riesgoReto : i.riesgoReto,
   };
 }
 

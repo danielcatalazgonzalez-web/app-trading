@@ -70,6 +70,24 @@ body { margin: 0; font-family: var(--font-texto); -webkit-font-smoothing: antial
 @utility pagina {
   width: 100%; max-width: 42rem; margin-inline: auto;
 }
+/* El deslizador del riesgo del reto: una pista fina rellena hasta `--lleno` con `--tono` (tinta, o rojo si el stop
+   acabaría el reto) y un botón redondo con un anillo del color del fondo. */
+.deslizador { appearance: none; -webkit-appearance: none; height: 2.5rem; margin: 0; background: transparent; cursor: pointer; }
+.deslizador:disabled { cursor: default; opacity: 0.5; }
+.deslizador::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--tono) var(--lleno), var(--hundido) var(--lleno));
+}
+.deslizador::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 9999px; background: var(--tono);
+  box-shadow: 0 0 0 4px var(--papel); transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.deslizador:active::-webkit-slider-thumb { transform: scale(1.12); }
+.deslizador::-moz-range-track { height: 4px; border-radius: 2px; background: var(--hundido); }
+.deslizador::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--tono); }
+.deslizador::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 9999px; background: var(--tono); box-shadow: 0 0 0 4px var(--papel); }
+.deslizador:focus-visible { outline: none; }
+.deslizador:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--acento); outline-offset: 4px; }
+.deslizador:focus-visible::-moz-range-thumb { outline: 2px solid var(--acento); outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

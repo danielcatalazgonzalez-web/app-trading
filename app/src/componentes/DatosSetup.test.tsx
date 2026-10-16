@@ -54,6 +54,16 @@ describe("datos del setup", () => {
     expect(dato("Objetivo")).toHaveTextContent("+1,5 R (−2,24 $)");
   });
 
+  it("en el reto, con el riesgo elegido: en $ (lo que se pierde o se gana) y la R entre paréntesis, sin la distancia", () => {
+    const { rerender } = render(<DatosSetup antes={antes({ direccion: "venta", unidad: "$", decimales: 2, stop: 1.49, objetivo: 2.24 })} nivel={1} zona="UTC" dolaresPorR={100} />);
+    expect(dato("Stop")).toHaveTextContent("−100 $ (−1 R)");
+    expect(dato("Objetivo")).toHaveTextContent("+150 $ (+1,5 R)");
+    expect(screen.queryByText(/1 lote/)).not.toBeInTheDocument();
+    rerender(<DatosSetup antes={antes({ direccion: "venta", unidad: "$", decimales: 2, stop: 1.49, objetivo: 2.24 })} nivel={1} zona="UTC" dolaresPorR={9} />);
+    expect(dato("Stop")).toHaveTextContent("−9,00 $ (−1 R)");   // al mover el riesgo, cambia al momento
+    expect(dato("Objetivo")).toHaveTextContent("+14 $ (+1,5 R)");   // desde 10 $, sin céntimos
+  });
+
   it("nivel 2 sin euros: ± en la R y en la distancia", () => {
     render(<DatosSetup antes={antes()} nivel={2} zona="UTC" euros={false} />);
     expect(dato("Stop")).toHaveTextContent("±1 R (±8,1 pips)");

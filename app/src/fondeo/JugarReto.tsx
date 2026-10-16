@@ -18,6 +18,7 @@ import { explicar } from "../explicacion";
 import { claveIndicador, tonosIndicadores } from "../graficos/datos";
 import { MenuIndicadores } from "../graficos/MenuIndicadores";
 import { PanelGraficos } from "../graficos/PanelGraficos";
+import { posicionReto } from "../lotes";
 import { costeSpreadR, vistaResultado } from "../resultado";
 import { useRevelacion } from "../revelacion";
 import { T } from "../textos";
@@ -69,7 +70,8 @@ function useIndicadores(antes: SetupAntes | null) {
 }
 
 /**
- * Jugar el reto de fondeo (spec del hito 7, §9): el setup que toca, la decisión con su riesgo y, tras decidir, el
+ * Jugar el reto de fondeo (spec del hito 7, §9): el setup que toca, la decisión con su riesgo (libre: al moverlo, la
+ * tarjeta del setup, la barra del saldo y los lotes enseñan al momento lo que se juega) y, tras decidir, el
  * «después» recortado y la tarjeta como en el ejercicio, en los $ del saldo («+200 $», debajo «+2,00 R» y el spread; sin
  * entrar, en R) con «Saldo 10.200 $» debajo. Todo lo calcula el servidor; sin conexión no se juega.
  */
@@ -77,7 +79,7 @@ export function JugarReto() {
   const { estado: cuenta } = useCuenta();
   const cliente = useCliente();
   const navegar = useNavigate();
-  const { preferencias } = usePreferencias();
+  const { preferencias, cambiar } = usePreferencias();
   const reducir = useSinAnimarResultado();
   const enLinea = useEnLinea();
   const [pantalla, setPantalla] = useState<Pantalla>("cargando");
@@ -99,6 +101,7 @@ export function JugarReto() {
   const [confirmar, setConfirmar] = useState(false);
   const [errorAbandonar, setErrorAbandonar] = useState(false);
   const [elegida, setElegida] = useState<{ riesgo: number | null } | null>(null);   // la que se está enviando: se queda encendida
+  const [riesgo, setRiesgo] = useState(preferencias.riesgoReto);   // el último que se usó (1 % la primera vez)
   const { indicadores, conjunto, tonos, quitar, anadir } = useIndicadores(antes);
 
   // El resultado y su revelación, como en el ejercicio (antes de los «return», porque es un hook): con animación, la
@@ -136,6 +139,7 @@ export function JugarReto() {
     setEnviando(true);
     setFallida(null);
     setElegida({ riesgo });
+    if (riesgo !== null) cambiar({ riesgoReto: riesgo });   // el siguiente setup empieza con este
     try {
       const datos = await cliente.decidirReto(reto.id, antes.id, riesgo);
       setAnimado(false);
@@ -151,7 +155,7 @@ export function JugarReto() {
     } finally {
       setEnviando(false);
     }
-  }, [cliente, reto, antes, enviando, respuesta, navegar]);
+  }, [cliente, reto, antes, enviando, respuesta, navegar, cambiar]);
 
   const siguiente = useCallback(async () => {
     if (!respuesta) return;
@@ -200,12 +204,16 @@ export function JugarReto() {
   if (pantalla === "error") return <ErrorVista mensaje={T.fondeo.errorCargar} onReintentar={() => setIntento((i) => i + 1)} />;
   if (pantalla === "cargando" || !reto || !antes) return <Cargando forma="ejercicio" etiqueta={T.fondeo.cargando} />;
 
+  // Lo que vale 1 R con el riesgo elegido (o, tras decidir, con el que se guardó), del saldo antes de esta decisión.
+  const enJuego = ((respuesta?.riesgo ?? riesgo) * reto.saldo) / 100;   // céntimos
+  const previsto = respuesta ? null : { stop: Math.round(enJuego), objetivo: Math.round(enJuego * antes.ratio) };
+
   return (
     <>
     <Latido senal={revelacion.senal} reducir={reducir} />
     <section ref={seccion} className="flex flex-col gap-4 py-4">
       {/* tras decidir sigue en el día del setup que se ve, con el saldo nuevo (al revelarse: antes chafaría el final), hasta «Siguiente» */}
-      <CabeceraReto reto={respuesta && revelacion.revelado ? { ...reto, saldo: respuesta.datos.reto.saldo } : reto} accion={(
+      <CabeceraReto reto={respuesta && revelacion.revelado ? { ...reto, saldo: respuesta.datos.reto.saldo } : reto} previsto={previsto} accion={(
         <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
           <Dialog.Trigger asChild>
             <button type="button" aria-label={T.fondeo.abandonarReto} title={T.fondeo.abandonarReto}
@@ -227,7 +235,7 @@ export function JugarReto() {
         </Dialog.Root>
       )} />
       {errorAbandonar && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.fondeo.errorAbandonar}</p>}
-      <DatosSetup antes={antes} nivel={1} zona={preferencias.zonaHoraria} euros={false} />
+      <DatosSetup antes={antes} nivel={1} zona={preferencias.zonaHoraria} dolaresPorR={enJuego / 100} />
       <MenuIndicadores activos={indicadores} conjunto={conjunto} tonos={tonos} onQuitar={quitar} onAnadir={anadir} />
       <PanelGraficos antes={antes} nivel={1} resultado={resultado} lado={resultado?.direccion ?? null} animar={animar} saltar={saltar}
         indicadores={indicadores} tonos={tonos} alTerminarAnimacion={() => {
@@ -255,7 +263,8 @@ export function JugarReto() {
         </div>
       )}
       <AnimatePresence>
-        {!respuesta && <BarraRiesgo key={antes.id} saldo={reto.saldo} desactivada={!enLinea} sinAtajos={confirmar} elegida={elegida}
+        {!respuesta && <BarraRiesgo key={antes.id} reto={reto} riesgo={riesgo} onRiesgo={setRiesgo}
+          posicion={posicionReto(antes.activo, antes.stop, enJuego / 100)} desactivada={!enLinea} sinAtajos={confirmar} elegida={elegida}
           onDecidir={(r) => void decidir(r)} />}
       </AnimatePresence>
     </section>

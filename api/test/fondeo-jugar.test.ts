@@ -55,13 +55,16 @@ it("solo el «antes» del que toca; el «después» llega recortado, sin el lado
   expect((await pedir("GET", `/api/sesiones/${reto.id}/setups/${filas[0].id}/antes`, { token: t })).status).toBe(200);   // ya respondido
 });
 
-it("riesgo obligatorio al entrar, prohibido al no entrar y solo 0,25, 0,5, 1 o 2", async () => {
+it("riesgo obligatorio al entrar, prohibido al no entrar y del 0,1 % al 10 % en pasos de 0,05 %", async () => {
   const { t, reto, filas } = await empezar("jug02", 741_000);
   const setup = filas[0].id;
   for (const cuerpo of [
     { sesion: reto.id, setup, decision: "entraria" },
     { sesion: reto.id, setup, decision: "no_entraria", riesgo: 1 },
-    { sesion: reto.id, setup, decision: "entraria", riesgo: 3 },
+    { sesion: reto.id, setup, decision: "entraria", riesgo: 0.33 },
+    { sesion: reto.id, setup, decision: "entraria", riesgo: 0.05 },
+    { sesion: reto.id, setup, decision: "entraria", riesgo: 10.5 },
+    { sesion: reto.id, setup, decision: "entraria", riesgo: "1" },
     { sesion: reto.id, setup, decision: "dudo" },
   ]) expect((await pedir("POST", "/api/respuestas", { token: t, cuerpo })).status).toBe(400);
   expect(await (await actual(t)).json()).toMatchObject({ respondidos: 0 });
@@ -69,6 +72,16 @@ it("riesgo obligatorio al entrar, prohibido al no entrar y solo 0,25, 0,5, 1 o 2
   const s = await nuevaSesion(t, { tamano: 1, filtros: { activos: ["jug02e"] } });
   const enEntrenar = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: s.setups[0], decision: "entraria", riesgo: 1 } });
   expect(enEntrenar.status).toBe(400);
+});
+
+it("un riesgo libre mueve el saldo con ese %, y se guarda redondeado a centésimas", async () => {
+  const { t, reto, filas } = await empezar("jug02b", 741_200);
+  const primera = await decidir(t, reto.id, filas[0].id, 3.5);
+  expect(primera.status).toBe(201);
+  expect(await primera.json()).toMatchObject({ r: 1, cambio: 35_000, riesgo: 3.5, reto: { saldo: 1_035_000 } });
+  const segunda = await decidir(t, reto.id, filas[1].id, 0.1 + 0.05);   // 0,15000000000000002
+  expect(segunda.status).toBe(201);
+  expect(await segunda.json()).toMatchObject({ riesgo: 0.15 });
 });
 
 it("fuera de turno: 409 y nada cambia", async () => {

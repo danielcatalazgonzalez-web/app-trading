@@ -36,6 +36,12 @@ describe("preferencias", () => {
     expect(bien.animacion).toBe("siempre");
   });
 
+  it("el riesgo del reto: 1 % la primera vez; se recuerda uno válido (0,1 % a 10 % en pasos de 0,05 %), si no, 1 %", () => {
+    expect(PREFERENCIAS_INICIALES.riesgoReto).toBe(1);
+    for (const riesgoReto of [0.1, 0.35, 2.25, 10]) expect(leerPreferencias(almacen(JSON.stringify({ riesgoReto }))).riesgoReto).toBe(riesgoReto);
+    for (const riesgoReto of [0.05, 0.33, 12, "1", null]) expect(leerPreferencias(almacen(JSON.stringify({ riesgoReto }))).riesgoReto).toBe(1);
+  });
+
   it("con JSON roto, las iniciales (nunca rompe la app)", () => {
     expect(leerPreferencias(almacen("{roto"))).toEqual(PREFERENCIAS_INICIALES);
     expect(leerPreferencias(almacen("[1,2]"))).toEqual(PREFERENCIAS_INICIALES);

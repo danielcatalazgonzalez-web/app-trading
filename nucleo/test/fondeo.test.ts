@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
   type CandidatoReto, aplicarDecision, construirListaReto, elegirVentana, estadoInicial, iniciosVentanas, pctFinal,
-  posicionDia, recortarVelas, recorteDespues, repetirReto,
+  posicionDia, recortarVelas, recorteDespues, repetirReto, riesgoValido,
 } from "../src/fondeo";
 
 const paso = (riesgo: number | null, r: number, dia = "2024-03-04") => ({ riesgo, r, dia });
 const con = (saldo: number, saldoDia = saldo) => ({ ...estadoInicial(10_000), saldo, saldoDia, dia: "2024-03-04" });
+
+describe("riesgoValido", () => {
+  it("cualquier riesgo del 0,1 % al 10 %, en pasos de 0,05 %", () => {
+    for (const r of [0.1, 0.15, 0.35, 1, 1.15, 2.25, 7.5, 10]) expect(riesgoValido(r), String(r)).toBe(true);
+    for (const r of [0, 0.05, 0.12, 0.33, 10.05, 11, -1, Number.NaN, Number.POSITIVE_INFINITY]) expect(riesgoValido(r), String(r)).toBe(false);
+  });
+  it("aguanta el error de coma flotante de las sumas (0,1 + 0,05)", () => {
+    expect(riesgoValido(0.1 + 0.05)).toBe(true);
+  });
+});
 
 describe("aplicarDecision", () => {
   it("el riesgo es un % del saldo del momento: se acumula, en céntimos", () => {

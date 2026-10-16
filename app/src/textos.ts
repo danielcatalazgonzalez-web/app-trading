@@ -230,6 +230,18 @@ export const T = {
     sinConexion: "Sin conexión",
     barra: (saldo: string, objetivo: string, diario: string, total: string) =>
       `Saldo ${saldo}: objetivo ${objetivo}, límite diario ${diario}, límite total ${total}`,
+    barraPrevista: (trasStop: string, trasObjetivo: string) => `; si toca el stop, ${trasStop}; si toca el objetivo, ${trasObjetivo}`,
+    riesgo: "Riesgo",
+    subirRiesgo: "Subir el riesgo",
+    bajarRiesgo: "Bajar el riesgo",
+    enJuego: (riesgo: string, dolares: string) => `${riesgo} · ${dolares}`,
+    entrarCon: (riesgo: string) => `Entrar con ${riesgo}`,
+    lotes: (lotes: string) => `${lotes} lotes · `,
+    margen: (margen: string, masQueElSaldo: boolean) => `margen ≈ ${margen}${masQueElSaldo ? " (más que tu saldo)" : ""}`,
+    avisoLimite: {
+      diario: "Si toca el stop, llegas al límite diario (−5\u00a0%) y se acaba el reto",
+      total: "Si toca el stop, llegas al límite total (−10\u00a0%) y se acaba el reto",
+    },
     falloRed: "No se pudo enviar tu decisión: no hay conexión. El setup sigue aquí.",
     falloServidor: "No se pudo enviar tu decisión. El setup sigue aquí.",
     superado: "Superado",

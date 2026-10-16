@@ -9,7 +9,8 @@ test("reto de fondeo: empezar, jugar, recargar a mitad, abandonar y ver el final
   await expect(page).toHaveURL(/\/fondeo$/);
   await empezarReto(page);
   for (let i = 0; i < 3; i++) {
-    await page.getByRole("button", { name: /^0,25\s%/ }).click();
+    if (i === 0) for (let j = 0; j < 15; j++) await page.getByRole("button", { name: "Bajar el riesgo" }).click();   // de 1 % a 0,25 %
+    await page.getByRole("button", { name: /^Entrar con 0,25\s%/ }).click();   // y lo recuerda en los siguientes
     await expect(page.getByText(/^Saldo [\d.]+\s\$$/)).toBeVisible();
     await expect(page.locator("section[aria-live]").getByText(/^[+−]?[\d.,]+\s\$$/).first()).toBeVisible();   // la tarjeta, en $
     await page.getByRole("button", { name: "Siguiente" }).click();

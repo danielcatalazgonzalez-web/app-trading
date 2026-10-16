@@ -55,7 +55,7 @@ describe("jugar el reto", () => {
     expect(await screen.findByText("Día 7 de 22 · 3 de 5 hoy")).toBeInTheDocument();
     expect(screen.getByText("10.420 $")).toBeInTheDocument();
     expect(screen.getByText("+420 $")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Saldo 10.420\u00a0$: objetivo 11.000\u00a0$, límite diario 9500\u00a0$, límite total 9000\u00a0$" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Saldo 10\.420\s\$: objetivo 11\.000\s\$, límite diario 9500\s\$, límite total 9000\s\$; si toca el stop/ })).toBeInTheDocument();
     expect(antes).toHaveBeenCalledWith(ID, "s7");
     const salir = screen.getByRole("button", { name: "Abandonar reto" });   // la ✕, en la fila del día, como en el ejercicio
     expect(salir).toHaveTextContent("");
@@ -76,12 +76,13 @@ describe("jugar el reto", () => {
     expect(screen.getByTestId("graficos")).toHaveAttribute("data-indicadores", "");
   });
 
-  it("decidir con el teclado: «2» arriesga 0,5 % y enseña el resultado; «Siguiente» trae el siguiente", async () => {
+  it("decidir con el teclado: ← baja el riesgo, Enter entra y enseña el resultado; «Siguiente» trae el siguiente", async () => {
     const decidirReto = vi.fn(async () => respuesta());
     const antes = vi.fn(async (_s: string, setup: string) => antesFalso(setup));
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes, decidirReto } });
     await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
-    await userEvent.keyboard("2");
+    await userEvent.keyboard("{ArrowLeft}".repeat(10));   // de 1 % a 0,5 %, de 0,05 en 0,05
+    await userEvent.keyboard("{Enter}");
     expect(decidirReto).toHaveBeenCalledWith(ID, "s7", 0.5);
     // como en el ejercicio: en grande lo que cambió el saldo, en $; debajo, la R y lo que se llevó el spread (0,2 R)
     const tarjeta = (await screen.findByText("Tocó el objetivo en 47 min")).closest("section")!;
@@ -97,14 +98,15 @@ describe("jugar el reto", () => {
     expect(await screen.findByRole("button", { name: /^No entrar/ })).toBeInTheDocument();
   });
 
-  it("tras «Siguiente», el setup nuevo se puede decidir (la barra nueva empieza sin ninguna elegida)", async () => {
+  it("tras «Siguiente», el setup nuevo se puede decidir (la barra nueva empieza sin ninguna elegida) y recuerda el riesgo", async () => {
     const decidirReto = vi.fn(async () => respuesta());
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
-    await userEvent.click(await screen.findByRole("button", { name: /^0,5\s%/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Subir el riesgo" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Entrar con 1,25\s%/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Siguiente" }));
-    await userEvent.click(await screen.findByRole("button", { name: /^1\s%/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Entrar con 1,25\s%/ }));   // el último que usó
     await vi.waitFor(() => expect(decidirReto).toHaveBeenCalledTimes(2));
-    expect(decidirReto).toHaveBeenLastCalledWith(ID, "s8", 1);
+    expect(decidirReto).toHaveBeenLastCalledWith(ID, "s8", 1.25);
   });
 
   it("tras decidir el último setup del día, la cabecera sigue en ese día con el saldo nuevo hasta «Siguiente»", async () => {
@@ -112,13 +114,34 @@ describe("jugar el reto", () => {
     const decidirReto = vi.fn(async () => respuesta({ reto: manana }));
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
     await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
-    await userEvent.keyboard("2");
+    await userEvent.keyboard("{Enter}");
     await screen.findByText("Saldo 10.472 $");
     const cabecera = screen.getAllByRole("banner").find((b) => b.textContent?.includes("Día"))!;
     expect(cabecera).toHaveTextContent("Día 7 de 22 · 3 de 5 hoy");
     expect(cabecera).toHaveTextContent("+472 $");   // lo ganado en el día 7, no los +0 $ del 8
     await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
     expect(await screen.findByText("Día 8 de 22 · 1 de 4 hoy")).toBeInTheDocument();
+  });
+
+  it("la tarjeta del setup, en $ con el riesgo elegido; al moverlo cambian la tarjeta, la barra del saldo y los lotes", async () => {
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id) } });
+    const dato = async (nombre: string) => (await screen.findByText(nombre, { selector: "dt" })).nextElementSibling as HTMLElement;
+    // 1 % de 10.420 $: 104,20 $ por R; el objetivo, a 1,2 R
+    expect(await dato("Stop")).toHaveTextContent("−104 $ (−1 R)");
+    expect(await dato("Objetivo")).toHaveTextContent("+125 $ (+1,2 R)");
+    expect(screen.getByText(/^0,25 lotes/)).toHaveTextContent("0,25 lotes · margen ≈ 992 $");   // 104,20 $ ÷ (4,20 $ × 100 onzas)
+    expect(screen.getByRole("img", { name: /si toca el stop, 10\.316\s\$; si toca el objetivo, 10\.545\s\$$/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Subir el riesgo" }));
+    expect(await dato("Stop")).toHaveTextContent("−130 $ (−1 R)");   // 1,25 %
+    expect(screen.getByRole("img", { name: /si toca el stop, 10\.290\s\$/ })).toBeInTheDocument();
+  });
+
+  it("tras decidir, la barra del saldo deja de enseñar el stop y el objetivo", async () => {
+    const decidirReto = vi.fn(async () => respuesta());
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    await userEvent.click(await screen.findByRole("button", { name: /^Entrar con 1\s%/ }));
+    await screen.findByText("Saldo 10.472 $");
+    expect(screen.getByRole("img", { name: /^Saldo/ })).not.toHaveAccessibleName(/si toca el stop/);
   });
 
   it("N no entra", async () => {
@@ -158,7 +181,7 @@ describe("jugar el reto", () => {
   it("si el reto termina, «Ver el resultado» lleva al final", async () => {
     const decidirReto = async () => respuesta({ final: { motivo: "superado", pct: 10.41 }, reto: retoDePrueba({ setupActual: null }) });
     const { router } = renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
-    await userEvent.click(await screen.findByRole("button", { name: /^2\s%/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Entrar con/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Ver el resultado" }));
     expect(router.state.location.pathname).toBe(`/fondeo/${ID}`);
   });
@@ -166,14 +189,14 @@ describe("jugar el reto", () => {
   it("409 reto_cerrado al decidir: va al final; 409 fuera_de_turno: recarga el estado", async () => {
     const cerrado = renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id),
       decidirReto: async () => { throw new ErrorApi(409, "reto_cerrado", "cerrado"); } } });
-    await userEvent.click(await screen.findByRole("button", { name: /^1\s%/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Entrar con 1\s%/ }));
     await vi.waitFor(() => expect(cerrado.router.state.location.pathname).toBe(`/fondeo/${ID}`));
     cerrado.unmount();
 
     const retoActual = vi.fn(async () => retoDePrueba());
     renderizar("/fondeo/jugar", { cliente: { retoActual, antes: async (_s, id) => antesFalso(id),
       decidirReto: async () => { throw new ErrorApi(409, "fuera_de_turno", "no toca"); } } });
-    await userEvent.click(await screen.findByRole("button", { name: /^1\s%/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Entrar con 1\s%/ }));
     await vi.waitFor(() => expect(retoActual).toHaveBeenCalledTimes(2));
   });
 
@@ -184,18 +207,19 @@ describe("jugar el reto", () => {
     act(() => ponerEnLinea(false));
     const grupo = screen.getByRole("group", { name: "Tu decisión" });
     for (const boton of within(grupo).getAllByRole("button")) expect(boton).toBeDisabled();
-    await userEvent.keyboard("1");
+    expect(within(grupo).getByRole("slider", { name: "Riesgo" })).toBeDisabled();
+    await userEvent.keyboard("{Enter}");
     expect(decidirReto).not.toHaveBeenCalled();
     act(() => ponerEnLinea(true));
-    expect(within(grupo).getByRole("button", { name: /^1\s%/ })).not.toBeDisabled();
+    expect(within(grupo).getByRole("button", { name: /^Entrar con 1\s%/ })).not.toBeDisabled();
   });
 
   it("si falla la red al decidir, el setup se queda y se puede reintentar", async () => {
     const decidirReto = vi.fn().mockRejectedValueOnce(new ErrorApi(0, "red", "sin red")).mockResolvedValueOnce(respuesta());
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
-    await userEvent.click(await screen.findByRole("button", { name: /^0,5\s%/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Entrar con 1\s%/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
-    expect(decidirReto).toHaveBeenLastCalledWith(ID, "s7", 0.5);
+    expect(decidirReto).toHaveBeenLastCalledWith(ID, "s7", 1);
     expect(await screen.findByText("Saldo 10.472 $")).toBeInTheDocument();
   });
 
@@ -203,7 +227,7 @@ describe("jugar el reto", () => {
     animacion.alMomento = false;
     const decidirReto = vi.fn(async () => respuesta());
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
-    await userEvent.click(await screen.findByRole("button", { name: /^0,5\s%/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Entrar con 1\s%/ }));
     expect(await screen.findByRole("button", { name: "Saltar animación" })).toBeInTheDocument();
     expect(screen.queryByText("Saldo 10.472 $")).not.toBeInTheDocument();
     expect(screen.queryByText(/^Tocó el/)).not.toBeInTheDocument();
@@ -222,7 +246,7 @@ describe("jugar el reto", () => {
     const decidirReto = vi.fn().mockRejectedValueOnce(new ErrorApi(429, "limite_minuto", limite))
       .mockRejectedValueOnce(new ErrorApi(500, "interno", "Error interno"));
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
-    await userEvent.click(await screen.findByRole("button", { name: /^0,5\s%/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Entrar con 1\s%/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(limite);
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await vi.waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("No se pudo enviar tu decisión. El setup sigue aquí."));
@@ -234,10 +258,10 @@ describe("jugar el reto", () => {
     const antes = vi.fn(async (_s: string, setup: string) => antesFalso(setup));
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes, decidirReto } });
     await userEvent.click(await screen.findByRole("button", { name: "Abandonar reto" }));
-    await userEvent.keyboard("1");
+    await userEvent.keyboard("n");
     expect(decidirReto).not.toHaveBeenCalled();
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Seguir" }));
-    await userEvent.keyboard("2");
+    await userEvent.keyboard("n");
     await screen.findByText("Saldo 10.472 $");
     await userEvent.click(screen.getByRole("button", { name: "Abandonar reto" }));
     await userEvent.keyboard("{ArrowRight}");

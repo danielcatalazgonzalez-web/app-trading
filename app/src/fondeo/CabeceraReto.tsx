@@ -7,13 +7,21 @@ import { formatearDolares } from "./formato";
 /**
  * Arriba del reto (spec del hito 7, §9): «Día 7 de 22 · 3 de 5 hoy» con la acción de salir (como en el ejercicio),
  * el saldo, el resultado del día y una barra del límite total (−10 %) al objetivo (+10 %) con la marca del límite diario.
+ * `previsto` (mientras se elige el riesgo, en céntimos): lo que se perdería en el stop y se ganaría en el objetivo; el
+ * relleno acaba donde dejaría el stop, con un tramo rojo hasta el saldo y uno verde hasta donde llevaría el objetivo.
  */
-export function CabeceraReto({ reto, accion }: { reto: EstadoReto; accion?: ReactNode }) {
+export function CabeceraReto({ reto, accion, previsto = null }: {
+  reto: EstadoReto; accion?: ReactNode; previsto?: { stop: number; objetivo: number } | null;
+}) {
   const objetivo = Math.round(reto.capital * 1.1);
   const total = Math.round(reto.capital * 0.9);
   const diario = Math.round(reto.saldoInicioDia * 0.95);
   const posicion = (v: number) => Math.min(100, Math.max(0, ((v - total) / (objetivo - total)) * 100));
   const hoy = reto.saldo - reto.saldoInicioDia;
+  const relleno = previsto ? reto.saldo - previsto.stop : reto.saldo;
+  const tramo = (desde: number, hasta: number) => ({ left: `${posicion(desde)}%`, width: `${posicion(hasta) - posicion(desde)}%` });
+  const etiqueta = T.fondeo.barra(formatearDolares(reto.saldo), formatearDolares(objetivo), formatearDolares(diario), formatearDolares(total))
+    + (previsto ? T.fondeo.barraPrevista(formatearDolares(reto.saldo - previsto.stop), formatearDolares(reto.saldo + previsto.objetivo)) : "");
   return (
     <header className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
@@ -30,9 +38,16 @@ export function CabeceraReto({ reto, accion }: { reto: EstadoReto; accion?: Reac
           <span className={cn("cifras text-sm font-bold", hoy > 0 ? "text-sube" : hoy < 0 ? "text-baja" : "text-gris")}>{formatearDolares(hoy, true)}</span>
         </p>
       </div>
-      <div role="img" className="relative h-2 rounded-full bg-hundido"
-        aria-label={T.fondeo.barra(formatearDolares(reto.saldo), formatearDolares(objetivo), formatearDolares(diario), formatearDolares(total))}>
-        <div className="absolute inset-y-0 left-0 rounded-full bg-acento transition-[width]" style={{ width: `${posicion(reto.saldo)}%` }} />
+      <div role="img" className="relative h-2 rounded-full bg-hundido" aria-label={etiqueta}>
+        <div className="absolute inset-0 overflow-hidden rounded-full">   {/* recorta los tramos; las marcas sobresalen */}
+          <div data-tramo="saldo" className="absolute inset-y-0 left-0 bg-acento transition-[width]" style={{ width: `${posicion(relleno)}%` }} />
+          {previsto && (
+            <>
+              <div data-tramo="stop" className="absolute inset-y-0 bg-baja opacity-90 transition-[left,width]" style={tramo(relleno, reto.saldo)} />
+              <div data-tramo="objetivo" className="absolute inset-y-0 bg-sube opacity-60 transition-[left,width]" style={tramo(reto.saldo, reto.saldo + previsto.objetivo)} />
+            </>
+          )}
+        </div>
         <div className="absolute -inset-y-1 w-0.5 rounded bg-gris" style={{ left: `${posicion(reto.capital)}%` }} />
         <div className="absolute -inset-y-1 w-0.5 rounded bg-baja" style={{ left: `${posicion(diario)}%` }} />
       </div>

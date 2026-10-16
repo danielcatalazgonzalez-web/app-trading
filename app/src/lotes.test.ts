@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eurosDeDistancia, textoLote } from "./lotes";
+import { eurosDeDistancia, posicionReto, textoLote } from "./lotes";
 
 // Los 22 activos de la fábrica (spec del hito 10, §4).
 const ACTIVOS = [
@@ -34,5 +34,30 @@ describe("valor de un lote estándar en euros", () => {
   it("un activo sin lote conocido no tiene euros (se enseña solo la distancia)", () => {
     expect(eurosDeDistancia("nuevo", 10)).toBeNull();
     expect(textoLote("nuevo")).toBeNull();
+  });
+});
+
+describe("lotes y margen del reto de fondeo, en dólares", () => {
+  it("los lotes: los $ en juego entre lo que vale el stop con 1 lote", () => {
+    expect(posicionReto("xauusd", 4.2, 100)!.lotes).toBeCloseTo(100 / 420);              // 4,20 $ × 100 onzas
+    expect(posicionReto("eurusd", 20, 100)!.lotes).toBeCloseTo(0.5);                     // 20 pips × 10 $
+    expect(posicionReto("usdjpy", 20, 100)!.lotes).toBeCloseTo(100 / (20 * 1000 * 0.0058 / 0.86));   // 20 pips × 1.000 ¥
+    expect(posicionReto("ger40", 20, 100)!.lotes).toBeCloseTo(100 / (20 * 25 / 0.86));  // 20 puntos × 25 €
+  });
+
+  it("el margen, aproximado: lo que mueve 1 lote al precio de referencia, entre el apalancamiento de fondeo", () => {
+    const unLote = (activo: string) => posicionReto(activo, 1, posicionReto(activo, 1, 1)!.lotes ** -1)!;
+    expect(unLote("eurusd").lotes).toBeCloseTo(1);
+    expect(unLote("eurusd").margen).toBeCloseTo(100_000 / 0.86 / 100);   // 100.000 EUR a 1:100
+    expect(unLote("usdjpy").margen).toBeCloseTo(1000);                   // 100.000 USD a 1:100
+    expect(unLote("xauusd").margen).toBeCloseTo(4000);                   // 100 onzas × 2.000 $ a 1:50
+    expect(unLote("brentusd").margen).toBeCloseTo(8000);                 // 1.000 barriles × 80 $ a 1:10
+    expect(unLote("spx500").margen).toBeCloseTo(11_250);                 // 50 $ × 4.500 puntos a 1:20
+    expect(unLote("btcusd").margen).toBeCloseTo(20_000);                 // 1 BTC × 40.000 $ a 1:2
+  });
+
+  it("cada uno de los 22 activos tiene lotes y margen; uno sin lote conocido, no", () => {
+    for (const activo of ACTIVOS) expect(posicionReto(activo, 10, 100)?.margen, activo).toBeGreaterThan(0);
+    expect(posicionReto("nuevo", 10, 100)).toBeNull();
   });
 });

@@ -23,7 +23,7 @@ interface Datos { nivel: Nivel; setups: Fila[]; antes: SetupAntes; resultado: Re
 /**
  * Un setup del examen o del reto de fondeo, en modo lectura y con la misma cara que al jugarlo: la tarjeta del setup,
  * sus gráficos con el «después» animado, el resultado y la explicación; debajo, el anterior y el siguiente. El examen,
- * en euros con 1 lote como el ejercicio; el reto, como al jugarlo: el setup en R y el resultado en los $ que hizo (sin
+ * en euros con 1 lote como el ejercicio; el reto, como al jugarlo: el setup y el resultado en los $ de su riesgo (sin
  * entrar, en R), con el «después» recortado y solo con el lado de la estrategia (nivel 1).
  */
 export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
@@ -61,8 +61,9 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
   const decision = (fila?.decision ?? "dudo") as Decision;
   const estrategia = ESTRATEGIAS[antes.estrategia as IdEstrategia];
   const euros = de === "examen";
-  const dineroPorR = euros ? eurosDeDistancia(antes.activo, antes.stop)
-    : fila?.riesgo != null ? dolaresPorR(fila.cambio ?? 0, fila.r ?? 0) : null;
+  // en el reto, 1 R en $ sale del cambio del saldo (con r = 0 no se sabe: la tarjeta del setup, en R)
+  const dolares = !euros && fila?.riesgo != null && fila.r ? dolaresPorR(fila.cambio ?? 0, fila.r) : null;
+  const dineroPorR = euros ? eurosDeDistancia(antes.activo, antes.stop) : fila?.riesgo != null ? dolares ?? 0 : null;
   const vista = vistaResultado(nivel, decision, resultado, dineroPorR, costeSpreadR(antes, resultado));
   const base = de === "examen" ? `/examenes/${id}` : `/fondeo/${id}`;
   const anterior = indice > 0 ? setups[indice - 1] : null;
@@ -73,7 +74,7 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
         {indice >= 0 && <>{T.revision.setup(indice + 1)} · </>}{T.decisiones[decision] ?? decision}
         {fila?.riesgo != null && <> · {etiquetaRiesgo(fila.riesgo)}</>}
       </p>
-      <DatosSetup antes={antes} nivel={nivel} zona={preferencias.zonaHoraria} euros={euros} />
+      <DatosSetup antes={antes} nivel={nivel} zona={preferencias.zonaHoraria} euros={euros} dolaresPorR={dolares} />
       <PanelGraficos antes={antes} nivel={nivel} resultado={resultado} lado={ladoDelResultado(nivel, decision, resultado)}
         animar={!sinAnimar} saltar={0} indicadores={estrategia?.grafico ?? []} />
       <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} moneda={euros ? "€" : "$"} />
