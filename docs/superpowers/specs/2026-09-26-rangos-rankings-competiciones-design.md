@@ -185,7 +185,7 @@ Los cortes se expresan con dos valores de la simulación (4.4):
   - cuenta de 100.000 $;
   - el mismo periodo real de 30 días, oculto;
   - los mismos setups en orden cronológico, como mucho 5 por día de trading.
-- **Decisiones:** como en el fondeo (hito 7): no entrar, o entrar con un riesgo del 0,5 %, el 1 % o el 2 % del saldo.
+- **Decisiones:** como en el fondeo (hito 7): no entrar, o entrar con un riesgo libre del 0,1 % al 10 % del saldo (cambiado el 2026-10-16; antes, 0,5, 1 o 2 %). Con riesgos tan altos, el ranking tendrá que decidir si limita el riesgo o lo pondera: se decide al llegar al hito 9.
 - **A ciegas:**
   - No se ve ningún resultado ni el saldo hasta que cierra el mes.
   - Los límites (pérdida diaria del 5 % y total del 10 %) se aplican por detrás. Si rompes uno, tu reto termina en ese punto con el % que tenías, pero la app te deja responder hasta el final para no revelar nada.
