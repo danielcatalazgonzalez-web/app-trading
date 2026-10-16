@@ -46,7 +46,7 @@ export function BarraDecision({ nivel, onDecidir }: { nivel: Nivel; onDecidir: (
   return (
     <motion.div role="group" aria-label={T.ejercicio.decision} data-barra-abajo=""
       initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-      exit={{ y: "100%", opacity: 0, transition: { duration: 0.26, delay: 0.12, ease: SALIDA } }}
+      exit={{ y: "100%", opacity: 0, transition: { duration: 0.2, delay: 0.08, ease: SALIDA } }}
       transition={{ duration: 0.36, ease: SALIDA }}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-papel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
       <div className="mx-auto grid max-w-3xl grid-cols-3 gap-2">

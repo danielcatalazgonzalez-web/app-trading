@@ -25,12 +25,13 @@ import { eurosDeDistancia } from "../lotes";
 import { type VistaResultado, costeSpreadR, ladoDelResultado, vistaResultado } from "../resultado";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
-import { entrarEscalonado, vibrar } from "../utilidades/movimiento";
+import { entrarEscalonado, useTrasRetraso, vibrar } from "../utilidades/movimiento";
 
 /** Contador, barra de progreso y la acción de salir (abandonar o terminar el examen) en una fila; debajo, el setup. */
 function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen, accion }: {
   antes: SetupAntes; nivel: Nivel; posicion: number; total: number; pendientes: number; zona: string; examen: boolean; accion: ReactNode;
 }) {
+  const porLlegar = useTrasRetraso(pendientes > 0, 1500);   // solo si tardan: el envío normal dura unos 50 ms
   return (
     <header className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
@@ -40,7 +41,7 @@ function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen, acc
         </div>
         {accion}
       </div>
-      {pendientes > 0 && <p className="cifras -mt-2 text-xs text-gris">{T.ejercicio.porLlegar(pendientes)}</p>}
+      {porLlegar && <p className="cifras -mt-2 text-xs text-gris">{T.ejercicio.porLlegar(pendientes)}</p>}
       <DatosSetup antes={antes} nivel={nivel} zona={zona} />
     </header>
   );
@@ -71,6 +72,8 @@ export function Ejercicio() {
   const id = motor.actual();
   const antes = id ? estado.antes[id] : undefined;
   const respuesta = id && s ? s.respuestas[id] : undefined;
+  // el aviso de «pendiente» solo si de verdad tarda (sin conexión): si no, parpadea al decidir y la pantalla salta
+  const pendienteLargo = useTrasRetraso(respuesta?.estado === "pendiente", 1500);
 
   // Resultados que llegan tarde (tras un corte de red, o al pasar antes de que llegue): aviso breve con sus euros y
   // su R. Los euros de 1 R van guardados en la respuesta: el «antes» se borra al pasar al siguiente.
@@ -296,13 +299,13 @@ export function Ejercicio() {
       {vista && resultado && (
         <>
           {revelado && <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelados.has(id) || reducir} reducir={reducir} />}
-          <div className="flex flex-wrap gap-2">
+          <Aparece retraso={reducir ? 0 : 280} reducir={reducir} className="flex flex-wrap gap-2">
             {animar && <Boton variante="fantasma" onClick={() => setSaltar((n) => n + 1)}>{T.resultado.saltar}</Boton>}
             {botonSiguiente}
-          </div>
+          </Aparece>
         </>
       )}
-      {respuesta?.estado === "pendiente" && <div className="flex flex-col gap-3 rounded-xl bg-aviso-suave p-4 text-sm text-aviso">{T.resultado.pendiente}{botonSiguiente}</div>}
+      {pendienteLargo && <div className="flex flex-col gap-3 rounded-xl bg-aviso-suave p-4 text-sm text-aviso">{T.resultado.pendiente}{botonSiguiente}</div>}
       {respuesta?.estado === "fallida" && <div className="flex flex-col gap-3 rounded-xl bg-hundido p-4 text-sm">{T.resultado.fallida}{botonSiguiente}</div>}
       {sinPrueba && !respuesta && (
         <div role="status" className="flex flex-col gap-2 rounded-xl bg-hundido p-4 text-sm">
@@ -317,6 +320,15 @@ export function Ejercicio() {
     </section>
     </>
   );
+}
+
+/** Un bloque que entra al aparecer (sube y aparece), tras `retraso` ms: los botones, cuando ya se ha ido la barra. */
+function Aparece({ retraso, reducir, className, children }: { retraso: number; reducir: boolean; className?: string; children: ReactNode }) {
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (caja.current) entrarEscalonado([caja.current], { reducir, retraso });
+  }, []);   // solo al aparecer
+  return <div ref={caja} className={className}>{children}</div>;
 }
 
 /** Rojo si es malo para el usuario, verde si es bueno: entró y ganó, o no entró y se libró. Sin toque (por tiempo), nada. */
