@@ -32,8 +32,8 @@ export function BorrarCuenta() {
         <Boton variante="fantasma" className="text-baja">{T.borrar.cuenta}</Boton>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
-        <Dialog.Content className="fixed inset-x-4 top-1/4 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-velo" />
+        <Dialog.Content className="fixed inset-x-4 top-1/4 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl border border-linea bg-papel p-5 text-tinta">
           <Dialog.Title className="font-titular text-2xl leading-none">{T.borrar.titulo}</Dialog.Title>
           <Dialog.Description className="text-sm text-tinta-2">{T.borrar.texto}</Dialog.Description>
           <label className="flex flex-col gap-1 text-sm">

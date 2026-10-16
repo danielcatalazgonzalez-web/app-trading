@@ -16,6 +16,7 @@
   --sube: #2f6b53; --sube-suave: #e9f1ed; --baja: #9a4a42; --baja-suave: #f6eae8;
   --aviso: #7a5a1e; --aviso-suave: #f5efe3;
   --sobre-color: #ffffff;
+  --velo: rgb(10 10 10 / 0.5);   /* tras un diálogo: oscurece, también en oscuro (nunca un velo claro) */
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -26,6 +27,7 @@
     --sube: #7fc4a5; --sube-suave: #0f1c16; --baja: #e08a80; --baja-suave: #231211;
     --aviso: #d9b574; --aviso-suave: #231c0e;
     --sobre-color: #000000;
+    --velo: rgb(0 0 0 / 0.7);
     color-scheme: dark;
   }
 }
@@ -36,12 +38,14 @@
   --sube: #7fc4a5; --sube-suave: #0f1c16; --baja: #e08a80; --baja-suave: #231211;
   --aviso: #d9b574; --aviso-suave: #231c0e;
   --sobre-color: #000000;
+  --velo: rgb(0 0 0 / 0.7);
   color-scheme: dark;
 }
 
 @theme inline {
   --color-suelo: var(--suelo); --color-papel: var(--papel); --color-hundido: var(--hundido);
   --color-tinta: var(--tinta); --color-tinta-2: var(--tinta-2); --color-gris: var(--gris); --color-linea: var(--linea);
+  --color-velo: var(--velo);
   --color-acento: var(--acento); --color-acento-texto: var(--acento-texto); --color-acento-suave: var(--acento-suave);
   --color-sube: var(--sube); --color-sube-suave: var(--sube-suave);
   --color-baja: var(--baja); --color-baja-suave: var(--baja-suave);

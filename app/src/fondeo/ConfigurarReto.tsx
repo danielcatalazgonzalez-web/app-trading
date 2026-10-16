@@ -86,8 +86,8 @@ export function ConfigurarReto() {
             <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
               <Dialog.Trigger asChild><Boton variante="secundario">{T.fondeo.abandonar}</Boton></Dialog.Trigger>
               <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
-                <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
+                <Dialog.Overlay className="fixed inset-0 z-40 bg-velo" />
+                <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl border border-linea bg-papel p-5 text-tinta">
                   <Dialog.Title className="font-titular text-2xl leading-none">{T.fondeo.abandonarTitulo}</Dialog.Title>
                   <Dialog.Description className="text-sm text-tinta-2">{T.fondeo.abandonarTexto}</Dialog.Description>
                   <div className="flex flex-wrap gap-2">

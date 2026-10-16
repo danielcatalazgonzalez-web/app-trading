@@ -212,8 +212,8 @@ export function Ejercicio() {
         <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-gris hover:bg-hundido hover:text-tinta">{T.examen.terminarAhora}</button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
-        <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-velo" />
+        <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl border border-linea bg-papel p-5 text-tinta">
           <Dialog.Title className="font-titular text-2xl leading-none">{T.examen.confirmarTitulo}</Dialog.Title>
           <Dialog.Description className="text-sm text-tinta-2">{T.examen.confirmarTexto}</Dialog.Description>
           <div className="flex flex-wrap gap-2">
@@ -232,8 +232,8 @@ export function Ejercicio() {
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
-        <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl bg-papel p-5 text-tinta">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-velo" />
+        <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl border border-linea bg-papel p-5 text-tinta">
           <Dialog.Title className="font-titular text-2xl leading-none">{T.ejercicio.abandonarTitulo}</Dialog.Title>
           <Dialog.Description className="text-sm text-tinta-2">{T.ejercicio.abandonarTexto}</Dialog.Description>
           <div className="flex flex-wrap gap-2">

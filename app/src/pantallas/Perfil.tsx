@@ -36,7 +36,7 @@ export function Perfil() {
             <Boton variante="principal" className="self-start" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>
           </>
         ) : (
-          <p className="font-titular text-2xl">{estado.email ?? estado.nombre}</p>
+          <p className="font-titular text-2xl wrap-anywhere">{estado.email ?? estado.nombre}</p>
         )}
       </div>
       <ul className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">

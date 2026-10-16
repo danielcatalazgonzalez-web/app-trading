@@ -67,9 +67,9 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
   return (
     <Dialog.Root open onOpenChange={(abierto) => !abierto && onCerrar()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/50" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-velo" />
         <Dialog.Content aria-describedby={undefined}
-          className="fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-2xl bg-papel p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-tinta md:inset-x-auto md:top-1/2 md:left-1/2 md:bottom-auto md:w-[26rem] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl">
+          className="fixed inset-x-0 bottom-0 z-50 max-h-[90dvh] overflow-y-auto rounded-t-2xl border-t border-linea bg-papel p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-tinta md:inset-x-auto md:top-1/2 md:left-1/2 md:bottom-auto md:w-[26rem] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:border">
           <div className="mb-4 flex items-start justify-between gap-3">
             <Dialog.Title className="font-titular text-3xl leading-none">{titulo}</Dialog.Title>
             <Dialog.Close className="text-sm font-bold text-gris hover:text-tinta">{T.registro.cerrar}</Dialog.Close>

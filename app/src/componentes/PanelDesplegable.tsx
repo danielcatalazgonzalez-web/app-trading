@@ -13,9 +13,9 @@ export function PanelDesplegable({ titulo, abierto, onCambiar, disparador, child
       <Dialog.Root open={abierto} onOpenChange={onCambiar}>
         <Dialog.Trigger asChild>{disparador}</Dialog.Trigger>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-tinta/40" />
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-velo" />
           <Dialog.Content aria-describedby={undefined}
-            className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-papel p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-tinta">
+            className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-linea bg-papel p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-tinta">
             <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-linea" />
             <div className="mb-3 flex items-center justify-between">
               <Dialog.Title className="etiqueta">{titulo}</Dialog.Title>
