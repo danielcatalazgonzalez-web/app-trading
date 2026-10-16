@@ -57,3 +57,12 @@ export function vistaResultado(nivel: Nivel, decision: Decision, res: ResultadoS
   }
   return { ...base, operado: true, frase: T.resultado.estrategia(res.direccion) };
 }
+
+/**
+ * El tono del latido del borde al revelarse: bueno si lo es para el usuario (entró y ganó, o no entró y se libró del
+ * stop) y fuerte si entró (se jugaba algo). Sin toque (se cerró por tiempo) o en tablas, no late.
+ */
+export function tonoDelResultado(v: VistaResultado): { bueno: boolean; fuerte: boolean } | null {
+  if (v.r === 0 || v.toca === "tiempo") return null;
+  return { bueno: v.operado ? v.r > 0 : v.r < 0, fuerte: v.operado };
+}

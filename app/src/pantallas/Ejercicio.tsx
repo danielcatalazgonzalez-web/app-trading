@@ -10,7 +10,8 @@ import { BarraDecision } from "../componentes/BarraDecision";
 import { Boton } from "../componentes/Boton";
 import { DatosSetup } from "../componentes/DatosSetup";
 import { Cargando, Vacio } from "../componentes/Estados";
-import { Latido, type SenalLatido } from "../componentes/Latido";
+import { Aparece } from "../componentes/Aparece";
+import { Latido } from "../componentes/Latido";
 import { TarjetaResultado } from "../componentes/TarjetaResultado";
 import { usePreferencias, useSinAnimarResultado } from "../contexto/Preferencias";
 import { useCuenta } from "../cuenta/Cuenta";
@@ -22,10 +23,11 @@ import { formatearImporte } from "../graficos/formato";
 import { MenuIndicadores } from "../graficos/MenuIndicadores";
 import { PanelGraficos } from "../graficos/PanelGraficos";
 import { eurosDeDistancia } from "../lotes";
-import { type VistaResultado, costeSpreadR, ladoDelResultado, vistaResultado } from "../resultado";
+import { costeSpreadR, ladoDelResultado, vistaResultado } from "../resultado";
+import { useRevelacion } from "../revelacion";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
-import { entrarEscalonado, useTrasRetraso, vibrar } from "../utilidades/movimiento";
+import { entrarEscalonado, useTrasRetraso } from "../utilidades/movimiento";
 
 /** Contador, barra de progreso y la acción de salir (abandonar o terminar el examen) en una fila; debajo, el setup. */
 function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen, accion }: {
@@ -56,9 +58,6 @@ export function Ejercicio() {
   const reducir = useSinAnimarResultado();
   const [saltar, setSaltar] = useState(0);
   const [animados, setAnimados] = useState<ReadonlySet<string>>(new Set());
-  // la revelación: la tarjeta aparece cuando el precio toca stop u objetivo (o acaba la animación), y el borde late
-  const [revelados, setRevelados] = useState<ReadonlySet<string>>(new Set());
-  const [senal, setSenal] = useState<SenalLatido | null>(null);
   const seccion = useRef<HTMLElement>(null);
   const [quitados, setQuitados] = useState<{ setup: string; claves: string[] }>({ setup: "", claves: [] });
   // el indicador que eligió el invitado, solo para ese setup (no se guarda: el siguiente empieza con el de su estrategia)
@@ -166,13 +165,14 @@ export function Ejercicio() {
     return () => window.removeEventListener("keydown", alPulsar);
   }, [respuesta, siguiente]);
 
-  // Sin animación del resultado (el móvil pide menos), el latido llega con el resultado, una vez por setup.
-  const llegado = id && antes && respuesta?.estado === "enviada" && respuesta.resultado ? id : null;
-  useEffect(() => {
-    if (!reducir || !llegado || !s || !respuesta?.resultado) return;
-    const sen = senalDe(vistaResultado(s.nivel, respuesta.decision, respuesta.resultado), llegado);
-    if (sen) latir(sen, setSenal);
-  }, [llegado]);
+  // El resultado y su revelación (aquí, antes de los «return», porque es un hook; la misma que en el reto): con
+  // animación, la tarjeta y el latido esperan a que acabe (o a «Saltar animación»), así no chafan el final.
+  const resultado = respuesta?.estado === "enviada" ? respuesta.resultado ?? null : null;
+  const animar = !!resultado && !reducir && !!id && !animados.has(id);
+  const vista = resultado && respuesta && s && antes
+    ? vistaResultado(s.nivel, respuesta.decision, resultado, eurosDeDistancia(antes.activo, antes.stop), costeSpreadR(antes, resultado))
+    : null;
+  const revelacion = useRevelacion(id ?? null, vista, animar, reducir);
 
   if (!estado.cargado) return <Cargando forma="ejercicio" etiqueta={T.ejercicio.cargando} />;
   // Mientras se cierra el examen el motor ya no tiene sesión: esta pantalla manda hasta ir a la revisión.
@@ -196,20 +196,7 @@ export function Ejercicio() {
 
   // El invitado sin setups de prueba no puede responder más: en vez de los botones, el aviso para crear la cuenta.
   const sinPrueba = cuenta.anonimo && (estado.limiteInvitado || quedanInvitado(cuenta.respondidos) === 0);
-  const resultado = respuesta?.estado === "enviada" ? respuesta.resultado ?? null : null;
   const lado = resultado && respuesta ? ladoDelResultado(s.nivel, respuesta.decision, resultado) : null;
-  const animar = !!resultado && !reducir && !animados.has(id);
-  const vista = resultado && respuesta
-    ? vistaResultado(s.nivel, respuesta.decision, resultado, eurosDeDistancia(antes.activo, antes.stop), costeSpreadR(antes, resultado))
-    : null;
-  // con animación, la tarjeta y el latido esperan a que acabe (o a «Saltar animación»): así no chafan el final
-  const revelado = !animar || revelados.has(id);
-  const revelar = () => {
-    if (!vista || revelados.has(id)) return;
-    setRevelados((r) => new Set(r).add(id));
-    const sen = senalDe(vista, id);
-    if (sen) latir(sen, setSenal);
-  };
   const ultimo = s.ids.slice(s.indice + 1).every((x) => s.saltados.includes(x));
   const botonSiguiente = <Boton variante="tinta" onClick={siguiente}>{ultimo ? T.resultado.verResumen : T.resultado.siguiente}</Boton>;
 
@@ -283,7 +270,7 @@ export function Ejercicio() {
 
   return (
     <>
-    <Latido senal={senal} reducir={reducir} />
+    <Latido senal={revelacion.senal} reducir={reducir} />
     <section ref={seccion} className="flex flex-col gap-4 py-4">
       <Cabecera antes={antes} nivel={s.nivel} posicion={s.indice + 1} total={s.ids.length} pendientes={estado.pendientes} zona={preferencias.zonaHoraria}
         examen={s.tipo === "examen"} accion={accionSalir} />
@@ -292,12 +279,12 @@ export function Ejercicio() {
         sinVolumen={!conVolumen} />
       <PanelGraficos antes={antes} nivel={s.nivel} resultado={resultado} lado={lado} animar={animar} saltar={saltar} indicadores={indicadores} tonos={tonos}
         alTerminarAnimacion={() => {
-          revelar();   // al acabar (o al saltarla): el latido del borde y la tarjeta, juntos
+          revelacion.alTerminar();   // al acabar (o al saltarla): el latido del borde y la tarjeta, juntos
           setAnimados((a) => new Set(a).add(id));
         }} />
       {vista && resultado && (
         <>
-          {revelado && <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelados.has(id) || reducir} reducir={reducir} />}
+          {revelacion.revelado && <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelacion.tarjetaAnimada} reducir={reducir} />}
           <Aparece retraso={reducir ? 0 : 280} reducir={reducir} className="flex flex-wrap gap-2">
             {animar && <Boton variante="fantasma" onClick={() => setSaltar((n) => n + 1)}>{T.resultado.saltar}</Boton>}
             {botonSiguiente}
@@ -314,30 +301,9 @@ export function Ejercicio() {
         </div>
       )}
       <AnimatePresence>
-        {!respuesta && !sinPrueba && <BarraDecision key={id} nivel={s.nivel} onDecidir={decidir} />}
+        {!respuesta && !sinPrueba && <BarraDecision key={id} nivel={s.nivel} animada={s.tipo !== "examen"} onDecidir={decidir} />}
       </AnimatePresence>
     </section>
     </>
   );
-}
-
-/** Un bloque que entra al aparecer (sube y aparece), tras `retraso` ms: los botones, cuando ya se ha ido la barra. */
-function Aparece({ retraso, reducir, className, children }: { retraso: number; reducir: boolean; className?: string; children: ReactNode }) {
-  const caja = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (caja.current) entrarEscalonado([caja.current], { reducir, retraso });
-  }, []);   // solo al aparecer
-  return <div ref={caja} className={className}>{children}</div>;
-}
-
-/** Rojo si es malo para el usuario, verde si es bueno: entró y ganó, o no entró y se libró. Sin toque (por tiempo), nada. */
-function senalDe(v: VistaResultado, clave: string): SenalLatido | null {
-  if (v.r === 0 || v.toca === "tiempo") return null;
-  return { clave, bueno: v.operado ? v.r > 0 : v.r < 0, fuerte: v.operado };
-}
-
-/** El latido del borde y, en Android, su vibración: dos golpes si es malo y entraste; uno si es bueno; un roce si no entraste. */
-function latir(senal: SenalLatido, poner: (s: SenalLatido) => void) {
-  poner(senal);
-  vibrar(!senal.fuerte ? 10 : senal.bueno ? 20 : [35, 70, 35]);
 }

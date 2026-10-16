@@ -218,7 +218,11 @@ export function Grafico(p: PropsGrafico) {
   useEffect(() => {
     if (!p.animar || !p.despues || !animandoRef.current) return;
     const serie0 = serieVelas.current;
-    if (!serie0) return;
+    if (!serie0) {   // sin velas en esta temporalidad no hay gráfico: nada que animar, el resultado no espera
+      setAnimado(true);
+      alTerminar.current?.();
+      return;
+    }
     const momento = momentoSetup(p.antes.dia_semana, p.antes.hora_utc);
     const nuevas = velasGrafico(p.despues, momento, p.desfase);
     const total = nuevas.length;

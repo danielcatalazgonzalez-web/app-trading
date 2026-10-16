@@ -20,7 +20,8 @@ const SALIDA = [0.22, 1, 0.36, 1] as const;
  * Barra fija abajo con las tres decisiones y sus atajos de teclado. Al decidir: un toque de vibración, la elegida se
  * queda encendida mientras las otras se apagan, y la barra baja y desaparece (en la pantalla, con `AnimatePresence`).
  */
-export function BarraDecision({ nivel, onDecidir }: { nivel: Nivel; onDecidir: (d: Decision) => void }) {
+/** `animada={false}` (el examen: sin resultado entre setups, la barra del siguiente sale enseguida): sin entrar ni salir. */
+export function BarraDecision({ nivel, animada = true, onDecidir }: { nivel: Nivel; animada?: boolean; onDecidir: (d: Decision) => void }) {
   const [elegida, setElegida] = useState<Decision | null>(null);
   const decidir = (d: Decision) => {
     if (elegida) return;
@@ -45,8 +46,8 @@ export function BarraDecision({ nivel, onDecidir }: { nivel: Nivel; onDecidir: (
 
   return (
     <motion.div role="group" aria-label={T.ejercicio.decision} data-barra-abajo=""
-      initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-      exit={{ y: "100%", opacity: 0, transition: { duration: 0.2, delay: 0.08, ease: SALIDA } }}
+      initial={animada ? { y: 24, opacity: 0 } : false} animate={{ y: 0, opacity: 1 }}
+      exit={animada ? { y: "100%", opacity: 0, transition: { duration: 0.2, delay: 0.08, ease: SALIDA } } : undefined}
       transition={{ duration: 0.36, ease: SALIDA }}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-papel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
       <div className="mx-auto grid max-w-3xl grid-cols-3 gap-2">

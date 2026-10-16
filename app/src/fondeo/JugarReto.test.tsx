@@ -1,17 +1,32 @@
 import type { SetupAntes } from "@app/nucleo";
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
 import type { RespuestaReto } from "../api/tipos";
 import { renderizar } from "../test/renderizar";
 import { retoDePrueba } from "../test/reto";
 
-vi.mock("../graficos/PanelGraficos", () => ({
-  PanelGraficos: ({ indicadores }: { indicadores: { tipo: string; periodo?: number }[] }) => (
-    <div data-testid="graficos" data-indicadores={indicadores.map((i) => `${i.tipo}${i.periodo ?? ""}`).join(" ")} />
-  ),
-}));
+// Sin lienzo: el panel dice qué indicadores dibujaría y, como el de verdad, avisa al terminar la animación del
+// resultado (aquí, al momento; o cuando la prueba diga) y al saltarla.
+const animacion = vi.hoisted(() => ({ alMomento: true, terminar: () => {} }));
+vi.mock("../graficos/PanelGraficos", async () => {
+  const { useEffect } = await import("react");
+  return {
+    PanelGraficos: ({ indicadores, resultado, animar, saltar, alTerminarAnimacion }: {
+      indicadores: { tipo: string; periodo?: number }[]; resultado: unknown; animar: boolean; saltar: number; alTerminarAnimacion?: () => void;
+    }) => {
+      animacion.terminar = () => alTerminarAnimacion?.();
+      useEffect(() => {
+        if (resultado && animar && animacion.alMomento) alTerminarAnimacion?.();
+      }, [resultado, animar]);
+      useEffect(() => {
+        if (saltar > 0) alTerminarAnimacion?.();
+      }, [saltar]);
+      return <div data-testid="graficos" data-indicadores={indicadores.map((i) => `${i.tipo}${i.periodo ?? ""}`).join(" ")} />;
+    },
+  };
+});
 
 const ID = retoDePrueba().id;
 const velas = Array.from({ length: 60 }, (_, i) => [(i - 60) * 300, i, i + 1, i - 1, i, 0]);
@@ -31,6 +46,7 @@ const ponerEnLinea = (enLinea: boolean) => {
 };
 
 afterEach(() => ponerEnLinea(true));
+beforeEach(() => { animacion.alMomento = true; });
 
 describe("jugar el reto", () => {
   it("enseña el saldo, el resultado del día, la barra, el día y el setup que toca", async () => {
@@ -74,6 +90,16 @@ describe("jugar el reto", () => {
     await vi.waitFor(() => expect(antes).toHaveBeenLastCalledWith(ID, "s8"));
     await vi.waitFor(() => expect(arriba).toHaveBeenCalledWith({ top: 0 }));
     expect(await screen.findByRole("button", { name: /^No entrar/ })).toBeInTheDocument();
+  });
+
+  it("tras «Siguiente», el setup nuevo se puede decidir (la barra nueva empieza sin ninguna elegida)", async () => {
+    const decidirReto = vi.fn(async () => respuesta());
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    await userEvent.click(await screen.findByRole("button", { name: /^0,5\s%/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Siguiente" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^1\s%/ }));
+    await vi.waitFor(() => expect(decidirReto).toHaveBeenCalledTimes(2));
+    expect(decidirReto).toHaveBeenLastCalledWith(ID, "s8", 1);
   });
 
   it("tras decidir el último setup del día, la cabecera sigue en ese día con el saldo nuevo hasta «Siguiente»", async () => {
@@ -159,6 +185,19 @@ describe("jugar el reto", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
     expect(decidirReto).toHaveBeenLastCalledWith(ID, "s7", 0.5);
     expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
+  });
+
+  it("como en el ejercicio, la tarjeta y el saldo nuevo esperan a que acabe la animación; mientras, «Saltar animación»", async () => {
+    animacion.alMomento = false;
+    const decidirReto = vi.fn(async () => respuesta());
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    await userEvent.click(await screen.findByRole("button", { name: /^0,5\s%/ }));
+    expect(await screen.findByRole("button", { name: "Saltar animación" })).toBeInTheDocument();
+    expect(screen.queryByText("+1,00 R · +52 $ · Saldo 10.472 $")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Tocó el/)).not.toBeInTheDocument();
+    act(() => animacion.terminar());
+    expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
+    expect(screen.getByText("Tocó el objetivo en 47 min")).toBeInTheDocument();
   });
 
   it("si falla el servidor o un límite, no dice «no hay conexión»", async () => {

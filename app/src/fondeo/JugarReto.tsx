@@ -1,13 +1,16 @@
 import { ESTRATEGIAS, type IdEstrategia, type IndicadorGrafico, type SetupAntes } from "@app/nucleo";
 import { X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence } from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { ErrorApi } from "../api/cliente";
 import type { EstadoReto, RespuestaReto } from "../api/tipos";
+import { Aparece } from "../componentes/Aparece";
 import { Boton } from "../componentes/Boton";
 import { DatosSetup } from "../componentes/DatosSetup";
 import { Cargando, ErrorVista } from "../componentes/Estados";
+import { Latido } from "../componentes/Latido";
 import { TarjetaResultado } from "../componentes/TarjetaResultado";
 import { usePreferencias, useSinAnimarResultado } from "../contexto/Preferencias";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
@@ -17,8 +20,10 @@ import { formatearR } from "../graficos/formato";
 import { MenuIndicadores } from "../graficos/MenuIndicadores";
 import { PanelGraficos } from "../graficos/PanelGraficos";
 import { vistaResultado } from "../resultado";
+import { useRevelacion } from "../revelacion";
 import { T } from "../textos";
 import { useEnLinea } from "../utilidades/enLinea";
+import { entrarEscalonado } from "../utilidades/movimiento";
 import { BarraRiesgo } from "./BarraRiesgo";
 import { BloqueoInvitado } from "./BloqueoInvitado";
 import { CabeceraReto } from "./CabeceraReto";
@@ -78,9 +83,12 @@ export function JugarReto() {
   const [pantalla, setPantalla] = useState<Pantalla>("cargando");
   const [reto, setReto] = useState<EstadoReto | null>(null);
   const [antes, setAntes] = useState<SetupAntes | null>(null);
-  // Cada setup nuevo empieza arriba, con la cabecera a la vista, como en el ejercicio.
+  const seccion = useRef<HTMLElement>(null);
+  // Cada setup nuevo empieza arriba, con la cabecera a la vista, y entra en orden de lectura, como en el ejercicio.
   useEffect(() => {
-    if (antes) window.scrollTo({ top: 0 });
+    if (!antes) return;
+    window.scrollTo({ top: 0 });
+    if (seccion.current) entrarEscalonado([...seccion.current.children].filter((e) => !e.hasAttribute("data-barra-abajo")), { reducir });
   }, [antes?.id]);
   const [respuesta, setRespuesta] = useState<{ datos: RespuestaReto; riesgo: number | null } | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -90,7 +98,16 @@ export function JugarReto() {
   const [animado, setAnimado] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
   const [errorAbandonar, setErrorAbandonar] = useState(false);
+  const [elegida, setElegida] = useState<{ riesgo: number | null } | null>(null);   // la que se está enviando: se queda encendida
   const { indicadores, conjunto, tonos, quitar, anadir } = useIndicadores(antes);
+
+  // El resultado y su revelación, como en el ejercicio (antes de los «return», porque es un hook): con animación, la
+  // tarjeta, el saldo nuevo y el latido esperan a que el «después» acabe (o a «Saltar animación»).
+  const resultado = respuesta ? aResultadoSetup(respuesta.datos.despues) : null;
+  const decision = respuesta?.riesgo === null ? "no_entraria" : "entraria";
+  const animar = !!resultado && !reducir && !animado;
+  const vista = resultado ? vistaResultado(1, decision, resultado) : null;
+  const revelacion = useRevelacion(antes?.id ?? null, vista, animar, reducir);
 
   useEffect(() => {
     if (cuenta.anonimo) return;
@@ -117,11 +134,14 @@ export function JugarReto() {
     if (!reto || !antes || enviando || respuesta) return;
     setEnviando(true);
     setFallida(null);
+    setElegida({ riesgo });
     try {
       const datos = await cliente.decidirReto(reto.id, antes.id, riesgo);
       setAnimado(false);
+      setElegida(null);   // la barra ya se va; la del siguiente setup empieza sin ninguna elegida
       setRespuesta({ datos, riesgo: datos.riesgo });   // el guardado: si una respuesta anterior se perdió, manda esa
     } catch (e) {
+      setElegida(null);
       if (e instanceof ErrorApi && e.codigo === "reto_cerrado") navegar(`/fondeo/${reto.id}`, { replace: true });
       else if (e instanceof ErrorApi && e.codigo === "fuera_de_turno") setIntento((i) => i + 1);
       // sin red (estado 0), un límite (429, con el mensaje del servidor) o cualquier otro fallo
@@ -179,11 +199,10 @@ export function JugarReto() {
   if (pantalla === "error") return <ErrorVista mensaje={T.fondeo.errorCargar} onReintentar={() => setIntento((i) => i + 1)} />;
   if (pantalla === "cargando" || !reto || !antes) return <Cargando forma="ejercicio" etiqueta={T.fondeo.cargando} />;
 
-  const resultado = respuesta ? aResultadoSetup(respuesta.datos.despues) : null;
-  const decision = respuesta?.riesgo === null ? "no_entraria" : "entraria";
-  const animar = !!resultado && !reducir && !animado;
   return (
-    <section className="flex flex-col gap-4 py-4">
+    <>
+    <Latido senal={revelacion.senal} reducir={reducir} />
+    <section ref={seccion} className="flex flex-col gap-4 py-4">
       {/* tras decidir sigue en el día del setup que se ve, con el saldo nuevo, hasta «Siguiente» */}
       <CabeceraReto reto={respuesta ? { ...reto, saldo: respuesta.datos.reto.saldo } : reto} accion={(
         <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
@@ -210,17 +229,24 @@ export function JugarReto() {
       <DatosSetup antes={antes} nivel={1} zona={preferencias.zonaHoraria} euros={false} />
       <MenuIndicadores activos={indicadores} conjunto={conjunto} tonos={tonos} onQuitar={quitar} onAnadir={anadir} />
       <PanelGraficos antes={antes} nivel={1} resultado={resultado} lado={resultado?.direccion ?? null} animar={animar} saltar={saltar}
-        indicadores={indicadores} tonos={tonos} alTerminarAnimacion={() => setAnimado(true)} />
-      {respuesta && resultado && (
+        indicadores={indicadores} tonos={tonos} alTerminarAnimacion={() => {
+          revelacion.alTerminar();   // al acabar (o al saltarla): el latido, la tarjeta y el saldo nuevo, juntos
+          setAnimado(true);
+        }} />
+      {respuesta && resultado && vista && (
         <>
-          <TarjetaResultado vista={vistaResultado(1, decision, resultado)} explicacion={explicar(antes, resultado.direccion)} />
-          <p className="cifras font-bold">
-            {T.fondeo.resultado(formatearR(respuesta.datos.r), formatearDolares(respuesta.datos.cambio, true), formatearDolares(respuesta.datos.reto.saldo))}
-          </p>
-          <div className="flex flex-wrap gap-2">
+          {revelacion.revelado && (
+            <>
+              <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelacion.tarjetaAnimada} reducir={reducir} />
+              <p className="cifras font-bold">
+                {T.fondeo.resultado(formatearR(respuesta.datos.r), formatearDolares(respuesta.datos.cambio, true), formatearDolares(respuesta.datos.reto.saldo))}
+              </p>
+            </>
+          )}
+          <Aparece retraso={reducir ? 0 : 280} reducir={reducir} className="flex flex-wrap gap-2">
             {animar && <Boton variante="fantasma" onClick={() => setSaltar((n) => n + 1)}>{T.resultado.saltar}</Boton>}
             <Boton variante="tinta" onClick={() => void siguiente()}>{respuesta.datos.final ? T.fondeo.verResultado : T.fondeo.siguiente}</Boton>
-          </div>
+          </Aparece>
         </>
       )}
       {fallida && (
@@ -229,7 +255,11 @@ export function JugarReto() {
           <Boton variante="tinta" className="self-start" onClick={() => void decidir(fallida.riesgo)}>{T.comun.reintentar}</Boton>
         </div>
       )}
-      {!respuesta && <BarraRiesgo saldo={reto.saldo} desactivada={!enLinea} sinAtajos={confirmar} onDecidir={(r) => void decidir(r)} />}
+      <AnimatePresence>
+        {!respuesta && <BarraRiesgo key={antes.id} saldo={reto.saldo} desactivada={!enLinea} sinAtajos={confirmar} elegida={elegida}
+          onDecidir={(r) => void decidir(r)} />}
+      </AnimatePresence>
     </section>
+    </>
   );
 }

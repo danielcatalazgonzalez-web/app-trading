@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ResultadoSetup } from "./api/tipos";
-import { costeSpreadR, vistaResultado } from "./resultado";
+import { costeSpreadR, tonoDelResultado, vistaResultado } from "./resultado";
 
 const _ = "\u00a0";   // el espacio que no se parte entre la cifra y su unidad
 
@@ -57,5 +57,21 @@ describe("vista del resultado", () => {
   });
   it("nivel 2, no operar: lo que habría dado cada lado", () => {
     expect(vistaResultado(2, "no_operar", res()).frase).toBe(`Comprar habría dado +1,47${_}R; vender, −1,03${_}R`);
+  });
+});
+
+describe("el latido del borde: rojo o verde según lo que es para el usuario", () => {
+  const conToque = (compra: [number, string]) => ({ ...res(), compra: { r: compra[0], toca: compra[1], minutos: 10 } }) as unknown as ResultadoSetup;
+  it("entró: verde si ganó, rojo si perdió; fuerte, porque se jugaba algo", () => {
+    expect(tonoDelResultado(vistaResultado(1, "entraria", conToque([1.47, "objetivo"])))).toEqual({ bueno: true, fuerte: true });
+    expect(tonoDelResultado(vistaResultado(1, "entraria", conToque([-1.03, "stop"])))).toEqual({ bueno: false, fuerte: true });
+  });
+  it("no entró o dudó: verde si se libró del stop, rojo si se perdió el objetivo; suave", () => {
+    expect(tonoDelResultado(vistaResultado(1, "no_entraria", conToque([-1.03, "stop"])))).toEqual({ bueno: true, fuerte: false });
+    expect(tonoDelResultado(vistaResultado(1, "dudo", conToque([1.47, "objetivo"])))).toEqual({ bueno: false, fuerte: false });
+  });
+  it("sin toque (se cerró por tiempo) o en tablas: no late", () => {
+    expect(tonoDelResultado(vistaResultado(1, "entraria", conToque([0.4, "tiempo"])))).toBeNull();
+    expect(tonoDelResultado(vistaResultado(1, "entraria", conToque([0, "objetivo"])))).toBeNull();
   });
 });

@@ -26,6 +26,9 @@ export async function registrarseConGoogle(page: Page, boton: string | RegExp = 
 }
 
 export async function fallosGraves(page: Page) {
+  // con la pantalla quieta: a media entrada (opacidad baja) o con el latido del borde encima, el contraste medido no es
+  // el que se lee
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"), null, { timeout: 10_000 });
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   return violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id} (${v.nodes.length})`);
 }

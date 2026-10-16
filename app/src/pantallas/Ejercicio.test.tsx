@@ -1,18 +1,34 @@
 import { type EntradaCatalogo, type SetupAntes, construirResumen } from "@app/nucleo";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MotionGlobalConfig } from "motion/react";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
 import type { ResultadoSetup } from "../api/tipos";
 import { simularPantalla } from "../test/preparar";
 import { renderizar } from "../test/renderizar";
 
-// sin lienzo en jsdom: el panel solo dice qué indicadores dibujaría y de qué color (índice en la paleta)
-vi.mock("../graficos/PanelGraficos", () => ({
-  PanelGraficos: ({ indicadores, tonos }: { indicadores: { tipo: string; periodo?: number }[]; tonos?: Record<string, number[]> }) => (
-    <div data-testid="graficos" data-indicadores={indicadores.map((i) => `${i.tipo}${i.periodo ?? ""}`).join(" ")} data-tonos={JSON.stringify(tonos ?? null)} />
-  ),
-}));
+// Sin lienzo en jsdom: el panel solo dice qué indicadores dibujaría y de qué color (índice en la paleta). Como el de
+// verdad, avisa al terminar la animación del resultado (aquí, al momento; o cuando la prueba diga) y al saltarla.
+const animacion = vi.hoisted(() => ({ alMomento: true, terminar: () => {} }));
+vi.mock("../graficos/PanelGraficos", async () => {
+  const { useEffect } = await import("react");
+  return {
+    PanelGraficos: ({ indicadores, tonos, resultado, animar, saltar, alTerminarAnimacion }: {
+      indicadores: { tipo: string; periodo?: number }[]; tonos?: Record<string, number[]>; resultado: unknown; animar: boolean; saltar: number;
+      alTerminarAnimacion?: () => void;
+    }) => {
+      animacion.terminar = () => alTerminarAnimacion?.();
+      useEffect(() => {
+        if (resultado && animar && animacion.alMomento) alTerminarAnimacion?.();
+      }, [resultado, animar]);
+      useEffect(() => {
+        if (saltar > 0) alTerminarAnimacion?.();
+      }, [saltar]);
+      return <div data-testid="graficos" data-indicadores={indicadores.map((i) => `${i.tipo}${i.periodo ?? ""}`).join(" ")} data-tonos={JSON.stringify(tonos ?? null)} />;
+    },
+  };
+});
 
 const IDS = ["aaaaaaaaaaa2", "aaaaaaaaaaa3"];
 const velas = Array.from({ length: 60 }, (_, i) => [(i - 60) * 300, i, i + 1, i - 1, i, 0]);
@@ -29,7 +45,10 @@ const resultadoFalso = (id: string) => ({
 const entrada = { id: "x", estrategia: "rebote_rsi", direccion: "compra", etiquetas: { tendencia: "alcista", volatilidad: "normal", sesion: "londres", dificultad: "facil", puntos_dificultad: 0, indicadores: [] } } as unknown as EntradaCatalogo;
 const resumen = construirResumen([{ activo: "xauusd", estilo: "intradia", setups: [entrada, entrada] }], [{ id: "xauusd", nombre: "Oro", familia: "metales", unidad: "$" }]);
 
-beforeEach(() => vi.stubGlobal("fetch", async () => Response.json(resumen)));
+beforeEach(() => {
+  vi.stubGlobal("fetch", async () => Response.json(resumen));
+  animacion.alMomento = true;
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe("sesión de entrenamiento", () => {
@@ -108,7 +127,8 @@ describe("sesión de entrenamiento", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
     expect(await screen.findByText("1 / 2")).toBeInTheDocument();
     await userEvent.keyboard("s");
-    expect(await screen.findByText(/Resultado pendiente/)).toBeInTheDocument();
+    expect(screen.queryByText(/Resultado pendiente/)).not.toBeInTheDocument();   // no parpadea mientras el servidor contesta
+    expect(await screen.findByText(/Resultado pendiente/, {}, { timeout: 3000 })).toBeInTheDocument();   // solo si tarda
     await userEvent.click(screen.getByRole("button", { name: "Siguiente →" }));
     expect(await screen.findByText("2 / 2")).toBeInTheDocument();
     llegar();
@@ -317,7 +337,8 @@ describe("sesión: estados atascados (revisión final)", () => {
     for (let i = 0; i < 5; i++) {
       await screen.findByText(`${i + 1} / 6`);
       await userEvent.click(screen.getByRole("button", { name: /^Dudo/ }));
-      await userEvent.click(await screen.findByRole("button", { name: /Siguiente/ }));
+      // con el límite, la respuesta se queda pendiente: «Siguiente» llega con el aviso, que espera 1,5 s
+      await userEvent.click(await screen.findByRole("button", { name: /Siguiente/ }, { timeout: 3000 }));
     }
     expect(await screen.findByRole("heading", { name: "Límite de hoy" })).toBeInTheDocument();
   });
@@ -361,13 +382,27 @@ describe("animación del resultado y «Quitar animaciones» del móvil", () => {
   });
 
   it("con «Animación del resultado: Siempre» en Ajustes, se anima aunque el móvil pida menos animaciones", async () => {
+    animacion.alMomento = false;
     simularPantalla({ sinAnimaciones: true });
     localStorage.setItem("preferencias", JSON.stringify({ animacion: "siempre" }));
     renderizar("/entrenar", unSetup());
     await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
     await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
-    await screen.findByText(/^Tocó el/);
-    expect(screen.getByRole("button", { name: "Saltar animación" })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Saltar animación" }));
+    expect(await screen.findByText(/^Tocó el/)).toBeInTheDocument();
+  });
+
+  it("con animación, la tarjeta del resultado espera a que acabe (no chafa el final); al acabar, entra y cuenta", async () => {
+    animacion.alMomento = false;
+    renderizar("/entrenar", unSetup());
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Entraría/ }));
+    expect(await screen.findByRole("button", { name: "Saltar animación" })).toBeInTheDocument();
+    expect(screen.queryByText(/^Tocó el/)).not.toBeInTheDocument();
+    act(() => animacion.terminar());
+    expect(await screen.findByText("Tocó el objetivo en 47 min")).toBeInTheDocument();
+    expect(await screen.findByText("+423 €")).toBeInTheDocument();   // la cifra, ya contada
+    expect(screen.queryByRole("button", { name: "Saltar animación" })).not.toBeInTheDocument();
   });
 });
 
@@ -407,5 +442,21 @@ describe("ejercicio en modo examen", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
     await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/examenes/e1"));
+  });
+});
+
+describe("la barra de decisión en el examen", () => {
+  it("entre setups no se anima: nunca hay dos barras a la vez (la del siguiente sale enseguida)", async () => {
+    MotionGlobalConfig.skipAnimations = false;   // con las animaciones de verdad: una barra saliendo se vería junto a la nueva
+    onTestFinished(() => { MotionGlobalConfig.skipAnimations = true; });
+    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen", tamanoExamen: 30 }));
+    renderizar("/entrenar", {
+      cliente: { crearSesion: async () => ({ id: "e1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder: async () => ({ ok: true as const }) },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await screen.findByText("Examen · 1 / 2");
+    await userEvent.click(screen.getByRole("button", { name: /^Dudo/ }));
+    await screen.findByText("Examen · 2 / 2");
+    expect(screen.getAllByRole("group", { name: "Tu decisión" })).toHaveLength(1);
   });
 });
