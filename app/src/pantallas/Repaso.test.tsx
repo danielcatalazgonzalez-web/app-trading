@@ -1,5 +1,5 @@
 import { type SetupAntes } from "@app/nucleo";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ResultadoSetup, RevisionConPosicion } from "../api/tipos";
 import { renderizar } from "../test/renderizar";
@@ -77,7 +77,7 @@ describe("repaso de un setup del reto de fondeo", () => {
     expect(resultadoReto).toHaveBeenCalledWith("r1", "aaaaaaaaaaa2");
   });
 
-  it("como en el reto: «Setup 1 · Entraría · 1 %» y la tarjeta en R, sin euros", async () => {
+  it("como en el reto: «Setup 1 · Entraría · 1 %», el setup en R y la tarjeta en los $ que hizo, sin euros", async () => {
     const final = { id: "r1", capital: 1_000_000, estilo: "intradia", activos: ["xauusd"], desde: "2023-03-14", hasta: "2023-04-12",
       motivo: "abandonado", pct: 1, saldo: 1_010_000, curva: [1_010_000],
       revision: { ...revision, setups: [{ setup: "aaaaaaaaaaa2", decision: "entraria", r: 1.17, acierto: true, riesgo: 1, cambio: 11_700 }] } };
@@ -87,7 +87,24 @@ describe("repaso de un setup del reto de fondeo", () => {
     expect(await screen.findByText("Setup 1 · Entraría · 1 %")).toBeInTheDocument();
     expect(screen.getByText("−1 R")).toBeInTheDocument();
     expect(screen.getByText("+1,2 R")).toBeInTheDocument();
+    const tarjeta = screen.getByText("Tocó el objetivo en 47 min").closest("section")!;
+    expect(within(tarjeta).getByText("+117 $")).toBeInTheDocument();   // el cambio del saldo en ese setup
+    expect(within(tarjeta).getByText("+1,17 R")).toBeInTheDocument();
+    expect(within(tarjeta).getByText("Incluye el spread: −3,00 $")).toBeInTheDocument();   // 1,2 R − 1,17 R, a 100 $ la R
     expect(screen.queryByText(/€/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Anterior|Siguiente/ })).not.toBeInTheDocument();   // es el único
+  });
+
+  it("un setup del reto sin entrar: la tarjeta en R, como al jugarlo", async () => {
+    const final = { id: "r1", capital: 1_000_000, estilo: "intradia", activos: ["xauusd"], desde: "2023-03-14", hasta: "2023-04-12",
+      motivo: "abandonado", pct: 0, saldo: 1_000_000, curva: [1_000_000],
+      revision: { ...revision, setups: [{ setup: "aaaaaaaaaaa2", decision: "no_entraria", r: 1.17, acierto: false, riesgo: null, cambio: 0 }] } };
+    const resultadoReto = async () => ({ v: 1 as const, id: "aaaaaaaaaaa2", velas: {}, direccion: "compra" as const,
+      resultado: { r: 1.17, toca: "objetivo" as const, minutos: 47 } });
+    renderizar("/fondeo/r1/aaaaaaaaaaa2", { cliente: { finalReto: async () => final as never, antes: async () => antes, resultadoReto } });
+    const tarjeta = (await screen.findByText("Tocó el objetivo en 47 min")).closest("section")!;
+    expect(within(tarjeta).getByText("+1,17 R")).toBeInTheDocument();
+    expect(within(tarjeta).getByText("Te has perdido +1,17 R")).toBeInTheDocument();
+    expect(within(tarjeta).queryByText(/\$/)).not.toBeInTheDocument();
   });
 });

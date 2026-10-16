@@ -11,20 +11,20 @@ import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { explicar } from "../explicacion";
 import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { etiquetaRiesgo } from "../fondeo/formato";
-import { aResultadoSetup } from "../fondeo/resultado";
+import { aResultadoSetup, dolaresPorR } from "../fondeo/resultado";
 import { PanelGraficos } from "../graficos/PanelGraficos";
 import { eurosDeDistancia } from "../lotes";
 import { costeSpreadR, ladoDelResultado, vistaResultado } from "../resultado";
 import { T } from "../textos";
 
-type Fila = RevisionExamen["setups"][number] & { riesgo?: number | null };
+type Fila = RevisionExamen["setups"][number] & { riesgo?: number | null; cambio?: number };
 interface Datos { nivel: Nivel; setups: Fila[]; antes: SetupAntes; resultado: ResultadoSetup }
 
 /**
  * Un setup del examen o del reto de fondeo, en modo lectura y con la misma cara que al jugarlo: la tarjeta del setup,
  * sus gráficos con el «después» animado, el resultado y la explicación; debajo, el anterior y el siguiente. El examen,
- * en euros con 1 lote como el ejercicio; el reto, en R como al jugarlo, con el «después» recortado y solo con el lado
- * de la estrategia (nivel 1).
+ * en euros con 1 lote como el ejercicio; el reto, como al jugarlo: el setup en R y el resultado en los $ que hizo (sin
+ * entrar, en R), con el «después» recortado y solo con el lado de la estrategia (nivel 1).
  */
 export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
   const { id = "", setup = "" } = useParams();
@@ -61,9 +61,9 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
   const decision = (fila?.decision ?? "dudo") as Decision;
   const estrategia = ESTRATEGIAS[antes.estrategia as IdEstrategia];
   const euros = de === "examen";
-  const vista = euros
-    ? vistaResultado(nivel, decision, resultado, eurosDeDistancia(antes.activo, antes.stop), costeSpreadR(antes, resultado))
-    : vistaResultado(nivel, decision, resultado);
+  const dineroPorR = euros ? eurosDeDistancia(antes.activo, antes.stop)
+    : fila?.riesgo != null ? dolaresPorR(fila.cambio ?? 0, fila.r ?? 0) : null;
+  const vista = vistaResultado(nivel, decision, resultado, dineroPorR, costeSpreadR(antes, resultado));
   const base = de === "examen" ? `/examenes/${id}` : `/fondeo/${id}`;
   const anterior = indice > 0 ? setups[indice - 1] : null;
   const siguiente = indice >= 0 && indice < setups.length - 1 ? setups[indice + 1] : null;
@@ -76,7 +76,7 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
       <DatosSetup antes={antes} nivel={nivel} zona={preferencias.zonaHoraria} euros={euros} />
       <PanelGraficos antes={antes} nivel={nivel} resultado={resultado} lado={ladoDelResultado(nivel, decision, resultado)}
         animar={!sinAnimar} saltar={0} indicadores={estrategia?.grafico ?? []} />
-      <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} />
+      <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} moneda={euros ? "€" : "$"} />
       {(anterior || siguiente) && (
         <nav aria-label={T.repaso.otros} className="flex flex-wrap justify-between gap-2">
           {anterior ? <BotonEnlace to={`${base}/${anterior.setup}`} variante="secundario">{T.repaso.anterior}</BotonEnlace> : <span />}

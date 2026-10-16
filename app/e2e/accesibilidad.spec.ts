@@ -20,7 +20,7 @@ for (const modo of ["oscuro", "claro"] as const) {
       await empezarReto(page);
       expect(await fallosGraves(page)).toEqual([]);
       await page.getByRole("button", { name: /^0,25\s%/ }).click();
-      await expect(page.getByText(/ · Saldo [\d.]+\s\$$/)).toBeVisible();
+      await expect(page.getByText(/^Saldo [\d.]+\s\$$/)).toBeVisible();
       expect(await fallosGraves(page)).toEqual([]);
       await page.getByRole("button", { name: "Abandonar reto" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Abandonar" }).click();

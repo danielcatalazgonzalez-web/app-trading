@@ -8,8 +8,8 @@ export interface VistaResultado {
   toca: "objetivo" | "stop" | "tiempo";
   minutos: number;
   r: number;
-  euros: number | null;                     // la R en euros con 1 lote (null si no se enseñan euros)
-  spread: number | null;                    // lo que el spread le quita a ese resultado, en euros (negativo; null si no se sabe)
+  importe: number | null;                   // la R en dinero: euros con 1 lote, o los $ del saldo en el reto (null: solo R)
+  spread: number | null;                    // lo que el spread le quita a ese resultado, en esa moneda (negativo; null si no se sabe)
   operado: boolean;                         // cuenta como operación del usuario
   titular: string;
   frase: string | null;
@@ -35,25 +35,27 @@ export function costeSpreadR(antes: { stop: number; objetivo: number }, res: Res
 
 /**
  * `eurosPorR`: lo que vale 1 R (la distancia al stop) con 1 lote; con él, el resultado y las frases van en euros y R.
- * `spreadR`: el coste del spread en R (`costeSpreadR`), que con euros se enseña aparte para que cuadre con la tarjeta.
+ * En el reto de fondeo, los $ de 1 R con el riesgo elegido (solo si se entró: sin entrar no había dinero en juego, y
+ * las frases quedan en R). `spreadR`: el coste del spread en R (`costeSpreadR`), que con dinero se enseña aparte para que
+ * cuadre con la tarjeta.
  */
 export function vistaResultado(nivel: Nivel, decision: Decision, res: ResultadoSetup, eurosPorR: number | null = null,
                                spreadR: number | null = null): VistaResultado {
   const lado = ladoDelResultado(nivel, decision, res);
   const { r, toca, minutos } = res[lado];
-  const importe = (valor: number) => formatearImporte(valor, eurosPorR);
+  const enTexto = (valor: number) => formatearImporte(valor, eurosPorR);   // para las frases
   const tiempo = formatearMinutos(minutos);
   const titular = toca === "objetivo" ? T.resultado.tocoObjetivo(tiempo) : toca === "stop" ? T.resultado.tocoStop(tiempo) : T.resultado.tiempo(tiempo);
-  const euros = eurosPorR === null ? null : r * eurosPorR;
+  const importe = eurosPorR === null ? null : r * eurosPorR;
   const spread = eurosPorR === null || spreadR === null || spreadR < 0.005 ? null : -spreadR * eurosPorR;
-  const base = { lado, toca, minutos, r, euros, spread, titular };
+  const base = { lado, toca, minutos, r, importe, spread, titular };
   if (nivel === 1) {
     if (decision === "entraria") return { ...base, operado: true, frase: null };
-    const frase = r < 0 ? T.resultado.librado(importe(r)) : r > 0 ? T.resultado.perdido(importe(r)) : T.resultado.tablas;
+    const frase = r < 0 ? T.resultado.librado(enTexto(r)) : r > 0 ? T.resultado.perdido(enTexto(r)) : T.resultado.tablas;
     return { ...base, operado: false, frase };
   }
   if (decision === "no_operar") {
-    return { ...base, operado: false, frase: T.resultado.noOperar(importe(res.compra.r), importe(res.venta.r)) };
+    return { ...base, operado: false, frase: T.resultado.noOperar(enTexto(res.compra.r), enTexto(res.venta.r)) };
   }
   return { ...base, operado: true, frase: T.resultado.estrategia(res.direccion) };
 }

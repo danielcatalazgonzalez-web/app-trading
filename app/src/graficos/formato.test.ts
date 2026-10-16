@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatearDistancia, formatearEuros, formatearMinutos, formatearR } from "./formato";
+import { formatearDinero, formatearDistancia, formatearEuros, formatearMinutos, formatearR } from "./formato";
 
 const _ = "\u00a0";   // espacio que no se parte: la cifra y su unidad nunca quedan en líneas distintas
 
@@ -20,6 +20,12 @@ describe("formato", () => {
     expect(formatearEuros(8.6)).toBe(`+8,60${_}€`);
     expect(formatearEuros(25000, false)).toBe(`25.000${_}€`);
     expect(formatearEuros(-1393.4)).toBe(`−1.393${_}€`);   // con punto de miles también en las de 4 cifras: se lee mejor
+  });
+  it("dinero en otra moneda, con las mismas reglas que los euros: los $ del reto de fondeo", () => {
+    expect(formatearDinero(124.3, "$")).toBe(`+124${_}$`);
+    expect(formatearDinero(-1393.4, "$")).toBe(`−1.393${_}$`);
+    expect(formatearDinero(-7, "$")).toBe(`−7,00${_}$`);
+    expect(formatearDinero(104.92, "€")).toBe(formatearEuros(104.92));
   });
   it("R con dos decimales y signo", () => {
     expect(formatearR(1.4712)).toBe(`+1,47${_}R`);

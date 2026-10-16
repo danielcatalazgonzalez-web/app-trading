@@ -10,13 +10,14 @@ test("reto de fondeo: empezar, jugar, recargar a mitad, abandonar y ver el final
   await empezarReto(page);
   for (let i = 0; i < 3; i++) {
     await page.getByRole("button", { name: /^0,25\s%/ }).click();
-    await expect(page.getByText(/ · Saldo [\d.]+\s\$$/)).toBeVisible();
+    await expect(page.getByText(/^Saldo [\d.]+\s\$$/)).toBeVisible();
+    await expect(page.locator("section[aria-live]").getByText(/^[+−]?[\d.,]+\s\$$/).first()).toBeVisible();   // la tarjeta, en $
     await page.getByRole("button", { name: "Siguiente" }).click();
     await expect(page.getByRole("button", { name: /^No entrar/ })).toBeVisible();
   }
   await page.reload();
   await expect(page.getByRole("button", { name: /^No entrar/ })).toBeVisible();   // sigue en el que toca, sin resultado
-  await expect(page.getByText(/ · Saldo [\d.]+\s\$$/)).toHaveCount(0);
+  await expect(page.getByText(/^Saldo [\d.]+\s\$$/)).toHaveCount(0);
   await page.getByRole("button", { name: "Abandonar reto" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Abandonar" }).click();
   await expect(page).toHaveURL(/\/fondeo\/[0-9a-f-]{36}$/);

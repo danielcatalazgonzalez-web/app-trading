@@ -8,3 +8,9 @@ import type { ResultadoReto, ResultadoSetup } from "../api/tipos";
 export function aResultadoSetup(r: ResultadoReto): ResultadoSetup {
   return { v: 1, id: r.id, velas: r.velas, direccion: r.direccion, compra: r.resultado, venta: r.resultado };
 }
+
+/**
+ * Los $ de 1 R en un setup en que se entró, sacados del cambio del saldo (en céntimos) para que la tarjeta cuadre con él
+ * al céntimo. Con r = 0 (cierre por tiempo sin ganar ni perder) el cambio es 0 y da igual lo que valga 1 R.
+ */
+export const dolaresPorR = (cambio: number, r: number) => (r === 0 ? 0 : cambio / 100 / r);

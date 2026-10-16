@@ -223,7 +223,7 @@ export const T = {
     dia: (dia: number, dias: number, hoy: number, hoyTotal: number) => `Día ${dia} de ${dias} · ${hoy} de ${hoyTotal} hoy`,
     saldo: "Saldo",
     hoy: "Hoy",
-    resultado: (r: string, cambio: string, saldo: string) => `${r} · ${cambio} · Saldo ${saldo}`,
+    saldoNuevo: (saldo: string) => `Saldo ${saldo}`,
     siguiente: "Siguiente",
     verResultado: "Ver el resultado",
     abandonarReto: "Abandonar reto",

@@ -19,7 +19,7 @@ test("capturas de las pantallas del hito 7 @capturas", async ({ page, context },
   await expect(page.getByText(/^Día 1 de \d+ · 1 de \d+ hoy$/)).toBeVisible();
   await foto("02-jugar");
   await page.getByRole("button", { name: /^1\s%/ }).click();
-  await expect(page.getByText(/ · Saldo [\d.]+\s\$$/)).toBeVisible();
+  await expect(page.getByText(/^Saldo [\d.]+\s\$$/)).toBeVisible();
   await page.waitForTimeout(3000);   // que termine la animación del «después»
   await foto("03-resultado");
   await page.getByRole("button", { name: "Siguiente" }).click();

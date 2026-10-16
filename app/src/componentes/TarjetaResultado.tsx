@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Explicacion } from "../explicacion";
-import { formatearEuros, formatearR } from "../graficos/formato";
+import { type Moneda, formatearDinero, formatearR } from "../graficos/formato";
 import type { VistaResultado } from "../resultado";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
@@ -10,9 +10,10 @@ import { CifraAnimada } from "./CifraAnimada";
 /**
  * `animar`: acaba de revelarse (el precio tocó stop u objetivo): la tarjeta entra en orden de lectura y el importe
  * cuenta hasta su valor. `reducir`: el móvil pide menos animaciones (sin desplazamientos ni cuenta, solo aparece).
+ * `moneda`: la del importe (euros con 1 lote; en el reto de fondeo, los $ del saldo).
  */
-export function TarjetaResultado({ vista, explicacion, animar = false, reducir = false }: {
-  vista: VistaResultado; explicacion: Explicacion; animar?: boolean; reducir?: boolean;
+export function TarjetaResultado({ vista, explicacion, animar = false, reducir = false, moneda = "€" }: {
+  vista: VistaResultado; explicacion: Explicacion; animar?: boolean; reducir?: boolean; moneda?: Moneda;
 }) {
   const caja = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -23,19 +24,20 @@ export function TarjetaResultado({ vista, explicacion, animar = false, reducir =
     [T.resultado.indicadores, explicacion.indicadores], [T.resultado.dificultad, explicacion.dificultad],
   ];
   const contar = animar && !reducir;
+  const dinero = (v: number) => formatearDinero(v, moneda);
   return (
     <section ref={caja} aria-live="polite" className="flex flex-col gap-3 rounded-xl border border-linea bg-papel p-4">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-sm text-gris">{vista.titular}</p>
-        {/* con euros: el importe en grande y la R (la que usa el veredicto frente al azar) debajo, en pequeño */}
+        {/* con dinero: el importe en grande y la R (la que usa el veredicto frente al azar) debajo, en pequeño */}
         <div className={cn("flex flex-col items-end", vista.r > 0 ? "text-sube" : vista.r < 0 ? "text-baja" : "text-tinta")}>
           <p className="font-titular text-4xl leading-none">
-            {vista.euros === null
+            {vista.importe === null
               ? <CifraAnimada valor={vista.r} formatear={formatearR} animar={contar} />
-              : <CifraAnimada valor={vista.euros} formatear={formatearEuros} animar={contar} />}
+              : <CifraAnimada valor={vista.importe} formatear={dinero} animar={contar} />}
           </p>
-          {vista.euros !== null && <p className="cifras mt-1 text-xs text-gris">{formatearR(vista.r)}</p>}
-          {vista.spread !== null && <p className="mt-0.5 text-[11px] text-gris">{T.resultado.spread(formatearEuros(vista.spread))}</p>}
+          {vista.importe !== null && <p className="cifras mt-1 text-xs text-gris">{formatearR(vista.r)}</p>}
+          {vista.spread !== null && <p className="mt-0.5 text-[11px] text-gris">{T.resultado.spread(dinero(vista.spread))}</p>}
         </div>
       </div>
       {vista.frase && <p className="text-sm font-semibold">{vista.frase}</p>}

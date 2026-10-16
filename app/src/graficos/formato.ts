@@ -25,13 +25,20 @@ export const formatearR = (r: number) => `${formatearNumero(r, 2)}${UNIDAD}R`;
 
 const conMiles = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0, useGrouping: "always" });
 
-/** Euros enteros con signo y punto de miles («+105 €», «−1.393 €»); por debajo de 10 €, con céntimos («+8,60 €»). */
-export function formatearEuros(euros: number, conSigno = true): string {
-  if (Math.abs(euros) < 10) return `${formatearNumero(euros, 2, conSigno)}${UNIDAD}€`;
-  const redondeado = Math.round(euros);
+export type Moneda = "€" | "$";
+
+/**
+ * Dinero entero con signo y punto de miles («+105 €», «−1.393 $»); por debajo de 10, con céntimos («+8,60 €»). En
+ * euros, lo de 1 lote del ejercicio; en dólares, el saldo del reto de fondeo.
+ */
+export function formatearDinero(valor: number, moneda: Moneda, conSigno = true): string {
+  if (Math.abs(valor) < 10) return `${formatearNumero(valor, 2, conSigno)}${UNIDAD}${moneda}`;
+  const redondeado = Math.round(valor);
   const signo = redondeado < 0 ? MENOS : conSigno ? "+" : "";
-  return `${signo}${conMiles.format(Math.abs(redondeado))}${UNIDAD}€`;
+  return `${signo}${conMiles.format(Math.abs(redondeado))}${UNIDAD}${moneda}`;
 }
+
+export const formatearEuros = (euros: number, conSigno = true) => formatearDinero(euros, "€", conSigno);
 
 /** Un resultado en euros con su R entre paréntesis («+423 € (+1,17 R)»), o solo la R si no hay euros. */
 export const formatearImporte = (r: number, eurosPorR: number | null) =>

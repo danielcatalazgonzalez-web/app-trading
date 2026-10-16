@@ -16,10 +16,9 @@ import { usePreferencias, useSinAnimarResultado } from "../contexto/Preferencias
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { explicar } from "../explicacion";
 import { claveIndicador, tonosIndicadores } from "../graficos/datos";
-import { formatearR } from "../graficos/formato";
 import { MenuIndicadores } from "../graficos/MenuIndicadores";
 import { PanelGraficos } from "../graficos/PanelGraficos";
-import { vistaResultado } from "../resultado";
+import { costeSpreadR, vistaResultado } from "../resultado";
 import { useRevelacion } from "../revelacion";
 import { T } from "../textos";
 import { useEnLinea } from "../utilidades/enLinea";
@@ -28,7 +27,7 @@ import { BarraRiesgo } from "./BarraRiesgo";
 import { BloqueoInvitado } from "./BloqueoInvitado";
 import { CabeceraReto } from "./CabeceraReto";
 import { formatearDolares } from "./formato";
-import { aResultadoSetup } from "./resultado";
+import { aResultadoSetup, dolaresPorR } from "./resultado";
 
 type Pantalla = "cargando" | "error" | "sin_reto" | "lista";
 
@@ -71,7 +70,8 @@ function useIndicadores(antes: SetupAntes | null) {
 
 /**
  * Jugar el reto de fondeo (spec del hito 7, §9): el setup que toca, la decisión con su riesgo y, tras decidir, el
- * «después» recortado con «+2,0 R · +200 $ · Saldo 10.200 $». Todo lo calcula el servidor; sin conexión no se juega.
+ * «después» recortado y la tarjeta como en el ejercicio, en los $ del saldo («+200 $», debajo «+2,00 R» y el spread; sin
+ * entrar, en R) con «Saldo 10.200 $» debajo. Todo lo calcula el servidor; sin conexión no se juega.
  */
 export function JugarReto() {
   const { estado: cuenta } = useCuenta();
@@ -102,11 +102,12 @@ export function JugarReto() {
   const { indicadores, conjunto, tonos, quitar, anadir } = useIndicadores(antes);
 
   // El resultado y su revelación, como en el ejercicio (antes de los «return», porque es un hook): con animación, la
-  // tarjeta, el saldo nuevo y el latido esperan a que el «después» acabe (o a «Saltar animación»).
+  // tarjeta, el saldo nuevo (también el de arriba) y el latido esperan a que el «después» acabe (o a «Saltar animación»).
   const resultado = respuesta ? aResultadoSetup(respuesta.datos.despues) : null;
   const decision = respuesta?.riesgo === null ? "no_entraria" : "entraria";
   const animar = !!resultado && !reducir && !animado;
-  const vista = resultado ? vistaResultado(1, decision, resultado) : null;
+  const dolares = respuesta && respuesta.riesgo !== null ? dolaresPorR(respuesta.datos.cambio, respuesta.datos.r) : null;   // sin entrar, en R
+  const vista = resultado && antes ? vistaResultado(1, decision, resultado, dolares, costeSpreadR(antes, resultado)) : null;
   const revelacion = useRevelacion(antes?.id ?? null, vista, animar, reducir);
 
   useEffect(() => {
@@ -203,8 +204,8 @@ export function JugarReto() {
     <>
     <Latido senal={revelacion.senal} reducir={reducir} />
     <section ref={seccion} className="flex flex-col gap-4 py-4">
-      {/* tras decidir sigue en el día del setup que se ve, con el saldo nuevo, hasta «Siguiente» */}
-      <CabeceraReto reto={respuesta ? { ...reto, saldo: respuesta.datos.reto.saldo } : reto} accion={(
+      {/* tras decidir sigue en el día del setup que se ve, con el saldo nuevo (al revelarse: antes chafaría el final), hasta «Siguiente» */}
+      <CabeceraReto reto={respuesta && revelacion.revelado ? { ...reto, saldo: respuesta.datos.reto.saldo } : reto} accion={(
         <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
           <Dialog.Trigger asChild>
             <button type="button" aria-label={T.fondeo.abandonarReto} title={T.fondeo.abandonarReto}
@@ -237,10 +238,8 @@ export function JugarReto() {
         <>
           {revelacion.revelado && (
             <>
-              <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelacion.tarjetaAnimada} reducir={reducir} />
-              <p className="cifras font-bold">
-                {T.fondeo.resultado(formatearR(respuesta.datos.r), formatearDolares(respuesta.datos.cambio, true), formatearDolares(respuesta.datos.reto.saldo))}
-              </p>
+              <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelacion.tarjetaAnimada} reducir={reducir} moneda="$" />
+              <p className="cifras text-sm text-gris">{T.fondeo.saldoNuevo(formatearDolares(respuesta.datos.reto.saldo))}</p>
             </>
           )}
           <Aparece retraso={reducir ? 0 : 280} reducir={reducir} className="flex flex-wrap gap-2">

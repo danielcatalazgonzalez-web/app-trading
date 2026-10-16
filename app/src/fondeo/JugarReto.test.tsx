@@ -83,7 +83,12 @@ describe("jugar el reto", () => {
     await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
     await userEvent.keyboard("2");
     expect(decidirReto).toHaveBeenCalledWith(ID, "s7", 0.5);
-    expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
+    // como en el ejercicio: en grande lo que cambió el saldo, en $; debajo, la R y lo que se llevó el spread (0,2 R)
+    const tarjeta = (await screen.findByText("Tocó el objetivo en 47 min")).closest("section")!;
+    expect(await within(tarjeta).findByText("+52 $")).toBeInTheDocument();
+    expect(within(tarjeta).getByText("+1,00 R")).toBeInTheDocument();
+    expect(within(tarjeta).getByText("Incluye el spread: −10 $")).toBeInTheDocument();
+    expect(screen.getByText("Saldo 10.472 $")).toBeInTheDocument();
     expect(screen.queryByText(/€/)).not.toBeInTheDocument();   // en el reto mandan los $ del saldo, no 1 lote en euros
     const arriba = vi.spyOn(window, "scrollTo");
     await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
@@ -108,7 +113,7 @@ describe("jugar el reto", () => {
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
     await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
     await userEvent.keyboard("2");
-    await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $");
+    await screen.findByText("Saldo 10.472 $");
     const cabecera = screen.getAllByRole("banner").find((b) => b.textContent?.includes("Día"))!;
     expect(cabecera).toHaveTextContent("Día 7 de 22 · 3 de 5 hoy");
     expect(cabecera).toHaveTextContent("+472 $");   // lo ganado en el día 7, no los +0 $ del 8
@@ -117,11 +122,17 @@ describe("jugar el reto", () => {
   });
 
   it("N no entra", async () => {
-    const decidirReto = vi.fn(async () => respuesta({ cambio: 0 }));
+    const decidirReto = vi.fn(async () => respuesta({ cambio: 0, riesgo: null, reto: retoDePrueba({ respondidos: 31, hoy: 4, setupActual: "s8" }) }));
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
     await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
     await userEvent.keyboard("n");
     expect(decidirReto).toHaveBeenCalledWith(ID, "s7", null);
+    // sin entrar no había dinero en juego: la cifra grande, en R, como antes
+    const tarjeta = (await screen.findByText("Tocó el objetivo en 47 min")).closest("section")!;
+    expect(await within(tarjeta).findByText("+1,00 R")).toBeInTheDocument();
+    expect(within(tarjeta).getByText("Te has perdido +1,00 R")).toBeInTheDocument();
+    expect(within(tarjeta).queryByText(/\$/)).not.toBeInTheDocument();
+    expect(screen.getByText("Saldo 10.420 $")).toBeInTheDocument();
   });
 
   it("si la respuesta se perdió y se pulsa otra cosa, la tarjeta sigue la decisión guardada (el 409 respondido)", async () => {
@@ -130,7 +141,8 @@ describe("jugar el reto", () => {
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
     await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
     await userEvent.keyboard("n");
-    expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
+    expect(await screen.findByText("Saldo 10.472 $")).toBeInTheDocument();
+    expect(await screen.findByText("+52 $")).toBeInTheDocument();   // lo que cambió el saldo, aunque el 1 % de 10.420 $ sean 104 $
     expect(screen.queryByText(/Te has perdido/)).not.toBeInTheDocument();
   });
 
@@ -184,7 +196,7 @@ describe("jugar el reto", () => {
     await userEvent.click(await screen.findByRole("button", { name: /^0,5\s%/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
     expect(decidirReto).toHaveBeenLastCalledWith(ID, "s7", 0.5);
-    expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
+    expect(await screen.findByText("Saldo 10.472 $")).toBeInTheDocument();
   });
 
   it("como en el ejercicio, la tarjeta y el saldo nuevo esperan a que acabe la animación; mientras, «Saltar animación»", async () => {
@@ -193,11 +205,16 @@ describe("jugar el reto", () => {
     renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
     await userEvent.click(await screen.findByRole("button", { name: /^0,5\s%/ }));
     expect(await screen.findByRole("button", { name: "Saltar animación" })).toBeInTheDocument();
-    expect(screen.queryByText("+1,00 R · +52 $ · Saldo 10.472 $")).not.toBeInTheDocument();
+    expect(screen.queryByText("Saldo 10.472 $")).not.toBeInTheDocument();
     expect(screen.queryByText(/^Tocó el/)).not.toBeInTheDocument();
+    const cabecera = screen.getAllByRole("banner").find((b) => b.textContent?.includes("Día"))!;
+    expect(cabecera).toHaveTextContent("10.420 $");   // el saldo de arriba tampoco adelanta el resultado
+    expect(cabecera).toHaveTextContent("+420 $");
     act(() => animacion.terminar());
-    expect(await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $")).toBeInTheDocument();
+    expect(await screen.findByText("Saldo 10.472 $")).toBeInTheDocument();
     expect(screen.getByText("Tocó el objetivo en 47 min")).toBeInTheDocument();
+    expect(cabecera).toHaveTextContent("10.472 $");
+    expect(cabecera).toHaveTextContent("+472 $");
   });
 
   it("si falla el servidor o un límite, no dice «no hay conexión»", async () => {
@@ -221,7 +238,7 @@ describe("jugar el reto", () => {
     expect(decidirReto).not.toHaveBeenCalled();
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Seguir" }));
     await userEvent.keyboard("2");
-    await screen.findByText("+1,00 R · +52 $ · Saldo 10.472 $");
+    await screen.findByText("Saldo 10.472 $");
     await userEvent.click(screen.getByRole("button", { name: "Abandonar reto" }));
     await userEvent.keyboard("{ArrowRight}");
     expect(antes).toHaveBeenCalledTimes(1);   // solo el primero: no pasó al siguiente
