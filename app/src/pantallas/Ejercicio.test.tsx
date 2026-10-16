@@ -291,6 +291,19 @@ describe("sesión: estados atascados (revisión final)", () => {
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
   });
 
+  it("si el servidor pide ir más despacio (límite por minuto), dice «Un momento» en vez de «Sin conexión» o siluetas sin fin", async () => {
+    renderizar("/entrenar", {
+      cliente: {
+        crearSesion: async () => ({ id: "s1", setups: IDS }),
+        antes: async () => { throw new ErrorApi(429, "limite_minuto", "…", 30); },
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    expect(await screen.findByRole("heading", { name: "Un momento" })).toBeInTheDocument();
+    expect(screen.getByText(/el siguiente setup llega solo en menos de un minuto/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sin conexión" })).not.toBeInTheDocument();
+  });
+
   it("con el límite diario, al acabarse los descargados lo dice en vez de quedarse cargando", async () => {
     const seis = ["aaaaaaaaaaa2", "aaaaaaaaaaa3", "aaaaaaaaaaa4", "aaaaaaaaaaa5", "aaaaaaaaaaa6", "aaaaaaaaaaa7"];
     renderizar("/entrenar", {

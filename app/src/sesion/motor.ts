@@ -26,8 +26,11 @@ export interface EstadoMotor {
   limiteInvitado: boolean;                          // el invitado ya usó sus 20 setups de prueba
   examenCerrado: boolean;                           // el examen en curso ya está cerrado en el servidor (p. ej. desde otro dispositivo)
   sinConexion: boolean;
+  ritmo: boolean;                                   // el servidor pidió ir más despacio (límite por minuto): se espera y sigue solo
   pendientes: number;                               // respuestas en la cola (de esta sesión o de anteriores)
 }
+
+const esDeRitmo = (e: ErrorApi | null) => e?.codigo === "limite_minuto" || e?.codigo === "limite_ritmo";
 
 export interface DependenciasMotor {
   cliente: Cliente;
@@ -61,7 +64,7 @@ const enviadasDe = (s: SesionGuardada) =>
 export class MotorSesion {
   private estado: EstadoMotor = {
     cargado: false, fase: "sin_sesion", sesion: null, aparcadas: [], antes: {}, errorCreacion: null,
-    limiteDia: false, limiteInvitado: false, examenCerrado: false, sinConexion: false, pendientes: 0,
+    limiteDia: false, limiteInvitado: false, examenCerrado: false, sinConexion: false, ritmo: false, pendientes: 0,
   };
   private readonly oyentes = new Set<(estado: EstadoMotor) => void>();
   private readonly oyentesLlegada = new Set<(setup: string) => void>();
@@ -305,14 +308,16 @@ export class MotorSesion {
         try {
           const respuesta = await this.dep.cliente.responder(envio.sesion, envio.setup, envio.decision);
           fallos = 0;
-          this.emitir({ sinConexion: false });
+          this.emitir({ sinConexion: false, ritmo: false });
           // En un examen solo llega la confirmación: el resultado se ve al cerrarlo.
           await this.quitarDeCola(envio, "ok" in respuesta ? { estado: "enviada" } : { estado: "enviada", resultado: respuesta });
           void this.precargar();
         } catch (e) {
           const error = e instanceof ErrorApi ? e : null;
-          if (error?.codigo === "limite_minuto" || error?.codigo === "limite_ritmo") {
-            await this.dormir((error.reintentarEn ?? 60) * 1000);   // en silencio: el usuario sigue con otros setups
+          if (esDeRitmo(error)) {
+            // el usuario sigue con los descargados; si se le acaban, el ejercicio dice «Un momento»
+            this.emitir({ ritmo: true });
+            await this.dormir((error!.reintentarEn ?? 60) * 1000);
             continue;
           }
           if (error?.codigo === "limite_dia") {
@@ -390,7 +395,7 @@ export class MotorSesion {
             }
             this.fallosDescarga = 0;
             await this.dep.almacen.guardarAntes(id, antes);
-            this.emitir({ antes: { ...this.estado.antes, [id]: antes }, sinConexion: false });
+            this.emitir({ antes: { ...this.estado.antes, [id]: antes }, sinConexion: false, ritmo: false });
           } catch (e) {
             const error = e instanceof ErrorApi ? e : null;
             if (error?.codigo === "no_encontrado") {
@@ -400,6 +405,9 @@ export class MotorSesion {
             if (error?.codigo === "limite_descargas") {
               // El servidor cuenta menos respuestas que nosotros y nada queda por enviar: no se puede avanzar.
               if (p === this.estado.sesion?.indice && this.cola.length === 0) this.emitir({ fase: "terminada" });
+            } else if (esDeRitmo(error)) {
+              this.emitir({ ritmo: true });   // no es falta de conexión: se reintenta solo cuando dice el servidor
+              this.programarPrecarga((error!.reintentarEn ?? 60) * 1000);
             } else {
               this.emitir({ sinConexion: true });
               this.programarPrecarga();
@@ -414,12 +422,14 @@ export class MotorSesion {
     }
   }
 
-  /** Reintenta sola la descarga fallida, con esperas crecientes (no depende de que llegue una respuesta). */
-  private programarPrecarga() {
+  /**
+   * Reintenta sola la descarga fallida, con esperas crecientes o lo que pidió el servidor (`ms`); no depende de que
+   * llegue una respuesta.
+   */
+  private programarPrecarga(ms?: number) {
     if (this.reintentoProgramado) return;
     this.reintentoProgramado = true;
-    const espera = ESPERAS_COLA[Math.min(this.fallosDescarga, ESPERAS_COLA.length - 1)];
-    this.fallosDescarga++;
+    const espera = ms ?? ESPERAS_COLA[Math.min(this.fallosDescarga++, ESPERAS_COLA.length - 1)];
     void this.esperar(espera).then(() => {
       this.reintentoProgramado = false;
       void this.precargar();

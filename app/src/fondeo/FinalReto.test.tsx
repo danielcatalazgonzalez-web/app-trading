@@ -1,5 +1,6 @@
 import { construirResumen } from "@app/nucleo";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
 import type { FinalReto } from "../api/tipos";
@@ -73,5 +74,18 @@ describe("final del reto", () => {
     abierto.unmount();
     renderizar(`/fondeo/${ID}`, { cliente: { finalReto: noEncontrado } });
     expect(await screen.findByText("Este reto no existe")).toBeInTheDocument();
+  });
+});
+
+describe("al volver del repaso de un setup del reto", () => {
+  it("la flecha lleva al final, con ese setup a la vista", async () => {
+    const desplazar = vi.fn();
+    Element.prototype.scrollIntoView = desplazar;   // jsdom no lo trae
+    const { router } = renderizar(`/fondeo/${ID}/aaaaaaaaaaa3`, { cliente: { finalReto: async () => final() } });
+    await userEvent.click(await screen.findByRole("button", { name: "Volver" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Superado" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/fondeo/${ID}`);
+    await vi.waitFor(() => expect(desplazar).toHaveBeenCalledTimes(1));
+    expect(desplazar.mock.contexts[0]).toHaveTextContent("Setup 2 · No entraría");
   });
 });

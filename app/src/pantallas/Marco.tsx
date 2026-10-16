@@ -1,4 +1,5 @@
 import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { AvisoConexion } from "../componentes/AvisoConexion";
 import { AvisoVersion } from "../componentes/AvisoVersion";
@@ -8,10 +9,14 @@ import { ProveedorRegistro } from "../cuenta/PanelRegistro";
 import { SincronizarPreferencias } from "../cuenta/SincronizarPreferencias";
 import { destinoVolver } from "../navegacion";
 import { T } from "../textos";
+import type { ContextoMarco } from "./rutaAnterior";
 
 export function Marco() {
   const { pathname, key } = useLocation();
   const navegar = useNavigate();
+  // la ruta de antes, para las pantallas que la necesitan (el marco sigue montado al cambiar de pantalla)
+  const [rutas, setRutas] = useState<{ actual: string; anterior: string | null }>({ actual: pathname, anterior: null });
+  if (rutas.actual !== pathname) setRutas({ actual: pathname, anterior: rutas.actual });
   const destino = destinoVolver(pathname, key !== "default");   // «default»: la primera pantalla de la visita
   // Sin barra en la bienvenida, al completar el enlace por email y dentro de un ejercicio o del reto de fondeo
   // (tienen su propia barra abajo; en el móvil la de navegación la taparía).
@@ -40,7 +45,7 @@ export function Marco() {
       <div className="px-4"><AvisoConexion /></div>
       <AvisoVersion />
       <main className="mx-auto max-w-6xl px-4 pb-36">
-        <Outlet />
+        <Outlet context={{ rutaAnterior: rutas.anterior } satisfies ContextoMarco} />
       </main>
     </div>
     </ProveedorRegistro>

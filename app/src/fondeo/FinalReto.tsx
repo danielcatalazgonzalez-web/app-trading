@@ -12,6 +12,7 @@ import { Veredicto } from "../componentes/Veredicto";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { formatearR } from "../graficos/formato";
 import { T } from "../textos";
+import { idFila, useVolverAlSetup } from "../pantallas/rutaAnterior";
 import { cn } from "../utilidades/cn";
 import { BloqueoInvitado } from "./BloqueoInvitado";
 import { CurvaSaldo } from "./CurvaSaldo";
@@ -46,6 +47,7 @@ export function FinalReto() {
       vivo = false;
     };
   }, [cliente, cuenta.anonimo, id, intento]);
+  useVolverAlSetup(`/fondeo/${id}`, estado.fase === "lista");
 
   if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6"><BloqueoInvitado /></section>;
   if (estado.fase === "cargando") return <Cargando etiqueta={T.fondeo.cargando} />;
@@ -86,7 +88,7 @@ export function FinalReto() {
           {rev.setups.map((s, i) => {
             const Icono = s.acierto === null ? CircleHelp : s.acierto ? Check : X;
             return (
-              <li key={s.setup}>
+              <li key={s.setup} id={idFila(s.setup)}>
                 <Link to={`/fondeo/${f.id}/${s.setup}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-hundido">
                   <span className="flex items-center gap-2">
                     <Icono size={16} aria-label={s.acierto === null ? T.revision.duda : s.acierto ? T.revision.acierto : T.revision.fallo}

@@ -17,6 +17,28 @@ const revision = (o: Partial<RevisionConPosicion> = {}): RevisionConPosicion => 
   posicion: { percentil: null, comparables: 3 }, ...o,
 });
 
+describe("al volver del repaso de un setup", () => {
+  const desplazar = vi.fn();
+  beforeEach(() => {
+    desplazar.mockClear();
+    Element.prototype.scrollIntoView = desplazar;   // jsdom no lo trae
+  });
+
+  it("la lista se abre con ese setup a la vista, no arriba del todo", async () => {
+    renderizar("/examenes/e1/aaaaaaaaaaa3", { cliente: { revision: async () => revision() } });
+    await userEvent.click(await screen.findByRole("button", { name: "Volver" }));
+    expect(await screen.findByRole("heading", { name: "Revisión del examen" })).toBeInTheDocument();
+    await vi.waitFor(() => expect(desplazar).toHaveBeenCalledTimes(1));
+    expect(desplazar.mock.contexts[0]).toHaveTextContent("Setup 2 · Dudo");
+  });
+
+  it("abierta desde el historial, empieza arriba", async () => {
+    renderizar("/examenes/e1", { cliente: { revision: async () => revision() } });
+    expect(await screen.findByRole("list", { name: "Repaso" })).toBeInTheDocument();
+    expect(desplazar).not.toHaveBeenCalled();
+  });
+});
+
 describe("revisión del examen", () => {
   it("verde con su frase, posición, puntos fuertes con «Practicar esto» y repaso", async () => {
     const { router } = renderizar("/examenes/e1", { cliente: { revision: async () => revision({

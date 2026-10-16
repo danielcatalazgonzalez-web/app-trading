@@ -11,6 +11,7 @@ import { useCliente } from "../cuenta/Cuenta";
 import { formatearR } from "../graficos/formato";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
+import { idFila, useVolverAlSetup } from "./rutaAnterior";
 
 const titulo = "etiqueta";
 
@@ -30,6 +31,7 @@ export function Revision() {
       vivo = false;
     };
   }, [cliente, id, intento]);
+  useVolverAlSetup(`/examenes/${id}`, estado.fase === "lista");
 
   if (estado.fase === "cargando") return <Cargando etiqueta={T.revision.cargando} />;
   if (estado.fase === "error") return <ErrorVista mensaje={T.revision.error} onReintentar={() => setIntento((i) => i + 1)} />;
@@ -64,7 +66,7 @@ export function Revision() {
           {rev.setups.map((s, i) => {
             const Icono = s.acierto === null ? CircleHelp : s.acierto ? Check : X;
             return (
-              <li key={s.setup}>
+              <li key={s.setup} id={idFila(s.setup)}>
                 <Link to={`/examenes/${rev.id}/${s.setup}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-hundido">
                   <span className="flex items-center gap-2">
                     <Icono size={16} aria-label={s.acierto === null ? T.revision.duda : s.acierto ? T.revision.acierto : T.revision.fallo}

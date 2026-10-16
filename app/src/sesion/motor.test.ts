@@ -137,6 +137,32 @@ describe("motor de sesión", () => {
     expect(m.obtener().sinConexion).toBe(false);
   });
 
+  it("mientras espera por el límite por minuto, el estado lo dice («ritmo»); al enviar, se quita", async () => {
+    const f = clienteFalso();
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    f.erroresResponder.push(new ErrorApi(429, "limite_minuto", "…", 40));
+    await m.responder("dudo");
+    await hasta(() => m.obtener().ritmo);
+    expect(m.obtener().sinConexion).toBe(false);
+    m.reanudar();
+    await hasta(() => m.obtener().sesion?.respuestas.setup0?.estado === "enviada");
+    expect(m.obtener().ritmo).toBe(false);
+  });
+
+  it("una descarga frenada por el límite por minuto no se toma por falta de conexión", async () => {
+    const f = clienteFalso();
+    f.erroresAntes.set("setup2", new ErrorApi(429, "limite_minuto", "…", 30));
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    await hasta(() => m.obtener().ritmo);
+    expect(m.obtener().sinConexion).toBe(false);
+    f.erroresAntes.delete("setup2");
+    m.reanudar();
+    await hasta(() => !!m.obtener().antes.setup2);
+    expect(m.obtener().ritmo).toBe(false);
+  });
+
   it("con el límite diario se detiene y lo indica", async () => {
     const f = clienteFalso();
     const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });

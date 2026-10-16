@@ -383,6 +383,8 @@ export const T = {
     sinConexionTexto: "No se ha podido descargar el siguiente setup. Se volverá a intentar solo; lo que ya respondiste se enviará en cuanto vuelva la conexión.",
     limiteDiaTitulo: "Límite de hoy",
     limiteDia: "Has llegado al máximo de 500 setups de hoy. Mañana puedes seguir.",
+    ritmoTitulo: "Un momento",
+    ritmoTexto: "Has respondido muy deprisa y el servidor pide una pausa: el siguiente setup llega solo en menos de un minuto. Lo que respondiste no se pierde.",
     ambosLados: "Stop y objetivo a ambos lados de la entrada: tú eliges la dirección.",
     stop: "Stop",
     objetivo: "Objetivo",

@@ -1,5 +1,5 @@
 import { ESTRATEGIAS, type IdEstrategia, type IndicadorGrafico, type SetupAntes } from "@app/nucleo";
-import { CalendarClock, WifiOff, X } from "lucide-react";
+import { CalendarClock, Hourglass, WifiOff, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog } from "radix-ui";
 import { Navigate, useNavigate } from "react-router";
@@ -163,6 +163,8 @@ export function Ejercicio() {
   if (!antes) {
     // Nunca una carga sin fin: con el límite diario no llegarán más setups hoy; sin conexión, se puede reintentar ya.
     if (estado.limiteDia) return <Vacio icono={CalendarClock} titulo={T.ejercicio.limiteDiaTitulo} texto={T.ejercicio.limiteDia} />;
+    // el servidor pidió ir más despacio: no es un corte, el siguiente llega solo
+    if (estado.ritmo && !estado.sinConexion) return <Vacio icono={Hourglass} titulo={T.ejercicio.ritmoTitulo} texto={T.ejercicio.ritmoTexto} />;
     return estado.sinConexion
       ? <Vacio icono={WifiOff} titulo={T.ejercicio.sinConexionTitulo} texto={T.ejercicio.sinConexionTexto}
           accion={<Boton variante="tinta" onClick={() => motor.reanudar()}>{T.comun.reintentar}</Boton>} />
