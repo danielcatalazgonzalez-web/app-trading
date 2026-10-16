@@ -3,8 +3,8 @@ import { useEffect, useRef } from "react";
 export interface SenalLatido { clave: string; bueno: boolean; fuerte: boolean }
 
 /**
- * El borde de la pantalla late en el instante en que el precio toca el stop o el objetivo, como cuando en un juego te
- * queda poca vida: rojo si es malo para ti, verde si es bueno. Fuerte si entraste (te jugabas algo), suave si no.
+ * El borde de la pantalla late al terminar de revelarse el resultado (o al saltar la animación), como cuando en un
+ * juego te queda poca vida: rojo si es malo para ti, verde si es bueno. Fuerte si entraste (te jugabas algo), suave si no.
  * Lo malo late dos veces (un latido de corazón); lo bueno, un brillo. Nunca tapa nada: sin eventos de puntero.
  */
 export function Latido({ senal, reducir }: { senal: SenalLatido | null; reducir: boolean }) {

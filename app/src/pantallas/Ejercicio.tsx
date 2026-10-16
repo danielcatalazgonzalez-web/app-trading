@@ -202,7 +202,7 @@ export function Ejercicio() {
   const vista = resultado && respuesta
     ? vistaResultado(s.nivel, respuesta.decision, resultado, eurosDeDistancia(antes.activo, antes.stop), costeSpreadR(antes, resultado))
     : null;
-  // con animación, la tarjeta espera a que el precio toque stop u objetivo (o a que acabe): así no chafa el final
+  // con animación, la tarjeta y el latido esperan a que acabe (o a «Saltar animación»): así no chafan el final
   const revelado = !animar || revelados.has(id);
   const revelar = () => {
     if (!vista || revelados.has(id)) return;
@@ -291,9 +291,8 @@ export function Ejercicio() {
       <MenuIndicadores activos={indicadores} conjunto={conjunto} tonos={tonos} onQuitar={quitar} onAnadir={anadir} invitado={cuenta.anonimo}
         sinVolumen={!conVolumen} />
       <PanelGraficos antes={antes} nivel={s.nivel} resultado={resultado} lado={lado} animar={animar} saltar={saltar} indicadores={indicadores} tonos={tonos}
-        alTocar={revelar}
         alTerminarAnimacion={() => {
-          revelar();   // se cerró por tiempo (sin toque) o se saltó: también se revela
+          revelar();   // al acabar (o al saltarla): el latido del borde y la tarjeta, juntos
           setAnimados((a) => new Set(a).add(id));
         }} />
       {vista && resultado && (
