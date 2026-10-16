@@ -42,7 +42,8 @@
 - **Reserva:** 220 setups por activo (`POR_ACTIVO_DIARIO`). Nunca vuelven al catálogo general.
 - **D1:** como mucho 100 parámetros por consulta y unas 50 consultas por petición. CPU del Worker: 10 ms en el plan gratuito.
 - **Secretos:** la clave privada VAPID solo en `api/.dev.vars` (local, ignorado por git) o como secreto del Worker (3b). Nunca en el repositorio ni en el chat.
-- **Textos:** en español, en `app/src/textos.ts` (sección `T.diario`).
+- **Textos:** en español, en `app/src/textos.ts` (sección `T.diario`). En pantalla, entre una cifra y su unidad (R, %, €, $, min) va `UNIDAD` (`graficos/formato.ts`, el espacio que no se parte; los formateadores ya lo ponen). El texto de la tarjeta para compartir va con espacios normales.
+- **Ancho:** las pantallas de una columna (la del reto antes de empezar y la de después) usan la utilidad `pagina` de `estilos.css` (mismo ancho y centradas en el ordenador), nunca `max-w-xl` / `max-w-2xl`; la de jugar va a todo el ancho, como el ejercicio.
 - **Sin dependencias nuevas.**
 - **Commits:** cada uno termina con `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
