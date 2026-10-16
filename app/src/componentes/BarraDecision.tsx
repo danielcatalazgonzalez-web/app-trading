@@ -1,7 +1,9 @@
-import { useEffect } from "react";
+import { motion } from "motion/react";
+import { useEffect, useState } from "react";
 import type { Decision, Nivel } from "../api/tipos";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
+import { vibrar } from "../utilidades/movimiento";
 
 const OPCIONES: Record<Nivel, { decision: Decision; tecla: string; estilo: "no" | "duda" | "si" }[]> = {
   1: [{ decision: "no_entraria", tecla: "N", estilo: "no" }, { decision: "dudo", tecla: "D", estilo: "duda" }, { decision: "entraria", tecla: "S", estilo: "si" }],
@@ -12,9 +14,21 @@ const ESTILOS = {
   duda: "border-linea bg-papel text-tinta hover:bg-hundido",
   si: "border-sube bg-sube text-sobre-color hover:brightness-105",
 };
+const SALIDA = [0.22, 1, 0.36, 1] as const;
 
-/** Barra fija abajo con las tres decisiones y sus atajos de teclado (como en el artefacto). */
+/**
+ * Barra fija abajo con las tres decisiones y sus atajos de teclado. Al decidir: un toque de vibración, la elegida se
+ * queda encendida mientras las otras se apagan, y la barra baja y desaparece (en la pantalla, con `AnimatePresence`).
+ */
 export function BarraDecision({ nivel, onDecidir }: { nivel: Nivel; onDecidir: (d: Decision) => void }) {
+  const [elegida, setElegida] = useState<Decision | null>(null);
+  const decidir = (d: Decision) => {
+    if (elegida) return;
+    setElegida(d);
+    vibrar(8);
+    onDecidir(d);
+  };
+
   useEffect(() => {
     const alPulsar = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -22,25 +36,31 @@ export function BarraDecision({ nivel, onDecidir }: { nivel: Nivel; onDecidir: (
       const opcion = OPCIONES[nivel].find((o) => o.tecla === e.key.toUpperCase());
       if (opcion) {
         e.preventDefault();
-        onDecidir(opcion.decision);
+        decidir(opcion.decision);
       }
     };
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);
-  }, [nivel, onDecidir]);
+  });
 
   return (
-    <div role="group" aria-label={T.ejercicio.decision} data-barra-abajo=""
+    <motion.div role="group" aria-label={T.ejercicio.decision} data-barra-abajo=""
+      initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
+      exit={{ y: "100%", opacity: 0, transition: { duration: 0.26, delay: 0.12, ease: SALIDA } }}
+      transition={{ duration: 0.36, ease: SALIDA }}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-papel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
       <div className="mx-auto grid max-w-3xl grid-cols-3 gap-2">
         {OPCIONES[nivel].map((o) => (
-          <button key={o.decision} type="button" onClick={() => onDecidir(o.decision)}
-            className={cn("flex flex-col items-center gap-0.5 rounded-xl border px-2 py-3 text-sm font-bold transition active:scale-[0.98]", ESTILOS[o.estilo])}>
+          <motion.button key={o.decision} type="button" onClick={() => decidir(o.decision)}
+            whileTap={{ scale: 0.95 }}
+            animate={elegida === null ? { opacity: 1, scale: 1 } : elegida === o.decision ? { opacity: 1, scale: 1.03 } : { opacity: 0.25, scale: 0.97 }}
+            transition={{ duration: 0.16, ease: SALIDA }}
+            className={cn("flex flex-col items-center gap-0.5 rounded-xl border px-2 py-3 text-sm font-bold", ESTILOS[o.estilo])}>
             <span>{T.decisiones[o.decision]}</span>
             <kbd className="hidden font-texto text-[11px] font-normal opacity-70 md:block">{o.tecla}</kbd>
-          </button>
+          </motion.button>
         ))}
       </div>
-    </div>
+    </motion.div>
   );
 }

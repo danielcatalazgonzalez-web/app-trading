@@ -1,6 +1,7 @@
 import { ESTRATEGIAS, type IdEstrategia, type IndicadorGrafico, type SetupAntes } from "@app/nucleo";
 import { CalendarClock, Hourglass, WifiOff, X } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence } from "motion/react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
 import { Navigate, useNavigate } from "react-router";
 import type { Decision, Nivel } from "../api/tipos";
@@ -9,6 +10,7 @@ import { BarraDecision } from "../componentes/BarraDecision";
 import { Boton } from "../componentes/Boton";
 import { DatosSetup } from "../componentes/DatosSetup";
 import { Cargando, Vacio } from "../componentes/Estados";
+import { Latido, type SenalLatido } from "../componentes/Latido";
 import { TarjetaResultado } from "../componentes/TarjetaResultado";
 import { usePreferencias, useSinAnimarResultado } from "../contexto/Preferencias";
 import { useCuenta } from "../cuenta/Cuenta";
@@ -20,9 +22,10 @@ import { formatearImporte } from "../graficos/formato";
 import { MenuIndicadores } from "../graficos/MenuIndicadores";
 import { PanelGraficos } from "../graficos/PanelGraficos";
 import { eurosDeDistancia } from "../lotes";
-import { costeSpreadR, ladoDelResultado, vistaResultado } from "../resultado";
+import { type VistaResultado, costeSpreadR, ladoDelResultado, vistaResultado } from "../resultado";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
+import { entrarEscalonado, vibrar } from "../utilidades/movimiento";
 
 /** Contador, barra de progreso y la acción de salir (abandonar o terminar el examen) en una fila; debajo, el setup. */
 function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen, accion }: {
@@ -52,6 +55,10 @@ export function Ejercicio() {
   const reducir = useSinAnimarResultado();
   const [saltar, setSaltar] = useState(0);
   const [animados, setAnimados] = useState<ReadonlySet<string>>(new Set());
+  // la revelación: la tarjeta aparece cuando el precio toca stop u objetivo (o acaba la animación), y el borde late
+  const [revelados, setRevelados] = useState<ReadonlySet<string>>(new Set());
+  const [senal, setSenal] = useState<SenalLatido | null>(null);
+  const seccion = useRef<HTMLElement>(null);
   const [quitados, setQuitados] = useState<{ setup: string; claves: string[] }>({ setup: "", claves: [] });
   // el indicador que eligió el invitado, solo para ese setup (no se guarda: el siguiente empieza con el de su estrategia)
   const [elegido, setElegido] = useState<{ setup: string; indicador: IndicadorGrafico } | null>(null);
@@ -77,10 +84,15 @@ export function Ejercicio() {
     avisar(T.ejercicio.llego(ses.ids.indexOf(setup) + 1, formatearImporte(v.r, eurosPorR)), v.r > 0 ? "exito" : "neutro");
   }), [motor, avisar]);
 
-  // Cada setup nuevo empieza arriba, con su cabecera a la vista (el «Siguiente» queda abajo, tras el resultado).
+  // Cada setup nuevo empieza arriba, con su cabecera a la vista (el «Siguiente» queda abajo, tras el resultado), y
+  // entra en orden de lectura: la cabecera, los indicadores y el gráfico.
+  const conAntes = !!antes;
   useEffect(() => {
-    if (id) window.scrollTo({ top: 0 });
-  }, [id]);
+    if (!id) return;
+    window.scrollTo({ top: 0 });
+    // la barra de decisión entra por su cuenta (sube desde abajo)
+    if (seccion.current) entrarEscalonado([...seccion.current.children].filter((e) => !e.hasAttribute("data-barra-abajo")), { reducir });
+  }, [id, conAntes]);
 
   const conVolumen = useMemo(() => !!antes && Object.values(antes.velas).some((v) => v && tieneVolumen(v)), [antes]);
 
@@ -151,6 +163,14 @@ export function Ejercicio() {
     return () => window.removeEventListener("keydown", alPulsar);
   }, [respuesta, siguiente]);
 
+  // Sin animación del resultado (el móvil pide menos), el latido llega con el resultado, una vez por setup.
+  const llegado = id && antes && respuesta?.estado === "enviada" && respuesta.resultado ? id : null;
+  useEffect(() => {
+    if (!reducir || !llegado || !s || !respuesta?.resultado) return;
+    const sen = senalDe(vistaResultado(s.nivel, respuesta.decision, respuesta.resultado), llegado);
+    if (sen) latir(sen, setSenal);
+  }, [llegado]);
+
   if (!estado.cargado) return <Cargando forma="ejercicio" etiqueta={T.ejercicio.cargando} />;
   // Mientras se cierra el examen el motor ya no tiene sesión: esta pantalla manda hasta ir a la revisión.
   if (cierre === "cerrando" || (examenAcabado && cierre === null)) return <Cargando etiqueta={T.examen.cerrando} />;
@@ -176,6 +196,17 @@ export function Ejercicio() {
   const resultado = respuesta?.estado === "enviada" ? respuesta.resultado ?? null : null;
   const lado = resultado && respuesta ? ladoDelResultado(s.nivel, respuesta.decision, resultado) : null;
   const animar = !!resultado && !reducir && !animados.has(id);
+  const vista = resultado && respuesta
+    ? vistaResultado(s.nivel, respuesta.decision, resultado, eurosDeDistancia(antes.activo, antes.stop), costeSpreadR(antes, resultado))
+    : null;
+  // con animación, la tarjeta espera a que el precio toque stop u objetivo (o a que acabe): así no chafa el final
+  const revelado = !animar || revelados.has(id);
+  const revelar = () => {
+    if (!vista || revelados.has(id)) return;
+    setRevelados((r) => new Set(r).add(id));
+    const sen = senalDe(vista, id);
+    if (sen) latir(sen, setSenal);
+  };
   const ultimo = s.ids.slice(s.indice + 1).every((x) => s.saltados.includes(x));
   const botonSiguiente = <Boton variante="tinta" onClick={siguiente}>{ultimo ? T.resultado.verResumen : T.resultado.siguiente}</Boton>;
 
@@ -248,18 +279,23 @@ export function Ejercicio() {
   );
 
   return (
-    <section className="flex flex-col gap-4 py-4">
+    <>
+    <Latido senal={senal} reducir={reducir} />
+    <section ref={seccion} className="flex flex-col gap-4 py-4">
       <Cabecera antes={antes} nivel={s.nivel} posicion={s.indice + 1} total={s.ids.length} pendientes={estado.pendientes} zona={preferencias.zonaHoraria}
         examen={s.tipo === "examen"} accion={accionSalir} />
       {estado.limiteDia && <p role="status" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.ejercicio.limiteDia}</p>}
       <MenuIndicadores activos={indicadores} conjunto={conjunto} tonos={tonos} onQuitar={quitar} onAnadir={anadir} invitado={cuenta.anonimo}
         sinVolumen={!conVolumen} />
       <PanelGraficos antes={antes} nivel={s.nivel} resultado={resultado} lado={lado} animar={animar} saltar={saltar} indicadores={indicadores} tonos={tonos}
-        alTerminarAnimacion={() => setAnimados((a) => new Set(a).add(id))} />
-      {resultado && respuesta && (
+        alTocar={revelar}
+        alTerminarAnimacion={() => {
+          revelar();   // se cerró por tiempo (sin toque) o se saltó: también se revela
+          setAnimados((a) => new Set(a).add(id));
+        }} />
+      {vista && resultado && (
         <>
-          <TarjetaResultado vista={vistaResultado(s.nivel, respuesta.decision, resultado, eurosDeDistancia(antes.activo, antes.stop), costeSpreadR(antes, resultado))}
-            explicacion={explicar(antes, resultado.direccion)} />
+          {revelado && <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelados.has(id) || reducir} reducir={reducir} />}
           <div className="flex flex-wrap gap-2">
             {animar && <Boton variante="fantasma" onClick={() => setSaltar((n) => n + 1)}>{T.resultado.saltar}</Boton>}
             {botonSiguiente}
@@ -275,7 +311,22 @@ export function Ejercicio() {
           <Boton variante="principal" className="self-start" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>
         </div>
       )}
-      {!respuesta && !sinPrueba && <BarraDecision nivel={s.nivel} onDecidir={decidir} />}
+      <AnimatePresence>
+        {!respuesta && !sinPrueba && <BarraDecision key={id} nivel={s.nivel} onDecidir={decidir} />}
+      </AnimatePresence>
     </section>
+    </>
   );
+}
+
+/** Rojo si es malo para el usuario, verde si es bueno: entró y ganó, o no entró y se libró. Sin toque (por tiempo), nada. */
+function senalDe(v: VistaResultado, clave: string): SenalLatido | null {
+  if (v.r === 0 || v.toca === "tiempo") return null;
+  return { clave, bueno: v.operado ? v.r > 0 : v.r < 0, fuerte: v.operado };
+}
+
+/** El latido del borde y, en Android, su vibración: dos golpes si es malo y entraste; uno si es bueno; un roce si no entraste. */
+function latir(senal: SenalLatido, poner: (s: SenalLatido) => void) {
+  poner(senal);
+  vibrar(!senal.fuerte ? 10 : senal.bueno ? 20 : [35, 70, 35]);
 }

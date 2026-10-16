@@ -7,8 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { T } from "../textos";
 import { pasosAnimacion } from "./animacion";
 import {
-  claveIndicador, decimalesIndicador, esDePanel, lineasPrecio, rangoVisible, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque, velasDe,
-  velasGrafico,
+  SEGUNDOS_TF, claveIndicador, decimalesIndicador, esDePanel, lineasPrecio, rangoVisible, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque,
+  velasDe, velasGrafico,
 } from "./datos";
 import { formatearNumero } from "./formato";
 import { MarcoSetup, ZonaDespues } from "./marco";
@@ -24,6 +24,7 @@ export interface PropsGrafico {
   animar: boolean;                 // añadir el «después» poco a poco (el gráfico grande, al revelar)
   saltar: number;                  // cada vez que cambia, la animación se completa al instante
   alTerminarAnimacion?: () => void;
+  alTocar?: () => void;            // al animar, en cuanto se dibuja la vela que toca el stop o el objetivo (una vez)
   toque: ToqueResultado | null;
   nivel: 1 | 2;
   colores: ColoresGrafico;
@@ -43,6 +44,14 @@ export function Grafico(p: PropsGrafico) {
   const serieVelas = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const alTerminar = useRef(p.alTerminarAnimacion);
   alTerminar.current = p.alTerminarAnimacion;
+  const alTocar = useRef(p.alTocar);
+  alTocar.current = p.alTocar;
+  const tocado = useRef(false);
+  const avisarToque = () => {
+    if (tocado.current) return;
+    tocado.current = true;
+    alTocar.current?.();
+  };
   const [animado, setAnimado] = useState(false);
   const despuesVisible = p.despues && (!p.animar || animado) ? p.despues : null;
   const hayVelas = velasDe(p.antes, p.temporalidad).length > 0;
@@ -157,8 +166,13 @@ export function Grafico(p: PropsGrafico) {
     const momento = momentoSetup(p.antes.dia_semana, p.antes.hora_utc);
     const nuevas = velasGrafico(p.despues, momento, p.desfase);
     const { porPaso, intervalo } = pasosAnimacion(nuevas.length);
+    // la vela del «después» en la que se tocó (la que contiene el minuto del toque), para avisar en cuanto se dibuje
+    const segundo = p.toque ? Math.max(0, (p.toque.minutos - 1) * 60) : null;
+    const velaToque = segundo === null ? -1
+      : p.despues.findIndex((v) => v[0] <= segundo && segundo < v[0] + SEGUNDOS_TF[p.temporalidad]);
     if (porPaso === 0) {
       setAnimado(true);
+      avisarToque();
       alTerminar.current?.();
       return;
     }
@@ -169,6 +183,7 @@ export function Grafico(p: PropsGrafico) {
       const hasta = Math.min(nuevas.length, i + porPaso);
       for (; i < hasta; i++) serie.update(nuevas[i]);   // misma hora: sustituye la vela a medio formar
       grafico.current?.timeScale().setVisibleLogicalRange(rangoVisible(velasDe(p.antes, p.temporalidad).length, serie.data().length));
+      if (velaToque >= 0 && i > velaToque) avisarToque();
       if (i >= nuevas.length) {
         window.clearInterval(reloj);
         setAnimado(true);
@@ -181,6 +196,7 @@ export function Grafico(p: PropsGrafico) {
   useEffect(() => {
     if (p.saltar > 0 && p.animar && p.despues && !animado) {
       setAnimado(true);
+      if (p.toque) avisarToque();
       alTerminar.current?.();
     }
   }, [p.saltar]);   // solo cuando se pulsa «saltar»

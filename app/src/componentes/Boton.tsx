@@ -11,7 +11,8 @@ const VARIANTES: Record<VarianteBoton, string> = {
   fantasma: "text-gris hover:bg-hundido hover:text-tinta",
   enlace: "text-gris hover:text-tinta",                  // solo se ilumina el texto, sin recuadro
 };
-const BASE = "inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-bold transition active:scale-[0.98] disabled:opacity-50";
+// al pulsar, cede un poco y vuelve en 150 ms (rápido: se pulsa muchas veces); solo transform y colores
+const BASE = "inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-bold transition-[transform,background-color,color,filter] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] disabled:opacity-50";
 
 export function Boton({ variante = "secundario", className, ...resto }: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: VarianteBoton }) {
   return <button type="button" className={cn(BASE, VARIANTES[variante], className)} {...resto} />;

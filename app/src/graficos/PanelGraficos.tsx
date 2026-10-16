@@ -44,11 +44,12 @@ function useAltoMovil(caja: RefObject<HTMLElement | null>, medirDeNuevo: unknown
  * Los tres gráficos del setup (el grande arriba y dos debajo), con sus pestañas de temporalidad. En el móvil, solo
  * el grande, con el alto que deja libre la pantalla: se cambia de temporalidad con las pestañas y cabe todo sin bajar.
  */
-export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, indicadores, tonos, alTerminarAnimacion }: {
+export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, indicadores, tonos, alTerminarAnimacion, alTocar }: {
   antes: SetupAntes; nivel: 1 | 2; resultado: ResultadoSetup | null; lado: Direccion | null; animar: boolean; saltar: number;
   indicadores: IndicadorGrafico[];
   tonos?: Record<string, number[]>;   // los de los chips; si no, por el orden de `indicadores`
   alTerminarAnimacion?: () => void;
+  alTocar?: () => void;               // el gráfico grande, al animar: el precio acaba de tocar el stop o el objetivo
 }) {
   const { preferencias, cambiar } = usePreferencias();
   const oscuro = useModoOscuro();
@@ -97,6 +98,7 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
       <Grafico key={`${antes.id}-${i}-${tfs[i]}`} antes={antes} temporalidad={tfs[i]}
         despues={resultado ? resultado.velas[tfs[i]] ?? [] : null}
         animar={i === 0 && animar} saltar={saltar} alTerminarAnimacion={i === 0 ? alTerminarAnimacion : undefined}
+        alTocar={i === 0 ? alTocar : undefined}
         toque={toque} nivel={nivel} colores={colores} cuadricula={preferencias.cuadricula} indicadores={i === 0 ? grande : pequenos} tonos={tonos ?? porOrden} desfase={desfase} alto={alto}
         titulos={!movil}
         etiqueta={T.graficos.descripcion(antes.nombre, tfs[i])} />
