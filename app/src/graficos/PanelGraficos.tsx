@@ -1,11 +1,11 @@
-import type { IndicadorGrafico, SetupAntes, Temporalidad } from "@app/nucleo";
+import type { IndicadorGrafico, SetupAntes, Temporalidad, Vela } from "@app/nucleo";
 import { type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Direccion, ResultadoSetup } from "../api/tipos";
 import { useEsMovil, useModoOscuro, usePreferencias } from "../contexto/Preferencias";
 import type { TresGraficos } from "../preferencias";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
-import { esDePanel, tieneVolumen, tonosIndicadores } from "./datos";
+import { esDePanel, recortarAlToque, tieneVolumen, tonosIndicadores } from "./datos";
 import { Grafico, type ToqueResultado } from "./Grafico";
 import { coloresGrafico } from "./temas";
 import { desfaseMinutos } from "./tiempo";
@@ -76,6 +76,15 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
     return r.toca === "tiempo" ? null : { minutos: r.minutos, lado: r.toca };
   }, [resultado, lado]);
 
+  // el «después» de cada temporalidad, cortado en la vela del toque (una lista estable por temporalidad: si cambiara en
+  // cada render, el gráfico se volvería a crear)
+  const recortados = useMemo(() => {
+    const porTf: Partial<Record<Temporalidad, Vela[]>> = {};
+    if (resultado) for (const tf of TEMPORALIDADES) porTf[tf] = recortarAlToque(resultado.velas[tf] ?? [], tf, toque?.minutos ?? null);
+    return porTf;
+  }, [resultado, toque]);
+  const despuesDe = (tf: Temporalidad) => (resultado ? recortados[tf] ?? [] : null);
+
   function cambiarTemporalidad(i: 0 | 1 | 2, tf: Temporalidad) {
     const nuevas = [...tfs] as TresGraficos;
     nuevas[i] = tf;
@@ -96,7 +105,7 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
         <span className="cifras ml-auto shrink-0 text-[11px] text-gris">{antes.unidad}</span>
       </div>
       <Grafico key={`${antes.id}-${i}-${tfs[i]}`} antes={antes} temporalidad={tfs[i]}
-        despues={resultado ? resultado.velas[tfs[i]] ?? [] : null}
+        despues={despuesDe(tfs[i])}
         animar={i === 0 && animar} saltar={saltar} alTerminarAnimacion={i === 0 ? alTerminarAnimacion : undefined}
         alTocar={i === 0 ? alTocar : undefined}
         toque={toque} nivel={nivel} colores={colores} cuadricula={preferencias.cuadricula} indicadores={i === 0 ? grande : pequenos} tonos={tonos ?? porOrden} desfase={desfase} alto={alto}

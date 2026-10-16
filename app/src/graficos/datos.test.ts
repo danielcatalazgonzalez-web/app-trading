@@ -1,6 +1,8 @@
 import type { SetupAntes, Vela } from "@app/nucleo";
 import { describe, expect, it } from "vitest";
-import { agruparIndicadores, lineasPrecio, rangoVisible, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque, velasDe, velasGrafico } from "./datos";
+import {
+  agruparIndicadores, lineasPrecio, rangoVisible, recortarAlToque, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque, velasDe, velasGrafico,
+} from "./datos";
 import { momentoSetup } from "./tiempo";
 
 const vela = (s: number, c: number, v = 0): Vela => [s, c, c + 1, c - 1, c, v];
@@ -83,5 +85,13 @@ describe("datos de los gráficos", () => {
     const m5 = [vela(0, 1), vela(300, 1)];
     expect(velaDelToque(m5, "M5", 7)).toBe(300);
     expect(velaDelToque(m5, "M5", 30)).toBeNull();
+  });
+
+  it("el «después» se corta en la vela del toque (incluida): tras el stop o el objetivo, la operación ya acabó", () => {
+    const despues = [vela(-300, 1), vela(0, 2), vela(300, 3), vela(600, 4), vela(900, 5)];
+    expect(recortarAlToque(despues, "M5", 12).map((v) => v[0])).toEqual([-300, 0, 300, 600]);   // minuto 12 = segundo 660
+    expect(recortarAlToque(despues, "M5", 1).map((v) => v[0])).toEqual([-300, 0]);
+    expect(recortarAlToque(despues, "M5", null)).toBe(despues);                                    // se cerró por tiempo: entero
+    expect(recortarAlToque(despues, "M5", 500)).toBe(despues);                                     // el toque, más allá de lo que hay
   });
 });

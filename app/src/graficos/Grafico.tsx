@@ -36,7 +36,9 @@ export interface PropsGrafico {
   titulos: boolean;                // «Entrada», «Stop» y «Objetivo» junto a sus líneas (en el móvil taparían las últimas velas)
 }
 
-const DURACION = 3000;          // lo que tarda en dibujarse el «después»
+// Lo que tarda en dibujarse el «después»: al ritmo de unos 45 ms por vela, entre 0,7 y 3 s (cortado en el toque,
+// puede tener una vela o cientos; con una duración fija, las pocas irían a cámara lenta).
+const duracionAnimacion = (velas: number) => Math.min(3000, Math.max(700, velas * 45));
 const SUAVIDAD_ESCALA = 140;    // ms: cuánto tarda la escala vertical en acercarse a su nuevo rango (sin saltos)
 
 /** Un indicador (o el volumen) con todos sus puntos, que se van añadiendo al ritmo de las velas. */
@@ -220,6 +222,7 @@ export function Grafico(p: PropsGrafico) {
     const momento = momentoSetup(p.antes.dia_semana, p.antes.hora_utc);
     const nuevas = velasGrafico(p.despues, momento, p.desfase);
     const total = nuevas.length;
+    const duracion = duracionAnimacion(total);
     const nAntes = velasDe(p.antes, p.temporalidad).length;
     const segundo = p.toque ? Math.max(0, (p.toque.minutos - 1) * 60) : null;
     const velaToque = segundo === null ? -1
@@ -275,10 +278,11 @@ export function Grafico(p: PropsGrafico) {
         aMano = serie;
       }
       if (comienzo === null) {
-        comienzo = ahora - (dibujadas.current / total) * DURACION;
+        comienzo = ahora - (dibujadas.current / total) * duracion;
         previo = ahora;
       }
-      const hasta = Math.min(total, Math.ceil(((ahora - comienzo) / DURACION) * total));
+      // hacia abajo: la última vela llega al final de la duración (con una sola, hay un instante de espera antes del toque)
+      const hasta = Math.min(total, Math.floor(((ahora - comienzo) / duracion) * total));
       for (; dibujadas.current < hasta; dibujadas.current++) serie.update(nuevas[dibujadas.current]);   // misma hora: sustituye la vela a medio formar
       const ultimo = nuevas[dibujadas.current - 1]?.time;
       if (ultimo !== undefined) {

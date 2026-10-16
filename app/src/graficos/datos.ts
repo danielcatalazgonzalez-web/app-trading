@@ -170,6 +170,17 @@ export function seriesIndicador(ind: IndicadorGrafico, velas: Vela[], tiempos: U
   }
 }
 
+/**
+ * El «después» hasta la vela del toque, incluida: tras el stop o el objetivo la operación ya acabó, y seguir dibujando
+ * haría pensar que sigue abierta. Sin toque (se cerró por tiempo) o con el toque más allá de lo que hay, entero.
+ */
+export function recortarAlToque(despues: Vela[], tf: Temporalidad, minutos: number | null): Vela[] {
+  if (minutos === null) return despues;
+  const t = velaDelToque(despues, tf, minutos);
+  const fin = t === null ? -1 : despues.findIndex((v) => v[0] === t);
+  return fin < 0 ? despues : despues.slice(0, fin + 1);
+}
+
 /** Desfase de la vela de esta temporalidad donde se tocó stop u objetivo (el minuto «minutos» tras la entrada). */
 export function velaDelToque(velas: Vela[], tf: Temporalidad, minutos: number): number | null {
   const segundo = Math.max(0, (minutos - 1) * 60);
