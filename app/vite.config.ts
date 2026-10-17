@@ -31,6 +31,8 @@ export default defineConfig({
         navigateFallback: "/index.html",
         // La API y el acceso de Firebase (/__/auth/*, reenviado por el Worker) nunca pasan por el service worker.
         navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
+        // los avisos del reto diario (hito 6): sus manejadores «push» y «notificationclick», en public/sw-push.js
+        importScripts: ["sw-push.js"],
       },
     }),
   ],

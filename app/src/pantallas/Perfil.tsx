@@ -1,10 +1,11 @@
-import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronRight, Flame } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Boton } from "../componentes/Boton";
 import { Candado, IconoCandado } from "../componentes/Candado";
 import { BorrarCuenta } from "../cuenta/BorrarCuenta";
-import { useCuenta } from "../cuenta/Cuenta";
+import { useCliente, useCuenta } from "../cuenta/Cuenta";
+import { hoyLocal } from "../diario/fecha";
 import { quedanInvitado } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { T } from "../textos";
@@ -19,11 +20,20 @@ function Fila({ a, children, candado }: { a: string; children: ReactNode; candad
   return <li>{candado ? <Candado motivo={candado}>{enlace}</Candado> : enlace}</li>;
 }
 
-/** Tu cuenta (o el aviso de invitado), progreso, historial, ajustes, legal y salir. */
+/** Tu cuenta (o el aviso de invitado), progreso, historiales (con la racha del reto diario), ajustes, legal y salir. */
 export function Perfil() {
   const { estado, cerrarSesion } = useCuenta();
   const { abrir } = useRegistro();
+  const cliente = useCliente();
   const invitado = estado.anonimo;
+  const [racha, setRacha] = useState(0);
+  useEffect(() => {   // la racha del reto diario, en su fila (si no llega, la fila sale sin ella)
+    let vivo = true;
+    cliente.diario(hoyLocal()).then((e) => vivo && setRacha(e.racha)).catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [cliente]);
 
   return (
     <section className="pagina flex flex-col gap-6 py-6">
@@ -43,6 +53,14 @@ export function Perfil() {
         <Fila a="/progreso" candado={invitado ? T.perfil.motivoProgreso : undefined}>{T.perfil.progreso}</Fila>
         <Fila a="/examenes" candado={invitado ? T.perfil.motivoHistorial : undefined}>{T.perfil.historial}</Fila>
         <Fila a="/fondeos" candado={invitado ? T.perfil.motivoRetos : undefined}>{T.perfil.retos}</Fila>
+        <Fila a="/diarios">
+          {T.diario.historialTitulo}
+          {racha > 0 && (
+            <span className="flex items-center gap-1 text-sm text-tinta-2">
+              <Flame aria-hidden size={16} strokeWidth={1.75} className="text-aviso" /><span className="cifras">{T.diario.racha(racha)}</span>
+            </span>
+          )}
+        </Fila>
         <Fila a="/ajustes">{T.comun.ajustes}</Fila>
         <Fila a="/legal">{T.comun.legal}</Fila>
       </ul>

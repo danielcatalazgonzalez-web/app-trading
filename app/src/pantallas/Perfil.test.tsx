@@ -37,6 +37,16 @@ describe("perfil", () => {
     vi.unstubAllGlobals();
   });
 
+  it("«Retos diarios» lleva a su historial, también para el invitado (sin candado), con la racha", async () => {
+    const estado = { fecha: "2026-10-17", numero: 6, setups: [], sesion: null, respondidos: 0, completado: true, racha: 4, rachaMaxima: 4 };
+    const invitado = comoInvitado();
+    renderizar("/perfil", { ...invitado, cliente: { ...invitado.cliente, diario: async () => estado } });
+    const enlace = await screen.findByRole("link", { name: /Retos diarios/ });
+    expect(enlace).toHaveAttribute("href", "/diarios");
+    expect(enlace).not.toHaveAccessibleDescription(/Regístrate/);
+    expect(await screen.findByText("4 días")).toBeInTheDocument();
+  });
+
   it("un enlace con candado no navega", async () => {
     const { router } = renderizar("/perfil", comoInvitado(0));
     await userEvent.click(await screen.findByRole("link", { name: /Progreso/ }));

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Boton } from "../componentes/Boton";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
 import { useEsMovil, useModoOscuro, usePreferencias } from "../contexto/Preferencias";
+import { AvisosDiario } from "../diario/AvisosDiario";
 import { setupDeEjemplo } from "../graficos/ejemplo";
 import { Grafico } from "../graficos/Grafico";
 import { coloresGrafico } from "../graficos/temas";
@@ -115,6 +116,8 @@ export function Ajustes() {
         </select>
         <p className="text-xs text-gris">{T.ajustes.zonaNota}</p>
       </section>
+
+      <AvisosDiario />
     </section>
   );
 }
