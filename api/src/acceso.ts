@@ -6,8 +6,11 @@ import type { Filtros } from "./sesiones";
 export const MAX_INVITADO = 20;
 export const TAMANO_INVITADO = 10;   // el invitado juega en sesiones de 10 como mucho: dos tandas
 
+/** Las respuestas que cuentan para el límite del invitado: las del reto diario no (spec del hito 6, §6). */
 export async function contarRespondidas(db: D1Database, usuarioId: string): Promise<number> {
-  const fila = await db.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ?").bind(usuarioId).first<{ n: number }>();
+  const fila = await db.prepare(
+    "SELECT COUNT(*) AS n FROM respuestas r JOIN sesiones s ON s.id = r.sesion WHERE r.usuario = ? AND s.tipo <> 'diario'",
+  ).bind(usuarioId).first<{ n: number }>();
   return fila?.n ?? 0;
 }
 

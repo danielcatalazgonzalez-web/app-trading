@@ -1,5 +1,6 @@
+import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { fila, nuevaSesion, pedir, responder, sembrarCompletos, token } from "./ayudas";
+import { decodificarSub, fila, idPrueba, nuevaSesion, pedir, responder, sembrarCompletos, token } from "./ayudas";
 
 const invitado = () => token({ proveedor: "anonymous" });
 
@@ -38,6 +39,28 @@ describe("invitado: 20 setups en total, en sesiones de 10 como mucho", () => {
     const r21 = await responder(t, c.id, c.setups[0], "dudo");
     expect(r21.status).toBe(403);
     expect(await r21.json()).toMatchObject({ codigo: "limite_invitado", error: "Has usado tus 20 setups de prueba" });
+    const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 1, tamano: 5 } });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ codigo: "limite_invitado" });
+  });
+
+  it("las respuestas del reto diario no cuentan para los 20 (Review Focus 5)", async () => {
+    await sembrarCompletos(Array.from({ length: 5 }, (_, i) => fila(i + 700)));
+    const t = await invitado();
+    const id = decodificarSub(t);
+    const ahora = new Date().toISOString();
+    const entrenar = crypto.randomUUID();
+    const diario = crypto.randomUUID();
+    const respuesta = (sesion: string, i: number) => env.DB.prepare(
+      "INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, ?, ?, 1, 'dudo', 1, -1, ?)",
+    ).bind(id, sesion, idPrueba(800 + i), ahora);
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'entrenamiento', 1, '{}', ?, 20)").bind(entrenar, id, ahora),
+      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'diario', 1, '{}', ?, 5)").bind(diario, id, ahora),
+      ...Array.from({ length: 20 }, (_, i) => respuesta(entrenar, i)),
+      ...Array.from({ length: 3 }, (_, i) => respuesta(diario, 20 + i)),
+    ]);
+    expect(await (await pedir("GET", "/api/yo", { token: t })).json()).toMatchObject({ respondidos: 20 });
     const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 1, tamano: 5 } });
     expect(r.status).toBe(403);
     expect(await r.json()).toMatchObject({ codigo: "limite_invitado" });

@@ -13,6 +13,7 @@ Cloudflare Worker con D1 (base de datos) y R2 (ficheros de setups). Verifica tok
     npm run bd:local -w api                     # aplica las migraciones nuevas al D1 local (sin borrar nada)
     npm run cargar:local -w api                 # mete fabrica/salida en el D1 y el R2 locales
     npm run cargar:local -w api -- --completa   # lo mismo, vaciando antes la base local
+    npm run reserva-diario:local -w api         # marca la reserva del reto diario (la carga ya lo hace al final)
     npm run dev -w api                          # arranca la API en http://localhost:8787
 
 El estado local vive en `api/.wrangler/` (ignorado por git). El cargador compara el `lote` de cada activo de la salida con lo que ya cargó (apuntado en `.wrangler/state/catalogo-cargado.json`):
@@ -23,6 +24,8 @@ El estado local vive en `api/.wrangler/` (ignorado por git). El cargador compara
 Sube 32 ficheros a la vez a R2 y mete las filas en D1 de 400 en 400. Al final reescribe el resumen de la app. Si se corta, se puede repetir.
 
 Con cada fila mete también su `momento` y su `cierre`, de `salida/<id>/privado/tiempos.json` (reto de fondeo, hito 7). Si un activo no lo tiene, avisa: sus setups no entrarán en ningún reto.
+
+Al acabar marca la **reserva del reto diario** (hito 6, spec §5): los 220 setups públicos más recientes de cada activo, de los dos estilos y por `momento`, pasan a `reserva = 2` y a la cola `reserva_diario`; los del principio del bloque que caen dentro del «después» del último público (12 h en intradía, 16 días en swing) se queman. Es idempotente: un activo que ya tiene cola no elige otro bloque, y una recarga que devuelva el bloque a público lo vuelve a marcar. Entrenar, el examen y el fondeo solo buscan en `reserva = 0`, así que la reserva nunca sale en ellos.
 
 ## Rutas
 

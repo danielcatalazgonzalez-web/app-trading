@@ -12,7 +12,7 @@ export interface FilaSetup {
   sesion: string;
   dificultad: string;
   indicadores: string;   // JSON
-  reserva: 0 | 1;
+  reserva: 0 | 1 | 2;   // 0 público, 1 certificado, 2 reto diario (hito 6)
   azar: number;
   momento: string | null;   // privados (reto de fondeo): nunca salen de la API
   cierre: number | null;

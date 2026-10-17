@@ -45,6 +45,31 @@ describe("fusión de un invitado en una cuenta", () => {
     expect(await env.DB.prepare("SELECT progreso_version FROM usuarios WHERE id = ?").bind(idCuenta).first()).toEqual({ progreso_version: 1 });
   });
 
+  it("la fusión pasa los retos diarios del invitado salvo las fechas que ya tenía la cuenta, y sus suscripciones", async () => {
+    const cuenta = await token();
+    const inv = await token({ proveedor: "anonymous" });
+    const idCuenta = decodificarSub(cuenta);
+    const idInv = decodificarSub(inv);
+    const ahora = new Date().toISOString();
+    const [a, b, c] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    const sesion = (id: string, usuario: string) =>
+      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'diario', 1, '{}', ?, 5)").bind(id, usuario, ahora);
+    const jugado = (usuario: string, fecha: string, id: string) =>
+      env.DB.prepare("INSERT INTO diarios_jugados (usuario, fecha, sesion, completado) VALUES (?, ?, ?, ?)").bind(usuario, fecha, id, ahora);
+    await env.DB.batch([
+      sesion(a, idInv), sesion(b, idInv), sesion(c, idCuenta),
+      jugado(idInv, "2026-10-11", a), jugado(idInv, "2026-10-12", b), jugado(idCuenta, "2026-10-12", c),
+      env.DB.prepare(`INSERT INTO suscripciones_push (endpoint, usuario, p256dh, auth, zona, hora_aviso, recordatorio, proximo_aviso, creada)
+        VALUES ('https://fcm.googleapis.com/fcm/send/inv', ?, 'p', 'a', 'Europe/Madrid', '09:00', 1, 0, ?)`).bind(idInv, ahora),
+    ]);
+    const r = await pedir("POST", "/api/cuenta/fusionar", { token: cuenta, cuerpo: { paseInvitado: inv } });
+    expect(r.status).toBe(200);
+    const filas = await env.DB.prepare("SELECT fecha, sesion FROM diarios_jugados WHERE usuario = ? ORDER BY fecha").bind(idCuenta).all();
+    expect(filas.results).toEqual([{ fecha: "2026-10-11", sesion: a }, { fecha: "2026-10-12", sesion: c }]);   // en la del 12 gana la cuenta
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM diarios_jugados WHERE usuario = ?").bind(idInv).first()).toEqual({ n: 0 });
+    expect(await env.DB.prepare("SELECT usuario FROM suscripciones_push").first()).toEqual({ usuario: idCuenta });
+  });
+
   it.each([
     ["un pase de registrado", () => token()],
     ["un pase alterado", async () => `${await token({ proveedor: "anonymous" })}x`],
@@ -92,6 +117,24 @@ describe("borrar la cuenta", () => {
     expect(r.status).toBe(403);
     expect(await r.json()).toMatchObject({ codigo: "solo_registrados" });
     expect(await (await pedir("GET", "/api/yo", { token: inv })).json()).toMatchObject({ respondidos: 1 });
+  });
+
+  it("borrar la cuenta borra sus retos diarios y sus suscripciones de avisos", async () => {
+    const t = await token();
+    const sub = decodificarSub(t);
+    const id = crypto.randomUUID();
+    const ahora = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'diario', 1, '{}', ?, 5)").bind(id, sub, ahora),
+      env.DB.prepare("INSERT INTO diarios_jugados (usuario, fecha, sesion, completado) VALUES (?, '2026-10-12', ?, ?)").bind(sub, id, ahora),
+      env.DB.prepare(`INSERT INTO suscripciones_push (endpoint, usuario, p256dh, auth, zona, hora_aviso, recordatorio, proximo_aviso, creada)
+        VALUES ('https://fcm.googleapis.com/fcm/send/a', ?, 'p', 'a', 'Europe/Madrid', '09:00', 1, 0, ?)`).bind(sub, ahora),
+    ]);
+    expect((await pedir("DELETE", "/api/cuenta", { token: t })).status).toBe(204);
+    for (const tabla of ["diarios_jugados", "suscripciones_push", "sesiones", "usuarios"]) {
+      const col = tabla === "usuarios" ? "id" : "usuario";
+      expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${tabla} WHERE ${col} = ?`).bind(sub).first(), tabla).toEqual({ n: 0 });
+    }
   });
 
   it("borrar la cuenta con un reto de fondeo lo borra todo (Review Focus 3)", async () => {

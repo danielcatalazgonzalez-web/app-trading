@@ -12,6 +12,7 @@ import path from "node:path";
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { getPlatformProxy } from "wrangler";
 import { conReintentos, planCarga, sentenciasInsercion } from "./plan-carga.ts";
+import { imprimirReserva } from "./reserva.ts";
 import { SALIDA, escribirResumen, leerActivo, leerActivos } from "./salida.ts";
 
 const RAIZ = path.resolve(import.meta.dirname, "..");
@@ -94,6 +95,9 @@ try {
     setups += filas.length;
     console.log(`${id}: ${filas.length} setups y ${ficheros.length} ficheros (${minutos()} min)`);
   }
+  // la reserva del reto diario (hito 6), tras cualquier carga: elige el bloque de los activos nuevos y vuelve a marcar
+  // el de los recargados (el «upsert» lo devuelve a público)
+  await imprimirReserva(env.DB);
 } finally {
   await dispose();
 }
