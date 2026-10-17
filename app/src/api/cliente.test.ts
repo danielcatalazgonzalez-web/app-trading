@@ -164,3 +164,41 @@ describe("reto de fondeo", () => {
     expect(llamadas.map((l) => [l.init.method, l.url])).toEqual([["GET", "/api/fondeo/actual"], ["POST", "/api/fondeo/r1/abandonar"]]);
   });
 });
+
+describe("reto diario y avisos", () => {
+  it("las rutas del reto diario", async () => {
+    const estado = { fecha: "2026-10-12", numero: 1, setups: [], sesion: null, respondidos: 0, completado: false, racha: 0, rachaMaxima: 0 };
+    const { cliente, llamadas } = preparar([respuesta(200, estado), respuesta(201, { sesion: "s", setups: ["a"] }), respuesta(200, { fecha: "2026-10-12" }),
+      respuesta(200, []), respuesta(200, [])]);
+    expect(await cliente.diario("2026-10-12")).toEqual(estado);
+    expect(await cliente.empezarDiario("2026-10-12")).toEqual({ sesion: "s", setups: ["a"] });
+    await cliente.resultadoDiario("2026-10-12");
+    await cliente.diarios();
+    await cliente.diarios("2026-10-01");
+    expect(llamadas.map((l) => `${l.init.method} ${l.url}`)).toEqual([
+      "GET /api/diario?fecha=2026-10-12", "POST /api/diario", "GET /api/diario/2026-10-12/resultado", "GET /api/diarios", "GET /api/diarios?antes=2026-10-01",
+    ]);
+    expect(JSON.parse(String(llamadas[1].init.body))).toEqual({ fecha: "2026-10-12" });
+  });
+
+  it("responderDiario: la 5.ª dice completado; un 409 «respondido» vale como enviado; fecha_fuera es un error", async () => {
+    const { cliente, llamadas } = preparar([respuesta(201, { ok: true }), respuesta(201, { ok: true, completado: true }),
+      respuesta(409, { codigo: "respondido", error: "ya" }), respuesta(409, { codigo: "fecha_fuera", error: "fuera" })]);
+    expect(await cliente.responderDiario("s", "a", "entraria")).toEqual({ completado: false });
+    expect(await cliente.responderDiario("s", "b", "dudo")).toEqual({ completado: true });
+    expect(await cliente.responderDiario("s", "a", "entraria")).toEqual({ completado: false });
+    await expect(cliente.responderDiario("s", "c", "no_entraria")).rejects.toMatchObject({ codigo: "fecha_fuera", estado: 409 });
+    expect(JSON.parse(String(llamadas[0].init.body))).toEqual({ sesion: "s", setup: "a", decision: "entraria" });
+  });
+
+  it("los avisos: la clave pública, guardar y borrar la suscripción", async () => {
+    const { cliente, llamadas } = preparar([respuesta(200, { clave: "BClave" }), new Response(null, { status: 204 }), new Response(null, { status: 204 })]);
+    expect(await cliente.claveAvisos()).toBe("BClave");
+    const s = { endpoint: "https://fcm.googleapis.com/x", keys: { p256dh: "p", auth: "a" }, zona: "Europe/Madrid", horaAviso: "09:00", recordatorio: true };
+    await cliente.guardarSuscripcion(s);
+    await cliente.borrarSuscripcion(s.endpoint);
+    expect(llamadas.map((l) => `${l.init.method} ${l.url}`)).toEqual(["GET /api/push/clave", "PUT /api/push/suscripcion", "DELETE /api/push/suscripcion"]);
+    expect(JSON.parse(String(llamadas[1].init.body))).toEqual(s);
+    expect(JSON.parse(String(llamadas[2].init.body))).toEqual({ endpoint: s.endpoint });
+  });
+});

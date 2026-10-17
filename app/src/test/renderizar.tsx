@@ -30,7 +30,8 @@ export const clienteQuieto: Cliente = {
   examenes: async () => [], decisiones: async () => ({ decisiones: [], siguiente: null, version: 0 }),
   preferencias: async () => null, guardarPreferencias: async () => {}, fusionar: async () => ({ movidas: 0 }), borrarCuenta: async () => {},
   crearReto: nunca, retoActual: async () => null, decidirReto: nunca, abandonarReto: nunca, finalReto: nunca, retos: async () => [],
-  resultadoReto: nunca,
+  resultadoReto: nunca, diario: nunca, empezarDiario: nunca, responderDiario: nunca, resultadoDiario: nunca, diarios: async () => [],
+  claveAvisos: nunca, guardarSuscripcion: async () => {}, borrarSuscripcion: async () => {},
 };
 
 /** Pinta la app en una ruta, con un router en memoria y una cuenta de prueba (la cuenta se prepara al momento). */

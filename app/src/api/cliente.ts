@@ -1,7 +1,7 @@
 import type { SetupAntes } from "@app/nucleo";
 import type {
-  Decision, EstadoReto, ExamenActual, FilaExamen, FilaHistorialReto, FinalCorto, FinalReto, PaginaDecisiones, PeticionSesion, RespuestaApi,
-  RespuestaReto, ResultadoReto, ResultadoSetup, RevisionConPosicion, SesionCreada, Yo,
+  Decision, EstadoDiario, EstadoReto, ExamenActual, FilaExamen, FilaHistorialDiario, FilaHistorialReto, FinalCorto, FinalReto, PaginaDecisiones,
+  PeticionSesion, RespuestaApi, RespuestaReto, ResultadoDiario, ResultadoReto, ResultadoSetup, RevisionConPosicion, SesionCreada, Suscripcion, Yo,
 } from "./tipos";
 
 /** Error de la API (o de la red) con el código estable que devuelve el servidor. */
@@ -46,6 +46,15 @@ export interface Cliente {
   finalReto(id: string): Promise<FinalReto>;
   retos(antes?: string): Promise<FilaHistorialReto[]>;
   resultadoReto(sesion: string, setup: string): Promise<ResultadoReto>;
+  diario(fecha: string): Promise<EstadoDiario>;
+  empezarDiario(fecha: string): Promise<{ sesion: string; setups: string[] }>;
+  /** Solo confirma (como en el examen): un 409 «respondido» vale como enviado. */
+  responderDiario(sesion: string, setup: string, decision: "entraria" | "no_entraria" | "dudo"): Promise<{ completado: boolean }>;
+  resultadoDiario(fecha: string): Promise<ResultadoDiario>;
+  diarios(antes?: string): Promise<FilaHistorialDiario[]>;
+  claveAvisos(): Promise<string>;
+  guardarSuscripcion(s: Suscripcion): Promise<void>;
+  borrarSuscripcion(endpoint: string): Promise<void>;
 }
 
 export interface OpcionesCliente {
@@ -178,5 +187,19 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     finalReto: (id) => leer<FinalReto>(`/api/fondeo/${id}`),
     retos: (antes) => leer<FilaHistorialReto[]>(antes ? `/api/fondeo?antes=${encodeURIComponent(antes)}` : "/api/fondeo"),
     resultadoReto: (sesion, setup) => leer<ResultadoReto>(`/api/sesiones/${sesion}/setups/${setup}/resultado`),
+    diario: (fecha) => leer<EstadoDiario>(`/api/diario?fecha=${encodeURIComponent(fecha)}`),
+    empezarDiario: async (fecha) => (await pedir<{ sesion: string; setups: string[] }>("POST", "/api/diario", { fecha }, 1)).datos,
+    async responderDiario(sesion, setup, decision) {
+      // Sin reintentos: la pantalla decide (sin conexión no se juega). Nada del resultado hasta completar.
+      const { estado, datos } = await pedir<{ completado?: boolean; codigo?: string; error?: string }>(
+        "POST", "/api/respuestas", { sesion, setup, decision }, 0, [409]);
+      if (estado === 409 && datos.codigo !== "respondido") throw new ErrorApi(409, datos.codigo ?? "desconocido", datos.error ?? "Error inesperado");
+      return { completado: estado !== 409 && datos.completado === true };
+    },
+    resultadoDiario: (fecha) => leer<ResultadoDiario>(`/api/diario/${encodeURIComponent(fecha)}/resultado`),
+    diarios: (antes) => leer<FilaHistorialDiario[]>(antes ? `/api/diarios?antes=${encodeURIComponent(antes)}` : "/api/diarios"),
+    claveAvisos: async () => (await leer<{ clave: string }>("/api/push/clave")).clave,
+    guardarSuscripcion: async (s) => void (await pedir("PUT", "/api/push/suscripcion", s, 1)),
+    borrarSuscripcion: async (endpoint) => void (await pedir("DELETE", "/api/push/suscripcion", { endpoint }, 1)),
   };
 }

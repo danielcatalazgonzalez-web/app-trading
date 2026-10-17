@@ -1,8 +1,8 @@
 import type {
-  DecisionRevelada, Estado, FiltrosSesion, MotivoFinal, ResultadoLado, RevisionExamen, RevisionFondeo, SetupDespues,
+  Casilla, DecisionRevelada, Estado, FiltrosSesion, MotivoFinal, ResultadoLado, RevisionExamen, RevisionFondeo, SetupDespues,
 } from "@app/nucleo";
 
-export type { MotivoFinal, RevisionFondeo };
+export type { Casilla, MotivoFinal, RevisionFondeo };
 
 export type Nivel = 1 | 2;
 export type DecisionNivel1 = "entraria" | "no_entraria" | "dudo";
@@ -91,3 +91,12 @@ export interface FilaHistorialReto {
   id: string; creada: string; capital: number; estilo: "intradia" | "swing"; activos: string[];
   estado: "en_curso" | "terminada"; motivo: MotivoFinal | null; pct: number | null;
 }
+
+/** El reto diario de una fecha y cómo lo lleva el usuario (spec del hito 6, §7); nunca trae fechas reales ni resultados. */
+export interface EstadoDiario { fecha: string; numero: number; setups: string[]; sesion: string | null; respondidos: number;
+  completado: boolean; racha: number; rachaMaxima: number }
+export interface FilaResultadoDiario { setup: string; decision: string; casilla: Casilla; r: number; entraron: number; jugadores: number }
+export interface ResultadoDiario { fecha: string; numero: number; sesion: string; setups: FilaResultadoDiario[]; casillas: Casilla[];
+  rTotal: number; racha: number; rachaMaxima: number; texto: string }
+export interface FilaHistorialDiario { fecha: string; numero: number; casillas: Casilla[]; rTotal: number }
+export interface Suscripcion { endpoint: string; keys: { p256dh: string; auth: string }; zona: string; horaAviso: string; recordatorio: boolean }

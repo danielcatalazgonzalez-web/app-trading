@@ -1,4 +1,4 @@
-import { CalendarCheck, ClipboardCheck, type LucideIcon, Swords, Trash2, Trophy, Wallet } from "lucide-react";
+import { ClipboardCheck, type LucideIcon, Swords, Trash2, Trophy, Wallet } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
@@ -9,6 +9,7 @@ import { Candado, IconoCandado } from "../componentes/Candado";
 import { Descargo } from "../componentes/Descargo";
 import { usePreferencias } from "../contexto/Preferencias";
 import { bienvenidaVista } from "../cuenta/bienvenida";
+import { TarjetaDiario } from "../diario/TarjetaDiario";
 import { formatearDolares } from "../fondeo/formato";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { detalleSesion, sesionesAMedias } from "../sesion/nombre";
@@ -18,7 +19,6 @@ import { T } from "../textos";
 
 /** Lo que llega en los próximos hitos; cada tarjeta se convierte en un acceso de verdad cuando llega el suyo. */
 const PROXIMAMENTE: { icono: LucideIcon; clave: keyof typeof T.inicio.novedades }[] = [
-  { icono: CalendarCheck, clave: "reto" },
   { icono: Trophy, clave: "rankings" },
   { icono: Swords, clave: "competiciones" },
 ];
@@ -117,6 +117,7 @@ export function Inicio() {
           </Boton>
         )}
       </div>
+      <TarjetaDiario />
       {abiertas.length > 0 && (
         <section aria-labelledby="a-medias" className="flex flex-col gap-3">
           <h2 id="a-medias" className="etiqueta">{T.inicio.sesionesAMedias}</h2>
