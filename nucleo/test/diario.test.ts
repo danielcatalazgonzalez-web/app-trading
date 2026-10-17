@@ -102,6 +102,23 @@ describe("elegir los 5", () => {
     }
   });
 
+  it("un gemelo (mismo activo y mismo momento) del elegido también se quema: su «después» enseñaría el del gemelo", () => {
+    const momento = "2025-12-01T01:00:00Z";
+    const unaCola = (activo: string, dificultad: CandidatoDiario["dificultad"]) => [
+      { setup: `${activo}-a`, activo, momento, dificultad },
+      { setup: `${activo}-b`, activo, momento, dificultad: "dificil" as const },   // el gemelo, detrás en la cola
+      { setup: `${activo}-c`, activo, momento: "2025-12-05T01:00:00Z", dificultad: "media" as const },
+    ];
+    const colasGemelas = { g0: unaCola("g0", "facil"), g1: unaCola("g1", "media"), g2: unaCola("g2", "media"), g3: unaCola("g3", "media"),
+      g4: unaCola("g4", "dificil"), g5: unaCola("g5", "media") };
+    const r = elegirDiario(colasGemelas, "2026-10-12")!;
+    for (const elegido of r.setups) {
+      const [activo, letra] = elegido.split("-");
+      if (letra === "a") expect(r.quemados).toContain(`${activo}-b`);
+      if (letra === "b") expect(r.quemados).toContain(`${activo}-a`);
+    }
+  });
+
   it("si las colas no llegan a la mezcla, nada", () => {
     const soloFaciles = Object.fromEntries(Object.entries(colas).map(([a, c]) => [a, c.map((x) => ({ ...x, dificultad: "facil" as const }))]));
     expect(elegirDiario(soloFaciles, "2026-10-12")).toBeNull();

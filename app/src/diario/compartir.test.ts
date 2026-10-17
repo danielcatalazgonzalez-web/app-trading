@@ -31,6 +31,11 @@ describe("compartir el resultado", () => {
     expect(writeText).toHaveBeenCalledWith(RES.texto);
   });
 
+  it("sin Web Share ni portapapeles (http en la red local): «fallo», sin romper", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    expect(await compartir(RES, "http://localhost", dibujar)).toBe("fallo");
+  });
+
   it("si se cancela el diálogo de compartir, «cancelado» y no copia nada", async () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

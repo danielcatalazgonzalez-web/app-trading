@@ -235,6 +235,7 @@ export const T = {
     errorAvisos: "No se pudieron guardar los avisos. Vuelve a intentarlo.",
     verMas: "Ver más",
     errorMas: "No se pudieron cargar más retos.",
+    errorCompartir: "No se pudo copiar el texto. Prueba con «Descargar imagen».",
     filaHistorial: (numero: number, fecha: string) => `Reto #${numero} · ${fecha}`,
   },
   fondeo: {

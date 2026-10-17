@@ -164,6 +164,33 @@ describe("la tarea programada", () => {
   });
 });
 
+describe("la tarea programada aguanta y no gasta de más", () => {
+  it("si falla preparar los retos, los avisos salen igual", async () => {
+    const ahora = Date.parse("2026-10-20T07:05:00Z");
+    await suscripcion(await usuarioNuevo(), { aviso: ahora - 60_000 });
+    const push = servicioPush();
+    // una base que falla justo al mirar los retos creados
+    const caida = new Proxy(env.DB, { get(o, k) {
+      if (k === "prepare") return (sql: string) => { if (sql.includes("FROM retos_diarios")) throw new Error("D1 caído"); return o.prepare(sql); };
+      const v = Reflect.get(o, k);
+      return typeof v === "function" ? v.bind(o) : v;
+    } });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = await tareaProgramada({ ...env, DB: caida } as unknown as Env, ahora, push.hacerFetch);
+    expect(r).toMatchObject({ preparados: 0, avisos: 1 });
+  });
+
+  it("solo cuenta la reserva cuando acaba de preparar retos", async () => {
+    await sembrarReserva(8, 12, 74_000);
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const ahora = Date.now();
+    await tareaProgramada(env, ahora, servicioPush().hacerFetch);
+    expect(aviso).toHaveBeenCalledTimes(1);
+    await tareaProgramada(env, ahora, servicioPush().hacerFetch);   // ya está todo preparado: no vuelve a contar
+    expect(aviso).toHaveBeenCalledTimes(1);
+  });
+});
+
 // el cuerpo cifrado lleva la clave pública efímera del servidor (65 bytes, 0x04…), no la de la suscripción
 it("cada aviso va cifrado para su suscripción", async () => {
   const ahora = Date.parse("2026-10-20T07:05:00Z");

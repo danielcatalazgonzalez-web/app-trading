@@ -98,8 +98,9 @@ function barajar<T>(lista: readonly T[], azar: () => number): T[] {
  * Los 5 setups de una fecha (semilla: el número AAAAMMDD de la fecha), de 5 activos distintos y con 1 fácil, 3 medios
  * y 1 difícil. `colas`: los primeros libres de cada activo, en orden de momento. Con los activos barajados, en cada uno
  * se toma el primero de sus `PROFUNDIDAD_DIARIO` primeros cuya dificultad aún falte, y se queman los anteriores de su
- * cola (si se sirvieran después, el «antes» del elegido habría enseñado su futuro); un activo que no encaja se salta
- * sin quemar nada. null si no se llega a la mezcla.
+ * cola (si se sirvieran después, el «antes» del elegido habría enseñado su futuro) y sus gemelos, los del mismo
+ * momento (el «después» del elegido enseñaría el suyo); un activo que no encaja se salta sin quemar nada. null si no
+ * se llega a la mezcla.
  */
 export function elegirDiario(colas: Record<string, CandidatoDiario[]>, fecha: string): { setups: string[]; quemados: string[] } | null {
   const azar = crearAleatorio(Number(fecha.replaceAll("-", "")));
@@ -113,7 +114,7 @@ export function elegirDiario(colas: Record<string, CandidatoDiario[]>, fecha: st
     if (i < 0) continue;
     falta[cola[i].dificultad]--;
     elegidos.push(cola[i].setup);
-    quemados.push(...cola.slice(0, i).map((c) => c.setup));
+    quemados.push(...cola.filter((c, j) => j !== i && c.momento <= cola[i].momento).map((c) => c.setup));
   }
   if (elegidos.length < SETUPS_DIARIO) return null;
   return { setups: barajar(elegidos, azar), quemados };

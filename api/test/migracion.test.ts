@@ -82,3 +82,8 @@ it("hito 6: la 0005 conserva sesiones, respuestas y retos de fondeo, y admite el
   for (const i of ["sesiones_usuario_fecha", "sesiones_usuario_tipo_estado", "sesiones_posicion", "retos_fondeo_abierto", "reserva_diario_cola",
                    "suscripciones_aviso", "suscripciones_recordatorio"]) expect(results.map((r) => r.name)).toContain(i);
 });
+
+it("hito 6: índices para lo que se consulta en cada partida (las estadísticas de un setup y lo jugado por sesión)", async () => {
+  const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all<{ name: string }>();
+  expect(results.map((r) => r.name)).toEqual(expect.arrayContaining(["respuestas_setup", "diarios_jugados_sesion"]));
+});

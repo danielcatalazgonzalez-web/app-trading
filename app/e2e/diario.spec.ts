@@ -13,7 +13,7 @@ test("un registrado juega el reto de hoy con el teclado, sin que se revele nada,
   await expect(page.getByText("1 día", { exact: true })).toBeVisible();
   await expect(page.getByText("Máxima: 1")).toBeVisible();
   expect(fugas).toEqual([]);
-  await page.getByRole("link", { name: "Ver el repaso del setup 1" }).click();
+  await page.getByRole("link", { name: /^Setup 1 / }).click();
   await expect(page.getByText(/^Setup 1 · /)).toBeVisible();
   await expect(page.getByText(/^(Tocó el|Se cerró)/)).toBeVisible();
   await page.goto("/");

@@ -29,7 +29,7 @@ export function ResultadoDiario() {
   const navegar = useNavigate();
   const [datos, setDatos] = useState<Resultado | "cargando" | "error">("cargando");
   const [intento, setIntento] = useState(0);
-  const [copiado, setCopiado] = useState(false);
+  const [compartido, setCompartido] = useState<"copiado" | "fallo" | null>(null);
   const [ofrecerAvisos, setOfrecerAvisos] = useState(false);
 
   useEffect(() => {
@@ -60,7 +60,8 @@ export function ResultadoDiario() {
   const enlace = window.location.origin;
 
   async function alCompartir() {
-    if ((await compartir(r, enlace)) === "copiado") setCopiado(true);
+    const resultado = await compartir(r, enlace);
+    setCompartido(resultado === "copiado" || resultado === "fallo" ? resultado : null);
   }
 
   return (
@@ -86,10 +87,11 @@ export function ResultadoDiario() {
         </div>
       </dl>
       <div className="flex flex-wrap gap-2">
-        <Boton variante="principal" onClick={() => void alCompartir()}>{copiado ? T.diario.copiado : T.diario.compartir}</Boton>
+        <Boton variante="principal" onClick={() => void alCompartir()}>{compartido === "copiado" ? T.diario.copiado : T.diario.compartir}</Boton>
         <Boton variante="secundario" onClick={() => void descargarImagen(r, enlace)}>{T.diario.descargar}</Boton>
         {ofrecerAvisos && <BotonEnlace to="/ajustes" variante="secundario">{T.diario.activarAvisos}</BotonEnlace>}
       </div>
+      {compartido === "fallo" && <p role="alert" className="-mt-3 text-sm text-baja">{T.diario.errorCompartir}</p>}
       {cuenta.anonimo && (
         <div className="flex flex-col gap-3 rounded-xl bg-hundido p-4 text-sm">
           <p className="font-bold">{T.diario.registrateRacha}</p>
@@ -103,7 +105,7 @@ export function ResultadoDiario() {
             const pct = s.jugadores > 0 ? Math.round((s.entraron / s.jugadores) * 100) : 0;
             return (
               <li key={s.setup}>
-                <Link to={`/diario/${r.fecha}/${s.setup}`} aria-label={T.diario.verRepaso(i + 1)}
+                <Link to={`/diario/${r.fecha}/${s.setup}`} title={T.diario.verRepaso(i + 1)}
                   className="flex flex-col gap-2 px-4 py-3 hover:bg-hundido">
                   <span className="flex items-center gap-3">
                     <span aria-hidden="true" className={cn("size-4 shrink-0 rounded", COLOR[s.casilla])} />

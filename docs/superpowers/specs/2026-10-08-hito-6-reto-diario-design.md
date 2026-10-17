@@ -257,9 +257,9 @@ El autor aceptó las 6 recomendaciones, que ahora están en la §2:
 Hecho en la rama `hito-6` con el plan `docs/superpowers/plans/2026-10-12-hito-6-reto-diario.md`, tarea por tarea y con TDD.
 
 **Pruebas** (todas en verde):
-- núcleo: 108;
-- API: 219 (reto diario, reserva, migración, avisos con el ejemplo de la RFC 8291, limpieza de invitados);
-- app: 497;
+- núcleo: 109;
+- API: 224 (reto diario, reserva, migración, avisos con el ejemplo de la RFC 8291, limpieza de invitados);
+- app: 499;
 - navegador: 100, y 6 saltadas a propósito (ordenador y móvil; el reto de principio a fin, el invitado con sus 20 gastados, el vigilante de fugas, compartir y la imagen de 1080 × 1080, y axe en claro y oscuro de jugar, resultado, historial y Ajustes);
 - fábrica: 164 (sin cambios).
 
@@ -295,6 +295,14 @@ Con 5 por día dan unos 800 días, menos los que se quemen al saltar para cuadra
 - La pantalla de jugar y el repaso, en euros con 1 lote, como el ejercicio.
 - Los ajustes de avisos (hora, recordatorio y zona de la suscripción) se guardan en el dispositivo, no en las preferencias de la cuenta: cada dispositivo tiene su suscripción.
 - `POST /api/diario` responde 201 si crea la sesión y 200 si ya la tenía.
+
+**Revisión final** (un revisor nuevo, sobre toda la rama), arreglado con su prueba:
+- Dos setups del mismo activo con el mismo `momento` (en la reserva real hay 124 parejas libres): el «después» de uno enseñaba el del otro, que se habría servido después. Ahora se queman los gemelos del elegido, y la cola tiene un orden fijo.
+- Responder un reto anterior a otro ya empezado se podía hacer llamando a la API; ahora también da 409 `fecha_pasada`.
+- Índices (migración 0006) para las estadísticas de los demás y lo jugado por sesión, que recorrían todo el historial.
+- La tarea programada: cada paso va aparte (si falla preparar los retos, los avisos salen igual), los recordatorios vencidos se leen una sola vez, la reserva se cuenta solo al preparar retos, los invitados inactivos se borran una vez al día y con 7 sentencias por lote.
+- Cada fila del resultado se oye entera con un lector de pantalla.
+- «Compartir» sin https (el móvil contra la API local) dice que no pudo copiar y ofrece la imagen.
 
 **Para el 3b:**
 - Las claves VAPID de producción, como secreto del Worker (`api/.env.publicar`, nunca en el chat), y `VAPID_SUJETO` con un correo real.

@@ -5,9 +5,10 @@ type Dibujar = (r: ResultadoDiario, enlace: string) => Promise<Blob>;
 
 /**
  * Comparte el resultado (spec del hito 6, §9): con Web Share y ficheros, el texto de la tarjeta («¿Tú entrarías? ·
- * Reto #123 🟩🟥🟩⬜🟩 +2,4 R» y el enlace) y la imagen; si no se puede, copia el texto. Cancelar el diálogo no copia nada.
+ * Reto #123 🟩🟥🟩⬜🟩 +2,4 R» y el enlace) y la imagen; si no se puede, copia el texto («fallo» si tampoco hay
+ * portapapeles). Cancelar el diálogo no copia nada.
  */
-export async function compartir(r: ResultadoDiario, enlace: string, dibujar: Dibujar = dibujarTarjeta): Promise<"compartido" | "copiado" | "cancelado"> {
+export async function compartir(r: ResultadoDiario, enlace: string, dibujar: Dibujar = dibujarTarjeta): Promise<"compartido" | "copiado" | "cancelado" | "fallo"> {
   if (typeof navigator.canShare === "function" && typeof navigator.share === "function") {
     try {
       const imagen = new File([await dibujar(r, enlace)], `reto-${r.numero}.png`, { type: "image/png" });
@@ -21,8 +22,13 @@ export async function compartir(r: ResultadoDiario, enlace: string, dibujar: Dib
       // otro fallo (p. ej. sin permiso para compartir ficheros): se copia el texto
     }
   }
-  await navigator.clipboard.writeText(r.texto);
-  return "copiado";
+  // sin https (p. ej. el móvil contra la API local por la red) no hay portapapeles: «fallo», y la pantalla lo dice
+  try {
+    await navigator.clipboard.writeText(r.texto);
+    return "copiado";
+  } catch {
+    return "fallo";
+  }
 }
 
 /** «Descargar imagen»: el PNG de 1080 × 1080 con un enlace de descarga. */

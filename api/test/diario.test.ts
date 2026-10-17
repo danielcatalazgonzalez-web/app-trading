@@ -77,6 +77,17 @@ describe("el reto diario", () => {
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM sesiones WHERE usuario = ?").bind(decodificarSub(t)).first()).toEqual({ n: 1 });
   });
 
+  it("tampoco se puede seguir respondiendo un reto anterior a otro ya empezado (409 fecha_pasada)", async () => {
+    await sembrarReserva(8, 20);
+    const t = await token();
+    const hoyJugado = await jugar(t, hoy(), () => "entraria", 1);
+    expect((await empezar(t, sumarDias(hoy(), 1))).status).toBe(201);   // mañana: sus gráficos enseñan cómo acaban los de hoy
+    const r = await responder(t, hoyJugado.sesion, hoyJugado.setups[1], "entraria");
+    expect(r.status).toBe(409);
+    expect(await r.json()).toMatchObject({ codigo: "fecha_pasada" });
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE sesion = ?").bind(hoyJugado.sesion).first()).toEqual({ n: 1 });
+  });
+
   it("se crean en orden: pedir mañana sin hoy crea los dos, y cada activo se sirve por orden de momento (Review Focus 2)", async () => {
     await sembrarReserva(8, 20);
     expect((await ver(await token(), sumarDias(hoy(), 1))).status).toBe(200);

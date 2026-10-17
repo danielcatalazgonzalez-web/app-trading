@@ -45,6 +45,8 @@ describe("el resultado del reto diario", () => {
     expect(primera.getByText("25 jugadores")).toBeInTheDocument();
     expect(within(filas[3]).getByText("1 jugador")).toBeInTheDocument();
     expect(primera.getByRole("link")).toHaveAttribute("href", `/diario/${FECHA}/aaaaaaaaaaa1`);
+    // el lector de pantalla oye lo que hay en la fila, no cinco «Ver el repaso» iguales
+    expect(primera.getByRole("link")).toHaveAccessibleName(/^Setup 1\s*Entraría\s*\+1,20\sR\s*El 64\s% entró\s*25 jugadores$/);   // (jsdom no separa los bloques)
   });
 
   it("la R total, la racha y la máxima", async () => {
@@ -60,6 +62,13 @@ describe("el resultado del reto diario", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Compartir" }));
     expect(control.compartir).toHaveBeenCalledWith(RES, window.location.origin);
     expect(await screen.findByRole("button", { name: "Copiado" })).toBeInTheDocument();
+  });
+
+  it("si no se puede compartir ni copiar (sin https), lo dice y ofrece la imagen", async () => {
+    control.compartir.mockResolvedValueOnce("fallo" as never);
+    renderizar(`/diario/${FECHA}`, { cliente: { resultadoDiario: async () => RES } });
+    await userEvent.click(await screen.findByRole("button", { name: "Compartir" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo copiar el texto. Prueba con «Descargar imagen».");
   });
 
   it("el invitado ve «Regístrate gratis para no perder tu racha»", async () => {

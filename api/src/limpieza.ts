@@ -4,7 +4,7 @@
  * derecho de supresión. «Sin actividad»: creado hace más de 30 días y sin sesiones ni respuestas en los últimos 30. La
  * cuenta anónima de Firebase no se toca desde aquí: en el 3b se activa la limpieza de cuentas anónimas del proveedor.
  */
-import { sentenciasBorrarUsuario } from "./cuenta";
+import { sentenciasBorrarUsuarios } from "./cuenta";
 import type { Env } from "./env";
 
 export const DIAS_INVITADO = 30;
@@ -19,6 +19,6 @@ export async function borrarInvitadosInactivos(env: Env, ahora: number, lote = 5
      LIMIT ?2`,
   ).bind(corte, lote).all<{ id: string }>();
   if (results.length === 0) return 0;
-  await env.DB.batch(results.flatMap((u) => sentenciasBorrarUsuario(env, u.id)));
+  await env.DB.batch(sentenciasBorrarUsuarios(env, results.map((u) => u.id)));
   return results.length;
 }

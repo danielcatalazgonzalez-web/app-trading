@@ -45,10 +45,10 @@ function fechaJugable(fecha: unknown, env: Env): string {
 async function crearReto(db: D1Database, fecha: string, inicio: string): Promise<boolean | null> {
   const { results } = await db.prepare(
     `SELECT r.setup, r.activo, r.momento, s.dificultad FROM (
-       SELECT setup, activo, momento, ROW_NUMBER() OVER (PARTITION BY activo ORDER BY momento) AS n
+       SELECT setup, activo, momento, ROW_NUMBER() OVER (PARTITION BY activo ORDER BY momento, setup) AS n
        FROM reserva_diario WHERE estado = 'libre'
      ) r JOIN setups s ON s.id = r.setup
-     WHERE r.n <= ${PROFUNDIDAD_DIARIO} ORDER BY r.activo, r.momento`,
+     WHERE r.n <= ${PROFUNDIDAD_DIARIO} ORDER BY r.activo, r.momento, r.setup`,
   ).all<CandidatoDiario>();
   const colas: Record<string, CandidatoDiario[]> = {};
   for (const c of results) (colas[c.activo] ??= []).push(c);
@@ -157,15 +157,19 @@ export async function empezarDiario(request: Request, env: Env, usuario: Usuario
 
 /**
  * Una respuesta del reto: solo se confirma, como en el examen (sin límite del invitado: el reto queda fuera de sus
- * 20). La 5.ª cierra la sesión, apunta el reto como completado y sube la versión del progreso, en un lote.
+ * 20). No vale en un reto anterior a otro ya empezado (los gráficos del posterior enseñan cómo acaban sus setups del
+ * mismo activo). La 5.ª cierra la sesión, apunta el reto como completado y sube la versión del progreso, en un lote.
  */
 export async function responderDiario(env: Env, usuario: Usuario, datos: DatosSetupSesion, setup: string, decision: string): Promise<Response> {
   if (!DECISIONES_DIARIO.includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para el reto diario");
-  const jugado = await env.DB.prepare("SELECT fecha FROM diarios_jugados WHERE sesion = ? AND usuario = ?").bind(datos.id, usuario.id)
-    .first<{ fecha: string }>();
+  const jugado = await env.DB.prepare(
+    `SELECT dj.fecha, EXISTS (SELECT 1 FROM diarios_jugados p WHERE p.usuario = dj.usuario AND p.fecha > dj.fecha) AS posterior
+     FROM diarios_jugados dj WHERE dj.sesion = ? AND dj.usuario = ?`,
+  ).bind(datos.id, usuario.id).first<{ fecha: string; posterior: number }>();
   if (!jugado || !fechasValidas(Date.now()).includes(jugado.fecha)) {
     throw new ErrorHttp(409, "fecha_fuera", "Ese reto ya no se puede jugar");
   }
+  if (jugado.posterior) throw new ErrorHttp(409, "fecha_pasada", "Ya has empezado un reto posterior");
   await comprobarLimites(env.DB, usuario.id);
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
   const guardada = await env.DB.prepare(
@@ -179,7 +183,7 @@ export async function responderDiario(env: Env, usuario: Usuario, datos: DatosSe
   const ahora = new Date().toISOString();
   await env.DB.batch([
     env.DB.prepare("UPDATE sesiones SET estado = 'terminada', terminada = ?, completa = 1 WHERE id = ? AND estado = 'en_curso'").bind(ahora, datos.id),
-    env.DB.prepare("UPDATE diarios_jugados SET completado = ? WHERE sesion = ? AND completado IS NULL").bind(ahora, datos.id),
+    env.DB.prepare("UPDATE diarios_jugados SET completado = ? WHERE usuario = ? AND fecha = ? AND completado IS NULL").bind(ahora, usuario.id, jugado.fecha),
     env.DB.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ? AND EXISTS (SELECT 1 FROM sesiones WHERE id = ? AND terminada = ?)")
       .bind(usuario.id, datos.id, ahora),
   ]);

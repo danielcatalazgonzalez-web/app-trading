@@ -62,6 +62,12 @@ describe("los invitados sin actividad en 30 días se borran solos", () => {
     expect(await borrarInvitadosInactivos(env, AHORA)).toBe(10);
   });
 
+  it("la tarea programada solo limpia una vez al día (en su primera pasada de las 3:00 UTC)", async () => {
+    await usuario({ creado: 31, actividad: 31 });
+    const sinFetch = (() => { throw new Error("no debería enviar nada"); }) as unknown as typeof fetch;
+    expect(await tareaProgramada(env, AHORA + 15 * 60_000, sinFetch)).toMatchObject({ invitadosBorrados: 0 });   // 3:15
+  });
+
   it("lo hace la tarea programada", async () => {
     await usuario({ creado: 31, actividad: 31 });
     const sinFetch = (() => { throw new Error("no debería enviar nada"); }) as unknown as typeof fetch;

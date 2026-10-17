@@ -81,21 +81,27 @@ interface FilaSuscripcion {
   envios_fecha: string | null; envios: number;
 }
 
-/**
- * Manda un tipo de aviso a las suscripciones vencidas (de 50 en 50): la que ya llevó 2 hoy (en su día local) o no
- * cumple `quiere` se salta; la caducada se borra; todas las demás se reprograman con su zona (cambios de hora incluidos).
- */
-async function repartir(env: Env, ahora: number, hacerFetch: typeof fetch, tipo: "aviso" | "recordatorio",
-                        quiere: (s: FilaSuscripcion, hoy: string) => Aviso | null): Promise<{ enviados: number; borradas: number }> {
+/** Las suscripciones vencidas de un tipo (de 50 en 50, por orden y sin empates ambiguos entre ejecuciones). */
+async function vencidas(env: Env, ahora: number, tipo: "aviso" | "recordatorio"): Promise<FilaSuscripcion[]> {
   const columna = tipo === "aviso" ? "proximo_aviso" : "proximo_recordatorio";
   const { results } = await env.DB.prepare(
     `SELECT endpoint, usuario, p256dh, auth, zona, hora_aviso, envios_fecha, envios FROM suscripciones_push
-     WHERE ${tipo === "recordatorio" ? "recordatorio = 1 AND " : ""}${columna} <= ? ORDER BY ${columna} LIMIT ${LOTE_AVISOS}`,
+     WHERE ${tipo === "recordatorio" ? "recordatorio = 1 AND " : ""}${columna} <= ? ORDER BY ${columna}, endpoint LIMIT ${LOTE_AVISOS}`,
   ).bind(ahora).all<FilaSuscripcion>();
+  return results;
+}
+
+/**
+ * Manda un tipo de aviso a esas suscripciones vencidas: la que ya llevó 2 hoy (en su día local) o no cumple `quiere`
+ * se salta; la caducada se borra; todas las demás se reprograman con su zona (cambios de hora incluidos).
+ */
+async function repartir(env: Env, ahora: number, hacerFetch: typeof fetch, tipo: "aviso" | "recordatorio", filas: FilaSuscripcion[],
+                        quiere: (s: FilaSuscripcion, hoy: string) => Aviso | null): Promise<{ enviados: number; borradas: number }> {
+  const columna = tipo === "aviso" ? "proximo_aviso" : "proximo_recordatorio";
   let enviados = 0;
   let borradas = 0;
   const cambios: D1PreparedStatement[] = [];
-  for (const s of results) {
+  for (const s of filas) {
     const hoy = fechaLocal(s.zona, ahora);
     const enviosHoy = s.envios_fecha === hoy ? s.envios : 0;
     const siguiente = proximoInstante(s.zona, tipo === "aviso" ? s.hora_aviso : HORA_RECORDATORIO, ahora);
@@ -126,31 +132,50 @@ async function completadosDe(db: D1Database, usuarios: string[]): Promise<Map<st
   return porUsuario;
 }
 
-/** La tarea programada (cron cada 15 minutos; en las pruebas, a mano). */
+/** Un paso de la tarea: si falla, se apunta en el registro y la tarea sigue con los demás. */
+async function paso<T>(nombre: string, hacer: () => Promise<T>, siFalla: T): Promise<T> {
+  try {
+    return await hacer();
+  } catch (error) {
+    console.error(`Tarea programada: falló «${nombre}»`, error);
+    return siFalla;
+  }
+}
+
+/**
+ * La tarea programada (cron cada 15 minutos; en las pruebas, a mano). Cada paso va aparte: si uno falla, los demás
+ * siguen. La reserva se cuenta solo cuando acaba de preparar retos, y los invitados inactivos se borran una vez al día
+ * (en la pasada de las 3:00 UTC): así no se recorren tablas enteras cada 15 minutos.
+ */
 export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeof fetch):
     Promise<{ preparados: number; avisos: number; recordatorios: number; borradas: number; invitadosBorrados: number }> {
-  const preparados = await prepararHasta(env.DB, sumarDias(fechaUtc(ahora), DIAS_PREPARADOS), env.DIARIO_INICIO, ahora);
+  const preparados = await paso("preparar los retos",
+    () => prepararHasta(env.DB, sumarDias(fechaUtc(ahora), DIAS_PREPARADOS), env.DIARIO_INICIO, ahora), 0);
 
-  const avisos = await repartir(env, ahora, hacerFetch, "aviso", (_s, hoy) =>
-    ({ titulo: `El reto #${numeroReto(hoy, env.DIARIO_INICIO)} está listo`, cuerpo: "5 setups nuevos. ¿Tú entrarías?", url: "/diario" }));
+  const nada = { enviados: 0, borradas: 0 };
+  const avisos = await paso("avisos", async () => repartir(env, ahora, hacerFetch, "aviso", await vencidas(env, ahora, "aviso"), (_s, hoy) =>
+    ({ titulo: `El reto #${numeroReto(hoy, env.DIARIO_INICIO)} está listo`, cuerpo: "5 setups nuevos. ¿Tú entrarías?", url: "/diario" })), nada);
 
-  // para el recordatorio, las rachas de todo el lote de una vez
-  const vencidos = await env.DB.prepare(
-    `SELECT DISTINCT usuario FROM (SELECT usuario FROM suscripciones_push WHERE recordatorio = 1 AND proximo_recordatorio <= ?
-     ORDER BY proximo_recordatorio LIMIT ${LOTE_AVISOS})`,
-  ).bind(ahora).all<{ usuario: string }>();
-  const completados = await completadosDe(env.DB, vencidos.results.map((r) => r.usuario));
-  const recordatorios = await repartir(env, ahora, hacerFetch, "recordatorio", (s, hoy) => {
-    const fechas = completados.get(s.usuario) ?? [];
-    const { actual } = racha(fechas, hoy);
-    if (actual < 2 || fechas.includes(hoy)) return null;
-    return { titulo: `No pierdas tu racha de ${actual} días`, cuerpo: "Juega el reto de hoy antes de medianoche.", url: "/diario" };
-  });
+  // los recordatorios vencidos, una sola vez: con ellos, las rachas de todo el lote y el reparto
+  const recordatorios = await paso("recordatorios", async () => {
+    const filas = await vencidas(env, ahora, "recordatorio");
+    const completados = await completadosDe(env.DB, [...new Set(filas.map((f) => f.usuario))]);
+    return repartir(env, ahora, hacerFetch, "recordatorio", filas, (s, hoy) => {
+      const fechas = completados.get(s.usuario) ?? [];
+      const { actual } = racha(fechas, hoy);
+      if (actual < 2 || fechas.includes(hoy)) return null;
+      return { titulo: `No pierdas tu racha de ${actual} días`, cuerpo: "Juega el reto de hoy antes de medianoche.", url: "/diario" };
+    });
+  }, nada);
 
-  const libres = await env.DB.prepare("SELECT COUNT(*) AS n FROM reserva_diario WHERE estado = 'libre'").first<{ n: number }>();
-  if ((libres?.n ?? 0) < AVISO_RESERVA) {
-    console.warn(`Reserva del reto diario: quedan ${libres?.n ?? 0} setups libres (unos ${Math.floor((libres?.n ?? 0) / 5)} días)`);
+  if (preparados > 0) {
+    await paso("contar la reserva", async () => {
+      const libres = (await env.DB.prepare("SELECT COUNT(*) AS n FROM reserva_diario WHERE estado = 'libre'").first<{ n: number }>())?.n ?? 0;
+      if (libres < AVISO_RESERVA) console.warn(`Reserva del reto diario: quedan ${libres} setups libres (unos ${Math.floor(libres / 5)} días)`);
+    }, undefined);
   }
-  const invitadosBorrados = await borrarInvitadosInactivos(env, ahora);
+  const hora = new Date(ahora);
+  const invitadosBorrados = hora.getUTCHours() === 3 && hora.getUTCMinutes() < 15
+    ? await paso("borrar invitados inactivos", () => borrarInvitadosInactivos(env, ahora), 0) : 0;
   return { preparados, avisos: avisos.enviados, recordatorios: recordatorios.enviados, borradas: avisos.borradas + recordatorios.borradas, invitadosBorrados };
 }

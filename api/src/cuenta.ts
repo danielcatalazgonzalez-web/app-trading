@@ -56,13 +56,19 @@ export async function borrarCuenta(env: Env, usuario: Usuario): Promise<Response
 
 /** Todo lo de un usuario, en orden de claves ajenas; lo comparten «Borrar mi cuenta» y la limpieza de invitados. */
 export function sentenciasBorrarUsuario(env: Env, usuarioId: string): D1PreparedStatement[] {
+  return sentenciasBorrarUsuarios(env, [usuarioId]);
+}
+
+/** Lo mismo para varios usuarios a la vez (como mucho 100, el tope de parámetros de D1): 7 sentencias en total. */
+export function sentenciasBorrarUsuarios(env: Env, ids: string[]): D1PreparedStatement[] {
+  const en = `IN (${ids.map(() => "?").join(", ")})`;
   return [
-    env.DB.prepare("DELETE FROM retos_fondeo WHERE usuario = ?").bind(usuarioId),   // antes que sus sesiones (clave ajena)
-    env.DB.prepare("DELETE FROM diarios_jugados WHERE usuario = ?").bind(usuarioId),
-    env.DB.prepare("DELETE FROM suscripciones_push WHERE usuario = ?").bind(usuarioId),
-    env.DB.prepare("DELETE FROM respuestas WHERE usuario = ?").bind(usuarioId),
-    env.DB.prepare("DELETE FROM sesion_setups WHERE sesion IN (SELECT id FROM sesiones WHERE usuario = ?)").bind(usuarioId),
-    env.DB.prepare("DELETE FROM sesiones WHERE usuario = ?").bind(usuarioId),
-    env.DB.prepare("DELETE FROM usuarios WHERE id = ?").bind(usuarioId),
-  ];
+    `DELETE FROM retos_fondeo WHERE usuario ${en}`,   // antes que sus sesiones (clave ajena)
+    `DELETE FROM diarios_jugados WHERE usuario ${en}`,
+    `DELETE FROM suscripciones_push WHERE usuario ${en}`,
+    `DELETE FROM respuestas WHERE usuario ${en}`,
+    `DELETE FROM sesion_setups WHERE sesion IN (SELECT id FROM sesiones WHERE usuario ${en})`,
+    `DELETE FROM sesiones WHERE usuario ${en}`,
+    `DELETE FROM usuarios WHERE id ${en}`,
+  ].map((sql) => env.DB.prepare(sql).bind(...ids));
 }
