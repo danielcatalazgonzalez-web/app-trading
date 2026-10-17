@@ -50,7 +50,9 @@ describe("el resultado del reto diario", () => {
   it("la R total, la racha y la máxima", async () => {
     renderizar(`/diario/${FECHA}`, { cliente: { resultadoDiario: async () => RES } });
     expect(await screen.findByText("+2,40 R")).toBeInTheDocument();
-    expect(screen.getByText("2 días · Máxima: 5")).toBeInTheDocument();
+    // la racha en grande, como la R total, y la máxima debajo (en el móvil, «2 días · Máxima: 5» se partía)
+    expect(screen.getByText("2 días")).toBeInTheDocument();
+    expect(screen.getByText("Máxima: 5")).toBeInTheDocument();
   });
 
   it("«Compartir» comparte el resultado (texto e imagen, o copia el texto) y dice «Copiado»", async () => {

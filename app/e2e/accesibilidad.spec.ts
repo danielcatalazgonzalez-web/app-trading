@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { comoRegistrado, empezar, empezarReto, fallosGraves, fijarModo } from "./ayudas";
+import { comoRegistrado, empezar, empezarReto, fallosGraves, fijarModo, jugarDiario } from "./ayudas";
 
 for (const modo of ["oscuro", "claro"] as const) {
   test.describe(`modo ${modo}`, () => {
@@ -15,6 +15,20 @@ for (const modo of ["oscuro", "claro"] as const) {
         expect(await fallosGraves(page)).toEqual([]);
       });
     }
+
+    test("sin fallos graves de accesibilidad en el reto diario: jugar, resultado, historial y avisos", async ({ page }) => {
+      await page.goto("/diario");
+      await expect(page.getByText(/^Reto #\d+ · Setup 1 de 5$/)).toBeVisible();
+      expect(await fallosGraves(page)).toEqual([]);
+      await jugarDiario(page, { ir: false });
+      expect(await fallosGraves(page)).toEqual([]);
+      await page.goto("/diarios");
+      await expect(page.getByRole("heading", { level: 1, name: "Retos diarios" })).toBeVisible();
+      expect(await fallosGraves(page)).toEqual([]);
+      await page.goto("/ajustes");
+      await expect(page.getByRole("heading", { level: 2, name: "Avisos del reto diario" })).toBeVisible();
+      expect(await fallosGraves(page)).toEqual([]);
+    });
 
     test("sin fallos graves de accesibilidad en el reto de fondeo: jugar, resultado y final", async ({ page }) => {
       await empezarReto(page);

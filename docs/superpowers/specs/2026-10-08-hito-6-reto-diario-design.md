@@ -251,3 +251,54 @@ El autor aceptó las 6 recomendaciones, que ahora están en la §2:
 4. la racha se pierde si un día no se juega;
 5. el reto cuenta en Progreso al completarlo;
 6. Web Push estándar en vez de FCM.
+
+## 14. Resultado (2026-10-17)
+
+Hecho en la rama `hito-6` con el plan `docs/superpowers/plans/2026-10-12-hito-6-reto-diario.md`, tarea por tarea y con TDD.
+
+**Pruebas** (todas en verde):
+- núcleo: 108;
+- API: 219 (reto diario, reserva, migración, avisos con el ejemplo de la RFC 8291, limpieza de invitados);
+- app: 497;
+- navegador: 100, y 6 saltadas a propósito (ordenador y móvil; el reto de principio a fin, el invitado con sus 20 gastados, el vigilante de fugas, compartir y la imagen de 1080 × 1080, y axe en claro y oscuro de jugar, resultado, historial y Ajustes);
+- fábrica: 164 (sin cambios).
+
+Las de los paquetes, con `npm test --workspaces --if-present -- --testTimeout=30000`: el `npm test -- …` de la raíz no pasa la opción a cada paquete, y una prueba del ejercicio que ya existía tarda unos 8 s.
+
+**Reserva real** (`npm run reserva-diario:local` sobre la base local, el 2026-10-17): 22 activos con 220 cada uno, 4840 en total: **3994 libres y 846 quemados** (17,5 %). Los quemados salen sobre todo del margen de 16 días tras el último público en swing:
+
+| Activo | Libres | Quemados | | Activo | Libres | Quemados |
+|---|---|---|---|---|---|---|
+| audjpy | 181 | 39 | | gbpusd | 177 | 43 |
+| audusd | 181 | 39 | | ger40 | 163 | 57 |
+| brentusd | 165 | 55 | | jp225 | 183 | 37 |
+| btcusd | 193 | 27 | | nas100 | 173 | 47 |
+| ethusd | 181 | 39 | | nzdusd | 195 | 25 |
+| eurchf | 176 | 44 | | spx500 | 198 | 22 |
+| eurgbp | 177 | 43 | | uk100 | 199 | 21 |
+| eurjpy | 192 | 28 | | usdcad | 170 | 50 |
+| eurusd | 177 | 43 | | usdchf | 185 | 35 |
+| gbpjpy | 183 | 37 | | usdjpy | 174 | 46 |
+| xagusd | 200 | 20 | | xauusd | 171 | 49 |
+
+Con 5 por día dan unos 800 días, menos los que se quemen al saltar para cuadrar la mezcla: algo más de los 2 años previstos. La tarea programada lanzada a mano (`/cdn-cgi/handler/scheduled`) dejó preparados los retos de ayer a hoy + 7.
+
+**Capturas:** `docs/capturas/hito-6/` (Inicio, jugar, resultado, historial y Ajustes, en ordenador y móvil, claro y oscuro: 20). En el iPhone de Playwright (iOS 16.0), Ajustes dice que hace falta iOS 16.4, como debe.
+
+**Guía:** `docs/guias/avisos-en-local.md`, para probar un aviso real en Chrome del PC.
+
+**Desvíos del plan** (además de sus decisiones 1–13):
+- La 0005 reconstruye también `retos_fondeo`: borrar `sesiones` con retos que la apuntan dejaba la clave ajena rota (una base con retos no habría podido migrar).
+- La reserva vuelve a marcar en cada pasada todo lo que está en su cola (la carga del catálogo lo devuelve a público) y se marca tras cualquier carga, no solo la completa.
+- El repaso de un setup del reto va en `/diario/:fecha/:setup`: la fecha es lo que identifica el resultado en la API.
+- La lógica de los indicadores del setup (con la del invitado) pasó del ejercicio a `useIndicadoresSetup`, compartida con el reto diario.
+- La pantalla de jugar y el repaso, en euros con 1 lote, como el ejercicio.
+- Los ajustes de avisos (hora, recordatorio y zona de la suscripción) se guardan en el dispositivo, no en las preferencias de la cuenta: cada dispositivo tiene su suscripción.
+- `POST /api/diario` responde 201 si crea la sesión y 200 si ya la tenía.
+
+**Para el 3b:**
+- Las claves VAPID de producción, como secreto del Worker (`api/.env.publicar`, nunca en el chat), y `VAPID_SUJETO` con un correo real.
+- El cron en remoto (`triggers.crons`) y `DIARIO_INICIO` con la fecha del lanzamiento.
+- Medir la tarea programada: una ejecución puede hacer hasta 50 avisos y 50 recordatorios, y el plan gratuito permite 50 peticiones externas por invocación. Habrá que bajar el lote o encadenar invocaciones.
+- Activar la limpieza automática de cuentas anónimas del proveedor de acceso (la de la base de datos ya la hace la tarea).
+

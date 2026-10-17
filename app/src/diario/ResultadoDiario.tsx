@@ -79,7 +79,10 @@ export function ResultadoDiario() {
         </div>
         <div className="rounded-xl border border-linea bg-papel p-4">
           <dt className="etiqueta">{T.diario.tuRacha}</dt>
-          <dd className="cifras mt-2 text-sm font-bold">{T.diario.rachaLinea(T.diario.racha(r.racha), r.rachaMaxima)}</dd>
+          <dd className="mt-1 flex flex-col gap-1">
+            <span className="cifras font-titular text-3xl leading-none">{T.diario.racha(r.racha)}</span>
+            <span className="cifras text-xs text-gris">{T.diario.rachaMaxima(r.rachaMaxima)}</span>
+          </dd>
         </div>
       </dl>
       <div className="flex flex-wrap gap-2">

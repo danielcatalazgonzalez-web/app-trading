@@ -141,3 +141,38 @@ export async function empezarReto(page: Page) {
   await page.getByRole("button", { name: "Empezar reto" }).click();
   await expect(page.getByText(/^Día 1 de \d+ · 1 de \d+ hoy$/)).toBeVisible();
 }
+
+/**
+ * En el reto diario, hasta responder el 5.º, ninguna respuesta de sus rutas trae fechas, cierres, el «después» ni
+ * resultados (spec del hito 6, §4). Después se revelan: deja de mirar.
+ */
+export function vigilarDiario(page: Page): string[] {
+  const fugas: string[] = [];
+  let respondidas = 0;
+  page.on("response", async (r) => {
+    const url = new URL(r.url());
+    const metodo = r.request().method();
+    const delReto = url.pathname.startsWith("/api/diario") || url.pathname === "/api/respuestas" || /^\/api\/sesiones\/[^/]+\/setups\//.test(url.pathname);
+    if (!delReto || respondidas >= 5) return;
+    if (metodo === "POST" && url.pathname === "/api/respuestas") respondidas++;
+    const cuerpo = await r.text().catch(() => "");
+    // como claves: «cierre» también es una sesión de mercado (etiquetas.sesion) y puede salir en un «antes»
+    if (/"(momento|cierre)":|"(compra|venta)":\{|"resultado"|"20\d\d-\d\d-\d\dT/.test(cuerpo)) fugas.push(`${metodo} ${url.pathname}`);
+  });
+  return fugas;
+}
+
+/** Juega los 5 setups del reto de hoy con el teclado (Entraría, No entraría y Dudo, por turnos) y espera al resultado. */
+export async function jugarDiario(page: Page, { ir = true }: { ir?: boolean } = {}) {
+  if (ir) await page.goto("/diario");
+  const teclas = ["s", "n", "d", "s", "s"];
+  for (let i = 1; i <= 5; i++) {
+    await expect(page.getByText(new RegExp(`^Reto #[0-9]+ · Setup ${i} de 5$`))).toBeVisible();
+    // la barra del setup anterior sale con una animación: hasta que se va, la nueva puede no escuchar aún el teclado
+    await expect(page.getByRole("group", { name: "Tu decisión" })).toHaveCount(1);
+    await expect(page.getByRole("group", { name: "Tu decisión" }).getByRole("button").first()).toBeEnabled();
+    await page.keyboard.press(teclas[i - 1]);
+  }
+  await expect(page).toHaveURL(/\/diario\/\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByRole("img", { name: /^Tus 5 setups: / })).toBeVisible();
+}
