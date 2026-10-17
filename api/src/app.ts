@@ -17,6 +17,7 @@ import { borrarCuenta, fusionar } from "./cuenta";
 import { crearReto, retoActual } from "./fondeo";
 import { abandonarReto } from "./fondeo-jugar";
 import { historialRetos, verFinalReto } from "./fondeo-final";
+import { empezarDiario, historialDiarios, resultadoDiario, verDiario } from "./diario";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -53,6 +54,7 @@ const RUTA_SESION = /^\/sesiones\/([^/]+)\/(terminar|revision)$/;
 const RUTA_RESULTADO = /^\/sesiones\/([^/]+)\/setups\/([^/]+)\/resultado$/;
 const RUTA_ABANDONAR = /^\/fondeo\/([^/]+)\/abandonar$/;
 const RUTA_RETO = /^\/fondeo\/([^/]+)$/;   // «/fondeo/actual» se mira antes
+const RUTA_DIARIO = /^\/diario\/(\d{4}-\d{2}-\d{2})\/resultado$/;
 
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -64,11 +66,13 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
   const resultado = RUTA_RESULTADO.exec(ruta);
   const abandonar = RUTA_ABANDONAR.exec(ruta);
   const unReto = ruta === "/fondeo/actual" ? null : RUTA_RETO.exec(ruta);
+  const diario = RUTA_DIARIO.exec(ruta);
   const clave = antes ? "/sesiones/:sesion/setups/:setup/antes"
     : resultado ? "/sesiones/:sesion/setups/:setup/resultado"
     : deSesion ? `/sesiones/:sesion/${deSesion[2]}`
     : abandonar ? "/fondeo/:id/abandonar"
-    : unReto ? "/fondeo/:id" : ruta;
+    : unReto ? "/fondeo/:id"
+    : diario ? "/diario/:fecha/resultado" : ruta;
   const parametros = new URL(request.url).searchParams;
   switch (`${request.method} ${clave}`) {
     case "POST /alta":
@@ -111,6 +115,14 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return verFinalReto(env, await autenticar(request, env, dependencias.claves), unReto![1]);
     case "POST /fondeo/:id/abandonar":
       return abandonarReto(env, await autenticar(request, env, dependencias.claves), abandonar![1]);
+    case "GET /diario":
+      return verDiario(env, await autenticar(request, env, dependencias.claves), parametros.get("fecha"));
+    case "POST /diario":
+      return empezarDiario(request, env, await autenticar(request, env, dependencias.claves));
+    case "GET /diario/:fecha/resultado":
+      return resultadoDiario(env, await autenticar(request, env, dependencias.claves), diario![1]);
+    case "GET /diarios":
+      return historialDiarios(env, await autenticar(request, env, dependencias.claves), parametros.get("antes"));
     case "GET /progreso/decisiones":
       return decisionesReveladas(env, await autenticar(request, env, dependencias.claves), Math.max(0, Number(parametros.get("desde")) || 0));
     default:

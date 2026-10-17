@@ -11,7 +11,7 @@ export const MAX_DESCARGADOS = 5;
 export interface DatosSetupSesion {
   id: string;
   usuario: string;
-  tipo: "entrenamiento" | "examen" | "fondeo";
+  tipo: "entrenamiento" | "examen" | "fondeo" | "diario";
   estado: "en_curso" | "terminada";
   tamano: number;
   revision: string | null;

@@ -6,4 +6,5 @@ export interface Env {
   FIREBASE_PROYECTO: string;
   ORIGEN_APP: string;
   TURNSTILE_SECRETO?: string;   // secreto de Cloudflare; solo en producción
+  DIARIO_INICIO: string;        // "YYYY-MM-DD" del reto diario #1 (en local, una fecha fija; al publicar, la del lanzamiento)
 }

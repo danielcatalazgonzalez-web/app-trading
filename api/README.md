@@ -29,7 +29,7 @@ Al acabar marca la **reserva del reto diario** (hito 6, spec §5): los 220 setup
 
 ## Rutas
 
-La app y la API comparten dirección: todo lo de la API va bajo `/api/`. Los errores responden `{"error": "mensaje", "codigo": "…"}`; la app decide por el código (`peticion`, `token`, `sin_alta`, `turnstile`, `limite_descargas`, `no_encontrado`, `respondido`, `sin_setups`, `limite_ritmo`, `limite_sesiones`, `limite_minuto`, `limite_dia`, `interno`, `acceso_caido`, `solo_registrados`, `reto_abierto`, `sin_meses`, `fuera_de_turno`, `reto_cerrado`…).
+La app y la API comparten dirección: todo lo de la API va bajo `/api/`. Los errores responden `{"error": "mensaje", "codigo": "…"}`; la app decide por el código (`peticion`, `token`, `sin_alta`, `turnstile`, `limite_descargas`, `no_encontrado`, `respondido`, `sin_setups`, `limite_ritmo`, `limite_sesiones`, `limite_minuto`, `limite_dia`, `interno`, `acceso_caido`, `solo_registrados`, `reto_abierto`, `sin_meses`, `fuera_de_turno`, `reto_cerrado`, `fecha_fuera`, `fecha_pasada`, `sin_reto`…).
 
 | Ruta | Qué hace |
 |---|---|
@@ -37,12 +37,16 @@ La app y la API comparten dirección: todo lo de la API va bajo `/api/`. Los err
 | `GET /api/yo` | Usuario del token (`{id, anonimo}`) |
 | `POST /api/sesiones` | Crea una sesión de entrenamiento con filtros |
 | `GET /api/sesiones/:sesion/setups/:setup/antes` | Gráficos del setup (solo de la sesión propia) |
-| `POST /api/respuestas` | Guarda la respuesta y devuelve el resultado. En un reto de fondeo lleva `riesgo` (0,25, 0,5, 1 o 2) al entrar y devuelve el «después» recortado, la R, el cambio en céntimos y el estado del reto |
+| `POST /api/respuestas` | Guarda la respuesta y devuelve el resultado (en un examen y en el reto diario, solo la confirma; la 5.ª del reto diario devuelve `{ok, completado: true}`). En un reto de fondeo lleva `riesgo` (del 0,1 al 10, en pasos de 0,05) al entrar y devuelve el «después» recortado, la R, el cambio en céntimos y el estado del reto |
 | `POST /api/fondeo` `{capital, estilo, activos}` | Crea un reto de fondeo (solo registrados): elige el mes y fija la lista. 409 `reto_abierto`, 422 `sin_meses` |
 | `GET /api/fondeo/actual` | El reto abierto (204 si no hay; lo cierra si lleva 30 días sin jugarse). Nunca da fechas |
 | `POST /api/fondeo/:id/abandonar` | Abandona el reto: no superado con el % que llevaba |
 | `GET /api/fondeo/:id` | El final de un reto cerrado: el mes, la curva y la revisión con riesgo y $ (404 mientras está abierto) |
 | `GET /api/fondeo?antes=` | Historial de retos de 20 en 20 |
+| `GET /api/diario?fecha=` | El reto diario de esa fecha (solo de ayer a mañana, UTC; 400 `fecha_fuera`): número, los 5 setups, la sesión del usuario, cuántos lleva, si lo completó y su racha. Crea antes, en orden, los retos que falten. 503 `sin_reto` si la reserva no llega. Nunca da fechas reales, activos ni resultados |
+| `POST /api/diario` `{fecha}` | La sesión del usuario para esa fecha (la crea o devuelve la suya). 409 `fecha_pasada` si ya empezó una posterior. Los invitados también juegan, fuera de sus 20 |
+| `GET /api/diario/:fecha/resultado` | Con el reto completado: cada setup con su decisión, casilla, R y lo que hicieron los demás (`entraron`, `jugadores`), la R total, la racha y el texto de la tarjeta |
+| `GET /api/diarios?antes=` | Retos diarios completados de 20 en 20, con casillas y R |
 
 **Secretos:** en producción, `TURNSTILE_SECRETO` (se guarda con `wrangler secret put TURNSTILE_SECRETO`, nunca en el código).
 

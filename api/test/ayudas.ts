@@ -185,3 +185,32 @@ export async function sembrarMes(o: { activo: string; base: number; n: number; d
   }
   return filas;
 }
+
+/**
+ * La reserva del reto diario sembrada a mano (spec del hito 6, §5): `activos` activos («dia00»…) con `n` setups cada
+ * uno, uno cada 12 h, intradía y swing alternos y las tres dificultades repartidas; con reserva = 2, su fila «libre»
+ * en la cola y sus ficheros (el «después» dura 24 h, así que llega al siguiente setup del activo).
+ */
+export async function sembrarReserva(activos: number, n: number, base = 50_000): Promise<FilaSetup[]> {
+  const dificultades = ["facil", "media", "dificil"];
+  const filas = Array.from({ length: activos * n }, (_, k) => {
+    const a = Math.floor(k / n);
+    const i = k % n;
+    return fila(base + k, {
+      activo: `dia${String(a).padStart(2, "0")}`, estilo: i % 2 ? "swing" : "intradia", dificultad: dificultades[(i + a) % 3], reserva: 2,
+      momento: new Date(Date.UTC(2024, 0, 1) + a * 3_600_000 + i * 43_200_000).toISOString().replace(/\.\d{3}Z$/, "Z"), cierre: 60,
+    });
+  });
+  await sembrarFilas(filas);
+  for (let i = 0; i < filas.length; i += 50) {
+    await env.DB.batch(filas.slice(i, i + 50).map((f) =>
+      env.DB.prepare("INSERT INTO reserva_diario (setup, activo, momento, estado) VALUES (?, ?, ?, 'libre')").bind(f.id, f.activo, f.momento)));
+  }
+  for (const f of filas) {
+    await env.SETUPS.put(`antes/${f.id}.json.gz`, await gz(antesDe(f)));
+    await env.SETUPS.put(`despues/${f.id}.json.gz`, await gz({
+      ...despuesDe(f, 1.2, -1), velas: { M5: Array.from({ length: 289 }, (_, j) => [j * 300, 0, 1, -1, 0, 1]) },
+    }));
+  }
+  return filas;
+}
