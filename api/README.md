@@ -47,6 +47,11 @@ La app y la API comparten dirección: todo lo de la API va bajo `/api/`. Los err
 | `POST /api/diario` `{fecha}` | La sesión del usuario para esa fecha (la crea o devuelve la suya). 409 `fecha_pasada` si ya empezó una posterior. Los invitados también juegan, fuera de sus 20 |
 | `GET /api/diario/:fecha/resultado` | Con el reto completado: cada setup con su decisión, casilla, R y lo que hicieron los demás (`entraron`, `jugadores`), la R total, la racha y el texto de la tarjeta |
 | `GET /api/diarios?antes=` | Retos diarios completados de 20 en 20, con casillas y R |
+| `GET /api/push/clave` | La clave pública VAPID de los avisos (503 `sin_avisos` si el servidor no tiene claves) |
+| `PUT /api/push/suscripcion` `{endpoint, keys, zona, horaAviso, recordatorio}` | Guarda la suscripción del dispositivo (solo servicios push conocidos, por https) y calcula el próximo aviso y recordatorio en su zona. Como mucho 5 por usuario: la sexta sustituye a la más antigua |
+| `DELETE /api/push/suscripcion` `{endpoint}` | Borra la del dispositivo |
+
+**Tarea programada** (cada 15 minutos, `triggers.crons`): prepara los retos diarios hasta 7 días vista, manda los avisos («El reto #N está listo») y los recordatorios de las 20:00 (solo con racha de 2 o más y sin haber jugado hoy), como mucho 2 al día por suscripción y de 50 en 50 por tipo; borra las suscripciones caducadas (404/410), avisa en el registro si quedan menos de 150 setups libres en la reserva y borra a los invitados sin actividad en 30 días. Web Push sin librerías (RFC 8291 y 8292, `src/push.ts`). En local: `npm run claves-push -w api` escribe un par VAPID en `api/.dev.vars` (ignorado por git) y `dev:local` arranca con `--test-scheduled` para lanzarla a mano.
 
 **Secretos:** en producción, `TURNSTILE_SECRETO` (se guarda con `wrangler secret put TURNSTILE_SECRETO`, nunca en el código).
 

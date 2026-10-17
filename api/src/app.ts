@@ -18,6 +18,7 @@ import { crearReto, retoActual } from "./fondeo";
 import { abandonarReto } from "./fondeo-jugar";
 import { historialRetos, verFinalReto } from "./fondeo-final";
 import { empezarDiario, historialDiarios, resultadoDiario, verDiario } from "./diario";
+import { borrarSuscripcion, claveAvisos, guardarSuscripcion, tareaProgramada } from "./avisos";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -45,6 +46,10 @@ export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
         console.error(error);
         return conCabeceras(json({ error: "Error interno", codigo: "interno" }, 500), cors);
       }
+    },
+    // cada 15 minutos (wrangler.jsonc): prepara los retos diarios, manda los avisos y borra a los invitados inactivos
+    scheduled(controller, env, ctx) {
+      ctx.waitUntil(tareaProgramada(env, controller.scheduledTime, dependencias.fetchExterno ?? ((r, i) => fetch(r, i))));
     },
   };
 }
@@ -123,6 +128,12 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return resultadoDiario(env, await autenticar(request, env, dependencias.claves), diario![1]);
     case "GET /diarios":
       return historialDiarios(env, await autenticar(request, env, dependencias.claves), parametros.get("antes"));
+    case "GET /push/clave":
+      return claveAvisos(env);
+    case "PUT /push/suscripcion":
+      return guardarSuscripcion(request, env, await autenticar(request, env, dependencias.claves));
+    case "DELETE /push/suscripcion":
+      return borrarSuscripcion(request, env, await autenticar(request, env, dependencias.claves));
     case "GET /progreso/decisiones":
       return decisionesReveladas(env, await autenticar(request, env, dependencias.claves), Math.max(0, Number(parametros.get("desde")) || 0));
     default:

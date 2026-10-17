@@ -7,4 +7,7 @@ export interface Env {
   ORIGEN_APP: string;
   TURNSTILE_SECRETO?: string;   // secreto de Cloudflare; solo en producción
   DIARIO_INICIO: string;        // "YYYY-MM-DD" del reto diario #1 (en local, una fecha fija; al publicar, la del lanzamiento)
+  VAPID_PUBLICA?: string;       // clave pública de los avisos (punto P-256 sin comprimir, base64url)
+  VAPID_PRIVADA?: string;       // su «d»; secreto: en local, api/.dev.vars (npm run claves-push); en producción, secreto del Worker
+  VAPID_SUJETO: string;         // contacto para los servicios push («mailto:…»)
 }

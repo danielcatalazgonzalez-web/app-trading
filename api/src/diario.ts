@@ -77,9 +77,9 @@ async function crearReto(db: D1Database, fecha: string, inicio: string): Promise
  * Crea, en orden, los retos que falten hasta `fecha`: desde el día siguiente al último creado, pero nunca antes de
  * ayer (los que ya salieron de la ventana nadie puede jugarlos) ni del primero. Devuelve cuántos creó esta llamada.
  */
-export async function prepararHasta(db: D1Database, fecha: string, inicio: string): Promise<number> {
+export async function prepararHasta(db: D1Database, fecha: string, inicio: string, ahora = Date.now()): Promise<number> {
   const ultima = await db.prepare("SELECT MAX(fecha) AS fecha FROM retos_diarios").first<{ fecha: string | null }>();
-  const desde = [ultima?.fecha ? sumarDias(ultima.fecha, 1) : inicio, sumarDias(fechaUtc(Date.now()), -1), inicio].sort().at(-1)!;
+  const desde = [ultima?.fecha ? sumarDias(ultima.fecha, 1) : inicio, sumarDias(fechaUtc(ahora), -1), inicio].sort().at(-1)!;
   let creados = 0;
   for (let d = desde; d <= fecha; d = sumarDias(d, 1)) {
     const creado = await crearReto(db, d, inicio);

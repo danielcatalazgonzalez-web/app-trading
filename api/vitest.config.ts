@@ -8,7 +8,14 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migraciones } },
+        miniflare: {
+          bindings: {
+            TEST_MIGRATIONS: migraciones,
+            // un par VAPID SOLO PARA LAS PRUEBAS (generado una vez; nunca se usa fuera de ellas)
+            VAPID_PUBLICA: "BDhaN2qY4Ut7Tdx_BKiCENYz9BD9xELsLtYZA-xD1uPufUyIfTHGFklbeh1-XvRuptYfqO9H16J8fPY_ZJEWfls",
+            VAPID_PRIVADA: "kZOOr_lAW48Q321y9QaLaJS0hzZxYcyqyOpGmdKmJgo",
+          },
+        },
       }),
     ],
     test: {

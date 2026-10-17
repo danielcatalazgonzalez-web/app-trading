@@ -79,4 +79,9 @@ export default {
     }
     return app.fetch!(request, env, ctx);
   },
+  // la tarea programada, como en producción (en local se lanza a mano con «wrangler dev --test-scheduled»)
+  async scheduled(controller, env, ctx) {
+    const { app } = await preparar();
+    await app.scheduled!(controller, env, ctx);
+  },
 } satisfies ExportedHandler<Env>;

@@ -5,8 +5,11 @@
   "vars": {
     "FIREBASE_PROYECTO": "entrenamiento-trading-local",
     "ORIGEN_APP": "http://localhost:5173",
-    "DIARIO_INICIO": "2026-10-12"
+    "DIARIO_INICIO": "2026-10-12",
+    "VAPID_SUJETO": "mailto:avisos@example.com"
   },
+  // la tarea programada del reto diario (hito 6): prepara retos, manda avisos y borra invitados inactivos
+  "triggers": { "crons": ["*/15 * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",

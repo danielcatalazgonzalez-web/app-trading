@@ -50,14 +50,19 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
  */
 export async function borrarCuenta(env: Env, usuario: Usuario): Promise<Response> {
   exigirRegistrado(usuario);
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM retos_fondeo WHERE usuario = ?").bind(usuario.id),   // antes que sus sesiones (clave ajena)
-    env.DB.prepare("DELETE FROM diarios_jugados WHERE usuario = ?").bind(usuario.id),
-    env.DB.prepare("DELETE FROM suscripciones_push WHERE usuario = ?").bind(usuario.id),
-    env.DB.prepare("DELETE FROM respuestas WHERE usuario = ?").bind(usuario.id),
-    env.DB.prepare("DELETE FROM sesion_setups WHERE sesion IN (SELECT id FROM sesiones WHERE usuario = ?)").bind(usuario.id),
-    env.DB.prepare("DELETE FROM sesiones WHERE usuario = ?").bind(usuario.id),
-    env.DB.prepare("DELETE FROM usuarios WHERE id = ?").bind(usuario.id),
-  ]);
+  await env.DB.batch(sentenciasBorrarUsuario(env, usuario.id));
   return new Response(null, { status: 204 });
+}
+
+/** Todo lo de un usuario, en orden de claves ajenas; lo comparten «Borrar mi cuenta» y la limpieza de invitados. */
+export function sentenciasBorrarUsuario(env: Env, usuarioId: string): D1PreparedStatement[] {
+  return [
+    env.DB.prepare("DELETE FROM retos_fondeo WHERE usuario = ?").bind(usuarioId),   // antes que sus sesiones (clave ajena)
+    env.DB.prepare("DELETE FROM diarios_jugados WHERE usuario = ?").bind(usuarioId),
+    env.DB.prepare("DELETE FROM suscripciones_push WHERE usuario = ?").bind(usuarioId),
+    env.DB.prepare("DELETE FROM respuestas WHERE usuario = ?").bind(usuarioId),
+    env.DB.prepare("DELETE FROM sesion_setups WHERE sesion IN (SELECT id FROM sesiones WHERE usuario = ?)").bind(usuarioId),
+    env.DB.prepare("DELETE FROM sesiones WHERE usuario = ?").bind(usuarioId),
+    env.DB.prepare("DELETE FROM usuarios WHERE id = ?").bind(usuarioId),
+  ];
 }
