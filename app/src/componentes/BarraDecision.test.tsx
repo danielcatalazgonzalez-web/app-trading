@@ -23,6 +23,15 @@ describe("barra de decisión", () => {
     expect(onDecidir.mock.calls).toEqual([["no_entraria"]]);
   });
 
+  it("desactivada (sin conexión, en el reto diario): botones desactivados, teclas sin efecto y «Sin conexión»", async () => {
+    const onDecidir = vi.fn();
+    render(<BarraDecision nivel={1} desactivada onDecidir={onDecidir} />);
+    for (const boton of screen.getAllByRole("button")) expect(boton).toBeDisabled();
+    await userEvent.keyboard("s");
+    expect(onDecidir).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent("Sin conexión");
+  });
+
   it("escribir en un campo no decide nada", async () => {
     const onDecidir = vi.fn();
     render(<><input aria-label="campo" /><BarraDecision nivel={1} onDecidir={onDecidir} /></>);

@@ -20,3 +20,14 @@ describe("adónde lleva la flecha «Volver»", () => {
     expect(destinoVolver(ruta, true)).toBe(destino);
   });
 });
+
+describe("la flecha de volver en el reto diario", () => {
+  it("jugar vuelve a Inicio; el resultado, atrás (o a Inicio); su repaso, al resultado; el historial, atrás (o a Perfil)", () => {
+    expect(destinoVolver("/diario", true)).toBe("/");
+    expect(destinoVolver("/diario/2026-10-12", true)).toBe(-1);
+    expect(destinoVolver("/diario/2026-10-12", false)).toBe("/");
+    expect(destinoVolver("/diario/2026-10-12/aaaaaaaaaaa2", true)).toBe("/diario/2026-10-12");
+    expect(destinoVolver("/diarios", true)).toBe(-1);
+    expect(destinoVolver("/diarios", false)).toBe("/perfil");
+  });
+});

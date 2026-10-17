@@ -1,7 +1,7 @@
-import { ESTRATEGIAS, type IdEstrategia, type IndicadorGrafico, type SetupAntes } from "@app/nucleo";
+import type { SetupAntes } from "@app/nucleo";
 import { CalendarClock, Hourglass, WifiOff, X } from "lucide-react";
 import { AnimatePresence } from "motion/react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
 import { Navigate, useNavigate } from "react-router";
 import type { Decision, Nivel } from "../api/tipos";
@@ -18,9 +18,9 @@ import { useCuenta } from "../cuenta/Cuenta";
 import { quedanInvitado } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { explicar } from "../explicacion";
-import { claveIndicador, tieneVolumen, tonosIndicadores } from "../graficos/datos";
 import { formatearImporte } from "../graficos/formato";
 import { MenuIndicadores } from "../graficos/MenuIndicadores";
+import { useIndicadoresSetup } from "../graficos/useIndicadoresSetup";
 import { PanelGraficos } from "../graficos/PanelGraficos";
 import { eurosDeDistancia } from "../lotes";
 import { costeSpreadR, ladoDelResultado, vistaResultado } from "../resultado";
@@ -53,15 +53,12 @@ export function Ejercicio() {
   const { motor, estado } = useMotor();
   const { estado: cuenta } = useCuenta();
   const { abrir } = useRegistro();
-  const { preferencias, cambiar } = usePreferencias();
+  const { preferencias } = usePreferencias();
   const avisar = useAvisar();
   const reducir = useSinAnimarResultado();
   const [saltar, setSaltar] = useState(0);
   const [animados, setAnimados] = useState<ReadonlySet<string>>(new Set());
   const seccion = useRef<HTMLElement>(null);
-  const [quitados, setQuitados] = useState<{ setup: string; claves: string[] }>({ setup: "", claves: [] });
-  // el indicador que eligió el invitado, solo para ese setup (no se guarda: el siguiente empieza con el de su estrategia)
-  const [elegido, setElegido] = useState<{ setup: string; indicador: IndicadorGrafico } | null>(null);
   const [confirmar, setConfirmar] = useState(false);
   const [abandonar, setAbandonar] = useState(false);
   const [cierre, setCierre] = useState<"cerrando" | "error" | null>(null);
@@ -96,31 +93,7 @@ export function Ejercicio() {
     if (seccion.current) entrarEscalonado([...seccion.current.children].filter((e) => !e.hasAttribute("data-barra-abajo")), { reducir });
   }, [id, conAntes]);
 
-  const conVolumen = useMemo(() => !!antes && Object.values(antes.velas).some((v) => v && tieneVolumen(v)), [antes]);
-
-  // Los de la estrategia son un indicador: van en un chip («EMA 21 · 50 · 200») y se quitan juntos.
-  const conjunto = useMemo(() => (antes ? ESTRATEGIAS[antes.estrategia as IdEstrategia]?.grafico ?? [] : []), [antes]);
-
-  const { indicadores, tonos } = useMemo<{ indicadores: IndicadorGrafico[]; tonos: Record<string, number[]> }>(() => {
-    if (!antes) return { indicadores: [], tonos: {} };
-    const quitadosAqui = quitados.setup === antes.id ? quitados.claves : [];
-    const todos: IndicadorGrafico[] = [];
-    const vistos = new Set<string>();
-    // sin datos de volumen en el activo, el volumen no se dibuja: no cuenta
-    const extra = preferencias.indicadoresExtra.filter((i) => conVolumen || i.tipo !== "volumen");
-    // el invitado ve uno en cada setup: el que eligió para este o, si no eligió, el de su estrategia (lo guardado no
-    // cuenta); con cuenta, los de la estrategia y los suyos, que se recuerdan
-    const suyo = elegido?.setup === antes.id ? elegido.indicador : null;
-    const base = cuenta.anonimo ? (suyo ? [suyo] : conjunto) : [...conjunto, ...extra];
-    for (const i of base) {
-      const clave = claveIndicador(i);
-      if (vistos.has(clave)) continue;
-      vistos.add(clave);
-      todos.push(i);
-    }
-    // los colores salen de todos, también de los quitados: quitar uno no cambia el color de los demás
-    return { indicadores: todos.filter((i) => !quitadosAqui.includes(claveIndicador(i))), tonos: tonosIndicadores(todos) };
-  }, [antes, conjunto, quitados, elegido, preferencias.indicadoresExtra, cuenta.anonimo, conVolumen]);
+  const { indicadores, conjunto, tonos, quitar, anadir, conVolumen } = useIndicadoresSetup(antes, cuenta.anonimo);
 
   const decidir = useCallback((d: Decision) => void motor.responder(d), [motor]);
 
@@ -199,32 +172,6 @@ export function Ejercicio() {
   const lado = resultado && respuesta ? ladoDelResultado(s.nivel, respuesta.decision, resultado) : null;
   const ultimo = s.ids.slice(s.indice + 1).every((x) => s.saltados.includes(x));
   const botonSiguiente = <Boton variante="tinta" onClick={siguiente}>{ultimo ? T.resultado.verResumen : T.resultado.siguiente}</Boton>;
-
-  function quitar(lista: IndicadorGrafico[]) {
-    const claves = lista.map(claveIndicador);
-    const delMenu = (x: IndicadorGrafico) => claves.includes(claveIndicador(x));
-    if (cuenta.anonimo && elegido?.setup === antes!.id && delMenu(elegido.indicador)) {
-      setElegido(null);   // quitar el que eligió devuelve el de la estrategia
-    } else if (!cuenta.anonimo && preferencias.indicadoresExtra.some(delMenu)) {
-      cambiar({ indicadoresExtra: preferencias.indicadoresExtra.filter((x) => !delMenu(x)) });
-    } else {
-      setQuitados((q) => ({ setup: antes!.id, claves: [...(q.setup === antes!.id ? q.claves : []), ...claves] }));
-    }
-  }
-  function anadir(i: IndicadorGrafico) {
-    const clave = claveIndicador(i);
-    if (cuenta.anonimo) {
-      // uno en el setup: el elegido sustituye a lo que hubiera; elegir uno de la estrategia es volver a los de la
-      // estrategia, enteros
-      const deLaEstrategia = conjunto.some((x) => claveIndicador(x) === clave);
-      const delConjunto = new Set(conjunto.map(claveIndicador));
-      setQuitados((q) => ({ ...q, claves: q.claves.filter((c) => c !== clave && !(deLaEstrategia && delConjunto.has(c))) }));
-      setElegido(deLaEstrategia ? null : { setup: antes!.id, indicador: i });
-      return;
-    }
-    setQuitados((q) => ({ ...q, claves: q.claves.filter((c) => c !== clave) }));
-    if (!preferencias.indicadoresExtra.some((x) => claveIndicador(x) === clave)) cambiar({ indicadoresExtra: [...preferencias.indicadoresExtra, i] });
-  }
 
   // Abandonar (entrenamiento) o «Terminar ahora» (examen): en la fila de la cabecera, con su confirmación.
   const accionSalir = s.tipo === "examen" ? (

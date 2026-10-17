@@ -21,10 +21,13 @@ const SALIDA = [0.22, 1, 0.36, 1] as const;
  * queda encendida mientras las otras se apagan, y la barra baja y desaparece (en la pantalla, con `AnimatePresence`).
  */
 /** `animada={false}` (el examen: sin resultado entre setups, la barra del siguiente sale enseguida): sin entrar ni salir. */
-export function BarraDecision({ nivel, animada = true, onDecidir }: { nivel: Nivel; animada?: boolean; onDecidir: (d: Decision) => void }) {
+/** `desactivada`: sin conexión (el reto diario se juega contra el servidor): ni botones ni teclas, y «Sin conexión». */
+export function BarraDecision({ nivel, animada = true, desactivada = false, onDecidir }: {
+  nivel: Nivel; animada?: boolean; desactivada?: boolean; onDecidir: (d: Decision) => void;
+}) {
   const [elegida, setElegida] = useState<Decision | null>(null);
   const decidir = (d: Decision) => {
-    if (elegida) return;
+    if (elegida || desactivada) return;
     setElegida(d);
     vibrar(8);
     onDecidir(d);
@@ -50,13 +53,14 @@ export function BarraDecision({ nivel, animada = true, onDecidir }: { nivel: Niv
       exit={animada ? { y: "100%", opacity: 0, transition: { duration: 0.2, delay: 0.08, ease: SALIDA } } : undefined}
       transition={{ duration: 0.36, ease: SALIDA }}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-papel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
+      {desactivada && <p role="status" className="mx-auto mb-2 max-w-3xl text-center text-xs text-aviso">{T.fondeo.sinConexion}</p>}
       <div className="mx-auto grid max-w-3xl grid-cols-3 gap-2">
         {OPCIONES[nivel].map((o) => (
-          <motion.button key={o.decision} type="button" onClick={() => decidir(o.decision)}
+          <motion.button key={o.decision} type="button" disabled={desactivada} onClick={() => decidir(o.decision)}
             whileTap={{ scale: 0.95 }}
             animate={elegida === null ? { opacity: 1, scale: 1 } : elegida === o.decision ? { opacity: 1, scale: 1.03 } : { opacity: 0.25, scale: 0.97 }}
             transition={{ duration: 0.16, ease: SALIDA }}
-            className={cn("flex flex-col items-center gap-0.5 rounded-xl border px-2 py-3 text-sm font-bold", ESTILOS[o.estilo])}>
+            className={cn("flex flex-col items-center gap-0.5 rounded-xl border px-2 py-3 text-sm font-bold disabled:opacity-50", ESTILOS[o.estilo])}>
             <span>{T.decisiones[o.decision]}</span>
             <kbd className="hidden font-texto text-[11px] font-normal opacity-70 md:block">{o.tecla}</kbd>
           </motion.button>

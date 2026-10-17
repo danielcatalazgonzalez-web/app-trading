@@ -53,6 +53,7 @@ export const RUTAS: RouteObject[] = [
       { path: "fondeos", element: <HistorialRetos /> },
       { path: "diario", element: <JugarDiario /> },
       { path: "diario/:fecha", element: <ResultadoDiario /> },
+      { path: "diario/:id/:setup", element: <Repaso de="diario" /> },
       { path: "diarios", element: <HistorialDiario /> },
       { path: "*", element: <NoEncontrado /> },
     ],

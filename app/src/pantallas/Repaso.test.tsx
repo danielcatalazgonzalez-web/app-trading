@@ -110,3 +110,22 @@ describe("repaso de un setup del reto de fondeo", () => {
     expect(within(tarjeta).queryByText(/\$/)).not.toBeInTheDocument();
   });
 });
+
+describe("repaso de un setup del reto diario", () => {
+  const diario = { fecha: "2026-10-17", numero: 6, sesion: "ses", casillas: [], rTotal: 0, racha: 1, rachaMaxima: 1, texto: "",
+    setups: ["aaaaaaaaaaa1", "aaaaaaaaaaa2", "aaaaaaaaaaa3"].map((setup) => ({ setup, decision: "entraria", casilla: "acierto", r: 1.17, entraron: 1, jugadores: 1 })) };
+  const resultadoReto = vi.fn(async () => ({ v: 1 as const, id: "aaaaaaaaaaa2", velas: {}, direccion: "compra" as const,
+    resultado: { r: 1.17, toca: "objetivo" as const, minutos: 47 } }));
+
+  it("como al jugarlo, en euros con 1 lote: «Setup 2 · Entraría», sus gráficos y la tarjeta; el anterior y el siguiente", async () => {
+    const antesDe = vi.fn(async () => antes);
+    renderizar("/diario/2026-10-17/aaaaaaaaaaa2", { cliente: { resultadoDiario: async () => diario as never, antes: antesDe, resultadoReto } });
+    expect(await screen.findByText("Setup 2 · Entraría")).toBeInTheDocument();
+    expect(antesDe).toHaveBeenCalledWith("ses", "aaaaaaaaaaa2");
+    expect(resultadoReto).toHaveBeenCalledWith("ses", "aaaaaaaaaaa2");
+    expect(screen.getByTestId("graficos")).toHaveTextContent("con resultado");
+    expect(screen.getByText("+423 €")).toBeInTheDocument();   // 1,17 R con 1 lote de oro, como el ejercicio
+    expect(screen.getByRole("link", { name: /Anterior/ })).toHaveAttribute("href", "/diario/2026-10-17/aaaaaaaaaaa1");
+    expect(screen.getByRole("link", { name: /Siguiente/ })).toHaveAttribute("href", "/diario/2026-10-17/aaaaaaaaaaa3");
+  });
+});

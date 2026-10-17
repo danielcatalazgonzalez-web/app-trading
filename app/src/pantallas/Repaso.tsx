@@ -21,12 +21,13 @@ type Fila = RevisionExamen["setups"][number] & { riesgo?: number | null; cambio?
 interface Datos { nivel: Nivel; setups: Fila[]; antes: SetupAntes; resultado: ResultadoSetup }
 
 /**
- * Un setup del examen o del reto de fondeo, en modo lectura y con la misma cara que al jugarlo: la tarjeta del setup,
+ * Un setup del examen, del reto de fondeo o del reto diario, en modo lectura y con la misma cara que al jugarlo: la tarjeta del setup,
  * sus gráficos con el «después» animado, el resultado y la explicación; debajo, el anterior y el siguiente. El examen,
  * en euros con 1 lote como el ejercicio; el reto, como al jugarlo: el setup y el resultado en los $ de su riesgo (sin
- * entrar, en R), con el «después» recortado y solo con el lado de la estrategia (nivel 1).
+ * entrar, en R), con el «después» recortado y solo con el lado de la estrategia (nivel 1). El reto diario, como el
+ * ejercicio en euros con 1 lote; su «después», recortado como el del fondeo (`id` es la fecha del reto).
  */
-export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
+export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" | "diario" }) {
   const { id = "", setup = "" } = useParams();
   const cliente = useCliente();
   const { estado: cuenta } = useCuenta();
@@ -43,6 +44,12 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
     const cargar: Promise<Datos> = de === "fondeo"
       ? Promise.all([cliente.finalReto(id), cliente.antes(id, setup), cliente.resultadoReto(id, setup)])
         .then(([final, antes, resultado]) => ({ nivel: 1, setups: final.revision.setups, antes, resultado: aResultadoSetup(resultado) }))
+      : de === "diario"
+      ? cliente.resultadoDiario(id).then(async (r): Promise<Datos> => {
+          const [antes, resultado] = await Promise.all([cliente.antes(r.sesion, setup), cliente.resultadoReto(r.sesion, setup)]);
+          const setups = r.setups.map((f) => ({ setup: f.setup, decision: f.decision, r: f.r, acierto: f.casilla === "duda" ? null : f.casilla === "acierto" }));
+          return { nivel: 1, setups, antes, resultado: aResultadoSetup(resultado) };
+        })
       : Promise.all([cliente.revision(id), cliente.antes(id, setup), cliente.resultado(id, setup)])
         .then(([rev, antes, resultado]) => ({ nivel: rev.nivel, setups: rev.setups, antes, resultado }));
     cargar.then((d) => vivo && setDatos(d)).catch(() => vivo && setDatos("error"));
@@ -60,12 +67,12 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" }) {
   const fila = setups[indice];
   const decision = (fila?.decision ?? "dudo") as Decision;
   const estrategia = ESTRATEGIAS[antes.estrategia as IdEstrategia];
-  const euros = de === "examen";
+  const euros = de !== "fondeo";   // el examen y el reto diario, como el ejercicio: en euros con 1 lote
   // en el reto, 1 R en $ sale del cambio del saldo (con r = 0 no se sabe: la tarjeta del setup, en R)
   const dolares = !euros && fila?.riesgo != null && fila.r ? dolaresPorR(fila.cambio ?? 0, fila.r) : null;
   const dineroPorR = euros ? eurosDeDistancia(antes.activo, antes.stop) : fila?.riesgo != null ? dolares ?? 0 : null;
   const vista = vistaResultado(nivel, decision, resultado, dineroPorR, costeSpreadR(antes, resultado));
-  const base = de === "examen" ? `/examenes/${id}` : `/fondeo/${id}`;
+  const base = de === "examen" ? `/examenes/${id}` : de === "fondeo" ? `/fondeo/${id}` : `/diario/${id}`;
   const anterior = indice > 0 ? setups[indice - 1] : null;
   const siguiente = indice >= 0 && indice < setups.length - 1 ? setups[indice + 1] : null;
   return (

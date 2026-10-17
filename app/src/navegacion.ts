@@ -9,10 +9,13 @@
 export function destinoVolver(ruta: string, hayHistoria: boolean): string | -1 | null {
   const r = ruta.replace(/\/+$/, "") || "/";
   if (["/", "/entrenar", "/perfil", "/bienvenida", "/sesion/resumen"].includes(r)) return null;
-  if (["/ajustes", "/legal", "/progreso", "/examenes", "/fondeos"].includes(r)) return hayHistoria ? -1 : "/perfil";
+  if (["/ajustes", "/legal", "/progreso", "/examenes", "/fondeos", "/diarios"].includes(r)) return hayHistoria ? -1 : "/perfil";
   const examen = /^\/examenes\/([^/]+)(\/[^/]+)?$/.exec(r);
   if (examen) return examen[2] ? `/examenes/${examen[1]}` : "/examenes";
   const reto = /^\/fondeo\/([0-9a-f-]{36})(\/[^/]+)?$/.exec(r);   // «/fondeo/jugar» no es un reto: va a Inicio
   if (reto) return reto[2] ? `/fondeo/${reto[1]}` : "/fondeos";
+  // el reto diario: el resultado vuelve a donde se abrió (Inicio o el historial); el repaso de un setup, al resultado
+  const diario = /^\/diario\/(\d{4}-\d{2}-\d{2})(\/[^/]+)?$/.exec(r);
+  if (diario) return diario[2] ? `/diario/${diario[1]}` : hayHistoria ? -1 : "/";
   return "/";
 }
