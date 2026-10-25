@@ -102,20 +102,21 @@ describe("cortesDe", () => {
   // 101 valores de x a x + 100 (o de 2 en 2): el p95 cae en el 96.º y el p5 en el 6.º
   const tira = (desde: number, paso = 1) => Array.from({ length: 101 }, (_, i) => desde + paso * i);
 
-  it("A es el mayor p95 del azar de los dos niveles en los puntos de control, y B el menor p5, en enteros", () => {
+  it("A es el mayor p95 de los que no tienen ventaja en los puntos de control, y B el menor p5, redondeados hacia fuera", () => {
     const informe: InformeSimulacion = {
       porTipo: {
         "azar n1": { 100: tira(1400.3), 300: tira(1300.6, 2) },   // p95 1495,3 y 1490,6; p5 1405,3 y 1310,6
         "azar n2": { 100: tira(1450.4) },                          // p95 1545,4; p5 1455,4
+        "siempre_si n1": { 1000: tira(1460.2) },                   // p95 1555,2: el mayor, A = 1556
+        "siempre_no n1": { 100: tira(1290.7) },                    // p5 1295,7: el menor, B = 1295
         "ventaja 20 n1": { 100: tira(1900) },                      // no cuenta
-        "siempre_no n1": { 100: tira(1000) },                      // tampoco
       },
       frecuencias: { 1: { gana: 0.4, pierde: 0.6 }, 2: { compra: 0.4, venta: 0.4, ninguna: 0.2 } },
     };
-    expect(cortesDe(informe)).toEqual({ a: 1545, b: 1311 });
+    expect(cortesDe(informe)).toEqual({ a: 1556, b: 1295 });
   });
 
-  it("sin jugadores al azar no hay cortes", () => {
+  it("sin jugadores sin ventaja no hay cortes", () => {
     expect(() => cortesDe({ porTipo: { "ventaja 5 n1": { 100: [1500] } }, frecuencias: frecuenciasDe(setups) })).toThrow();
   });
 });

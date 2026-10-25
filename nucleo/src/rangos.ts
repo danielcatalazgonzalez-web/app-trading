@@ -1,6 +1,6 @@
 /**
  * Rangos y divisiones (spec de rangos, §4.3, y del hito 8, §4.4). Los cortes salen de dos valores de la simulación:
- * B (percentil 5 de los jugadores al azar) y A (percentil 95), con W = A − B. Quince tramos de W/3 desde B − W:
+ * B (percentil 5 de los jugadores sin ventaja) y A (percentil 95), con W = A − B. Quince tramos de W/3 desde B − W:
  * Principiante, Intermedio, Avanzado, Experto y Maestro, cada uno con III, II y I. Por debajo de B − W sigue siendo
  * Principiante III y por encima de A + 3W, Maestro I.
  */
@@ -9,8 +9,8 @@ export type Rango = "principiante" | "intermedio" | "avanzado" | "experto" | "ma
 export type Division = 1 | 2 | 3;   // I, II, III
 export interface Cortes { b: number; a: number }
 
-/** Provisional: la simulación (tarea 4) fija los valores. */
-export const CORTES: Cortes = { b: 1400, a: 1600 };
+/** De `npm run simular-rangos -w @app/api` con el catálogo real del 2026-10-25 (118.800 setups, semilla 20261025). */
+export const CORTES: Cortes = { b: 1381, a: 1634 };
 
 /** Cuántos del ranking de puntuación son Leyenda (si además son Experto o Maestro). */
 export const LEYENDAS = 10;

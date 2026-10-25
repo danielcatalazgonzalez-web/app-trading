@@ -10,8 +10,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
 import {
-  CORTES, type Cortes, FRECUENCIAS, type SetupSimulado, claveTipo, cortesDe, frecuenciasDe, percentilDe,
-  poblacionLanzamiento, rangoDe, simular,
+  CORTES, type Cortes, FRECUENCIAS, INICIAL_SETUP, type SetupSimulado, claveTipo, cortesDe, frecuenciasDe, percentilDe,
+  poblacionLanzamiento, puntuacionesSinVentaja, rangoDe, simular,
 } from "@app/nucleo";
 import { SALIDA, catalogosDe } from "./salida.ts";
 
@@ -60,18 +60,19 @@ const informe = simular(setups, poblacion, SEMILLA, frecuencias);
 const cortes = cortesDe(informe);
 const simulacion = segundos(antesDeSimular);
 
-const azar = ([1, 2] as const).flatMap((nivel) => Object.values(informe.porTipo[claveTipo({ tipo: "azar", nivel })]));
+const sinVentaja = puntuacionesSinVentaja(informe);
 const sinRedondear = {
-  b: Math.min(...azar.map((xs) => percentilDe(xs, 0.05))),
-  a: Math.max(...azar.map((xs) => percentilDe(xs, 0.95))),
+  b: Math.min(...sinVentaja.map((xs) => percentilDe(xs, 0.05))),
+  a: Math.max(...sinVentaja.map((xs) => percentilDe(xs, 0.95))),
 };
 const iguales = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
 const conCortes = (c: Cortes) => `{ b: ${c.b}, a: ${c.a} }`;
 
 console.log(`\n${setups.length} setups leídos (semilla ${SEMILLA}, ${poblacion.jugadores.length} jugadores × ${poblacion.decisiones} decisiones).`);
 console.log(`FRECUENCIAS = ${JSON.stringify(frecuencias)}${iguales(frecuencias, FRECUENCIAS) ? "  (igual que en el núcleo)" : `  (en el núcleo: ${JSON.stringify(FRECUENCIAS)})`}`);
-console.log(`CORTES = ${conCortes(cortes)}${iguales(cortes, CORTES) ? "  (igual que en el núcleo)" : `  (en el núcleo: ${conCortes(CORTES)})`}`);
-console.log(`  sin redondear: B = ${sinRedondear.b.toFixed(2)} y A = ${sinRedondear.a.toFixed(2)}; W = ${cortes.a - cortes.b}`);
+console.log(`CORTES = ${conCortes(cortes)}${iguales(conCortes(cortes), conCortes(CORTES)) ? "  (igual que en el núcleo)" : `  (en el núcleo: ${conCortes(CORTES)})`}`);
+console.log(`  sin redondear (todos los tipos sin ventaja): B = ${sinRedondear.b.toFixed(2)} y A = ${sinRedondear.a.toFixed(2)}; W = ${cortes.a - cortes.b}`);
+console.log(`Inicio de los setups: nivel 1 ${JSON.stringify(INICIAL_SETUP[1])}, nivel 2 ${JSON.stringify(INICIAL_SETUP[2])}`);
 console.log(`R de la estrategia exactamente 0: ${rCero} setups (${(100 * rCero / setups.length).toFixed(3)} %)`);
 if (rCero > MAX_R_CERO * setups.length) {
   console.log(`  Atención: pasan del ${pct(MAX_R_CERO)}. claseDe los cuenta como «pierde», pero «No entraría» solo acierta con R < 0.`);

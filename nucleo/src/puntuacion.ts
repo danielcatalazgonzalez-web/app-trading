@@ -10,19 +10,36 @@ import { type DecisionRevelada, aciertoDe, rEstrategia } from "./progreso";
 export const CALIBRACION = 20;
 
 export type Dificultad = "facil" | "media" | "dificil";
-/** Puntuación inicial de un setup por nivel y dificultad; en el nivel 2, ≈120 puntos más (400·log10 2) por el azar de 1/3. */
+
+const FI_INICIAL = MARGEN_INICIAL / (400 / Math.LN10);   // el margen de partida en la escala de Glicko-2
+/** 400·log10(2) ÷ g(φ₀) ≈ 180: g(φ₀) porque el setup empieza con margen 350 y g encoge su diferencia con el usuario. */
+export const DESFASE_NIVEL_2 =
+  Math.round(400 * Math.log10(2) * Math.sqrt(1 + (3 * FI_INICIAL * FI_INICIAL) / (Math.PI * Math.PI)));
+
+const INICIAL_NIVEL_1: Record<Dificultad, number> = { facil: 1350, media: 1500, dificil: 1650 };
+/**
+ * Puntuación inicial de un setup por nivel y dificultad. En el nivel 2, la del nivel 1 más `DESFASE_NIVEL_2`, para que
+ * quien elige al azar (1/3) se quede en 1500 (decisión del autor del 2026-10-25 tras la simulación).
+ */
 export const INICIAL_SETUP: Record<1 | 2, Record<Dificultad, number>> = {
-  1: { facil: 1350, media: 1500, dificil: 1650 },
-  2: { facil: 1470, media: 1620, dificil: 1770 },
+  1: INICIAL_NIVEL_1,
+  2: {
+    facil: INICIAL_NIVEL_1.facil + DESFASE_NIVEL_2,
+    media: INICIAL_NIVEL_1.media + DESFASE_NIVEL_2,
+    dificil: INICIAL_NIVEL_1.dificil + DESFASE_NIVEL_2,
+  },
 };
 
 /** Nivel 1: la estrategia ganó o perdió. Nivel 2: ganó la compra, ganó la venta o perdieron las dos. */
 export type ClaseSetup = "gana" | "pierde" | "compra" | "venta" | "ninguna";
 
-/** Qué parte del catálogo es cada clase en su nivel. Provisional: la simulación (tarea 4) fija los valores. */
+/**
+ * Qué parte del catálogo es cada clase en su nivel. De `npm run simular-rangos -w @app/api` con el catálogo real del
+ * 2026-10-25 (118.800 setups).
+ */
 export const FRECUENCIAS = {
-  1: { gana: 0.4, pierde: 0.6 },
-  2: { compra: 0.4, venta: 0.4, ninguna: 0.2 },
+  1: { gana: 0.404, pierde: 0.596 },
+  2: { compra: 0.413, venta: 0.404, ninguna: 0.183 },
 };
 
 /** Nivel 1: por la R de la estrategia (ganar es R > 0). Nivel 2: compra si su R > 0, venta si la de la venta > 0, si no ninguna. */

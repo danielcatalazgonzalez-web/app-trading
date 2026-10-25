@@ -132,12 +132,24 @@ export function percentilDe(valores: readonly number[], q: number): number {
   return i + 1 < orden.length ? orden[i] + (posicion - i) * (orden[i + 1] - orden[i]) : orden[i];
 }
 
-/** A, el mayor p95 del azar (niveles 1 y 2) en los puntos de control; B, el menor p5. Redondeados a enteros. */
+/** Los tipos sin ventaja: los que fijan A y B (decisión del autor del 2026-10-25 tras la simulación). */
+const SIN_VENTAJA: readonly TipoJugador[] = (["azar", "siempre_no", "siempre_si"] as const)
+  .flatMap((tipo) => ([1, 2] as const).map((nivel) => ({ tipo, nivel })));
+
+/** Las puntuaciones de los tipos sin ventaja que hay en el informe, una lista por tipo y punto de control. */
+export function puntuacionesSinVentaja(i: InformeSimulacion): number[][] {
+  return SIN_VENTAJA.flatMap((t) => Object.values(i.porTipo[claveTipo(t)] ?? {}));
+}
+
+/**
+ * A, el mayor p95 de los tipos sin ventaja en los puntos de control; B, el menor p5. Se redondean hacia fuera (A hacia
+ * arriba y B hacia abajo) para que el redondeo no meta a nadie de más en Avanzado ni en Principiante.
+ */
 export function cortesDe(i: InformeSimulacion): Cortes {
-  const azar = ([1, 2] as const).flatMap((nivel) => Object.values(i.porTipo[claveTipo({ tipo: "azar", nivel })] ?? {}));
-  if (azar.length === 0) throw new Error("El informe no tiene jugadores al azar");
+  const listas = puntuacionesSinVentaja(i);
+  if (listas.length === 0) throw new Error("El informe no tiene jugadores sin ventaja");
   return {
-    a: Math.round(Math.max(...azar.map((xs) => percentilDe(xs, 0.95)))),
-    b: Math.round(Math.min(...azar.map((xs) => percentilDe(xs, 0.05)))),
+    a: Math.ceil(Math.max(...listas.map((xs) => percentilDe(xs, 0.95)))),
+    b: Math.floor(Math.min(...listas.map((xs) => percentilDe(xs, 0.05)))),
   };
 }

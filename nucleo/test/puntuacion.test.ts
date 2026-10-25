@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { type Glicko, glicko2 } from "../src/glicko";
 import type { CategoriasSetup, DecisionRevelada } from "../src/progreso";
 import {
-  type ConteoAciertos, FRECUENCIAS, claseDe, aciertoEquilibrado, cumpleAciertos, jugarPartida, pesoDe, resultadoDe,
-  setupInicial, sumarAcierto,
+  type ConteoAciertos, DESFASE_NIVEL_2, FRECUENCIAS, claseDe, aciertoEquilibrado, cumpleAciertos, jugarPartida, pesoDe,
+  resultadoDe, setupInicial, sumarAcierto,
 } from "../src/puntuacion";
 
 const categorias: CategoriasSetup =
@@ -59,12 +59,21 @@ describe("resultadoDe", () => {
 
 describe("setupInicial", () => {
   it("empieza según el nivel y la dificultad, con el margen y la volatilidad de partida", () => {
-    expect(setupInicial(2, "media")).toEqual({ puntuacion: 1620, margen: 350, volatilidad: 0.06 });
+    expect(setupInicial(2, "media")).toEqual({ puntuacion: 1680, margen: 350, volatilidad: 0.06 });
     expect(setupInicial(1, "facil").puntuacion).toBe(1350);
     expect(setupInicial(1, "media").puntuacion).toBe(1500);
     expect(setupInicial(1, "dificil").puntuacion).toBe(1650);
-    expect(setupInicial(2, "facil").puntuacion).toBe(1470);
-    expect(setupInicial(2, "dificil").puntuacion).toBe(1770);
+    expect(setupInicial(2, "facil").puntuacion).toBe(1530);
+    expect(setupInicial(2, "dificil").puntuacion).toBe(1830);
+  });
+
+  it("en el nivel 2, un usuario de 1500 espera 1/3 contra un setup recién empezado: el desfase es 400·log10(2) ÷ g(φ₀)", () => {
+    expect(DESFASE_NIVEL_2).toBe(180);
+    const escala = 400 / Math.LN10;
+    const fi = 350 / escala;
+    const g = 1 / Math.sqrt(1 + (3 * fi * fi) / (Math.PI * Math.PI));
+    const esperado = 1 / (1 + Math.exp(-g * (1500 - setupInicial(2, "media").puntuacion) / escala));
+    expect(esperado).toBeCloseTo(1 / 3, 3);
   });
 });
 
