@@ -7,3 +7,4 @@ export * from "./resumen";
 export * from "./progreso";
 export * from "./fondeo";
 export * from "./diario";
+export * from "./glicko";
