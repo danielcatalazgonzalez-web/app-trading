@@ -43,7 +43,7 @@
 - **Solo registrados:** el invitado no puntúa, no tiene rango ni rankings y sus respuestas no mueven ningún setup. Le llega 403 `solo_registrados` en todo lo nuevo, salvo `GET /api/perfiles/{apodo}`.
 - **Glicko-2:**
   - el usuario empieza en 1500, con margen 350 y volatilidad 0,06; τ = 0,5;
-  - los setups empiezan, en el nivel 1, en fácil 1350, media 1500 y difícil 1650; en el nivel 2, en 1470, 1620 y 1770;
+  - los setups empiezan, en el nivel 1, en fácil 1350, media 1500 y difícil 1650; en el nivel 2, en 1530, 1680 y 1830 (los del nivel 1 más 400·log10(2) ÷ g(φ₀) ≈ 180; decisión del autor del 2026-10-25 tras la simulación);
   - el margen máximo es 350;
   - la calibración son 20 partidas.
 - **Una partida por setup y usuario:** solo puntúa la primera respuesta, y solo con el resultado revelado:
@@ -158,7 +158,7 @@ export function envejecer(j: Glicko, dias: number): Glicko;                   //
 // puntuacion.ts
 export const CALIBRACION = 20;
 export type Dificultad = "facil" | "media" | "dificil";
-export const INICIAL_SETUP: Record<1 | 2, Record<Dificultad, number>>;   // {1:{1350,1500,1650}, 2:{1470,1620,1770}}
+export const INICIAL_SETUP: Record<1 | 2, Record<Dificultad, number>>;   // {1:{1350,1500,1650}, 2:{1530,1680,1830}}: nivel 1 + DESFASE_NIVEL_2 (≈180; decisión del autor del 2026-10-25 tras la simulación)
 export type ClaseSetup = "gana" | "pierde" | "compra" | "venta" | "ninguna";
 export const FRECUENCIAS: { 1: Record<"gana" | "pierde", number>; 2: Record<"compra" | "venta" | "ninguna", number> };   // la tarea 4 fija los valores
 export function claseDe(d: DecisionRevelada): ClaseSetup;     // nivel 1 por la R de la estrategia (>0 gana); nivel 2: compra si rCompra>0, venta si rVenta>0, si no ninguna
@@ -195,7 +195,7 @@ export function semanaDeFecha(fecha: string): string;   // "YYYY-MM-DD" → clav
     - `claseDe` en los 5 casos;
     - con `FRECUENCIAS` de prueba `{1:{gana:0.4,pierde:0.6}}`, `pesoDe(1,"gana")` es 1,25 y `pesoDe(1,"pierde")` es 0,8333…;
     - `resultadoDe`: «Dudo» da 0,5;
-    - `setupInicial(2,"media").puntuacion` es 1620;
+    - `setupInicial(2,"media").puntuacion` es 1680 (decisión del autor del 2026-10-25 tras la simulación; antes, 1620);
     - **contra el azar:** un jugador de 1500 que dice siempre «No entraría» contra 2.000 setups fijos de 1500 (40 % ganadores, con esas frecuencias) acaba a menos de 25 puntos de 1500, y uno que acierta el 70 % de cada clase acaba por encima de 1600;
     - `aciertoEquilibrado`: «siempre No» con 40 ganadores y 60 perdedores da 50; 30 de 40 cogidos y 45 de 60 evitados da 75; sin perdedores vistos, null;
     - `cumpleAciertos` exige 100 decisiones, 20 ganadores y 20 perdedores.
@@ -285,7 +285,7 @@ export interface InformeSimulacion { porTipo: Record<string, Record<number, numb
 export function frecuenciasDe(setups: SetupSimulado[]): typeof FRECUENCIAS;
 export function poblacionLanzamiento(): Poblacion;   // 2.000 (spec §4.5): 500 azar n1, 500 azar n2, 200 siempre_no, 200 siempre_si, 100 de cada ventaja y nivel
 export function simular(setups: SetupSimulado[], p: Poblacion, semilla: number, f?: typeof FRECUENCIAS): InformeSimulacion;   // por turnos: todos juegan su partida i antes de la i+1; cada uno, setups sin repetir
-export function cortesDe(i: InformeSimulacion): Cortes;   // a = máx. del p95 del azar (n1 y n2) en los puntos de control; b = mín. del p5
+export function cortesDe(i: InformeSimulacion): Cortes;   // a = máx. del p95 de los tipos sin ventaja (azar n1 y n2, siempre_no, siempre_si) en los puntos de control, hacia arriba; b = mín. del p5, hacia abajo (decisión del autor del 2026-10-25 tras la simulación)
 ```
 
 - [ ] **Step 1: Escribe las pruebas que fallan,** con un catálogo sintético de 20.000 setups (40 % ganadores en nivel 1; 40 % compra, 40 % venta y 20 % ninguna en nivel 2) y una población de 300:
