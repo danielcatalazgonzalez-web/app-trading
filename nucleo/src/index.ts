@@ -11,3 +11,4 @@ export * from "./glicko";
 export * from "./puntuacion";
 export * from "./rangos";
 export * from "./periodos";
+export * from "./apodos";
