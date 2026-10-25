@@ -55,7 +55,8 @@ export const MIN_FUERTE = 8;
 export const MIN_COMPARABLES = 50;
 
 const media = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-const rEstrategia = (d: DecisionRevelada) => (d.direccion === "compra" ? d.rCompra : d.rVenta);
+/** La R de la estrategia del setup (la de su dirección), decida lo que decida el usuario. */
+export const rEstrategia = (d: DecisionRevelada) => (d.direccion === "compra" ? d.rCompra : d.rVenta);
 const entrada1 = (d: DecisionRevelada) => ({ entro: d.decision === "entraria", r: rEstrategia(d) });
 const operacion2 = (d: DecisionRevelada): Operacion2 =>
   ({ eleccion: d.decision === "compra" || d.decision === "venta" ? d.decision : null, rCompra: d.rCompra, rVenta: d.rVenta });

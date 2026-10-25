@@ -8,3 +8,6 @@ export * from "./progreso";
 export * from "./fondeo";
 export * from "./diario";
 export * from "./glicko";
+export * from "./puntuacion";
+export * from "./rangos";
+export * from "./periodos";
