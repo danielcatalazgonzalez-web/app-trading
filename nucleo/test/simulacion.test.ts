@@ -162,12 +162,15 @@ describe("simular", () => {
     expect(cortes.a).toBeGreaterThan(1500);
   });
 
-  it("«siempre No entraría» y «siempre Entraría» quedan en Intermedio o por debajo al menos el 95 % de las veces", () => {
-    expect(hastaIntermedio(informe.porTipo["siempre_no n1"][1000])).toBeGreaterThanOrEqual(0.95);
-    expect(hastaIntermedio(informe.porTipo["siempre_si n1"][1000])).toBeGreaterThanOrEqual(0.95);
+  it("«siempre No entraría» y «siempre Entraría» acaban donde el azar: su mediana, a menos de 46 puntos de la suya", () => {
+    // Con los pesos por clase se separan como mucho 43 puntos en 9 semillas; con todos los pesos a 1, al menos 50.
+    const mediana = (clave: string) => percentilDe(informe.porTipo[clave][1000], 0.5);
+    const azar = mediana("azar n1");
+    expect(Math.abs(mediana("siempre_no n1") - azar)).toBeLessThan(46);
+    expect(Math.abs(mediana("siempre_si n1") - azar)).toBeLessThan(46);
   });
 
-  it("el azar del nivel 2, también", () => {
+  it("el azar del nivel 2 queda en Intermedio o por debajo al menos el 95 % de las veces", () => {
     expect(hastaIntermedio(informe.porTipo["azar n2"][1000])).toBeGreaterThanOrEqual(0.95);
   });
 
