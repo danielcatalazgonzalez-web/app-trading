@@ -214,3 +214,11 @@ export async function sembrarReserva(activos: number, n: number, base = 50_000):
   }
   return filas;
 }
+
+const TABLAS_RANGOS = ["apodos_retenidos", "puntuaciones", "puntuaciones_setups", "puntuaciones_dias", "aciertos_mes", "diario_semanas",
+                       "torneos_fondeo", "dias_torneo"];
+
+/** Vacía las tablas del hito 8 (puntuaciones, apodos retenidos, totales por periodo y torneo), para el «beforeEach» de sus pruebas. */
+export async function vaciarTablasRangos(): Promise<void> {
+  await env.DB.batch(TABLAS_RANGOS.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+}
