@@ -4,8 +4,11 @@ import {
 } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { puntuarPendientes } from "../src/puntuacion";
-import { decodificarSub, fila, nuevaSesion, pedir, responder, sembrarCompletos, sembrarMes, sembrarReserva, token, vaciarTablasRangos } from "./ayudas";
+import { puntuarPendientes, recalcularSemanasDiario } from "../src/puntuacion";
+import {
+  decodificarSub, fila, idPrueba, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, sembrarMes, sembrarReserva, token,
+  vaciarTablasRangos,
+} from "./ayudas";
 
 // El almacenamiento dura todo el fichero: cada prueba usa usuarios nuevos y setups de un activo propio («punNN»).
 beforeEach(vaciarTablasRangos);
@@ -216,6 +219,22 @@ describe("examen", () => {
     for (const x of e.setups) expect((await respuesta(e.id, x))!.puntua).toBe(1);
   });
 
+  it("si se pierde la respuesta de «terminar», la revisión puntúa antes y sale con todos los puntos", async () => {
+    await setups("pun26", 12_500, 30);
+    const t = await token();
+    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30, filtros: { activos: ["pun26"] } });
+    for (const x of e.setups) expect((await responder(t, e.id, x, "no_entraria")).status).toBe(201);   // se cierra solo
+    for (const x of e.setups) expect((await respuesta(e.id, x))!.puntua).toBeNull();
+    const revision = await (await pedir("GET", `/api/sesiones/${e.id}/revision`, { token: t })).json<{ puntos: Record<string, number> }>();
+    expect(Object.keys(revision.puntos).sort()).toEqual([...e.setups].sort());
+    expect(revision).not.toHaveProperty("puntuacion");
+    for (const x of e.setups) expect(await respuesta(e.id, x)).toEqual({ puntua: 1, puntos: revision.puntos[x] });
+    const resultado = await (await pedir("GET", `/api/sesiones/${e.id}/setups/${e.setups[0]}/resultado`, { token: t })).json();
+    expect(resultado.puntos).toBe(revision.puntos[e.setups[0]]);
+    const otra = await (await terminar(t, e.id)).json();   // un «terminar» que llega tarde: puntos completos, nada nuevo
+    expect(otra).toMatchObject({ puntos: revision.puntos, puntuacion: null });
+  });
+
   it("si la app no llega a pedir «terminar», el examen cerrado solo puntúa en la siguiente llamada que puntúe", async () => {
     await setups("pun25", 12_400, 30);
     const t = await token();
@@ -282,6 +301,44 @@ describe("reto diario", () => {
 
     const resultado = await (await pedir("GET", `/api/sesiones/${sesion}/setups/${delReto[0]}/resultado`, { token: t })).json();
     expect(resultado.puntos).toBe((await respuesta(sesion, delReto[0]))!.puntos);
+  });
+
+  /** Empieza el reto de esa fecha y responde sus 5 setups con las decisiones dadas. */
+  async function jugarDiario(t: string, fecha: string, decisiones: string[]): Promise<{ sesion: string; setups: string[] }> {
+    const reto = await (await pedir("POST", "/api/diario", { token: t, cuerpo: { fecha } })).json<{ sesion: string; setups: string[] }>();
+    for (const [i, x] of reto.setups.entries()) expect((await responder(t, reto.sesion, x, decisiones[i])).status).toBe(201);
+    return reto;
+  }
+  const semanaDe = (usuario: string) => env.DB.prepare("SELECT semana, r_total, retos, alcanzado FROM diario_semanas WHERE usuario = ?")
+    .bind(usuario).all<{ semana: string; r_total: number; retos: number; alcanzado: string }>().then((r) => r.results);
+
+  it("dos retos de la misma semana suman; rehacer la semana no la dobla ni cambia «alcanzado»", async () => {
+    await sembrarReserva(8, 20, 62_000);
+    const t = await token();
+    const id = decodificarSub(t);
+    const hoy = fechaUtc(Date.now());
+    const [d1, d2] = semanaDeFecha(sumarDias(hoy, 1)) === semanaDeFecha(hoy) ? [hoy, sumarDias(hoy, 1)] : [sumarDias(hoy, -1), hoy];
+    await jugarDiario(t, d1, Array(5).fill("entraria"));                                         // 5 × 1,2 R
+    await jugarDiario(t, d2, ["entraria", "no_entraria", "entraria", "dudo", "no_entraria"]);   // 2 × 1,2 R
+    const [fila1, ...otras] = await semanaDe(id);
+    expect(otras).toEqual([]);
+    expect(fila1).toMatchObject({ semana: semanaDeFecha(d1), r_total: 8.4, retos: 2 });
+    await recalcularSemanasDiario(env.DB, id, [d1, d2], Date.now() + 60_000);
+    await puntuarPendientes(env.DB, { id, anonimo: false }, Date.now() + 120_000, { diarios: [d2] });
+    expect(await semanaDe(id)).toEqual([fila1]);
+  });
+
+  it("el invitado que completa el reto y se registra: su semana aparece en la siguiente llamada que puntúa", async () => {
+    await sembrarReserva(8, 20, 63_000);
+    const sub = crypto.randomUUID();
+    const inv = await token({ sub, proveedor: "anonymous" });
+    const hoy = fechaUtc(Date.now());
+    const { sesion, setups: delReto } = await jugarDiario(inv, hoy, ["entraria", "entraria", "dudo", "no_entraria", "entraria"]);
+    expect(await semanaDe(sub)).toEqual([]);
+    const reg = await token({ sub });
+    expect((await (await rango(reg)).json<Vista>()).calibrando).toBe(5);
+    for (const x of delReto) expect((await respuesta(sesion, x))!.puntua).toBe(1);
+    expect(await semanaDe(sub)).toMatchObject([{ semana: semanaDeFecha(hoy), r_total: 3.6, retos: 1 }]);
   });
 
   it("el invitado completa el reto sin puntuar ni sumar a su semana", async () => {
@@ -513,10 +570,112 @@ describe("contra pisarse (decisión 3 del plan)", () => {
     expect((await respuesta(sesion, f.id))!.puntua).toBe(1);
   });
 
+  it("la guarda reconoce al que escribe: otra petición que dejó los mismos valores con otro instante no le vale", async () => {
+    const [f] = await setups("pun29", 12_900, 1);
+    const { id, sesion } = await pendiente(f.id, "entraria");
+    const ahora = Date.UTC(2026, 9, 26, 12);
+    const d = decision(f.id, "entraria");
+    const igual = jugarPartida(INICIAL, setupInicial(1, "facil"), d).usuario;   // lo mismo que va a escribir este lote
+    const db = conIntrusa("puntuaciones", () => env.DB.prepare(
+      "INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado) VALUES (?, ?, ?, ?, 1, ?, ?)",
+    ).bind(id, igual.puntuacion, igual.margen, igual.volatilidad, new Date(ahora - 5000).toISOString(), new Date(ahora - 5000).toISOString()).run());
+    const { cambio } = await puntuarPendientes(db, { id, anonimo: false }, ahora);
+    // el primer lote no se aplica (ni la respuesta queda marcada sin su partida); el segundo juega encima de lo releído
+    expect(cambio).toMatchObject({ antes: { calibrando: 1 }, despues: { calibrando: 2 } });
+    const u = (await puntuacionDe(id))!;
+    expect(u.partidas).toBe(2);
+    expect(u.puntuacion).toBeCloseTo(jugarPartida(igual, setupInicial(1, "facil"), d).usuario.puntuacion, 6);
+    expect(await respuesta(sesion, f.id)).toMatchObject({ puntua: 1 });
+  });
+
   it("el invitado no puntúa ni lee nada", async () => {
     const [f] = await setups("pun23", 12_200, 1);
     const { id, sesion } = await pendiente(f.id, "entraria");
     expect(await puntuarPendientes(env.DB, { id, anonimo: true }, Date.now())).toEqual({ porSetup: new Map(), cambio: null });
     expect(await respuesta(sesion, f.id)).toEqual({ puntua: null, puntos: null });
+  });
+});
+
+describe("tope de consultas de D1 (cada sentencia de un lote cuenta como una)", () => {
+  const TOPE = 40;
+
+  /** El D1 de las pruebas, contando cada consulta suelta y cada sentencia de cada lote. */
+  function contarConsultas(): { db: D1Database; consultas: () => number } {
+    let n = 0;
+    const contar = (s: D1PreparedStatement): D1PreparedStatement => {
+      for (const m of ["first", "all", "run", "raw"] as const) {
+        const original = (s[m] as (...a: unknown[]) => unknown).bind(s);
+        (s as unknown as Record<string, unknown>)[m] = (...a: unknown[]) => { n++; return original(...a); };
+      }
+      const bind = s.bind.bind(s);
+      s.bind = (...valores: unknown[]) => contar(bind(...valores));
+      return s;
+    };
+    const db = new Proxy(env.DB, {
+      get(o, k) {
+        if (k === "prepare") return (sql: string) => contar(o.prepare(sql));
+        if (k === "batch") return (sentencias: D1PreparedStatement[]) => { n += sentencias.length; return o.batch(sentencias); };
+        const v = Reflect.get(o, k, o);
+        return typeof v === "function" ? v.bind(o) : v;
+      },
+    });
+    return { db, consultas: () => n };
+  }
+
+  const insertarRespuesta = (usuario: string, sesion: string, setup: string, decision: string, instante: number) => env.DB.prepare(
+    "INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, ?, ?, 1, ?, 1.2, -1, ?)",
+  ).bind(usuario, sesion, setup, decision, new Date(instante).toISOString());
+
+  it("«terminar» un examen con 50 respuestas pendientes", async () => {
+    await sembrarFilas(Array.from({ length: 60 }, (_, i) => fila(13_000 + i, { activo: "pun27" })));
+    const t = await token();
+    const id = decodificarSub(t);
+    const e = await nuevaSesion(t, { tipo: "examen", tamano: 60, filtros: { activos: ["pun27"] } });
+    const antes = Date.now() - 600_000;   // puestas a mano: 50 seguidas pasarían del límite de 30 por minuto
+    await env.DB.batch(e.setups.slice(0, 50).map((x, i) => insertarRespuesta(id, e.id, x, i % 3 ? "entraria" : "no_entraria", antes + i * 1000)));
+    const { db, consultas } = contarConsultas();
+    const r = await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: t, entorno: { DB: db } });
+    expect(r.status).toBe(200);
+    const cuerpo = await r.json<{ puntos: Record<string, number>; puntuacion: Cambio | null; respondidas: number }>();
+    expect(cuerpo.respondidas).toBe(50);
+    expect(Object.keys(cuerpo.puntos)).toHaveLength(50);
+    expect(cuerpo.puntuacion?.despues.calibrando).toBeNull();
+    expect(consultas()).toBeLessThanOrEqual(TOPE);
+  });
+
+  it("«Tu rango» con las 60 que dejó un invitado al registrarse (20 de entrenamiento y 8 retos diarios)", async () => {
+    await sembrarFilas(Array.from({ length: 60 }, (_, i) => fila(13_100 + i, { activo: "pun28" })));
+    const sub = crypto.randomUUID();
+    await token({ sub, proveedor: "anonymous" });
+    const entrenar = crypto.randomUUID();
+    const ahora = Date.now();
+    const hoy = fechaUtc(ahora);
+    const fechas = Array.from({ length: 8 }, (_, i) => sumarDias(hoy, i - 8));
+    const diarios = fechas.map(() => crypto.randomUUID());
+    const sesion = (id: string, tipo: string, estado: string, filtros: unknown) => env.DB.prepare(
+      "INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano, estado) VALUES (?, ?, ?, 1, ?, ?, 5, ?)",
+    ).bind(id, sub, tipo, JSON.stringify(filtros), new Date(ahora - 3_600_000).toISOString(), estado);
+    const ids = Array.from({ length: 60 }, (_, i) => idPrueba(13_100 + i));
+    await env.DB.batch([
+      sesion(entrenar, "entrenamiento", "en_curso", {}),
+      ...diarios.map((d, i) => sesion(d, "diario", "terminada", { fecha: fechas[i] })),
+      ...diarios.map((d, i) => env.DB.prepare("INSERT INTO diarios_jugados (usuario, fecha, sesion, completado) VALUES (?, ?, ?, ?)")
+        .bind(sub, fechas[i], d, new Date(ahora - 3_000_000).toISOString())),
+      ...ids.slice(0, 20).map((x, i) => insertarRespuesta(sub, entrenar, x, "entraria", ahora - 3_000_000 + i * 1000)),
+      ...ids.slice(20).map((x, i) => insertarRespuesta(sub, diarios[Math.floor(i / 5)], x, "entraria", ahora - 2_000_000 + i * 1000)),
+    ]);
+    const reg = await token({ sub });   // ya registrado: la siguiente petición cambia «anonimo» y lo puntúa todo
+    const { db, consultas } = contarConsultas();
+    const r = await pedir("GET", "/api/yo/rango", { token: reg, entorno: { DB: db } });
+    expect(r.status).toBe(200);
+    expect((await r.json<Vista>()).calibrando).toBeNull();
+    expect(consultas()).toBeLessThanOrEqual(TOPE);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ? AND puntua = 1").bind(sub).first()).toEqual({ n: 60 });
+    // y la semana de cada reto, rehecha: 6 R por reto (5 entradas de 1,2 R)
+    const esperadas = new Map<string, number>();
+    for (const f of fechas) esperadas.set(semanaDeFecha(f), (esperadas.get(semanaDeFecha(f)) ?? 0) + 1);
+    const { results } = await env.DB.prepare("SELECT semana, r_total, retos FROM diario_semanas WHERE usuario = ? ORDER BY semana").bind(sub)
+      .all<{ semana: string; r_total: number; retos: number }>();
+    expect(results).toEqual([...esperadas].sort().map(([semana, retos]) => ({ semana, r_total: 6 * retos, retos })));
   });
 });

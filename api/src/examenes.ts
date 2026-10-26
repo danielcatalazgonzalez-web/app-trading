@@ -185,9 +185,11 @@ export async function terminarExamen(env: Env, usuario: Usuario, id: string): Pr
                 puntuacion: cambio });
 }
 
+/** La revisión de un examen cerrado. Antes puntúa lo pendiente, como «terminar»: si se perdió su respuesta, aquí salen los puntos. */
 export async function verRevision(env: Env, usuario: Usuario, id: string): Promise<Response> {
   const s = await examenDe(env.DB, usuario, id);
   if (s.estado !== "terminada" || !s.revision) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  await puntuarPendientes(env.DB, usuario, Date.now());
   return json({ ...JSON.parse(s.revision), id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), puntos: await puntosDe(env.DB, id) });
 }
 

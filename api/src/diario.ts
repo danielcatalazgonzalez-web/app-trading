@@ -15,7 +15,7 @@ import { COLUMNAS_DECISION, type FilaDecision, aDecision, decisionesDeSesion } f
 import type { ResultadoReto } from "./fondeo-jugar";
 import { ErrorHttp, json, leerJson } from "./http";
 import { comprobarLimites } from "./limites";
-import { anotarSemanaDiario, puntuarPendientes } from "./puntuacion";
+import { puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
 
 export interface EstadoDiario { fecha: string; numero: number; setups: string[]; sesion: string | null; respondidos: number;
@@ -184,17 +184,15 @@ export async function responderDiario(env: Env, usuario: Usuario, datos: DatosSe
   // con la 5.ª (contada tras guardar: dos a la vez no se quedan sin cerrar); la versión sube solo si esta lo cerró
   const instante = Date.now();
   const ahora = new Date(instante).toISOString();
-  const [, completado] = await env.DB.batch([
+  await env.DB.batch([
     env.DB.prepare("UPDATE sesiones SET estado = 'terminada', terminada = ?, completa = 1 WHERE id = ? AND estado = 'en_curso'").bind(ahora, datos.id),
     env.DB.prepare("UPDATE diarios_jugados SET completado = ? WHERE usuario = ? AND fecha = ? AND completado IS NULL").bind(ahora, usuario.id, jugado.fecha),
     env.DB.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ? AND EXISTS (SELECT 1 FROM sesiones WHERE id = ? AND terminada = ?)")
       .bind(usuario.id, datos.id, ahora),
   ]);
-  // ya revelado: las 5 puntúan, y el reto suma a la semana de su fecha (solo el registrado y solo quien lo completó)
-  const { cambio } = await puntuarPendientes(env.DB, usuario, instante);
-  if (completado.meta.changes === 1 && !usuario.anonimo) {
-    await anotarSemanaDiario(env.DB, usuario.id, jugado.fecha, rTotalDiario(await decisionesDeSesion(env.DB, datos.id)), instante);
-  }
+  // ya revelado: las 5 puntúan, y se rehace el total de la semana de su fecha (solo el registrado; rehacerlo no suma dos
+  // veces, y si esta petición muere antes, lo rehace la siguiente que puntúe estas respuestas)
+  const { cambio } = await puntuarPendientes(env.DB, usuario, instante, { diarios: [jugado.fecha] });
   return json(cambio ? { ok: true, completado: true, puntuacion: cambio } : { ok: true, completado: true }, 201);
 }
 
