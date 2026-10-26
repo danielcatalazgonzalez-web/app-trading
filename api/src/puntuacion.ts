@@ -17,6 +17,7 @@ import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { COLUMNAS_DECISION, type FilaDecision, aDecision } from "./examenes";
 import { json } from "./http";
+import { esLeyenda } from "./rankings";
 
 /** `calibrando`: las partidas jugadas mientras sean menos de 20, si no null. `leyenda`: false hasta la tarea 9. */
 export interface VistaRango { puntuacion: number; rango: Rango; division: Division; calibrando: number | null; leyenda: boolean }
@@ -350,5 +351,6 @@ export async function verRango(env: Env, usuario: Usuario): Promise<Response> {
   await puntuarPendientes(env.DB, usuario, Date.now());
   const [vista, grafica] = await Promise.all([vistaRango(env.DB, usuario.id), graficaDe(env.DB, usuario.id)]);
   const { siguiente } = rangoDe(vista.puntuacion);
-  return json({ ...vista, siguiente: siguiente === null ? null : Math.ceil(siguiente), grafica });
+  const leyenda = vista.calibrando === null && await esLeyenda(env.DB, usuario.id, vista.puntuacion);
+  return json({ ...vista, leyenda, siguiente: siguiente === null ? null : Math.ceil(siguiente), grafica });
 }

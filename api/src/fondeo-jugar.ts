@@ -17,7 +17,7 @@ import { ErrorHttp, ID_SESION, json } from "./http";
 import { comprobarLimites } from "./limites";
 import { type CambioPuntuacion, puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
-import { anotarJugadaTorneo, cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoTorneo, perderTorneo } from "./torneo";
+import { anotarJugadaTorneo, cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoConPuesto, perderTorneo } from "./torneo";
 
 export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"]; direccion: "compra" | "venta"; resultado: ResultadoLado }
 export interface RespuestaReto {
@@ -66,7 +66,7 @@ async function respuestaGuardada(env: Env, f: FilaReto, lista: SetupLista[], set
   const i = pasos.findIndex((p) => p.setup === setup);
   const t = f.modo === "torneo" ? await filaTorneo(env.DB, f.sesion) : null;
   return { despues: await despuesDeReto(env, lista, setup, direccion), r: pasos[i].paso.r, cambio: cambios[i] ?? 0,
-           reto: estadoReto(f, lista, t ? infoTorneo(t) : undefined), ...conFinal(f), riesgo: pasos[i].paso.riesgo, puntos: pasos[i].puntos };
+           reto: estadoReto(f, lista, t ? await infoConPuesto(env.DB, t, f.usuario) : undefined), ...conFinal(f), riesgo: pasos[i].paso.riesgo, puntos: pasos[i].puntos };
 }
 
 const temporadaCerrada = () => new ErrorHttp(409, "temporada_cerrada", "La temporada del torneo ya ha terminado");
@@ -129,7 +129,7 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
   const { cambio: puntuacion } = await puntuarPendientes(env.DB, usuario, ahora);
   const nueva: FilaReto = { ...f, saldo: estado.saldo, saldo_dia: estado.saldoDia, dia: estado.dia, respondidos: estado.respondidos,
                             ultima: momento, motivo: final, pct, terminada: final ? momento : null };
-  const info = t ? infoTorneo({ ...t, dias, estado: estadoTrasFinal(final) }) : undefined;
+  const info = t ? await infoConPuesto(env.DB, { ...t, dias, estado: estadoTrasFinal(final) }, usuario.id) : undefined;
   const cuerpo: RespuestaReto = { despues: recortado(despues, lista, setup, datos.direccion), r, cambio, reto: estadoReto(nueva, lista, info),
                                   ...conFinal(nueva), riesgo: riesgoAplicado, ...(puntuacion ? { puntuacion } : {}) };
   return json(cuerpo, 201);

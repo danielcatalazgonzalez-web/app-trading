@@ -46,7 +46,7 @@ it("inscribirse: 100.000 $ para todos, modo torneo y la fila de la temporada con
   const { usuario, reto } = await inscribir();
   expect(reto).toMatchObject({ capital: 10_000_000, saldo: 10_000_000, modo: "torneo" });
   expect(reto.torneo).toEqual({ temporada: temporadaActual(Date.now()), cierra: new Date(finTemporada(temporadaActual(Date.now()))).toISOString(),
-    dias: 0, diasMinimos: 10, puesto: null, total: 0 });
+    dias: 0, diasMinimos: 10, puesto: 1, total: 1 });   // sin apodo: el puesto que tendría
   expect(await torneoDe(reto.id)).toMatchObject({ temporada: temporadaActual(Date.now()), usuario, zona: "Europe/Madrid", saldo: 10_000_000,
     dias: 0, estado: "en_curso" });
 });

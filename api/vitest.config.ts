@@ -14,6 +14,7 @@ export default defineConfig(async () => {
             // un par VAPID SOLO PARA LAS PRUEBAS (generado una vez; nunca se usa fuera de ellas)
             VAPID_PUBLICA: "BDhaN2qY4Ut7Tdx_BKiCENYz9BD9xELsLtYZA-xD1uPufUyIfTHGFklbeh1-XvRuptYfqO9H16J8fPY_ZJEWfls",
             VAPID_PRIVADA: "kZOOr_lAW48Q321y9QaLaJS0hzZxYcyqyOpGmdKmJgo",
+            SIN_CACHE_RANKINGS: "1",   // cada prueba ve las listas recién leídas (la caché tiene su propia prueba)
           },
         },
       }),

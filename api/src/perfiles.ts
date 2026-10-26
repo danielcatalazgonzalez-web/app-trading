@@ -9,6 +9,7 @@ import type { Env } from "./env";
 import { filasHistorialDiario, rachaDe } from "./diario";
 import { ErrorHttp, json } from "./http";
 import { type VistaRango, graficaDe, vistaRango } from "./puntuacion";
+import { TIPOS_RANKING, esLeyenda, periodoActual, posicionEn } from "./rankings";
 
 /** Cuántos retos de fondeo salen en un perfil público. */
 export const MAX_FONDEOS_PERFIL = 20;
@@ -70,7 +71,12 @@ export async function verPerfil(env: Env, segmento: string): Promise<Response> {
     vistaRango(env.DB, fila.id),
     fila.publica === 1 ? datosPublicos(env.DB, fila.id, Date.now()) : undefined,
   ]);
-  // «rankings»: la tarea 9 lo rellena con la posición de cada ranking del periodo actual en el que sale
-  const perfil: PerfilPublico = { apodo: fila.apodo, rango, rankings: [], ...(publico && { publico }) };
+  // la cifra y el puesto de cada ranking del periodo actual en el que sale: lo justo para comprobar que está ahí
+  const ahora = Date.now();
+  const posiciones = await Promise.all(TIPOS_RANKING.map(async (tipo) => ({ tipo, tu: await posicionEn(env.DB, tipo, periodoActual(tipo, ahora), fila.id, ahora) })));
+  const rankings = posiciones.filter(({ tu }) => tu.motivo === null && tu.puesto !== null && tu.cifra !== null)
+    .map(({ tipo, tu }) => ({ tipo, puesto: tu.puesto!, total: tu.total, cifra: tu.cifra! }));
+  const perfil: PerfilPublico = { apodo: fila.apodo, rango: { ...rango, leyenda: await esLeyenda(env.DB, fila.id, rango.puntuacion) }, rankings,
+    ...(publico && { publico }) };
   return json(perfil);
 }

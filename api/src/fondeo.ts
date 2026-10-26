@@ -13,7 +13,7 @@ import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
 import { comprobarLimiteSesiones } from "./sesiones";
-import { type InfoTorneo, cerrarSiAcabo, filaTorneo, infoTorneo, temporadaActual } from "./torneo";
+import { type InfoTorneo, cerrarSiAcabo, filaTorneo, infoConPuesto, temporadaActual } from "./torneo";
 
 const DIA_MS = 86_400_000;
 const FILAS_POR_INSERT = 33;   // 3 parámetros por fila: 99 (D1 admite 100 por consulta)
@@ -230,7 +230,7 @@ export async function crearReto(request: Request, env: Env, usuario: Usuario): P
     dia: null, respondidos: 0, desde: mes.desde, hasta: mes.hasta, ultima: ahora, motivo: null, pct: null, terminada: null, modo,
   };
   const lista = mes.lista.map((s, orden) => ({ setup: s.id, orden, activo: s.activo, momento: s.momento }));
-  const info = zona !== null ? infoTorneo({ temporada, zona, dias: 0, estado: "en_curso" }) : undefined;
+  const info = zona !== null ? await infoConPuesto(env.DB, { temporada, zona, dias: 0, estado: "en_curso" }, usuario.id) : undefined;
   return json(estadoReto(fila, lista, info), 201);
 }
 
@@ -243,5 +243,5 @@ export async function retoActual(env: Env, usuario: Usuario, modo: string | null
   const f = await retoAbierto(env.DB, usuario.id, modo ?? "libre");
   if (!f) return new Response(null, { status: 204 });
   const t = f.modo === "torneo" ? await filaTorneo(env.DB, f.sesion) : null;
-  return json(estadoReto(f, await listaDeReto(env.DB, f.sesion), t ? infoTorneo(t) : undefined));
+  return json(estadoReto(f, await listaDeReto(env.DB, f.sesion), t ? await infoConPuesto(env.DB, t, usuario.id) : undefined));
 }

@@ -4,6 +4,7 @@
  */
 import { DIAS_MINIMOS_TORNEO, type MotivoFinal, fechaLocal, pctFinal, periodoDe, periodoDeClave } from "@app/nucleo";
 import { type FilaReto, cerrarReto, filaDeReto } from "./fondeo";
+import { posicionEn } from "./rankings";
 
 export type EstadoTorneo = "en_curso" | "terminada" | "perdida";
 export interface FilaTorneo { temporada: string; zona: string; dias: number; estado: EstadoTorneo }
@@ -28,6 +29,12 @@ export async function filaTorneo(db: D1Database, sesion: string): Promise<FilaTo
 
 export function infoTorneo(t: FilaTorneo): InfoTorneo {
   return { temporada: t.temporada, cierra: iso(finTemporada(t.temporada)), dias: t.dias, diasMinimos: DIAS_MINIMOS_TORNEO, puesto: null, total: 0 };
+}
+
+/** Lo mismo con tu puesto en el ranking del torneo de esa temporada (el que tendrías, si aún no sales en él). */
+export async function infoConPuesto(db: D1Database, t: FilaTorneo, usuarioId: string): Promise<InfoTorneo> {
+  const tu = await posicionEn(db, "torneo", t.temporada, usuarioId);
+  return { ...infoTorneo(t), puesto: tu.puesto, total: tu.total };
 }
 
 /**
