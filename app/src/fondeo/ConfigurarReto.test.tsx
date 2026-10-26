@@ -36,7 +36,7 @@ describe("configurar el reto", () => {
 
   it("con un reto abierto, lo enseña con Continuar y Abandonar", async () => {
     const abandonarReto = vi.fn(async () => ({ motivo: "abandonado" as const, pct: 4.2 }));
-    const { router } = renderizar("/fondeo", { cliente: { retoActual: async () => retoDePrueba(), abandonarReto } });
+    const { router } = renderizar("/fondeo", { cliente: { retoActual: async (modo?: string) => (modo === "torneo" ? null : retoDePrueba()), abandonarReto } });
     expect(await screen.findByText("Tienes un reto a medias")).toBeInTheDocument();
     expect(screen.getByText(/10\.420 \$/)).toBeInTheDocument();
     expect(screen.getByText(/Día 7 de 22/)).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe("configurar el reto", () => {
 
   it("si abandonar falla, lo dice y sigue el reto a medias", async () => {
     const abandonarReto = vi.fn(async () => { throw new TypeError("sin red"); });
-    const { router } = renderizar("/fondeo", { cliente: { retoActual: async () => retoDePrueba(), abandonarReto } });
+    const { router } = renderizar("/fondeo", { cliente: { retoActual: async (modo?: string) => (modo === "torneo" ? null : retoDePrueba()), abandonarReto } });
     await userEvent.click(await screen.findByRole("button", { name: "Abandonar" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Abandonar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo abandonar el reto. Vuelve a intentarlo.");
@@ -56,7 +56,7 @@ describe("configurar el reto", () => {
   });
 
   it("Continuar lleva a jugar", async () => {
-    const { router } = renderizar("/fondeo", { cliente: { retoActual: async () => retoDePrueba() } });
+    const { router } = renderizar("/fondeo", { cliente: { retoActual: async (modo?: string) => (modo === "torneo" ? null : retoDePrueba()) } });
     await userEvent.click(await screen.findByRole("button", { name: "Continuar" }));
     expect(router.state.location.pathname).toBe("/fondeo/jugar");
   });
@@ -66,7 +66,7 @@ describe("configurar el reto", () => {
     let creado: EstadoReto | null = null;
     const crearReto = vi.fn(async () => (creado = retoDePrueba({ respondidos: 0 })));
     const antes = vi.fn(() => new Promise<never>(() => {}));
-    const { router } = renderizar("/fondeo", { cliente: { crearReto, retoActual: async () => creado, antes } });
+    const { router } = renderizar("/fondeo", { cliente: { crearReto, retoActual: async (modo?: string) => (modo === "torneo" ? null : creado), antes } });
     await userEvent.click(await screen.findByRole("button", { name: "25.000\u00a0$" }));
     await userEvent.click(screen.getByRole("radio", { name: "Swing" }));
     await userEvent.click(await screen.findByRole("button", { name: "Oro" }));
@@ -99,5 +99,52 @@ describe("configurar el reto", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Oro" }));
     await userEvent.click(screen.getByRole("button", { name: "Empezar reto" }));
     expect(await screen.findByText(mensaje)).toBeInTheDocument();
+  });
+});
+
+describe("el torneo de fondeo (spec del hito 8, §8)", () => {
+  it("sin capital que elegir, con el aviso antes de inscribirse; cancelar no crea nada", async () => {
+    let creado: EstadoReto | null = null;
+    const crearReto = vi.fn(async () => (creado = retoDePrueba({ respondidos: 0, modo: "torneo" })));
+    const { router } = renderizar("/fondeo", { cliente: { crearReto, retoActual: async (modo?: string) => (modo === "torneo" ? creado : null),
+      antes: () => new Promise<never>(() => {}) } });
+    await userEvent.click(await screen.findByRole("radio", { name: "Torneo ranked" }));
+    expect(screen.getByText(/Una cuenta para toda la temporada/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "25.000 $" })).toBeNull();
+    expect(screen.getByText(/el mismo para todos/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Oro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Empezar reto" }));
+    const aviso = await screen.findByRole("dialog", { name: "¿Te inscribes en el torneo?" });
+    expect(aviso).toHaveTextContent(/no podrás apuntarte a otro hasta que acabe, el .+\. ¿Estás seguro\?/);
+    await userEvent.click(within(aviso).getByRole("button", { name: "Cancelar" }));
+    expect(crearReto).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Empezar reto" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Inscribirme" }));
+    expect(crearReto).toHaveBeenCalledWith({ modo: "torneo", estilo: "intradia", activos: ["xauusd"], zona: expect.any(String) });
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/fondeo/torneo"));
+  });
+
+  it("con la cuenta del torneo y un libre abiertos, salen las dos; y si ya participaste, lo dice", async () => {
+    const torneo = retoDePrueba({ id: "t".repeat(8) + "-0000-4000-8000-000000000000", modo: "torneo",
+      torneo: { temporada: "2026-T5", cierra: "2026-11-01T00:00:00.000Z", dias: 4, diasMinimos: 10, puesto: 3, total: 41 } });
+    renderizar("/fondeo", { cliente: { retoActual: async (modo?: string) => (modo === "torneo" ? torneo : retoDePrueba()) } });
+    expect(await screen.findByText("Tu cuenta del torneo")).toBeInTheDocument();
+    expect(screen.getByText("Tu reto libre")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Continuar" })).toHaveLength(2);
+    expect(screen.getByText(/Día 4 de 10/)).toBeInTheDocument();
+
+    const ya = vi.fn(async () => { throw new ErrorApi(409, "ya_inscrito", "x"); });
+    renderizar("/fondeo", { cliente: { crearReto: ya, retoActual: async () => null } });
+    await userEvent.click((await screen.findAllByRole("radio", { name: "Torneo ranked" })).at(-1)!);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Oro" })).at(-1)!);
+    await userEvent.click(screen.getAllByRole("button", { name: "Empezar reto" }).at(-1)!);
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Inscribirme" }));
+    expect(await screen.findByText("Ya participas en el torneo de esta temporada.")).toBeInTheDocument();
+  });
+
+  it("los pasos del riesgo del torneo van del 0,25 % al 2 %", async () => {
+    const { PASOS_TORNEO, indiceRiesgo } = await import("./riesgo");
+    expect([PASOS_TORNEO[0], PASOS_TORNEO.at(-1)]).toEqual([0.25, 2]);
+    expect(PASOS_TORNEO[indiceRiesgo(5, PASOS_TORNEO)]).toBe(2);   // un 5 % guardado del libre empieza en el 2 %
   });
 });

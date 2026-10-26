@@ -51,6 +51,7 @@ export const RUTAS: RouteObject[] = [
       { path: "examenes/:id/:setup", element: <Repaso /> },
       { path: "fondeo", element: <ConfigurarReto /> },
       { path: "fondeo/jugar", element: <JugarReto /> },
+      { path: "fondeo/torneo", element: <JugarReto modo="torneo" /> },
       { path: "fondeo/:id", element: <FinalReto /> },
       { path: "fondeo/:id/:setup", element: <Repaso de="fondeo" /> },
       { path: "fondeos", element: <HistorialRetos /> },

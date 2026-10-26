@@ -6,6 +6,7 @@ import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
 import { Boton } from "../componentes/Boton";
 import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
+import { nombreTemporada } from "../rangos/formato";
 import { T } from "../textos";
 import { fechaHistorial } from "../utilidades/fecha";
 import { BloqueoInvitado } from "./BloqueoInvitado";
@@ -70,17 +71,21 @@ export function HistorialRetos() {
       <ul className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
         {filas.map((f) => (
           <li key={f.id}>
-            <Link to={f.estado === "en_curso" ? "/fondeo/jugar" : `/fondeo/${f.id}`}
+            <Link to={f.estado === "en_curso" ? (f.modo === "torneo" ? "/fondeo/torneo" : "/fondeo/jugar") : `/fondeo/${f.id}`}
               className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-hundido">
               <span className="flex flex-col">
                 <span className="font-bold">
                   {formatearDolares(f.capital)} · {f.activos.map((a) => nombres[a] ?? a).join(", ")} · {f.estilo === "intradia" ? T.fondeo.intradia : T.fondeo.swing}
                 </span>
-                <span className="cifras text-xs text-gris">{fechaHistorial(f.creada)}</span>
+                <span className="cifras text-xs text-gris">
+                  {f.modo === "torneo" && f.temporada && <>{T.torneo.distintivo} · {T.torneo.temporada(nombreTemporada(f.temporada))} · </>}
+                  {fechaHistorial(f.creada)}
+                </span>
               </span>
               <span className="cifras text-sm text-tinta-2">
-                {f.estado === "en_curso" ? T.fondeo.enCurso : f.motivo === "superado" ? T.fondeo.superado : T.fondeo.noSuperado}
-                {f.pct !== null && ` · ${formatearPct(f.pct)}`}
+                {f.estado === "en_curso" ? T.fondeo.enCurso : f.estadoTorneo === "perdida" ? T.torneo.perdida
+                  : f.modo === "torneo" ? T.torneo.distintivo : f.motivo === "superado" ? T.fondeo.superado : T.fondeo.noSuperado}
+                {f.pct !== null && f.estadoTorneo !== "perdida" && ` · ${formatearPct(f.pct)}`}
               </span>
             </Link>
           </li>

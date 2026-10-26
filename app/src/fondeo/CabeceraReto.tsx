@@ -3,6 +3,7 @@ import type { EstadoReto } from "../api/tipos";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 import { formatearDolares } from "./formato";
+import { fechaCierre } from "../rangos/formato";
 
 /**
  * Arriba del reto (spec del hito 7, §9): «Día 7 de 22 · 3 de 5 hoy» con la acción de salir (como en el ejercicio),
@@ -28,6 +29,14 @@ export function CabeceraReto({ reto, accion, previsto = null }: {
         <span className="cifras flex-1 text-xs text-gris">{T.fondeo.dia(reto.dia, reto.dias, reto.hoy, reto.hoyTotal)}</span>
         {accion}
       </div>
+      {reto.torneo && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gris">
+          <span className="rounded-full bg-tinta px-2 py-0.5 font-bold text-papel">{T.torneo.distintivo}</span>
+          <span className="cifras">{T.torneo.dias(reto.torneo.dias, reto.torneo.diasMinimos)}</span>
+          <span>{T.torneo.cierra(fechaCierre(reto.torneo.cierra))}</span>
+          {reto.torneo.puesto !== null && <span className="cifras font-bold text-tinta">{T.torneo.puesto(reto.torneo.puesto, reto.torneo.total)}</span>}
+        </p>
+      )}
       <div className="flex items-baseline justify-between gap-3">
         <p className="flex flex-col">
           <span className="etiqueta">{T.fondeo.saldo}</span>

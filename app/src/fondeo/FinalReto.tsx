@@ -11,6 +11,7 @@ import { PuntosFuertes } from "../componentes/PuntosFuertes";
 import { Veredicto } from "../componentes/Veredicto";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { formatearR } from "../graficos/formato";
+import { nombreTemporada } from "../rangos/formato";
 import { T } from "../textos";
 import { idFila, useVolverAlSetup } from "../pantallas/rutaAnterior";
 import { cn } from "../utilidades/cn";
@@ -65,7 +66,16 @@ export function FinalReto() {
   return (
     <section className="pagina flex flex-col gap-6 py-6">
       <header className="flex flex-col gap-2">
-        <h1 className="font-titular text-5xl leading-none">{f.motivo === "superado" ? T.fondeo.superado : T.fondeo.noSuperado}</h1>
+        {f.modo === "torneo" && f.temporada && (
+          <p className="flex items-center gap-2 text-sm text-gris">
+            <span className="rounded-full bg-tinta px-2 py-0.5 text-xs font-bold text-papel">{T.torneo.distintivo}</span>
+            {T.torneo.temporada(nombreTemporada(f.temporada))}
+          </p>
+        )}
+        <h1 className="font-titular text-5xl leading-none">
+          {f.modo === "torneo" ? (f.estadoTorneo === "perdida" ? T.torneo.perdida : formatearPct(f.pct))
+            : f.motivo === "superado" ? T.fondeo.superado : T.fondeo.noSuperado}
+        </h1>
         <p className="text-tinta-2">{T.fondeo.motivos[f.motivo]}</p>
       </header>
       {catalogo.estado !== "cargando" && <p className="font-bold">{textoMes(f.desde, f.hasta, f.activos.map((a) => nombres[a] ?? a))}</p>}

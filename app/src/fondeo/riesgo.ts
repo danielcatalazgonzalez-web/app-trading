@@ -1,4 +1,4 @@
-import { RIESGO_MAX, RIESGO_MIN, aplicarDecision } from "@app/nucleo";
+import { type ModoReto, RIESGO_MAX, RIESGO_MAX_TORNEO, RIESGO_MIN, RIESGO_MIN_TORNEO, aplicarDecision } from "@app/nucleo";
 
 const centesimas = (x: number) => Math.round(x * 100) / 100;
 
@@ -12,17 +12,21 @@ export const PASOS_RIESGO: readonly number[] = (() => {
   return pasos;
 })();
 
-/** El paso más cercano a un riesgo (uno guardado de antes puede no estar en los pasos). */
-export function indiceRiesgo(riesgo: number): number {
+/** Los del torneo (spec del hito 8, §8.2): los mismos, del 0,25 % al 2 %. */
+export const PASOS_TORNEO: readonly number[] = PASOS_RIESGO.filter((r) => r >= RIESGO_MIN_TORNEO - 1e-9 && r <= RIESGO_MAX_TORNEO + 1e-9);
+export const pasosDe = (modo: ModoReto = "libre") => (modo === "torneo" ? PASOS_TORNEO : PASOS_RIESGO);
+
+/** El paso más cercano a un riesgo (uno guardado de antes puede no estar en los pasos, o ser de otro modo). */
+export function indiceRiesgo(riesgo: number, pasos: readonly number[] = PASOS_RIESGO): number {
   let mejor = 0;
-  PASOS_RIESGO.forEach((r, i) => {
-    if (Math.abs(r - riesgo) < Math.abs(PASOS_RIESGO[mejor] - riesgo) - 1e-9) mejor = i;
+  pasos.forEach((r, i) => {
+    if (Math.abs(r - riesgo) < Math.abs(pasos[mejor] - riesgo) - 1e-9) mejor = i;
   });
   return mejor;
 }
 
-export const subirRiesgo = (riesgo: number) => PASOS_RIESGO.find((r) => r > riesgo + 1e-9) ?? PASOS_RIESGO.at(-1)!;
-export const bajarRiesgo = (riesgo: number) => PASOS_RIESGO.findLast((r) => r < riesgo - 1e-9) ?? PASOS_RIESGO[0];
+export const subirRiesgo = (riesgo: number, pasos: readonly number[] = PASOS_RIESGO) => pasos.find((r) => r > riesgo + 1e-9) ?? pasos.at(-1)!;
+export const bajarRiesgo = (riesgo: number, pasos: readonly number[] = PASOS_RIESGO) => pasos.findLast((r) => r < riesgo - 1e-9) ?? pasos[0];
 
 /**
  * Si tocar el stop (−1 R) con ese riesgo acabaría el reto, en qué límite: las reglas del núcleo, con el saldo al

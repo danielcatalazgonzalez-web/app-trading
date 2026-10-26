@@ -5,7 +5,8 @@ import { AnimatePresence } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { ErrorApi } from "../api/cliente";
-import type { EstadoReto, RespuestaReto } from "../api/tipos";
+import type { EstadoReto, ModoReto, RespuestaReto } from "../api/tipos";
+import { indiceRiesgo, pasosDe } from "./riesgo";
 import { Aparece } from "../componentes/Aparece";
 import { Boton } from "../componentes/Boton";
 import { DatosSetup } from "../componentes/DatosSetup";
@@ -76,7 +77,9 @@ function useIndicadores(antes: SetupAntes | null) {
  * «después» recortado y la tarjeta como en el ejercicio, en los $ del saldo («+200 $», debajo «+2,00 R» y el spread; sin
  * entrar, en R) con «Saldo 10.200 $» debajo. Todo lo calcula el servidor; sin conexión no se juega.
  */
-export function JugarReto() {
+export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
+  const torneo = modo === "torneo";
+  const pasos = pasosDe(modo);
   const { estado: cuenta } = useCuenta();
   const cliente = useCliente();
   const navegar = useNavigate();
@@ -102,7 +105,8 @@ export function JugarReto() {
   const [confirmar, setConfirmar] = useState(false);
   const [errorAbandonar, setErrorAbandonar] = useState(false);
   const [elegida, setElegida] = useState<{ riesgo: number | null } | null>(null);   // la que se está enviando: se queda encendida
-  const [riesgo, setRiesgo] = useState(preferencias.riesgoReto);   // el último que se usó (1 % la primera vez)
+  // el último que se usó (1 % la primera vez), llevado a los pasos del modo: en el torneo, del 0,25 % al 2 %
+  const [riesgo, setRiesgo] = useState(() => pasos[indiceRiesgo(preferencias.riesgoReto, pasos)]);
   const { indicadores, conjunto, tonos, quitar, anadir } = useIndicadores(antes);
 
   // El resultado y su revelación, como en el ejercicio (antes de los «return», porque es un hook): con animación, la
@@ -122,7 +126,7 @@ export function JugarReto() {
     setRespuesta(null);
     setFallida(null);
     (async () => {
-      const r = await cliente.retoActual();
+      const r = await cliente.retoActual(modo);
       if (!vivo) return;
       if (!r?.setupActual) return setPantalla("sin_reto");
       const a = await cliente.antes(r.id, r.setupActual);
@@ -149,7 +153,7 @@ export function JugarReto() {
       setRespuesta({ datos, riesgo: datos.riesgo });   // el guardado: si una respuesta anterior se perdió, manda esa
     } catch (e) {
       setElegida(null);
-      if (e instanceof ErrorApi && e.codigo === "reto_cerrado") navegar(`/fondeo/${reto.id}`, { replace: true });
+      if (e instanceof ErrorApi && (e.codigo === "reto_cerrado" || e.codigo === "temporada_cerrada")) navegar(`/fondeo/${reto.id}`, { replace: true });
       else if (e instanceof ErrorApi && e.codigo === "fuera_de_turno") setIntento((i) => i + 1);
       // sin red (estado 0), un límite (429, con el mensaje del servidor) o cualquier otro fallo
       else setFallida({ riesgo, mensaje: e instanceof ErrorApi && e.estado === 429 ? e.message
@@ -226,10 +230,10 @@ export function JugarReto() {
           <Dialog.Portal>
             <Dialog.Overlay className="fixed inset-0 z-40 bg-velo" />
             <Dialog.Content className="fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl border border-linea bg-papel p-5 text-tinta">
-              <Dialog.Title className="font-titular text-2xl leading-none">{T.fondeo.abandonarTitulo}</Dialog.Title>
-              <Dialog.Description className="text-sm text-tinta-2">{T.fondeo.abandonarTexto}</Dialog.Description>
+              <Dialog.Title className="font-titular text-2xl leading-none">{torneo ? T.torneo.salirTitulo : T.fondeo.abandonarTitulo}</Dialog.Title>
+              <Dialog.Description className="text-sm text-tinta-2">{torneo ? T.torneo.salirTexto : T.fondeo.abandonarTexto}</Dialog.Description>
               <div className="flex flex-wrap gap-2">
-                <Boton variante="principal" onClick={() => void abandonar(reto.id)}>{T.fondeo.abandonarConfirmar}</Boton>
+                <Boton variante="principal" onClick={() => void abandonar(reto.id)}>{torneo ? T.torneo.salirConfirmar : T.fondeo.abandonarConfirmar}</Boton>
                 <Dialog.Close asChild><Boton variante="secundario">{T.fondeo.seguir}</Boton></Dialog.Close>
               </div>
             </Dialog.Content>
@@ -266,7 +270,7 @@ export function JugarReto() {
         </div>
       )}
       <AnimatePresence>
-        {!respuesta && <BarraRiesgo key={antes.id} reto={reto} riesgo={riesgo} onRiesgo={setRiesgo}
+        {!respuesta && <BarraRiesgo key={antes.id} reto={reto} riesgo={riesgo} onRiesgo={setRiesgo} pasos={pasos}
           posicion={posicionReto(antes.activo, antes.stop, enJuego / 100)} desactivada={!enLinea} sinAtajos={confirmar} elegida={elegida}
           onDecidir={(r) => void decidir(r)} />}
       </AnimatePresence>

@@ -21,10 +21,11 @@ const SALIDA = [0.22, 1, 0.36, 1] as const;
  * con él se recalculan la tarjeta del setup y la barra del saldo.
  */
 /** `sinAtajos`: el teclado no decide (p. ej., con un diálogo abierto encima); los botones siguen igual. */
-export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sinAtajos = false, elegida = null, onDecidir }: {
+export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sinAtajos = false, elegida = null, onDecidir, pasos = PASOS_RIESGO }: {
   reto: { saldo: number; saldoInicioDia: number; capital: number };   // en céntimos
   riesgo: number; onRiesgo: (riesgo: number) => void; posicion: { lotes: number; margen: number } | null;
   desactivada: boolean; sinAtajos?: boolean; elegida?: { riesgo: number | null } | null; onDecidir: (riesgo: number | null) => void;
+  pasos?: readonly number[];   // los del torneo van del 0,25 % al 2 %
 }) {
   const decidir = (r: number | null) => {
     if (elegida) return;
@@ -36,7 +37,7 @@ export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sin
       if (desactivada || sinAtajos || elegida || e.ctrlKey || e.metaKey || e.altKey) return;
       const destino = e.target as HTMLElement | null;
       if (destino?.closest?.("input, textarea, select, [contenteditable], [role=tablist]")) return;   // el deslizador y las pestañas, a lo suyo
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") onRiesgo(e.key === "ArrowRight" ? subirRiesgo(riesgo) : bajarRiesgo(riesgo));
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") onRiesgo(e.key === "ArrowRight" ? subirRiesgo(riesgo, pasos) : bajarRiesgo(riesgo, pasos));
       else if (e.repeat) return;
       else if (e.key === "Enter" && !destino?.closest?.("button, a")) decidir(riesgo);   // en un botón, Enter ya lo pulsa
       else if (e.key.toUpperCase() === "N") decidir(null);
@@ -66,7 +67,7 @@ export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sin
   const texto = T.fondeo.enJuego(etiquetaRiesgo(riesgo), enJuego);
   const aviso = avisoLimite(reto, riesgo);
   const masQueElSaldo = !!posicion && posicion.margen * 100 > reto.saldo;
-  const indice = indiceRiesgo(riesgo);
+  const indice = indiceRiesgo(riesgo, pasos);
   const tono = (encendida: boolean) =>
     elegida === null ? { opacity: 1, scale: 1 } : encendida ? { opacity: 1, scale: 1.03 } : { opacity: 0.25, scale: 0.97 };
   const redondo = "flex size-10 shrink-0 items-center justify-center rounded-full border border-linea bg-papel text-tinta hover:bg-hundido disabled:opacity-40";
@@ -90,15 +91,15 @@ export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sin
           </div>
           <div className="flex items-center gap-3">
             <button type="button" aria-label={T.fondeo.bajarRiesgo} disabled={desactivada || indice === 0}
-              onClick={() => onRiesgo(bajarRiesgo(riesgo))} className={redondo}>
+              onClick={() => onRiesgo(bajarRiesgo(riesgo, pasos))} className={redondo}>
               <Minus size={18} aria-hidden="true" />
             </button>
-            <input id="riesgo-reto" type="range" min={0} max={PASOS_RIESGO.length - 1} step={1} value={indice} disabled={desactivada}
-              aria-valuetext={texto} onChange={(e) => onRiesgo(PASOS_RIESGO[Number(e.target.value)])}
+            <input id="riesgo-reto" type="range" min={0} max={pasos.length - 1} step={1} value={indice} disabled={desactivada}
+              aria-valuetext={texto} onChange={(e) => onRiesgo(pasos[Number(e.target.value)])}
               className="deslizador min-w-0 flex-1"
-              style={{ "--lleno": `${(indice / (PASOS_RIESGO.length - 1)) * 100}%`, "--tono": aviso ? "var(--baja)" : "var(--tinta)" } as CSSProperties} />
-            <button type="button" aria-label={T.fondeo.subirRiesgo} disabled={desactivada || indice === PASOS_RIESGO.length - 1}
-              onClick={() => onRiesgo(subirRiesgo(riesgo))} className={redondo}>
+              style={{ "--lleno": `${(indice / (pasos.length - 1)) * 100}%`, "--tono": aviso ? "var(--baja)" : "var(--tinta)" } as CSSProperties} />
+            <button type="button" aria-label={T.fondeo.subirRiesgo} disabled={desactivada || indice === pasos.length - 1}
+              onClick={() => onRiesgo(subirRiesgo(riesgo, pasos))} className={redondo}>
               <Plus size={18} aria-hidden="true" />
             </button>
           </div>
