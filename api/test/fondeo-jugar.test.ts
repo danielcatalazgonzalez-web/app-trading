@@ -215,6 +215,6 @@ it("el repaso de un setup respondido llega recortado y sin el lado contrario (Re
   const r = await pedir("GET", `/api/sesiones/${reto.id}/setups/${filas[0].id}/resultado`, { token: t });
   expect(r.status).toBe(200);
   const cuerpo = await r.json<Cuerpo["despues"]>();
-  expect(Object.keys(cuerpo).sort()).toEqual(["direccion", "id", "resultado", "v", "velas"]);
+  expect(Object.keys(cuerpo).sort()).toEqual(["direccion", "id", "puntos", "resultado", "v", "velas"]);   // y sus puntos (hito 8)
   expect(Math.max(...cuerpo.velas.M5!.map((v) => v[0] + 300))).toBeLessThanOrEqual(43_200);
 });

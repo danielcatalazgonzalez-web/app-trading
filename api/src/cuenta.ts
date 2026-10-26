@@ -1,4 +1,5 @@
 /** Fusión de un invitado en una cuenta y borrado de la cuenta (spec del hito 5, §8.2 y §8.4). */
+import { periodoDe } from "@app/nucleo";
 import type { JWTVerifyGetKey } from "jose";
 import { z } from "zod";
 import { exigirRegistrado } from "./acceso";
@@ -12,7 +13,8 @@ const paseNoValido = () => new ErrorHttp(400, "pase_invitado", "El pase del invi
 /**
  * Pasa a la cuenta lo jugado por el invitado de este dispositivo: sus respuestas (salvo las de setups que la
  * cuenta ya tenía: cuenta la primera), sus sesiones, sus retos diarios (salvo las fechas que la cuenta ya tenía: gana
- * la cuenta) y sus suscripciones de avisos. Después borra al invitado. Todo en una sola transacción.
+ * la cuenta) y sus suscripciones de avisos. Después borra al invitado. Todo en una sola transacción. Las respuestas
+ * movidas llegan sin puntuar y se puntúan en la siguiente llamada que puntúe (spec del hito 8, §10.2).
  */
 export async function fusionar(request: Request, env: Env, usuario: Usuario, claves: JWTVerifyGetKey): Promise<Response> {
   exigirRegistrado(usuario);
@@ -50,19 +52,34 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
  */
 export async function borrarCuenta(env: Env, usuario: Usuario): Promise<Response> {
   exigirRegistrado(usuario);
-  await env.DB.batch(sentenciasBorrarUsuario(env, usuario.id));
+  await env.DB.batch(sentenciasBorrarUsuario(env, usuario.id, Date.now()));
   return new Response(null, { status: 204 });
 }
 
 /** Todo lo de un usuario, en orden de claves ajenas; lo comparten «Borrar mi cuenta» y la limpieza de invitados. */
-export function sentenciasBorrarUsuario(env: Env, usuarioId: string): D1PreparedStatement[] {
-  return sentenciasBorrarUsuarios(env, [usuarioId]);
+export function sentenciasBorrarUsuario(env: Env, usuarioId: string, ahora: number): D1PreparedStatement[] {
+  return sentenciasBorrarUsuarios(env, [usuarioId], ahora);
 }
 
-/** Lo mismo para varios usuarios a la vez (como mucho 100, el tope de parámetros de D1): 7 sentencias en total. */
-export function sentenciasBorrarUsuarios(env: Env, ids: string[]): D1PreparedStatement[] {
+/**
+ * Lo mismo para varios usuarios a la vez (como mucho 100, el tope de parámetros de D1): 16 sentencias en total. Los
+ * totales por periodo (spec del hito 8, §7.3): los del periodo en curso en `ahora` (o posterior: el reto diario de
+ * mañana ya suma a su semana) se borran; los de periodos cerrados se quedan sin dueño, «Cuenta borrada». La clave de
+ * cada periodo va en el texto, no como parámetro, para no pasar de 100: sale de `periodoDe`, nunca de la petición.
+ */
+export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number): D1PreparedStatement[] {
   const en = `IN (${ids.map(() => "?").join(", ")})`;
+  const [mes, semana, temporada] = (["mes", "semana", "temporada"] as const).map((tipo) => periodoDe(tipo, ahora).clave);
   return [
+    `DELETE FROM puntuaciones WHERE usuario ${en}`,
+    `DELETE FROM puntuaciones_dias WHERE usuario ${en}`,
+    `DELETE FROM dias_torneo WHERE usuario ${en}`,
+    `UPDATE aciertos_mes SET usuario = NULL WHERE usuario ${en} AND mes < '${mes}'`,
+    `DELETE FROM aciertos_mes WHERE usuario ${en}`,
+    `UPDATE diario_semanas SET usuario = NULL WHERE usuario ${en} AND semana < '${semana}'`,
+    `DELETE FROM diario_semanas WHERE usuario ${en}`,
+    `UPDATE torneos_fondeo SET usuario = NULL, sesion = NULL WHERE usuario ${en} AND temporada < '${temporada}'`,
+    `DELETE FROM torneos_fondeo WHERE usuario ${en}`,
     `DELETE FROM retos_fondeo WHERE usuario ${en}`,   // antes que sus sesiones (clave ajena)
     `DELETE FROM diarios_jugados WHERE usuario ${en}`,
     `DELETE FROM suscripciones_push WHERE usuario ${en}`,

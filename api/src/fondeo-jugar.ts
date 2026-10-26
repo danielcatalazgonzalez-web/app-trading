@@ -15,12 +15,15 @@ import {
 } from "./fondeo";
 import { ErrorHttp, ID_SESION, json } from "./http";
 import { comprobarLimites } from "./limites";
+import { type CambioPuntuacion, puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
 
 export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"]; direccion: "compra" | "venta"; resultado: ResultadoLado }
 export interface RespuestaReto {
   despues: ResultadoReto; r: number; cambio: number; reto: EstadoReto; final?: { motivo: MotivoFinal; pct: number };
   riesgo: number | null;   // el guardado: nulo = «No entraría». En el 409 «respondido» manda sobre lo que se pulsó
+  puntuacion?: CambioPuntuacion;   // si esta respuesta (o lo pendiente) puntuó (spec del hito 8, §4.2)
+  puntos?: number | null;          // solo en el 409 «respondido»: los guardados de ese setup, sin puntuar otra vez
 }
 
 const cerrado = () => new ErrorHttp(409, "reto_cerrado", "Este reto ya está cerrado");
@@ -28,14 +31,16 @@ const respondido = (cuerpo: RespuestaReto) => new ErrorHttp(409, "respondido", "
 const conFinal = (f: FilaReto) => (f.motivo ? { final: { motivo: f.motivo, pct: f.pct ?? 0 } } : {});
 
 /** Las decisiones del reto en su orden, listas para repetirlas con `repetirReto`. */
-export async function pasosDeReto(db: D1Database, sesion: string): Promise<{ setup: string; paso: PasoReto }[]> {
+export async function pasosDeReto(db: D1Database, sesion: string): Promise<{ setup: string; paso: PasoReto; puntos: number | null }[]> {
   const { results } = await db.prepare(
-    `SELECT r.setup, r.riesgo, r.r_compra, r.r_venta, st.direccion, st.momento
+    `SELECT r.setup, r.riesgo, r.r_compra, r.r_venta, r.puntos, st.direccion, st.momento
      FROM respuestas r JOIN sesion_setups ss ON ss.sesion = r.sesion AND ss.setup = r.setup JOIN setups st ON st.id = r.setup
      WHERE r.sesion = ? ORDER BY ss.orden`,
-  ).bind(sesion).all<{ setup: string; riesgo: number | null; r_compra: number; r_venta: number; direccion: string; momento: string }>();
+  ).bind(sesion).all<{ setup: string; riesgo: number | null; r_compra: number; r_venta: number; puntos: number | null; direccion: string;
+    momento: string }>();
   return results.map((f) => ({
     setup: f.setup, paso: { riesgo: f.riesgo, r: f.direccion === "compra" ? f.r_compra : f.r_venta, dia: f.momento.slice(0, 10) },
+    puntos: f.puntos,
   }));
 }
 
@@ -50,13 +55,16 @@ export async function despuesDeReto(env: Env, lista: SetupLista[], setup: string
   return recortado(await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`), lista, setup, direccion);
 }
 
-/** Lo que se devolvió la primera vez para ese setup: el cambio sale de repetir las decisiones (siempre da lo mismo). */
+/**
+ * Lo que se devolvió la primera vez para ese setup: el cambio sale de repetir las decisiones (siempre da lo mismo), y
+ * los puntos, de lo guardado.
+ */
 async function respuestaGuardada(env: Env, f: FilaReto, lista: SetupLista[], setup: string, direccion: "compra" | "venta"): Promise<RespuestaReto> {
   const pasos = await pasosDeReto(env.DB, f.sesion);
   const { cambios } = repetirReto(f.capital / 100, pasos.map((p) => p.paso));
   const i = pasos.findIndex((p) => p.setup === setup);
   return { despues: await despuesDeReto(env, lista, setup, direccion), r: pasos[i].paso.r, cambio: cambios[i] ?? 0,
-           reto: estadoReto(f, lista), ...conFinal(f), riesgo: pasos[i].paso.riesgo };
+           reto: estadoReto(f, lista), ...conFinal(f), riesgo: pasos[i].paso.riesgo, puntos: pasos[i].puntos };
 }
 
 export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetupSesion, setup: string, decision: string,
@@ -108,10 +116,11 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
     throw f.motivo ? cerrado() : new ErrorHttp(409, "fuera_de_turno", "Este no es el setup que toca");
   }
   if (final) await env.DB.batch(cierreDeSesion(env.DB, f.sesion, f.usuario, momento));
+  const { cambio: puntuacion } = await puntuarPendientes(env.DB, usuario, ahora);
   const nueva: FilaReto = { ...f, saldo: estado.saldo, saldo_dia: estado.saldoDia, dia: estado.dia, respondidos: estado.respondidos,
                             ultima: momento, motivo: final, pct, terminada: final ? momento : null };
   const cuerpo: RespuestaReto = { despues: recortado(despues, lista, setup, datos.direccion), r, cambio, reto: estadoReto(nueva, lista),
-                                  ...conFinal(nueva), riesgo: riesgoAplicado };
+                                  ...conFinal(nueva), riesgo: riesgoAplicado, ...(puntuacion ? { puntuacion } : {}) };
   return json(cuerpo, 201);
 }
 

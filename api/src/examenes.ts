@@ -12,6 +12,7 @@ import { type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, distanciaDesde, 
 import { despuesDeDiario } from "./diario";
 import { despuesDeReto } from "./fondeo-jugar";
 import { listaDeReto } from "./fondeo";
+import { type CambioPuntuacion, puntuarPendientes } from "./puntuacion";
 import { datosDeSesion } from "./setups";
 
 export const MAX_TRAMOS_EXAMEN = 6;   // como mucho 6 × VENTANA filas del índice por examen
@@ -124,8 +125,20 @@ export async function decisionesDeSesion(db: D1Database, sesionId: string): Prom
 
 export interface SesionExamen { id: string; usuario: string; nivel: 1 | 2; tamano: number; estado: string; revision: string | null }
 
-/** Cierra el examen con lo respondido, guarda la revisión y su ventaja, y sube la versión del progreso. Idempotente. */
-export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promise<RevisionExamen> {
+/**
+ * Cierra el examen con lo respondido, guarda la revisión y su ventaja, y sube la versión del progreso. Idempotente. Con
+ * la sesión ya cerrada, sus respuestas quedan reveladas y se puntúan en orden (spec del hito 8, §4.2): `puntuacion` es
+ * el cambio, o null si no quedaba nada que puntuar (lo puntuó ya otra llamada).
+ */
+export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promise<{ revision: RevisionExamen; puntuacion: CambioPuntuacion | null }> {
+  const revision = await cerrarSesionExamen(db, sesion);
+  // las sesiones son de su usuario; el examen es solo para registrados, pero se mira la cuenta en vez de suponerlo
+  const cuenta = await db.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(sesion.usuario).first<{ anonimo: number }>();
+  const { cambio } = await puntuarPendientes(db, { id: sesion.usuario, anonimo: cuenta?.anonimo !== 0 }, Date.now());
+  return { revision, puntuacion: cambio };
+}
+
+async function cerrarSesionExamen(db: D1Database, sesion: SesionExamen): Promise<RevisionExamen> {
   if (sesion.estado === "terminada" && sesion.revision) return JSON.parse(sesion.revision);
   const revision = construirRevision(await decisionesDeSesion(db, sesion.id), sesion.nivel, sesion.tamano);
   const cierre = await db.prepare(
@@ -138,6 +151,13 @@ export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promis
     return JSON.parse(guardada!.revision);
   }
   return revision;
+}
+
+/** Los puntos de cada setup del examen que puntuó. */
+async function puntosDe(db: D1Database, sesionId: string): Promise<Record<string, number>> {
+  const { results } = await db.prepare("SELECT setup, puntos FROM respuestas WHERE sesion = ? AND puntua = 1")
+    .bind(sesionId).all<{ setup: string; puntos: number }>();
+  return Object.fromEntries(results.map((f) => [f.setup, f.puntos]));
 }
 
 async function posicionDe(db: D1Database, sesionId: string, nivel: number, tamano: number): Promise<{ percentil: number | null; comparables: number }> {
@@ -163,14 +183,14 @@ async function examenDe(db: D1Database, usuario: Usuario, id: string): Promise<S
 
 export async function terminarExamen(env: Env, usuario: Usuario, id: string): Promise<Response> {
   const s = await examenDe(env.DB, usuario, id);
-  const revision = await cerrarExamen(env.DB, s);
-  return json({ ...revision, id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano) });
+  const { revision, puntuacion } = await cerrarExamen(env.DB, s);
+  return json({ ...revision, id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), puntos: await puntosDe(env.DB, id), puntuacion });
 }
 
 export async function verRevision(env: Env, usuario: Usuario, id: string): Promise<Response> {
   const s = await examenDe(env.DB, usuario, id);
   if (s.estado !== "terminada" || !s.revision) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
-  return json({ ...JSON.parse(s.revision), id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano) });
+  return json({ ...JSON.parse(s.revision), id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), puntos: await puntosDe(env.DB, id) });
 }
 
 /** El examen a medias del usuario, para seguirlo desde cualquier dispositivo; 204 si no hay. */
@@ -186,16 +206,18 @@ export async function examenActual(env: Env, usuario: Usuario): Promise<Response
                 setups: setups.results.map((f) => f.setup), respondidos: respondidos.results.map((f) => f.setup) });
 }
 
-/** Resultado de un setup para el repaso: solo si lo respondió y, en un examen, con el examen ya cerrado. */
+/** Resultado de un setup para el repaso, con sus puntos: solo si lo respondió y, en un examen, con el examen ya cerrado. */
 export async function verResultado(env: Env, usuario: Usuario, sesion: string, setup: string): Promise<Response> {
   const datos = await datosDeSesion(env.DB, usuario, sesion, setup);
-  const respondido = await env.DB.prepare("SELECT 1 AS si FROM respuestas WHERE sesion = ? AND setup = ?").bind(sesion, setup).first();
+  const respondido = await env.DB.prepare("SELECT puntos FROM respuestas WHERE sesion = ? AND setup = ?").bind(sesion, setup)
+    .first<{ puntos: number | null }>();
   // en un examen y en el reto diario, nada del resultado hasta cerrarlos
   if (!respondido || ((datos.tipo === "examen" || datos.tipo === "diario") && datos.estado !== "terminada")) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
-  if (datos.tipo === "diario") return json(await despuesDeDiario(env, setup, datos.direccion));
-  if (datos.tipo === "fondeo") return json(await despuesDeReto(env, await listaDeReto(env.DB, sesion), setup, datos.direccion));
+  const { puntos } = respondido;
+  if (datos.tipo === "diario") return json({ ...await despuesDeDiario(env, setup, datos.direccion), puntos });
+  if (datos.tipo === "fondeo") return json({ ...await despuesDeReto(env, await listaDeReto(env.DB, sesion), setup, datos.direccion), puntos });
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
-  return json({ ...despues, direccion: datos.direccion });
+  return json({ ...despues, direccion: datos.direccion, puntos });
 }
 
 export const PAGINA_EXAMENES = 20;

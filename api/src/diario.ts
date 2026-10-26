@@ -15,6 +15,7 @@ import { COLUMNAS_DECISION, type FilaDecision, aDecision, decisionesDeSesion } f
 import type { ResultadoReto } from "./fondeo-jugar";
 import { ErrorHttp, json, leerJson } from "./http";
 import { comprobarLimites } from "./limites";
+import { anotarSemanaDiario, puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
 
 export interface EstadoDiario { fecha: string; numero: number; setups: string[]; sesion: string | null; respondidos: number;
@@ -158,7 +159,8 @@ export async function empezarDiario(request: Request, env: Env, usuario: Usuario
 /**
  * Una respuesta del reto: solo se confirma, como en el examen (sin límite del invitado: el reto queda fuera de sus
  * 20). No vale en un reto anterior a otro ya empezado (los gráficos del posterior enseñan cómo acaban sus setups del
- * mismo activo). La 5.ª cierra la sesión, apunta el reto como completado y sube la versión del progreso, en un lote.
+ * mismo activo). La 5.ª cierra la sesión, apunta el reto como completado y sube la versión del progreso, en un lote;
+ * después puntúan las 5 y su R suma a la semana del reto (spec del hito 8, §4.2 y §5.2).
  */
 export async function responderDiario(env: Env, usuario: Usuario, datos: DatosSetupSesion, setup: string, decision: string): Promise<Response> {
   if (!DECISIONES_DIARIO.includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para el reto diario");
@@ -180,14 +182,20 @@ export async function responderDiario(env: Env, usuario: Usuario, datos: DatosSe
   const cuenta = await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE sesion = ?").bind(datos.id).first<{ n: number }>();
   if ((cuenta?.n ?? 0) < datos.total) return json({ ok: true }, 201);
   // con la 5.ª (contada tras guardar: dos a la vez no se quedan sin cerrar); la versión sube solo si esta lo cerró
-  const ahora = new Date().toISOString();
-  await env.DB.batch([
+  const instante = Date.now();
+  const ahora = new Date(instante).toISOString();
+  const [, completado] = await env.DB.batch([
     env.DB.prepare("UPDATE sesiones SET estado = 'terminada', terminada = ?, completa = 1 WHERE id = ? AND estado = 'en_curso'").bind(ahora, datos.id),
     env.DB.prepare("UPDATE diarios_jugados SET completado = ? WHERE usuario = ? AND fecha = ? AND completado IS NULL").bind(ahora, usuario.id, jugado.fecha),
     env.DB.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ? AND EXISTS (SELECT 1 FROM sesiones WHERE id = ? AND terminada = ?)")
       .bind(usuario.id, datos.id, ahora),
   ]);
-  return json({ ok: true, completado: true }, 201);
+  // ya revelado: las 5 puntúan, y el reto suma a la semana de su fecha (solo el registrado y solo quien lo completó)
+  const { cambio } = await puntuarPendientes(env.DB, usuario, instante);
+  if (completado.meta.changes === 1 && !usuario.anonimo) {
+    await anotarSemanaDiario(env.DB, usuario.id, jugado.fecha, rTotalDiario(await decisionesDeSesion(env.DB, datos.id)), instante);
+  }
+  return json(cambio ? { ok: true, completado: true, puntuacion: cambio } : { ok: true, completado: true }, 201);
 }
 
 /** Lo que hicieron todos en esos setups del reto: cuántos respondieron y cuántos entraron. */

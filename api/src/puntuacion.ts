@@ -1,0 +1,290 @@
+/**
+ * Puntuar en la API (spec del hito 8, §4.1 a §4.3, §10 y §11): cada respuesta revelada de un registrado es una partida de
+ * Glicko-2 contra el setup, solo la primera de cada setup y en el orden en que se dieron, `(creada, id)`. Un solo camino,
+ * `puntuarPendientes`, que llaman el entrenamiento y el fondeo al responder, el cierre del examen, la 5.ª del reto diario
+ * y «Tu rango»; así lo pendiente del invitado que se registra se puntúa en la primera de ellas. Cada llamada hace una
+ * lectura de las pendientes, un lote de lecturas (el usuario, sus setups, cuáles ya puntuó y su mes), juega en memoria y
+ * escribe en un solo lote (decisión 3 del plan).
+ */
+import {
+  CALIBRACION, type ConteoAciertos, type DecisionRevelada, type Dificultad, type Division, type Glicko, MARGEN_INICIAL, PUNTUACION_INICIAL,
+  type Rango, VOLATILIDAD_INICIAL, aciertoEquilibrado, envejecer, fechaUtc, jugarPartida, periodoDe, rangoDe, semanaDeFecha, setupInicial,
+  sumarAcierto,
+} from "@app/nucleo";
+import { exigirRegistrado } from "./acceso";
+import type { Usuario } from "./auth";
+import type { Env } from "./env";
+import { COLUMNAS_DECISION, type FilaDecision, aDecision } from "./examenes";
+import { json } from "./http";
+
+/** `calibrando`: las partidas jugadas mientras sean menos de 20, si no null. `leyenda`: false hasta la tarea 9. */
+export interface VistaRango { puntuacion: number; rango: Rango; division: Division; calibrando: number | null; leyenda: boolean }
+/** El cambio es la diferencia de las puntuaciones redondeadas (decisión 4 del plan). */
+export interface CambioPuntuacion { cambio: number; antes: VistaRango; despues: VistaRango }
+
+/** Como mucho las que se puntúan en una llamada (decisión 2 del plan); el resto, en la siguiente. */
+export const MAX_PENDIENTES = 60;
+const DIA_MS = 86_400_000;
+
+export type TipoSesion = "entrenamiento" | "examen" | "fondeo" | "diario";
+/** Una respuesta pendiente y ya revelada, con el tipo de su sesión. */
+export interface Pendiente { tipo: TipoSesion; d: DecisionRevelada }
+/** El usuario: su Glicko, las partidas jugadas y el instante de la última (ms), o null si no ha jugado ninguna. */
+export interface Jugador { glicko: Glicko; partidas: number; ultima: number | null }
+/** Un setup en un nivel. */
+export interface SetupJugado { glicko: Glicko; partidas: number }
+/** El conteo del % de un mes y el instante en que cambió por última vez. */
+export interface MesAciertos { conteo: ConteoAciertos; alcanzado: number }
+/**
+ * Lo de un usuario mientras se puntúa: el jugador, los setups que ya puntuó, su puntuación al acabar cada día UTC y su
+ * conteo de cada mes. `jugarPendiente` la va cambiando.
+ */
+export interface Ficha { jugador: Jugador; puntuados: Set<string>; dias: Map<string, number>; meses: Map<string, MesAciertos> }
+/**
+ * Lo que pasó con una respuesta: puntúa (1, con `puntos`) o no (0, ese setup ya se había puntuado). Si puntúa, `usuario`
+ * es el jugador con el que jugó la partida (ya envejecido), para repetir la del setup si choca al escribirla.
+ */
+export interface Jugada { pendiente: Pendiente; puntua: 0 | 1; puntos: number | null; usuario?: Glicko }
+
+export const JUGADOR_INICIAL: Jugador = {
+  glicko: { puntuacion: PUNTUACION_INICIAL, margen: MARGEN_INICIAL, volatilidad: VOLATILIDAD_INICIAL }, partidas: 0, ultima: null,
+};
+const SIN_ACIERTOS: ConteoAciertos = { ganVistos: 0, ganCogidos: 0, perdVistos: 0, perdEvitados: 0, decisiones: 0 };
+
+export const claveSetup = (setup: string, nivel: number) => `${setup}:${nivel}`;
+const diasUtc = (desde: number, hasta: number) => Math.floor(hasta / DIA_MS) - Math.floor(desde / DIA_MS);
+const iso = (instante: number) => new Date(instante).toISOString();
+
+/**
+ * Juega en `instante` una respuesta pendiente: la partida contra su setup si es la primera de ese setup (antes, el margen
+ * del usuario crece por los días UTC sin jugar); si no, no puntúa. Solo el entrenamiento suma al % del mes.
+ */
+export function jugarPendiente(f: Ficha, setups: Map<string, SetupJugado>, p: Pendiente, instante: number): Jugada {
+  const { d } = p;
+  if (f.puntuados.has(d.setup)) return { pendiente: p, puntua: 0, puntos: null };
+  const clave = claveSetup(d.setup, d.nivel);
+  const s = setups.get(clave) ?? { glicko: setupInicial(d.nivel, d.categorias.dificultad as Dificultad), partidas: 0 };
+  const j = f.jugador;
+  const usuario = j.ultima === null ? j.glicko : envejecer(j.glicko, diasUtc(j.ultima, instante));
+  const partida = jugarPartida(usuario, s.glicko, d);
+  f.jugador = { glicko: partida.usuario, partidas: j.partidas + 1, ultima: instante };
+  setups.set(clave, { glicko: partida.setup, partidas: s.partidas + 1 });
+  f.puntuados.add(d.setup);
+  f.dias.set(fechaUtc(instante), partida.usuario.puntuacion);
+  if (p.tipo === "entrenamiento") {
+    const mes = periodoDe("mes", instante).clave;
+    const antes = f.meses.get(mes)?.conteo ?? SIN_ACIERTOS;
+    const despues = sumarAcierto(antes, d);   // sin «Dudo» ni el nivel 2
+    if (despues !== antes) f.meses.set(mes, { conteo: despues, alcanzado: instante });
+  }
+  return { pendiente: p, puntua: 1, puntos: Math.round(partida.usuario.puntuacion) - Math.round(j.glicko.puntuacion), usuario };
+}
+
+export function vistaDe(j: Jugador): VistaRango {
+  const puntuacion = Math.round(j.glicko.puntuacion);
+  const { rango, division } = rangoDe(puntuacion);
+  return { puntuacion, rango, division, calibrando: j.partidas < CALIBRACION ? j.partidas : null, leyenda: false };
+}
+
+export interface FilaPuntuacion { puntuacion: number; margen: number; volatilidad: number; partidas: number; ultima: string }
+export interface FilaSetupPuntuado { setup: string; nivel: number; puntuacion: number; margen: number; volatilidad: number; partidas: number }
+interface FilaMes { gan_vistos: number; gan_cogidos: number; perd_vistos: number; perd_evitados: number; decisiones: number; alcanzado: string }
+
+export const jugadorDe = (f: FilaPuntuacion | null): Jugador => f
+  ? { glicko: { puntuacion: f.puntuacion, margen: f.margen, volatilidad: f.volatilidad }, partidas: f.partidas, ultima: Date.parse(f.ultima) }
+  : JUGADOR_INICIAL;
+export const setupDeFila = (f: FilaSetupPuntuado): SetupJugado =>
+  ({ glicko: { puntuacion: f.puntuacion, margen: f.margen, volatilidad: f.volatilidad }, partidas: f.partidas });
+const lista = (n: number) => Array.from({ length: n }, () => "?").join(", ");
+
+/** Lo que hace falta para puntuar las pendientes de un usuario, leído en dos viajes a D1. */
+interface Leido { pendientes: Pendiente[]; jugador: Jugador; setups: Map<string, SetupJugado>; puntuados: Set<string>; mes: string;
+  delMes: MesAciertos | undefined }
+
+async function leer(db: D1Database, usuarioId: string, ahora: number): Promise<Leido | null> {
+  // las reveladas: entrenamiento y fondeo al responder; examen y reto diario, con la sesión ya terminada. Por el índice
+  // parcial: sin él, SQLite prefiere (usuario, creada) y recorre desde la más antigua todas las ya puntuadas
+  const { results } = await db.prepare(
+    `SELECT ${COLUMNAS_DECISION}, s.tipo FROM respuestas r INDEXED BY respuestas_pendientes
+     JOIN sesiones s ON s.id = r.sesion JOIN setups st ON st.id = r.setup
+     WHERE r.usuario = ? AND r.puntua IS NULL AND (s.tipo IN ('entrenamiento', 'fondeo') OR s.estado = 'terminada')
+     ORDER BY r.creada, r.id LIMIT ${MAX_PENDIENTES}`,
+  ).bind(usuarioId).all<FilaDecision & { tipo: TipoSesion }>();
+  if (results.length === 0) return null;
+  const ids = [...new Set(results.map((f) => f.setup))];
+  const mes = periodoDe("mes", ahora).clave;
+  const [usuario, setups, puntuados, delMes] = await db.batch([
+    db.prepare("SELECT puntuacion, margen, volatilidad, partidas, ultima FROM puntuaciones WHERE usuario = ?").bind(usuarioId),
+    db.prepare(`SELECT setup, nivel, puntuacion, margen, volatilidad, partidas FROM puntuaciones_setups WHERE setup IN (${lista(ids.length)})`)
+      .bind(...ids),
+    db.prepare(`SELECT DISTINCT setup FROM respuestas WHERE usuario = ? AND puntua = 1 AND setup IN (${lista(ids.length)})`)
+      .bind(usuarioId, ...ids),
+    db.prepare("SELECT gan_vistos, gan_cogidos, perd_vistos, perd_evitados, decisiones, alcanzado FROM aciertos_mes WHERE usuario = ? AND mes = ?")
+      .bind(usuarioId, mes),
+  ]);
+  const filaUsuario = (usuario.results[0] as FilaPuntuacion | undefined) ?? null;
+  const filaMes = delMes.results[0] as FilaMes | undefined;
+  return {
+    pendientes: results.map((f) => ({ tipo: f.tipo, d: aDecision(f) })),
+    jugador: jugadorDe(filaUsuario),
+    setups: new Map((setups.results as FilaSetupPuntuado[]).map((f) => [claveSetup(f.setup, f.nivel), setupDeFila(f)])),
+    puntuados: new Set((puntuados.results as { setup: string }[]).map((f) => f.setup)),
+    mes,
+    delMes: filaMes && {
+      conteo: { ganVistos: filaMes.gan_vistos, ganCogidos: filaMes.gan_cogidos, perdVistos: filaMes.perd_vistos,
+                perdEvitados: filaMes.perd_evitados, decisiones: filaMes.decisiones },
+      alcanzado: Date.parse(filaMes.alcanzado),
+    },
+  };
+}
+
+const SQL_SETUP = `INSERT INTO puntuaciones_setups (setup, nivel, puntuacion, margen, volatilidad, partidas) SELECT ?, ?, ?, ?, ?, ?`;
+const SQL_SETUP_CONFLICTO = `ON CONFLICT (setup, nivel) DO UPDATE SET puntuacion = excluded.puntuacion, margen = excluded.margen,
+  volatilidad = excluded.volatilidad, partidas = excluded.partidas WHERE puntuaciones_setups.partidas = ?`;
+
+type Resultado = { porSetup: Map<string, number>; cambio: CambioPuntuacion | null };
+
+/**
+ * Escribe en un lote lo jugado. Las filas del usuario y de los setups van con `WHERE partidas = ?` (las leídas); todo lo
+ * demás, solo si la fila del usuario es la que escribe este lote (`guarda`): así, si otra petición del mismo usuario se
+ * adelantó, no se aplica nada y devuelve null para repetirlo entero. Un setup que chocó se relee y se repite una vez.
+ */
+async function escribir(db: D1Database, usuarioId: string, l: Leido, ahora: number): Promise<Resultado | null> {
+  const ficha: Ficha = { jugador: l.jugador, puntuados: l.puntuados, dias: new Map(), meses: new Map(l.delMes ? [[l.mes, l.delMes]] : []) };
+  const setups = new Map(l.setups);
+  const jugadas = l.pendientes.map((p) => jugarPendiente(ficha, setups, p, ahora));
+  const partidas = jugadas.filter((j) => j.puntua === 1);
+  const nuevo = ficha.jugador;
+  const guarda = partidas.length ? " AND EXISTS (SELECT 1 FROM puntuaciones WHERE usuario = ? AND partidas = ? AND puntuacion = ?)" : "";
+  const deGuarda = partidas.length ? [usuarioId, nuevo.partidas, nuevo.glicko.puntuacion] : [];
+  const cuando = iso(ahora);
+
+  const sentencias: D1PreparedStatement[] = [];
+  if (partidas.length) {
+    sentencias.push(db.prepare(
+      `INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (usuario) DO UPDATE SET puntuacion = excluded.puntuacion, margen = excluded.margen, volatilidad = excluded.volatilidad,
+         partidas = excluded.partidas, ultima = excluded.ultima, alcanzado = excluded.alcanzado
+       WHERE puntuaciones.partidas = ?`,
+    ).bind(usuarioId, nuevo.glicko.puntuacion, nuevo.glicko.margen, nuevo.glicko.volatilidad, nuevo.partidas, cuando, cuando,
+           l.jugador.partidas));   // 0 si no tenía fila: si otra la crea entretanto, choca
+  }
+  const inicioRespuestas = sentencias.length;
+  for (const j of jugadas) {
+    sentencias.push(db.prepare(`UPDATE respuestas SET puntua = ?, puntos = ? WHERE id = ? AND puntua IS NULL${guarda}`)
+      .bind(j.puntua, j.puntos, j.pendiente.d.id!, ...deGuarda));
+  }
+  const inicioSetups = sentencias.length;
+  for (const j of partidas) {
+    const { setup, nivel } = j.pendiente.d;
+    const s = setups.get(claveSetup(setup, nivel))!;
+    sentencias.push(db.prepare(`${SQL_SETUP} WHERE true${guarda} ${SQL_SETUP_CONFLICTO}`)
+      .bind(setup, nivel, s.glicko.puntuacion, s.glicko.margen, s.glicko.volatilidad, s.partidas, ...deGuarda,
+            l.setups.get(claveSetup(setup, nivel))?.partidas ?? 0));
+  }
+  for (const [fecha, puntuacion] of ficha.dias) {
+    sentencias.push(db.prepare(
+      `INSERT INTO puntuaciones_dias (usuario, fecha, puntuacion) SELECT ?, ?, ? WHERE true${guarda}
+       ON CONFLICT (usuario, fecha) DO UPDATE SET puntuacion = excluded.puntuacion`,
+    ).bind(usuarioId, fecha, puntuacion, ...deGuarda));
+  }
+  const delMes = ficha.meses.get(l.mes);
+  if (delMes && delMes !== l.delMes) sentencias.push(sentenciaMes(db, usuarioId, l.mes, delMes, guarda, deGuarda));
+
+  const resultados = await db.batch(sentencias);
+  if (partidas.length && resultados[0].meta.changes === 0) return null;   // otra petición del mismo usuario se adelantó
+
+  const porSetup = new Map<string, number>();
+  const choques: Jugada[] = [];   // setups que otro movió, de respuestas que sí marcó este lote
+  let k = 0;
+  jugadas.forEach((j, i) => {
+    if (j.puntua !== 1) return;
+    const setupEscrito = resultados[inicioSetups + k++].meta.changes === 1;
+    if (resultados[inicioRespuestas + i].meta.changes !== 1) return;
+    porSetup.set(j.pendiente.d.setup, j.puntos!);
+    if (!setupEscrito) choques.push(j);
+  });
+  if (choques.length) await repetirSetups(db, choques);
+  return { porSetup, cambio: partidas.length ? { cambio: vistaDe(nuevo).puntuacion - vistaDe(l.jugador).puntuacion,
+                                                 antes: vistaDe(l.jugador), despues: vistaDe(nuevo) } : null };
+}
+
+/** El conteo del mes, con su % equilibrado, con los totales ya sumados (lo leído más lo de este lote). */
+function sentenciaMes(db: D1Database, usuarioId: string, mes: string, m: MesAciertos, guarda: string, deGuarda: unknown[]): D1PreparedStatement {
+  const c = m.conteo;
+  return db.prepare(
+    `INSERT INTO aciertos_mes (usuario, mes, gan_vistos, gan_cogidos, perd_vistos, perd_evitados, decisiones, pct, alcanzado)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE true${guarda}
+     ON CONFLICT (usuario, mes) DO UPDATE SET gan_vistos = excluded.gan_vistos, gan_cogidos = excluded.gan_cogidos,
+       perd_vistos = excluded.perd_vistos, perd_evitados = excluded.perd_evitados, decisiones = excluded.decisiones,
+       pct = excluded.pct, alcanzado = excluded.alcanzado`,
+  ).bind(usuarioId, mes, c.ganVistos, c.ganCogidos, c.perdVistos, c.perdEvitados, c.decisiones, aciertoEquilibrado(c), iso(m.alcanzado),
+         ...deGuarda);
+}
+
+/**
+ * La partida de los setups que otro movió entre leer y escribir, otra vez sobre su valor releído y contra el mismo
+ * usuario; si vuelve a chocar, se salta (spec §11: la del usuario ya se aplicó).
+ */
+async function repetirSetups(db: D1Database, choques: Jugada[]): Promise<void> {
+  const ids = [...new Set(choques.map((j) => j.pendiente.d.setup))];
+  const { results } = await db.prepare(
+    `SELECT setup, nivel, puntuacion, margen, volatilidad, partidas FROM puntuaciones_setups WHERE setup IN (${lista(ids.length)})`,
+  ).bind(...ids).all<FilaSetupPuntuado>();
+  const releidos = new Map(results.map((f) => [claveSetup(f.setup, f.nivel), setupDeFila(f)]));
+  await db.batch(choques.map((j) => {
+    const { d } = j.pendiente;
+    const s = releidos.get(claveSetup(d.setup, d.nivel)) ?? { glicko: setupInicial(d.nivel, d.categorias.dificultad as Dificultad), partidas: 0 };
+    const nuevo = jugarPartida(j.usuario!, s.glicko, d).setup;
+    return db.prepare(`${SQL_SETUP} WHERE true ${SQL_SETUP_CONFLICTO}`)
+      .bind(d.setup, d.nivel, nuevo.puntuacion, nuevo.margen, nuevo.volatilidad, s.partidas + 1, s.partidas);
+  }));
+}
+
+/**
+ * Puntúa, en orden y como mucho 60, las respuestas reveladas y pendientes del usuario. Al invitado no le toca nada (sus
+ * respuestas esperan a que la cuenta sea registrada). `porSetup`: los puntos de cada setup que ha puntuado esta llamada;
+ * `cambio`: el de todas juntas, o null si no ha puntuado ninguna.
+ */
+export async function puntuarPendientes(db: D1Database, usuario: { id: string; anonimo: boolean }, ahora: number): Promise<Resultado> {
+  const nada: Resultado = { porSetup: new Map(), cambio: null };
+  if (usuario.anonimo) return nada;
+  for (let intento = 0; intento < 2; intento++) {
+    const leido = await leer(db, usuario.id, ahora);
+    if (!leido) return nada;
+    const escrito = await escribir(db, usuario.id, leido, ahora);
+    if (escrito) return escrito;
+  }
+  return nada;   // chocó dos veces con otra petición suya: lo pendiente sigue ahí para la siguiente
+}
+
+export async function vistaRango(db: D1Database, usuarioId: string): Promise<VistaRango> {
+  const fila = await db.prepare("SELECT puntuacion, margen, volatilidad, partidas, ultima FROM puntuaciones WHERE usuario = ?")
+    .bind(usuarioId).first<FilaPuntuacion>();
+  return vistaDe(jugadorDe(fila));
+}
+
+/**
+ * GET /api/yo/rango: la vista, la puntuación en que empieza el tramo de arriba (null en Maestro I) y la gráfica, un punto
+ * por día UTC. Antes puntúa lo pendiente (lo del invitado recién registrado).
+ */
+export async function verRango(env: Env, usuario: Usuario): Promise<Response> {
+  exigirRegistrado(usuario);
+  await puntuarPendientes(env.DB, usuario, Date.now());
+  const [vista, dias] = await Promise.all([
+    vistaRango(env.DB, usuario.id),
+    env.DB.prepare("SELECT fecha, puntuacion FROM puntuaciones_dias WHERE usuario = ? ORDER BY fecha").bind(usuario.id)
+      .all<{ fecha: string; puntuacion: number }>(),
+  ]);
+  const { siguiente } = rangoDe(vista.puntuacion);
+  return json({ ...vista, siguiente: siguiente === null ? null : Math.ceil(siguiente),
+                grafica: dias.results.map((d) => ({ fecha: d.fecha, puntuacion: Math.round(d.puntuacion) })) });
+}
+
+/** Al completar un reto diario: su R total suma a la semana de la fecha del reto, con un reto más. */
+export async function anotarSemanaDiario(db: D1Database, usuarioId: string, fecha: string, rTotal: number, ahora: number): Promise<void> {
+  await db.prepare(
+    `INSERT INTO diario_semanas (usuario, semana, r_total, retos, alcanzado) VALUES (?, ?, ?, 1, ?)
+     ON CONFLICT (usuario, semana) DO UPDATE SET r_total = r_total + excluded.r_total, retos = retos + 1, alcanzado = excluded.alcanzado`,
+  ).bind(usuarioId, semanaDeFecha(fecha), rTotal, iso(ahora)).run();
+}

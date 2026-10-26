@@ -138,7 +138,9 @@ describe("el reto diario", () => {
     const version = await env.DB.prepare("SELECT progreso_version AS v FROM usuarios WHERE id = ?").bind(usuario).first<{ v: number }>();
     const quinta = await responder(t, sesion, setups[4], "no_entraria");
     expect(quinta.status).toBe(201);
-    expect(await quinta.json()).toEqual({ ok: true, completado: true });
+    // con la 5.ª puntúan las 5 (spec del hito 8, §4.2)
+    expect(await quinta.json()).toEqual({ ok: true, completado: true, puntuacion: {
+      cambio: expect.any(Number), antes: expect.objectContaining({ calibrando: 0 }), despues: expect.objectContaining({ calibrando: 5 }) } });
     expect(await env.DB.prepare("SELECT estado FROM sesiones WHERE id = ?").bind(sesion).first()).toEqual({ estado: "terminada" });
     expect((await env.DB.prepare("SELECT completado FROM diarios_jugados WHERE sesion = ?").bind(sesion).first<{ completado: string }>())!.completado)
       .not.toBeNull();
@@ -159,7 +161,7 @@ describe("el reto diario", () => {
     const r = await resultado(setups[0]);
     expect(r.status).toBe(200);
     const cuerpo = await r.json<{ resultado: { r: number }; direccion: string; velas: { M5: number[][] } }>();
-    expect(Object.keys(cuerpo).sort()).toEqual(["direccion", "id", "resultado", "v", "velas"]);
+    expect(Object.keys(cuerpo).sort()).toEqual(["direccion", "id", "puntos", "resultado", "v", "velas"]);   // y sus puntos (hito 8)
     expect(cuerpo).toMatchObject({ direccion: "compra", resultado: { r: 1.2 } });
     // el siguiente setup del mismo activo en la reserva está 12 h después: el «después» de 24 h se corta ahí
     expect(Math.max(...cuerpo.velas.M5.map((v) => v[0] + 300))).toBeLessThanOrEqual(43_200);

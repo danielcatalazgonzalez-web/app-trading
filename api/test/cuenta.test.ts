@@ -1,6 +1,7 @@
+import { periodoAnterior, periodoDe } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { decodificarSub, fila, idPrueba, nuevaSesion, pedir, responder, sembrarCompletos, token } from "./ayudas";
+import { decodificarSub, fila, idPrueba, nuevaSesion, pedir, responder, sembrarCompletos, token, vaciarTablasRangos } from "./ayudas";
 
 describe("preferencias en la cuenta", () => {
   it("hasta 8 KB, objeto JSON, solo registrados", async () => {
@@ -155,5 +156,57 @@ describe("borrar la cuenta", () => {
       expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${tabla} WHERE ${col} = ?`).bind(sub).first()).toEqual({ n: 0 });
     }
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM sesion_setups WHERE sesion = ?").bind(id).first()).toEqual({ n: 0 });
+  });
+
+  it("borra la puntuación y los totales del periodo en curso; los de periodos cerrados quedan sin dueño (spec del hito 8, §7.3)", async () => {
+    await vaciarTablasRangos();
+    await sembrarCompletos([fila(170, { activo: "bor01" })]);
+    const t = await token();
+    const sub = decodificarSub(t);
+    const subOtro = decodificarSub(await token());
+    const s = await nuevaSesion(t, { filtros: { activos: ["bor01"] } });
+    expect((await responder(t, s.id, s.setups[0], "entraria")).status).toBe(201);   // su puntuación, su día y su mes, de verdad
+    const ahora = Date.now();
+    const cuando = new Date(ahora).toISOString();
+    const [mes, semana, temporada] = (["mes", "semana", "temporada"] as const).map((tipo) => periodoDe(tipo, ahora).clave);
+    const mesAnterior = periodoAnterior("mes", mes);
+    const semanaAnterior = periodoAnterior("semana", semana);
+    const temporadaAnterior = periodoAnterior("temporada", temporada);
+    const mesDe = (usuario: string, m: string) =>
+      env.DB.prepare("INSERT INTO aciertos_mes (usuario, mes, decisiones, alcanzado) VALUES (?, ?, 3, ?)").bind(usuario, m, cuando);
+    const semanaDe = (usuario: string, w: string) =>
+      env.DB.prepare("INSERT INTO diario_semanas (usuario, semana, r_total, retos, alcanzado) VALUES (?, ?, 1.5, 1, ?)").bind(usuario, w, cuando);
+    const torneoDe = (usuario: string, temp: string, sesion: string) => env.DB.prepare(
+      "INSERT INTO torneos_fondeo (temporada, usuario, sesion, zona, saldo, alcanzado) VALUES (?, ?, ?, 'Europe/Madrid', 10000000, ?)",
+    ).bind(temp, usuario, sesion, cuando);
+    await env.DB.batch([
+      mesDe(sub, mesAnterior), mesDe(subOtro, mes),
+      semanaDe(sub, semana), semanaDe(sub, semanaAnterior), semanaDe(subOtro, semana),
+      torneoDe(sub, temporada, crypto.randomUUID()), torneoDe(sub, temporadaAnterior, crypto.randomUUID()), torneoDe(subOtro, temporada, crypto.randomUUID()),
+      env.DB.prepare("INSERT INTO dias_torneo (temporada, usuario, fecha) VALUES (?, ?, ?)").bind(temporada, sub, cuando.slice(0, 10)),
+      env.DB.prepare("INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado) VALUES (?, 1500, 350, 0.06, 0, ?, ?)")
+        .bind(subOtro, cuando, cuando),
+    ]);
+    const cuenta = async (tabla: string, donde: string, ...valores: unknown[]) =>
+      (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${tabla} WHERE ${donde}`).bind(...valores).first<{ n: number }>())!.n;
+    expect(await cuenta("aciertos_mes", "usuario = ? AND mes = ?", sub, mes)).toBe(1);   // el de la respuesta
+    expect(await cuenta("puntuaciones_dias", "usuario = ?", sub)).toBe(1);
+
+    expect((await pedir("DELETE", "/api/cuenta", { token: t })).status).toBe(204);
+    for (const tabla of ["puntuaciones", "puntuaciones_dias", "dias_torneo", "aciertos_mes", "diario_semanas", "torneos_fondeo"]) {
+      expect(await cuenta(tabla, "usuario = ?", sub), tabla).toBe(0);
+    }
+    expect(await cuenta("puntuaciones_setups", "setup = ?", s.setups[0])).toBe(1);   // la del setup no es suya
+    // los periodos cerrados se quedan sin dueño («Cuenta borrada»); los del periodo en curso se van
+    expect((await env.DB.prepare("SELECT mes, decisiones FROM aciertos_mes WHERE usuario IS NULL").all()).results)
+      .toEqual([{ mes: mesAnterior, decisiones: 3 }]);
+    expect((await env.DB.prepare("SELECT semana, r_total FROM diario_semanas WHERE usuario IS NULL").all()).results)
+      .toEqual([{ semana: semanaAnterior, r_total: 1.5 }]);
+    expect((await env.DB.prepare("SELECT temporada, sesion, saldo FROM torneos_fondeo WHERE usuario IS NULL").all()).results)
+      .toEqual([{ temporada: temporadaAnterior, sesion: null, saldo: 10_000_000 }]);
+    // lo del otro usuario no se toca
+    for (const tabla of ["puntuaciones", "aciertos_mes", "diario_semanas", "torneos_fondeo"]) {
+      expect(await cuenta(tabla, "usuario = ?", subOtro), tabla).toBe(1);
+    }
   });
 });

@@ -9,6 +9,7 @@ import { cerrarExamen } from "./examenes";
 import { responderDiario } from "./diario";
 import { responderReto } from "./fondeo-jugar";
 import { comprobarLimites } from "./limites";
+import { puntuarPendientes } from "./puntuacion";
 import { datosDeSesion } from "./setups";
 
 export const DECISIONES: Record<1 | 2, readonly string[]> = {
@@ -53,10 +54,13 @@ export async function responder(request: Request, env: Env, usuario: Usuario): P
   }
   if (guardada.meta.changes === 0) {
     // Ya estaba respondido (p. ej. la app reintenta tras perder el 201): la respuesta no cambia, pero se
-    // devuelve lo guardado y el resultado, que ya se reveló la primera vez. La sesión es suya (datosDeSesion).
-    const previa = await env.DB.prepare("SELECT decision FROM respuestas WHERE sesion = ? AND setup = ?")
-      .bind(sesion, setup).first<{ decision: string }>();
-    return json({ error: "Este setup ya está respondido", codigo: "respondido", decision: previa?.decision, despues: resultado }, 409);
+    // devuelve lo guardado y el resultado, que ya se reveló la primera vez, con sus puntos (no puntúa otra vez).
+    // La sesión es suya (datosDeSesion).
+    const previa = await env.DB.prepare("SELECT decision, puntos FROM respuestas WHERE sesion = ? AND setup = ?")
+      .bind(sesion, setup).first<{ decision: string; puntos: number | null }>();
+    return json({ error: "Este setup ya está respondido", codigo: "respondido", decision: previa?.decision, despues: resultado,
+                  puntos: previa?.puntos ?? null }, 409);
   }
-  return json(resultado, 201);
+  const { cambio } = await puntuarPendientes(env.DB, usuario, Date.now());
+  return json(cambio ? { ...resultado, puntuacion: cambio } : resultado, 201);
 }

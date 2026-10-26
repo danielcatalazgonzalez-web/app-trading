@@ -19,6 +19,7 @@ import { abandonarReto } from "./fondeo-jugar";
 import { historialRetos, verFinalReto } from "./fondeo-final";
 import { empezarDiario, historialDiarios, resultadoDiario, verDiario } from "./diario";
 import { borrarSuscripcion, claveAvisos, guardarSuscripcion, tareaProgramada } from "./avisos";
+import { verRango } from "./puntuacion";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -90,6 +91,8 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return leerPreferenciasCuenta(env, await autenticar(request, env, dependencias.claves));
     case "PUT /yo/preferencias":
       return guardarPreferenciasCuenta(request, env, await autenticar(request, env, dependencias.claves));
+    case "GET /yo/rango":
+      return verRango(env, await autenticar(request, env, dependencias.claves));
     case "POST /cuenta/fusionar":
       return fusionar(request, env, await autenticar(request, env, dependencias.claves), dependencias.claves);
     case "DELETE /cuenta":

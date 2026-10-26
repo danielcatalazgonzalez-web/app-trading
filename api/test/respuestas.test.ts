@@ -25,7 +25,10 @@ describe("POST /respuestas", () => {
     const { f, t, s } = await preparar(6000, "resp1");
     const r = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "entraria" } });
     expect(r.status).toBe(201);
-    expect(await r.json()).toEqual({ ...despuesDe(f), direccion: "compra" });
+    // un registrado: la primera respuesta puntúa (spec del hito 8, §4.2)
+    expect(await r.json()).toEqual({ ...despuesDe(f), direccion: "compra", puntuacion: {
+      cambio: expect.any(Number), antes: expect.objectContaining({ puntuacion: 1500, calibrando: 0 }),
+      despues: expect.objectContaining({ calibrando: 1 }) } });
     const guardada = await env.DB.prepare("SELECT decision, nivel, r_compra, r_venta FROM respuestas WHERE sesion = ? AND setup = ?")
       .bind(s.id, f.id).first();
     expect(guardada).toEqual({ decision: "entraria", nivel: 1, r_compra: 1.17, r_venta: -1.03 });
@@ -34,11 +37,14 @@ describe("POST /respuestas", () => {
   it("no se puede responder dos veces el mismo setup", async () => {
     const { f, t, s } = await preparar(6100, "resp2");
     const cuerpo = { sesion: s.id, setup: f.id, decision: "no_entraria" };
-    expect((await pedir("POST", "/api/respuestas", { token: t, cuerpo })).status).toBe(201);
+    const primera = await pedir("POST", "/api/respuestas", { token: t, cuerpo });
+    expect(primera.status).toBe(201);
+    const { puntuacion } = await primera.json<{ puntuacion: { cambio: number } }>();
     const otra = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { ...cuerpo, decision: "entraria" } });
     expect(otra.status).toBe(409);
-    // la app puede haber perdido el 201: el reintento recibe la decisión guardada y el resultado
-    expect(await otra.json()).toEqual({ error: "Este setup ya está respondido", codigo: "respondido", decision: "no_entraria", despues: { ...despuesDe(f), direccion: "compra" } });
+    // la app puede haber perdido el 201: el reintento recibe la decisión guardada, el resultado y los puntos guardados
+    expect(await otra.json()).toEqual({ error: "Este setup ya está respondido", codigo: "respondido", decision: "no_entraria",
+                                        despues: { ...despuesDe(f), direccion: "compra" }, puntos: puntuacion.cambio });
   });
 
   it("con dos respuestas a la vez (doble clic) solo se guarda una", async () => {
