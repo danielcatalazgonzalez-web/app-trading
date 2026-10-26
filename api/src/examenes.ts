@@ -12,7 +12,7 @@ import { type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, distanciaDesde, 
 import { despuesDeDiario } from "./diario";
 import { despuesDeReto } from "./fondeo-jugar";
 import { listaDeReto } from "./fondeo";
-import { type CambioPuntuacion, puntuarPendientes } from "./puntuacion";
+import { puntuarPendientes } from "./puntuacion";
 import { datosDeSesion } from "./setups";
 
 export const MAX_TRAMOS_EXAMEN = 6;   // como mucho 6 × VENTANA filas del índice por examen
@@ -126,19 +126,11 @@ export async function decisionesDeSesion(db: D1Database, sesionId: string): Prom
 export interface SesionExamen { id: string; usuario: string; nivel: 1 | 2; tamano: number; estado: string; revision: string | null }
 
 /**
- * Cierra el examen con lo respondido, guarda la revisión y su ventaja, y sube la versión del progreso. Idempotente. Con
- * la sesión ya cerrada, sus respuestas quedan reveladas y se puntúan en orden (spec del hito 8, §4.2): `puntuacion` es
- * el cambio, o null si no quedaba nada que puntuar (lo puntuó ya otra llamada).
+ * Cierra el examen con lo respondido, guarda la revisión y su ventaja, y sube la versión del progreso. Idempotente. No
+ * puntúa: lo hace `terminarExamen`, que devuelve el cambio (si la app no llega a pedirlo, las respuestas del examen ya
+ * cerrado están reveladas y puntúan en la siguiente llamada que puntúe).
  */
-export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promise<{ revision: RevisionExamen; puntuacion: CambioPuntuacion | null }> {
-  const revision = await cerrarSesionExamen(db, sesion);
-  // las sesiones son de su usuario; el examen es solo para registrados, pero se mira la cuenta en vez de suponerlo
-  const cuenta = await db.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(sesion.usuario).first<{ anonimo: number }>();
-  const { cambio } = await puntuarPendientes(db, { id: sesion.usuario, anonimo: cuenta?.anonimo !== 0 }, Date.now());
-  return { revision, puntuacion: cambio };
-}
-
-async function cerrarSesionExamen(db: D1Database, sesion: SesionExamen): Promise<RevisionExamen> {
+export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promise<RevisionExamen> {
   if (sesion.estado === "terminada" && sesion.revision) return JSON.parse(sesion.revision);
   const revision = construirRevision(await decisionesDeSesion(db, sesion.id), sesion.nivel, sesion.tamano);
   const cierre = await db.prepare(
@@ -181,10 +173,16 @@ async function examenDe(db: D1Database, usuario: Usuario, id: string): Promise<S
   return s;
 }
 
+/**
+ * Cierra el examen (si no se cerró solo con la última respuesta) y puntúa en orden sus respuestas, ya reveladas (spec
+ * del hito 8, §4.2): `puntos` por setup y `puntuacion`, el cambio, o null si no quedaba nada (un «terminar» repetido).
+ */
 export async function terminarExamen(env: Env, usuario: Usuario, id: string): Promise<Response> {
   const s = await examenDe(env.DB, usuario, id);
-  const { revision, puntuacion } = await cerrarExamen(env.DB, s);
-  return json({ ...revision, id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), puntos: await puntosDe(env.DB, id), puntuacion });
+  const revision = await cerrarExamen(env.DB, s);
+  const { cambio } = await puntuarPendientes(env.DB, usuario, Date.now());
+  return json({ ...revision, id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), puntos: await puntosDe(env.DB, id),
+                puntuacion: cambio });
 }
 
 export async function verRevision(env: Env, usuario: Usuario, id: string): Promise<Response> {

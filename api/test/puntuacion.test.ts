@@ -198,14 +198,32 @@ describe("examen", () => {
     expect(resultado.puntos).toBe(esperados[respondidos[0]]);
   });
 
-  it("al responder el último, el examen se cierra solo y sus respuestas puntúan", async () => {
+  it("al responder el último, el examen se cierra solo pero no puntúa: lo puntúa «terminar», con el cambio y todos los puntos", async () => {
     await setups("pun07", 10_600, 30);
     const t = await token();
+    const id = decodificarSub(t);
     const e = await nuevaSesion(t, { tipo: "examen", tamano: 30, filtros: { activos: ["pun07"] } });
     for (const x of e.setups) expect((await responder(t, e.id, x, "dudo")).status).toBe(201);
-    for (const x of e.setups) expect((await respuesta(e.id, x))!.puntua).toBe(1);
-    const cuerpo = await (await terminar(t, e.id)).json<{ puntos: Record<string, number> }>();
+    expect((await pedir("GET", "/api/sesiones/actual", { token: t })).status).toBe(204);   // se cerró solo
+    for (const x of e.setups) expect(await respuesta(e.id, x)).toEqual({ puntua: null, puntos: null });
+    expect(await puntuacionDe(id)).toBeNull();
+
+    const cuerpo = await (await terminar(t, e.id)).json<{ puntos: Record<string, number>; puntuacion: Cambio | null }>();
     expect(Object.keys(cuerpo.puntos).sort()).toEqual([...e.setups].sort());
+    const final = Math.round((await puntuacionDe(id))!.puntuacion);
+    expect(cuerpo.puntuacion).toEqual({ cambio: final - 1500, antes: expect.objectContaining({ puntuacion: 1500, calibrando: 0 }),
+                                        despues: expect.objectContaining({ puntuacion: final, calibrando: null }) });
+    for (const x of e.setups) expect((await respuesta(e.id, x))!.puntua).toBe(1);
+  });
+
+  it("si la app no llega a pedir «terminar», el examen cerrado solo puntúa en la siguiente llamada que puntúe", async () => {
+    await setups("pun25", 12_400, 30);
+    const t = await token();
+    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30, filtros: { activos: ["pun25"] } });
+    for (const x of e.setups) expect((await responder(t, e.id, x, "entraria")).status).toBe(201);
+    for (const x of e.setups) expect((await respuesta(e.id, x))!.puntua).toBeNull();
+    expect((await (await rango(t)).json<Vista>()).calibrando).toBeNull();   // 30 partidas: calibración terminada
+    for (const x of e.setups) expect((await respuesta(e.id, x))!.puntua).toBe(1);
   });
 
   it("registrarse con un examen a medias: siguen pendientes tras «Tu rango» y puntúan al cerrarlo (Review Focus 2)", async () => {
