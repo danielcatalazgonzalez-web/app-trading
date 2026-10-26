@@ -43,9 +43,12 @@ const FORMATO = new RegExp(`^[A-Za-z0-9_]{${APODO_MIN},${APODO_MAX}}$`);
 
 export type MotivoApodo = "formato" | "no_permitido";
 
-/** Por qué no sirve el apodo, o null si sirve: `formato` si no son 4–20 letras, números o «_»; `no_permitido` si contiene una palabra bloqueada. */
+/**
+ * Por qué no sirve el apodo, o null si sirve: `formato` si no son 4–20 letras, números o «_» o si tiene menos de 4 letras o
+ * números (los «_» no cuentan: «____» y «ab__» no valen, «a_b_c_d» sí); `no_permitido` si contiene una palabra bloqueada.
+ */
 export function validarApodo(apodo: string): MotivoApodo | null {
-  if (!FORMATO.test(apodo)) return "formato";
+  if (!FORMATO.test(apodo) || apodo.replace(/_/g, "").length < APODO_MIN) return "formato";
   const forma = normalizarApodo(apodo);
   return BLOQUEADAS.some((palabra) => forma.includes(palabra)) ? "no_permitido" : null;
 }

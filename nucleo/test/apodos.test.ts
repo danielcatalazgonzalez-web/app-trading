@@ -32,6 +32,23 @@ describe("validarApodo: formato", () => {
     expect(validarApodo("ABCdef_0123")).toBeNull();
   });
 
+  it.each([
+    ["____", "solo guiones bajos"],
+    ["_a__", "una sola letra"],
+    ["ab__", "dos letras y relleno"],
+    ["a_b_", "dos letras separadas"],
+    ["__1_____1__", "dos números y relleno"],
+  ])("«%s» (%s) no llega a 4 letras o números: es de formato", (apodo) => {
+    expect(validarApodo(apodo)).toBe("formato");
+  });
+
+  it("los guiones bajos no cuentan para el mínimo, pero «abcd» y «a_b_c_d» sirven", () => {
+    expect(validarApodo("abcd")).toBeNull();
+    expect(validarApodo("a_b_c_d")).toBeNull();
+    expect(validarApodo("_abcd_")).toBeNull();
+    expect(validarApodo("a_b_c_")).toBe("formato");   // solo 3 letras: «a», «b» y «c»
+  });
+
   it("el formato manda sobre las palabras bloqueadas", () => {
     expect(validarApodo("adm")).toBe("formato");
     expect(validarApodo("admin istrador")).toBe("formato");
