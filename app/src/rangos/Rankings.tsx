@@ -1,6 +1,8 @@
+import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import type { FilaRanking, Ranking, TipoRanking, TuFila } from "../api/tipos";
+import type { FilaRanking, Privacidad, Ranking, TipoRanking, TuFila } from "../api/tipos";
+import { Boton } from "../componentes/Boton";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
 import { Cargando, ErrorVista } from "../componentes/Estados";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
@@ -8,7 +10,10 @@ import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { UNIDAD, formatearNumero, formatearR } from "../graficos/formato";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
+import { CampoApodo } from "./CampoApodo";
 import { fechaCierre, formatearPuntuacion } from "./formato";
+
+const OFRECIDO = "apodo-ofrecido";
 
 const TIPOS: TipoRanking[] = ["puntuacion", "torneo", "aciertos", "diario"];
 const PERIODO: Record<Exclude<TipoRanking, "puntuacion">, keyof typeof T.rankings.periodos> = { torneo: "temporada", aciertos: "mes", diario: "semana" };
@@ -30,15 +35,16 @@ function textoTuFila(tu: TuFila): string {
 
 /**
  * Rankings (spec del hito 8, §5 y §9): cuatro pestañas, el periodo actual y el anterior, los 100 primeros y tu fila
- * fija abajo. El invitado solo ve el candado.
+ * fija abajo. El invitado solo ve el candado. La primera vez sin apodo, ofrece elegirlo.
  */
-export function Rankings({ alSinApodo }: { alSinApodo?: () => void } = {}) {
+export function Rankings() {
   const { estado: cuenta } = useCuenta();
   const cliente = useCliente();
   const [tipo, setTipo] = useState<TipoRanking>("puntuacion");
   const [periodo, setPeriodo] = useState<"actual" | "anterior">("actual");
   const [datos, setDatos] = useState<Ranking | "cargando" | "error">("cargando");
   const [intento, setIntento] = useState(0);
+  const [ofrecer, setOfrecer] = useState<Privacidad | null>(null);
 
   useEffect(() => {
     if (cuenta.anonimo) return;
@@ -51,8 +57,15 @@ export function Rankings({ alSinApodo }: { alSinApodo?: () => void } = {}) {
   }, [cliente, cuenta.anonimo, tipo, periodo, intento]);
 
   useEffect(() => {
-    if (datos !== "cargando" && datos !== "error" && datos.tu.motivo === "sin_apodo") alSinApodo?.();
-  }, [datos, alSinApodo]);
+    if (datos === "cargando" || datos === "error" || datos.tu.motivo !== "sin_apodo") return;
+    try {
+      if (sessionStorage.getItem(OFRECIDO)) return;
+      sessionStorage.setItem(OFRECIDO, "1");
+    } catch {
+      // sin almacenamiento: se ofrece igual, una vez por visita a la pantalla
+    }
+    cliente.privacidad().then(setOfrecer).catch(() => {});
+  }, [datos, cliente]);
 
   const titulo = <h1 className="font-titular text-4xl">{T.rankings.titulo}</h1>;
   if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6">{titulo}<BloqueoInvitado motivo={T.candados.rankings} texto={T.rangos.frase} /></section>;
@@ -75,6 +88,17 @@ export function Rankings({ alSinApodo }: { alSinApodo?: () => void } = {}) {
       {datos === "cargando" && <Cargando etiqueta={T.rankings.cargando} />}
       {datos === "error" && <ErrorVista mensaje={T.rankings.error} onReintentar={() => setIntento((i) => i + 1)} />}
       {datos !== "cargando" && datos !== "error" && <Lista tipo={tipo} datos={datos} />}
+      <Dialog.Root open={ofrecer !== null} onOpenChange={(abierto) => !abierto && setOfrecer(null)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-velo" />
+          <Dialog.Content className="fixed inset-x-4 top-1/4 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl border border-linea bg-papel p-5 text-tinta">
+            <Dialog.Title className="font-titular text-2xl leading-none">{T.apodo.dialogoTitulo}</Dialog.Title>
+            <Dialog.Description className="text-sm text-tinta-2">{T.apodo.dialogoTexto}</Dialog.Description>
+            {ofrecer && <CampoApodo privacidad={ofrecer} onGuardado={() => { setOfrecer(null); setIntento((i) => i + 1); }} />}
+            <Dialog.Close asChild><Boton variante="fantasma" className="self-start">{T.apodo.ahoraNo}</Boton></Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </section>
   );
 }

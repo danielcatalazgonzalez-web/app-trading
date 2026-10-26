@@ -8,6 +8,8 @@ import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { hoyLocal } from "../diario/fecha";
 import { quedanInvitado } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
+import { ApodoPerfil } from "../rangos/ApodoPerfil";
+import { TarjetaRango } from "../rangos/TarjetaRango";
 import { T } from "../textos";
 
 function Fila({ a, children, candado }: { a: string; children: ReactNode; candado?: string }) {
@@ -46,9 +48,13 @@ export function Perfil() {
             <Boton variante="principal" className="self-start" onClick={() => abrir("crear")}>{T.invitado.crearCuenta}</Boton>
           </>
         ) : (
-          <p className="font-titular text-2xl wrap-anywhere">{estado.email ?? estado.nombre}</p>
+          <>
+            <p className="font-titular text-2xl wrap-anywhere">{estado.email ?? estado.nombre}</p>
+            <ApodoPerfil />
+          </>
         )}
       </div>
+      <TarjetaRango />
       <ul className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
         <Fila a="/progreso" candado={invitado ? T.perfil.motivoProgreso : undefined}>{T.perfil.progreso}</Fila>
         <Fila a="/examenes" candado={invitado ? T.perfil.motivoHistorial : undefined}>{T.perfil.historial}</Fila>
