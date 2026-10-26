@@ -12,6 +12,7 @@ import { prepararHasta } from "./diario";
 import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
 import { borrarInvitadosInactivos } from "./limpieza";
+import { cerrarTemporada } from "./torneo";
 import { type Aviso, deB64u, endpointValido, enviarAviso } from "./push";
 
 export const LOTE_AVISOS = 50;
@@ -174,6 +175,8 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
       if (libres < AVISO_RESERVA) console.warn(`Reserva del reto diario: quedan ${libres} setups libres (unos ${Math.floor(libres / 5)} días)`);
     }, undefined);
   }
+  // las cuentas del torneo de temporadas ya acabadas (una consulta que no encuentra nada salvo tras el cierre)
+  await paso("cerrar la temporada del torneo", () => cerrarTemporada(env.DB, ahora), 0);
   const hora = new Date(ahora);
   const invitadosBorrados = hora.getUTCHours() === 3 && hora.getUTCMinutes() < 15
     ? await paso("borrar invitados inactivos", () => borrarInvitadosInactivos(env, ahora), 0) : 0;

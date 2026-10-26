@@ -17,6 +17,7 @@ import { ErrorHttp, ID_SESION, json } from "./http";
 import { comprobarLimites } from "./limites";
 import { type CambioPuntuacion, puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
+import { anotarJugadaTorneo, cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoTorneo, perderTorneo } from "./torneo";
 
 export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"]; direccion: "compra" | "venta"; resultado: ResultadoLado }
 export interface RespuestaReto {
@@ -61,11 +62,14 @@ export async function despuesDeReto(env: Env, lista: SetupLista[], setup: string
  */
 async function respuestaGuardada(env: Env, f: FilaReto, lista: SetupLista[], setup: string, direccion: "compra" | "venta"): Promise<RespuestaReto> {
   const pasos = await pasosDeReto(env.DB, f.sesion);
-  const { cambios } = repetirReto(f.capital / 100, pasos.map((p) => p.paso));
+  const { cambios } = repetirReto(f.capital / 100, pasos.map((p) => p.paso), f.modo !== "torneo");
   const i = pasos.findIndex((p) => p.setup === setup);
+  const t = f.modo === "torneo" ? await filaTorneo(env.DB, f.sesion) : null;
   return { despues: await despuesDeReto(env, lista, setup, direccion), r: pasos[i].paso.r, cambio: cambios[i] ?? 0,
-           reto: estadoReto(f, lista), ...conFinal(f), riesgo: pasos[i].paso.riesgo, puntos: pasos[i].puntos };
+           reto: estadoReto(f, lista, t ? infoTorneo(t) : undefined), ...conFinal(f), riesgo: pasos[i].paso.riesgo, puntos: pasos[i].puntos };
 }
+
+const temporadaCerrada = () => new ErrorHttp(409, "temporada_cerrada", "La temporada del torneo ya ha terminado");
 
 export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetupSesion, setup: string, decision: string,
                                     riesgo: number | undefined): Promise<Response> {
@@ -75,9 +79,14 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
   if ((!entra && decision !== "no_entraria") || !valido) throw new ErrorHttp(400, "peticion", "Decisión no válida para el reto");
   let f = await filaDeReto(env.DB, datos.id);
   if (!f) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  const torneo = f.modo === "torneo";
+  if (entra && torneo && !riesgoValido(riesgo!, "torneo")) throw new ErrorHttp(400, "peticion", "En el torneo, el riesgo va del 0,25 % al 2 %");
+  const t = torneo ? await filaTorneo(env.DB, f.sesion) : null;
   const lista = await listaDeReto(env.DB, f.sesion);
   const ahora = Date.now();
-  const cierre = f.motivo ? null : caducado(f, ahora);
+  // el torneo no caduca por inactividad, pero termina con su temporada (decisión 11 del plan)
+  if (torneo && await cerrarSiAcabo(env.DB, f, ahora, t)) throw temporadaCerrada();
+  const cierre = f.motivo || torneo ? null : caducado(f, ahora);
   if (cierre) {   // una pestaña que lleva más de 30 días abierta: la jugada no cuenta
     await cerrarReto(env.DB, f, "abandonado", f.saldo, cierre);
     throw cerrado();
@@ -93,7 +102,7 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
   const r = despues[datos.direccion].r;
   const riesgoAplicado = entra ? Math.round(riesgo! * 100) / 100 : null;   // 0,15000000000000002 → 0,15
   const paso = aplicarDecision({ capital: f.capital, saldo: f.saldo, saldoDia: f.saldo_dia, dia: f.dia, respondidos: f.respondidos },
-                               { riesgo: riesgoAplicado, r, dia: lista[datos.orden].momento.slice(0, 10) });
+                               { riesgo: riesgoAplicado, r, dia: lista[datos.orden].momento.slice(0, 10) }, !torneo);
   const { estado, cambio } = paso;
   const final: MotivoFinal | null = paso.final ?? (estado.respondidos === lista.length ? "fin_mes" : null);
   const pct = final ? pctFinal(estado.saldo, f.capital) : null;
@@ -116,25 +125,37 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
     throw f.motivo ? cerrado() : new ErrorHttp(409, "fuera_de_turno", "Este no es el setup que toca");
   }
   if (final) await env.DB.batch(cierreDeSesion(env.DB, f.sesion, f.usuario, momento));
+  const dias = t ? await anotarJugadaTorneo(env.DB, f.sesion, t, entra, estado.saldo, final, ahora) : 0;
   const { cambio: puntuacion } = await puntuarPendientes(env.DB, usuario, ahora);
   const nueva: FilaReto = { ...f, saldo: estado.saldo, saldo_dia: estado.saldoDia, dia: estado.dia, respondidos: estado.respondidos,
                             ultima: momento, motivo: final, pct, terminada: final ? momento : null };
-  const cuerpo: RespuestaReto = { despues: recortado(despues, lista, setup, datos.direccion), r, cambio, reto: estadoReto(nueva, lista),
+  const info = t ? infoTorneo({ ...t, dias, estado: estadoTrasFinal(final) }) : undefined;
+  const cuerpo: RespuestaReto = { despues: recortado(despues, lista, setup, datos.direccion), r, cambio, reto: estadoReto(nueva, lista, info),
                                   ...conFinal(nueva), riesgo: riesgoAplicado, ...(puntuacion ? { puntuacion } : {}) };
   return json(cuerpo, 201);
 }
 
-/** Abandonar = no superado con el % que llevaba (§2). Idempotente: un reto ya cerrado devuelve su final. */
+/**
+ * Abandonar = no superado con el % que llevaba (§2); en el torneo, la cuenta queda perdida, vaya como vaya (spec del
+ * hito 8, §8.2), salvo que su temporada ya hubiera acabado. Idempotente: un reto ya cerrado devuelve su final.
+ */
 export async function abandonarReto(env: Env, usuario: Usuario, id: string): Promise<Response> {
   exigirRegistrado(usuario);
   if (!ID_SESION.test(id)) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   let f = await filaDeReto(env.DB, id);
   if (!f || f.usuario !== usuario.id) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  const torneo = f.modo === "torneo";
+  if (torneo) await cerrarSiAcabo(env.DB, f, Date.now());
+  f = await filaDeReto(env.DB, id);
   // si se cuela una decisión entre leer y cerrar, se vuelve a leer y se cierra con su saldo
   for (let intento = 0; f && !f.motivo && intento < 3; intento++) {
-    // si ya había caducado, terminó al caducar, como lo habría cerrado retoAbierto
+    // si ya había caducado, terminó al caducar, como lo habría cerrado retoAbierto (el torneo no caduca)
     const ahora = Date.now();
-    if (await cerrarReto(env.DB, f, "abandonado", f.saldo, caducado(f, ahora) ?? new Date(ahora).toISOString())) break;
+    const cierre = (torneo ? null : caducado(f, ahora)) ?? new Date(ahora).toISOString();
+    if (await cerrarReto(env.DB, f, "abandonado", f.saldo, cierre)) {
+      if (torneo) await perderTorneo(env.DB, id);
+      break;
+    }
     f = await filaDeReto(env.DB, id);
   }
   f = (await filaDeReto(env.DB, id))!;

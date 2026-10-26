@@ -15,14 +15,26 @@ export const DIAS_VENTANA = 30;
 export const CANDIDATOS_RETO = 12;
 export const DIAS_INACTIVIDAD = 30;
 
-export type MotivoFinal = "superado" | "limite_total" | "limite_diario" | "fin_mes" | "abandonado";
+/** El torneo de fondeo (spec del hito 8, §8): las mismas condiciones para todos. */
+export const RIESGO_MIN_TORNEO = 0.25;
+export const RIESGO_MAX_TORNEO = 2;
+export const CAPITAL_TORNEO = 100_000;                                         // $
+export const DIAS_VENTANA_TORNEO = 60;
+export const MIN_SETUPS_TORNEO = 40;
+export const DIAS_MINIMOS_TORNEO = 10;
+
+export type ModoReto = "libre" | "torneo";
+
+export type MotivoFinal = "superado" | "limite_total" | "limite_diario" | "fin_mes" | "abandonado" | "fin_temporada";
 
 /**
  * El riesgo de una operación del reto (cambio del 2026-10-16): libre del 0,1 % al 10 % del saldo, en pasos de 0,05 %.
- * Admite el error de coma flotante de las sumas (0,1 + 0,05); quien lo guarde, que lo redondee a centésimas.
+ * Admite el error de coma flotante de las sumas (0,1 + 0,05); quien lo guarde, que lo redondee a centésimas. En el torneo,
+ * del 0,25 % al 2 %.
  */
-export function riesgoValido(riesgo: number): boolean {
-  if (!Number.isFinite(riesgo) || riesgo < RIESGO_MIN - 1e-9 || riesgo > RIESGO_MAX + 1e-9) return false;
+export function riesgoValido(riesgo: number, modo: ModoReto = "libre"): boolean {
+  const [min, max] = modo === "torneo" ? [RIESGO_MIN_TORNEO, RIESGO_MAX_TORNEO] : [RIESGO_MIN, RIESGO_MAX];
+  if (!Number.isFinite(riesgo) || riesgo < min - 1e-9 || riesgo > max + 1e-9) return false;
   return Math.abs(riesgo * 20 - Math.round(riesgo * 20)) < 1e-6;
 }
 
@@ -50,28 +62,29 @@ export function estadoInicial(capitalDolares: number): EstadoFondeo {
 
 /**
  * Aplica una decisión: primero el cambio de día (el saldo al empezar el día pasa a ser el actual), después el
- * resultado y, por último, las comprobaciones en orden: límite total, límite diario y objetivo.
+ * resultado y, por último, las comprobaciones en orden: límite total, límite diario y objetivo (el torneo no tiene).
  */
-export function aplicarDecision(e: EstadoFondeo, p: PasoReto): { estado: EstadoFondeo; cambio: number; final: MotivoFinal | null } {
+export function aplicarDecision(e: EstadoFondeo, p: PasoReto, conObjetivo = true):
+    { estado: EstadoFondeo; cambio: number; final: MotivoFinal | null } {
   const saldoDia = e.dia !== null && p.dia > e.dia ? e.saldo : e.saldoDia;
   const cambio = p.riesgo === null ? 0 : redondeoSimetrico((p.r * p.riesgo * e.saldo) / 100);
   const estado: EstadoFondeo = { capital: e.capital, saldo: e.saldo + cambio, saldoDia, dia: p.dia, respondidos: e.respondidos + 1 };
   const final: MotivoFinal | null =
     estado.saldo * 10 <= estado.capital * 9 ? "limite_total"
     : estado.saldo * 20 <= saldoDia * 19 ? "limite_diario"
-    : estado.saldo * 10 >= estado.capital * 11 ? "superado"
+    : conObjetivo && estado.saldo * 10 >= estado.capital * 11 ? "superado"
     : null;
   return { estado, cambio, final };
 }
 
 /** Repite las decisiones desde el capital; se para en el primer final. Da lo mismo cada vez: no hace falta guardarlo. */
-export function repetirReto(capitalDolares: number, pasos: PasoReto[]):
+export function repetirReto(capitalDolares: number, pasos: PasoReto[], conObjetivo = true):
     { estado: EstadoFondeo; cambios: number[]; curva: number[]; final: MotivoFinal | null } {
   let estado = estadoInicial(capitalDolares);
   const cambios: number[] = [];
   const curva: number[] = [];
   for (const p of pasos) {
-    const paso = aplicarDecision(estado, p);
+    const paso = aplicarDecision(estado, p, conObjetivo);
     estado = paso.estado;
     cambios.push(paso.cambio);
     curva.push(estado.saldo);
@@ -84,10 +97,10 @@ export function pctFinal(saldo: number, capital: number): number {
   return Math.round((saldo / capital - 1) * 10_000) / 100;
 }
 
-/** `n` inicios al azar entre la primera fecha y la última menos 30 días; si no hay más de 30 días, solo la primera. */
-export function iniciosVentanas(primera: string, ultima: string, n: number, azar: () => number): string[] {
+/** `n` inicios al azar entre la primera fecha y la última menos `dias` (30); si no hay más de `dias`, solo la primera. */
+export function iniciosVentanas(primera: string, ultima: string, n: number, azar: () => number, dias = DIAS_VENTANA): string[] {
   const desde = Date.parse(primera);
-  const limite = Date.parse(ultima) - DIAS_VENTANA * DIA_MS;
+  const limite = Date.parse(ultima) - dias * DIA_MS;
   if (limite <= desde) return [iso(desde)];
   return Array.from({ length: n }, () => iso(desde + Math.floor(azar() * (limite - desde))));
 }
@@ -127,9 +140,9 @@ export function construirListaReto(candidatos: CandidatoReto[], vistos: Readonly
   return lista;
 }
 
-/** De las ventanas con al menos 20 setups, la que tenía menos vistos; si empatan, una al azar. Null si ninguna llega. */
-export function elegirVentana(listas: { lista: CandidatoReto[]; vistos: number }[], azar: () => number): number | null {
-  const validas = listas.map((l, i) => ({ ...l, i })).filter((l) => l.lista.length >= MIN_SETUPS_RETO);
+/** De las ventanas con al menos `minimo` setups (20), la de menos vistos; si empatan, una al azar. Null si ninguna llega. */
+export function elegirVentana(listas: { lista: CandidatoReto[]; vistos: number }[], azar: () => number, minimo = MIN_SETUPS_RETO): number | null {
+  const validas = listas.map((l, i) => ({ ...l, i })).filter((l) => l.lista.length >= minimo);
   if (validas.length === 0) return null;
   const menos = Math.min(...validas.map((l) => l.vistos));
   const empatados = validas.filter((l) => l.vistos === menos);

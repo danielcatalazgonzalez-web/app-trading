@@ -8,7 +8,8 @@ export type CodigoError =
   | "sin_setups" | "limite_ritmo" | "limite_sesiones" | "limite_minuto" | "limite_dia" | "interno" | "acceso_caido"
   | "solo_registrados" | "limite_invitado" | "examen_abierto" | "examen_cerrado" | "pase_invitado"
   | "apodo_formato" | "apodo_no_permitido" | "apodo_cogido" | "apodo_plazo" | "perfil_no_disponible"
-  | "reto_abierto" | "sin_meses" | "fuera_de_turno" | "reto_cerrado" | "fecha_fuera" | "fecha_pasada" | "sin_reto" | "sin_avisos";
+  | "reto_abierto" | "sin_meses" | "fuera_de_turno" | "reto_cerrado" | "fecha_fuera" | "fecha_pasada" | "sin_reto" | "sin_avisos"
+  | "ya_inscrito" | "zona" | "temporada_cerrada";
 
 /** Error que se devuelve al cliente: estado HTTP, código estable (la app decide con él) y mensaje en español. */
 export class ErrorHttp extends Error {

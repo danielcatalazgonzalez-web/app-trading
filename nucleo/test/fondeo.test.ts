@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  type CandidatoReto, aplicarDecision, construirListaReto, elegirVentana, estadoInicial, iniciosVentanas, pctFinal,
-  posicionDia, recortarVelas, recorteDespues, repetirReto, riesgoValido,
+  CAPITAL_TORNEO, type CandidatoReto, DIAS_MINIMOS_TORNEO, DIAS_VENTANA_TORNEO, MIN_SETUPS_TORNEO, RIESGO_MAX_TORNEO, RIESGO_MIN_TORNEO,
+  aplicarDecision, construirListaReto, elegirVentana, estadoInicial, iniciosVentanas, pctFinal, posicionDia, recortarVelas, recorteDespues,
+  repetirReto, riesgoValido,
 } from "../src/fondeo";
 
 const paso = (riesgo: number | null, r: number, dia = "2024-03-04") => ({ riesgo, r, dia });
@@ -14,6 +15,18 @@ describe("riesgoValido", () => {
   });
   it("aguanta el error de coma flotante de las sumas (0,1 + 0,05)", () => {
     expect(riesgoValido(0.1 + 0.05)).toBe(true);
+  });
+  it("en el torneo, del 0,25 % al 2 %, en pasos de 0,05 % (spec del hito 8, §8.2)", () => {
+    expect([RIESGO_MIN_TORNEO, RIESGO_MAX_TORNEO]).toEqual([0.25, 2]);
+    for (const r of [0.25, 0.3, 1, 1.95, 2, 0.2 + 0.05]) expect(riesgoValido(r, "torneo"), String(r)).toBe(true);
+    for (const r of [0.2, 0.1, 2.05, 2.5, 10, 0.33, Number.NaN]) expect(riesgoValido(r, "torneo"), String(r)).toBe(false);
+    expect(riesgoValido(5, "libre")).toBe(true);
+  });
+});
+
+describe("las condiciones del torneo", () => {
+  it("las mismas para todos: 100.000 $, 60 días con al menos 40 setups y 10 días operados", () => {
+    expect([CAPITAL_TORNEO, DIAS_VENTANA_TORNEO, MIN_SETUPS_TORNEO, DIAS_MINIMOS_TORNEO]).toEqual([100_000, 60, 40, 10]);
   });
 });
 
@@ -50,6 +63,11 @@ describe("aplicarDecision", () => {
     expect(aplicarDecision(con(1_000_000), paso(1, 10)).final).toBe("superado");                    // 1.100.000
     expect(aplicarDecision(con(1_000_000), paso(1, 9.9999)).final).toBeNull();                      // 1.099.999
   });
+  it("sin objetivo (el torneo): +12 % no da «superado», pero los límites siguen", () => {
+    expect(aplicarDecision(con(1_000_000), paso(1, 12), false).final).toBeNull();                   // 1.120.000
+    expect(aplicarDecision(con(1_000_000), paso(1, -10), false).final).toBe("limite_total");        // 900.000
+    expect(aplicarDecision(con(1_000_000), paso(1, -5), false).final).toBe("limite_diario");        // 950.000
+  });
 });
 
 describe("repetirReto y pctFinal", () => {
@@ -59,6 +77,11 @@ describe("repetirReto y pctFinal", () => {
     expect(curva).toEqual([1_020_000, 1_040_400, 1_061_208, 1_082_432, 1_104_081]);
     expect(cambios).toEqual([20_000, 20_400, 20_808, 21_224, 21_649]);
     expect([estado.saldo, estado.respondidos]).toEqual([1_104_081, 5]);
+  });
+  it("sin objetivo no se para en el +10 %: sigue hasta el final de la lista", () => {
+    const { estado, cambios, final } = repetirReto(10_000, Array.from({ length: 8 }, () => paso(2, 1)), false);
+    expect(final).toBeNull();
+    expect([cambios.length, estado.respondidos, estado.saldo]).toEqual([8, 8, 1_171_660]);
   });
   it("% final con dos decimales", () => {
     expect(pctFinal(1_104_081, 1_000_000)).toBe(10.41);
@@ -105,11 +128,21 @@ describe("ventanas", () => {
   it("con 30 días de datos o menos, un solo inicio: la primera fecha", () => {
     expect(iniciosVentanas("2024-03-01T00:00:00Z", "2024-03-20T00:00:00Z", 12, Math.random)).toEqual(["2024-03-01T00:00:00Z"]);
   });
+  it("con otra duración (los 60 días del torneo), entre la primera fecha y la última menos esos días", () => {
+    expect(iniciosVentanas("2024-03-01T00:00:00Z", "2024-04-20T00:00:00Z", 12, Math.random, 60)).toEqual(["2024-03-01T00:00:00Z"]);
+    expect(Date.parse(iniciosVentanas("2024-01-01T00:00:00Z", "2024-06-30T00:00:00Z", 1, () => 0.999999, 60)[0]))
+      .toBeLessThanOrEqual(Date.parse("2024-05-01T00:00:00Z"));
+  });
   it("elige, de las que llegan a 20, la de menos vistos; si empatan, al azar; si ninguna, null", () => {
     const de = (n: number) => Array.from({ length: n }, (_, i) => c(`s${i}`, "x", "2024-03-04T10:00:00Z"));
     expect(elegirVentana([{ lista: de(25), vistos: 3 }, { lista: de(19), vistos: 0 }, { lista: de(30), vistos: 1 }], () => 0)).toBe(2);
     expect(elegirVentana([{ lista: de(20), vistos: 1 }, { lista: de(22), vistos: 1 }], () => 0.99)).toBe(1);
     expect(elegirVentana([{ lista: de(19), vistos: 0 }], () => 0)).toBeNull();
+  });
+  it("con otro mínimo (los 40 del torneo)", () => {
+    const de = (n: number) => Array.from({ length: n }, (_, i) => c(`s${i}`, "x", "2024-03-04T10:00:00Z"));
+    expect(elegirVentana([{ lista: de(39), vistos: 0 }, { lista: de(40), vistos: 5 }], () => 0, 40)).toBe(1);
+    expect(elegirVentana([{ lista: de(39), vistos: 0 }], () => 0, 40)).toBeNull();
   });
 });
 

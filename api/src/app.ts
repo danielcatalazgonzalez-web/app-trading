@@ -132,7 +132,7 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
     case "POST /fondeo":
       return crearReto(request, env, await autenticar(request, env, dependencias.claves));
     case "GET /fondeo/actual":
-      return retoActual(env, await autenticar(request, env, dependencias.claves));
+      return retoActual(env, await autenticar(request, env, dependencias.claves), parametros.get("modo"));
     case "GET /fondeo":
       return historialRetos(env, await autenticar(request, env, dependencias.claves), parametros.get("antes"));
     case "GET /fondeo/:id":

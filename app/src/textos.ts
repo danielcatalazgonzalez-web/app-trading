@@ -301,6 +301,7 @@ export const T = {
       limite_diario: "Tocaste el límite diario (−5\u00a0%).",
       fin_mes: "Se acabó el mes sin llegar al objetivo.",
       abandonado: "Abandonado.",
+      fin_temporada: "Terminó la temporada.",
     },
     habrias: (cambio: number, dolares: string, pct: string) =>
       cambio > 0 ? `Si hubieras operado así ese mes, habrías ganado ${dolares} (${pct})`
