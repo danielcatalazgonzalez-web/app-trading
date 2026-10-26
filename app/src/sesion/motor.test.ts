@@ -228,7 +228,7 @@ describe("motor de sesión", () => {
     const cerrando = m.terminarExamen();
     await pausa();
     soltar();
-    expect(await cerrando).toBe("e1");
+    expect(await cerrando).toEqual({ id: "e1", puntuacion: null });
     expect(orden).toEqual(["respuesta", "terminar"]);
     expect(m.obtener().fase).toBe("sin_sesion");
   });

@@ -1,8 +1,13 @@
 import type { SetupAntes } from "@app/nucleo";
 import type {
-  Decision, EstadoDiario, EstadoReto, ExamenActual, FilaExamen, FilaHistorialDiario, FilaHistorialReto, FinalCorto, FinalReto, PaginaDecisiones,
-  PeticionSesion, RespuestaApi, RespuestaReto, ResultadoDiario, ResultadoReto, ResultadoSetup, RevisionConPosicion, SesionCreada, Suscripcion, Yo,
+  CambioPuntuacion, Decision, EstadoDiario, EstadoReto, ExamenActual, FilaExamen, FilaHistorialDiario, FilaHistorialReto, FinalCorto, FinalReto,
+  ModoReto, PaginaDecisiones, PerfilPublico, PeticionSesion, Privacidad, RangoYo, Ranking, RespuestaApi, RespuestaReto, ResultadoDiario,
+  ResultadoReto, ResultadoSetup, RevisionConPosicion, SesionCreada, Suscripcion, TipoRanking, Yo,
 } from "./tipos";
+
+/** El reto libre (con su capital) o el torneo (mismo capital para todos, con la zona del dispositivo). */
+export type PeticionReto = { modo?: "libre"; capital: number; estilo: "intradia" | "swing"; activos: string[] }
+  | { modo: "torneo"; estilo: "intradia" | "swing"; activos: string[]; zona: string };
 
 /** Error de la API (o de la red) con el código estable que devuelve el servidor. */
 export class ErrorApi extends Error {
@@ -39,8 +44,8 @@ export interface Cliente {
   guardarPreferencias(json: string): Promise<void>;
   fusionar(paseInvitado: string): Promise<{ movidas: number }>;
   borrarCuenta(): Promise<void>;
-  crearReto(p: { capital: number; estilo: "intradia" | "swing"; activos: string[] }): Promise<EstadoReto>;
-  retoActual(): Promise<EstadoReto | null>;
+  crearReto(p: PeticionReto): Promise<EstadoReto>;
+  retoActual(modo?: ModoReto): Promise<EstadoReto | null>;
   decidirReto(sesion: string, setup: string, riesgo: number | null): Promise<RespuestaReto>;
   abandonarReto(id: string): Promise<FinalCorto>;
   finalReto(id: string): Promise<FinalReto>;
@@ -49,12 +54,21 @@ export interface Cliente {
   diario(fecha: string): Promise<EstadoDiario>;
   empezarDiario(fecha: string): Promise<{ sesion: string; setups: string[] }>;
   /** Solo confirma (como en el examen): un 409 «respondido» vale como enviado. */
-  responderDiario(sesion: string, setup: string, decision: "entraria" | "no_entraria" | "dudo"): Promise<{ completado: boolean }>;
+  responderDiario(sesion: string, setup: string, decision: "entraria" | "no_entraria" | "dudo"):
+    Promise<{ completado: boolean; puntuacion?: CambioPuntuacion }>;
   resultadoDiario(fecha: string): Promise<ResultadoDiario>;
   diarios(antes?: string): Promise<FilaHistorialDiario[]>;
   claveAvisos(): Promise<string>;
   guardarSuscripcion(s: Suscripcion): Promise<void>;
   borrarSuscripcion(endpoint: string): Promise<void>;
+  rango(): Promise<RangoYo>;
+  ranking(tipo: TipoRanking, periodo: "actual" | "anterior"): Promise<Ranking>;
+  apodoLibre(apodo: string): Promise<{ libre: boolean; motivo?: string }>;
+  cambiarApodo(apodo: string): Promise<{ apodo: string; proximoCambio: string }>;
+  privacidad(): Promise<Privacidad>;
+  cambiarPrivacidad(p: Partial<Pick<Privacidad, "oculto" | "publica">>): Promise<Privacidad>;
+  /** 404 → ErrorApi «perfil_no_disponible». */
+  perfil(apodo: string): Promise<PerfilPublico>;
 }
 
 export interface OpcionesCliente {
@@ -175,7 +189,7 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     fusionar: async (paseInvitado) => (await pedir<{ movidas: number }>("POST", "/api/cuenta/fusionar", { paseInvitado }, 0)).datos,
     borrarCuenta: async () => void (await pedir("DELETE", "/api/cuenta", undefined, 1)),
     crearReto: async (p) => (await pedir<EstadoReto>("POST", "/api/fondeo", p, 1)).datos,
-    retoActual: () => leer<EstadoReto | null>("/api/fondeo/actual"),
+    retoActual: (modo) => leer<EstadoReto | null>(modo === "torneo" ? "/api/fondeo/actual?modo=torneo" : "/api/fondeo/actual"),
     async decidirReto(sesion, setup, riesgo) {
       // Sin reintentos: la pantalla decide. Un 409 «respondido» trae lo que se guardó la primera vez (mismo saldo).
       const cuerpo = riesgo === null ? { sesion, setup, decision: "no_entraria" } : { sesion, setup, decision: "entraria", riesgo };
@@ -191,15 +205,23 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     empezarDiario: async (fecha) => (await pedir<{ sesion: string; setups: string[] }>("POST", "/api/diario", { fecha }, 1)).datos,
     async responderDiario(sesion, setup, decision) {
       // Sin reintentos: la pantalla decide (sin conexión no se juega). Nada del resultado hasta completar.
-      const { estado, datos } = await pedir<{ completado?: boolean; codigo?: string; error?: string }>(
+      const { estado, datos } = await pedir<{ completado?: boolean; puntuacion?: CambioPuntuacion; codigo?: string; error?: string }>(
         "POST", "/api/respuestas", { sesion, setup, decision }, 0, [409]);
       if (estado === 409 && datos.codigo !== "respondido") throw new ErrorApi(409, datos.codigo ?? "desconocido", datos.error ?? "Error inesperado");
-      return { completado: estado !== 409 && datos.completado === true };
+      const completado = estado !== 409 && datos.completado === true;
+      return completado && datos.puntuacion ? { completado, puntuacion: datos.puntuacion } : { completado };
     },
     resultadoDiario: (fecha) => leer<ResultadoDiario>(`/api/diario/${encodeURIComponent(fecha)}/resultado`),
     diarios: (antes) => leer<FilaHistorialDiario[]>(antes ? `/api/diarios?antes=${encodeURIComponent(antes)}` : "/api/diarios"),
     claveAvisos: async () => (await leer<{ clave: string }>("/api/push/clave")).clave,
     guardarSuscripcion: async (s) => void (await pedir("PUT", "/api/push/suscripcion", s, 1)),
     borrarSuscripcion: async (endpoint) => void (await pedir("DELETE", "/api/push/suscripcion", { endpoint }, 1)),
+    rango: () => leer<RangoYo>("/api/yo/rango"),
+    ranking: (tipo, periodo) => leer<Ranking>(`/api/rankings/${tipo}?periodo=${periodo}`),
+    apodoLibre: (apodo) => leer<{ libre: boolean; motivo?: string }>(`/api/yo/apodo/libre?apodo=${encodeURIComponent(apodo)}`),
+    cambiarApodo: async (apodo) => (await pedir<{ apodo: string; proximoCambio: string }>("PUT", "/api/yo/apodo", { apodo }, 1)).datos,
+    privacidad: () => leer<Privacidad>("/api/yo/privacidad"),
+    cambiarPrivacidad: async (p) => (await pedir<Privacidad>("PUT", "/api/yo/privacidad", p, 1)).datos,
+    perfil: (apodo) => leer<PerfilPublico>(`/api/perfiles/${encodeURIComponent(apodo)}`),
   };
 }

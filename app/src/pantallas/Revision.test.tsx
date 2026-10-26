@@ -71,4 +71,11 @@ describe("revisión del examen", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Aún no se distingue del azar")).toBeInTheDocument();
   });
+
+  it("con puntuación: el cambio de cada setup y el total del examen (spec del hito 8, §9)", async () => {
+    renderizar("/examenes/e1", { cliente: { revision: async () => revision({ puntos: { aaaaaaaaaaa2: 12, aaaaaaaaaaa3: -3 } }) } });
+    expect(await screen.findByText(/Puntos de este examen/)).toHaveTextContent("+9");
+    expect(screen.getByLabelText("+12 puntos")).toBeInTheDocument();
+    expect(screen.getByLabelText("−3 puntos")).toBeInTheDocument();
+  });
 });

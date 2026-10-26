@@ -1,6 +1,6 @@
 import type { FiltrosSesion, SetupAntes } from "@app/nucleo";
 import { type Cliente, ErrorApi } from "../api/cliente";
-import type { Decision, Nivel, ExamenActual } from "../api/tipos";
+import type { CambioPuntuacion, Decision, Nivel, ExamenActual } from "../api/tipos";
 import { eurosDeDistancia } from "../lotes";
 import type { Almacen, EnvioPendiente, RespuestaGuardada, SesionGuardada } from "./tipos";
 
@@ -174,9 +174,10 @@ export class MotorSesion {
 
   /**
    * Cierra el examen en curso: antes espera a que salgan todas sus respuestas de la cola (para que la revisión las
-   * incluya); sin conexión lanza el error de red y el examen sigue abierto. Devuelve el id del examen.
+   * incluya); sin conexión lanza el error de red y el examen sigue abierto. Devuelve el id del examen y el cambio de
+   * puntuación del cierre (para el aviso de rango; null si no hubo).
    */
-  async terminarExamen(): Promise<string> {
+  async terminarExamen(): Promise<{ id: string; puntuacion: CambioPuntuacion | null }> {
     const s = this.estado.sesion;
     if (!s || s.tipo !== "examen") throw new Error("No hay ningún examen en curso");
     while (this.cola.some((e) => e.sesion === s.id)) {
@@ -185,10 +186,10 @@ export class MotorSesion {
       void this.enviarCola();
       await cambio;
     }
-    await this.dep.cliente.terminarExamen(s.id);
+    const revision = await this.dep.cliente.terminarExamen(s.id);
     await this.descartar(s);
     this.emitir({ sesion: null, antes: {}, fase: "sin_sesion", examenCerrado: false });
-    return s.id;
+    return { id: s.id, puntuacion: revision?.puntuacion ?? null };
   }
 
   actual(): string | null {

@@ -6,7 +6,7 @@ import type { ResultadoReto, ResultadoSetup } from "../api/tipos";
  * (`ladoDelResultado` → `direccion`), así que el otro lado repite ese mismo.
  */
 export function aResultadoSetup(r: ResultadoReto): ResultadoSetup {
-  return { v: 1, id: r.id, velas: r.velas, direccion: r.direccion, compra: r.resultado, venta: r.resultado };
+  return { v: 1, id: r.id, velas: r.velas, direccion: r.direccion, compra: r.resultado, venta: r.resultado, ...(r.puntos !== undefined && { puntos: r.puntos }) };
 }
 
 /**

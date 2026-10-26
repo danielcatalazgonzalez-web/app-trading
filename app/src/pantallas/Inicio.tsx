@@ -10,6 +10,7 @@ import { Descargo } from "../componentes/Descargo";
 import { usePreferencias } from "../contexto/Preferencias";
 import { bienvenidaVista } from "../cuenta/bienvenida";
 import { TarjetaDiario } from "../diario/TarjetaDiario";
+import { TarjetaRango } from "../rangos/TarjetaRango";
 import { formatearDolares } from "../fondeo/formato";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { detalleSesion, sesionesAMedias } from "../sesion/nombre";
@@ -117,6 +118,7 @@ export function Inicio() {
           </Boton>
         )}
       </div>
+      <TarjetaRango />
       <TarjetaDiario />
       {abiertas.length > 0 && (
         <section aria-labelledby="a-medias" className="flex flex-col gap-3">

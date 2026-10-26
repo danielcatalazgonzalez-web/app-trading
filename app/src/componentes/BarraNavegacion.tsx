@@ -1,4 +1,4 @@
-import { House, Target, UserRound } from "lucide-react";
+import { House, Target, Trophy, UserRound } from "lucide-react";
 import { NavLink } from "react-router";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
@@ -6,10 +6,11 @@ import { cn } from "../utilidades/cn";
 const ENLACES = [
   { a: "/", texto: T.nav.inicio, Icono: House },
   { a: "/entrenar", texto: T.nav.entrenar, Icono: Target },
+  { a: "/rankings", texto: T.nav.rankings, Icono: Trophy },
   { a: "/perfil", texto: T.nav.perfil, Icono: UserRound },
 ];
 
-/** Inicio · Entrenar · Perfil. Fija abajo en el móvil (con la zona segura del iPhone) y en la cabecera en el ordenador. */
+/** Inicio · Entrenar · Rankings · Perfil. Fija abajo en el móvil (con la zona segura del iPhone) y en la cabecera en el ordenador. */
 export function BarraNavegacion() {
   return (
     <nav aria-label={T.nav.principal}

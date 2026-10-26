@@ -1,8 +1,24 @@
 import type {
-  Casilla, DecisionRevelada, Estado, FiltrosSesion, MotivoFinal, ResultadoLado, RevisionExamen, RevisionFondeo, SetupDespues,
+  Casilla, DecisionRevelada, Division, Estado, FiltrosSesion, ModoReto, MotivoFinal, Rango, ResultadoLado, RevisionExamen, RevisionFondeo,
+  SetupDespues,
 } from "@app/nucleo";
 
-export type { Casilla, MotivoFinal, RevisionFondeo };
+export type { Casilla, Division, ModoReto, MotivoFinal, Rango, RevisionFondeo };
+
+/** La puntuación tipo ajedrez (spec del hito 8, §4): `calibrando` = partidas mientras son menos de 20. */
+export interface VistaRango { puntuacion: number; rango: Rango; division: Division; calibrando: number | null; leyenda: boolean }
+export interface CambioPuntuacion { cambio: number; antes: VistaRango; despues: VistaRango }
+export type RangoYo = VistaRango & { siguiente: number | null; grafica: { fecha: string; puntuacion: number }[] };
+export type TipoRanking = "puntuacion" | "torneo" | "aciertos" | "diario";
+export interface FilaRanking { puesto: number; apodo: string | null; cifra: number; leyenda?: boolean; dias?: number; estado?: EstadoTorneo }
+export interface TuFila {
+  puesto: number | null; total: number; cifra: number | null;
+  motivo: null | "sin_apodo" | "oculto" | "calibrando" | "inactivo" | "faltan_dias" | "faltan_decisiones" | "sin_participar" | "perdida";
+  falta?: number;
+}
+export interface Ranking { tipo: TipoRanking; periodo: string | null; cierra: string | null; filas: FilaRanking[]; tu: TuFila }
+export type EstadoTorneo = "en_curso" | "terminada" | "perdida";
+export interface InfoTorneo { temporada: string; cierra: string; dias: number; diasMinimos: number; puesto: number | null; total: number }
 
 export type Nivel = 1 | 2;
 export type DecisionNivel1 = "entraria" | "no_entraria" | "dudo";
@@ -11,7 +27,7 @@ export type Decision = DecisionNivel1 | DecisionNivel2;
 export type Direccion = "compra" | "venta";
 
 /** Lo que devuelve la API al responder: el «después» más la dirección de la estrategia. */
-export type ResultadoSetup = SetupDespues & { direccion: Direccion };
+export type ResultadoSetup = SetupDespues & { direccion: Direccion; puntuacion?: CambioPuntuacion; puntos?: number | null };
 
 export interface PeticionSesion {
   tipo: "entrenamiento" | "examen";
@@ -40,7 +56,8 @@ export interface Posicion {
   percentil: number | null;
   comparables: number;
 }
-export type RevisionConPosicion = RevisionExamen & { id: string; posicion: Posicion };
+export type RevisionConPosicion = RevisionExamen & { id: string; posicion: Posicion; puntos?: Record<string, number>;
+  puntuacion?: CambioPuntuacion | null };
 
 export interface ExamenActual {
   id: string;
@@ -72,24 +89,29 @@ export interface PaginaDecisiones {
 export interface EstadoReto {
   id: string; capital: number; estilo: "intradia" | "swing"; activos: string[]; saldo: number; saldoInicioDia: number;
   dia: number; dias: number; hoy: number; hoyTotal: number; respondidos: number; total: number; setupActual: string | null;
+  modo?: ModoReto; torneo?: InfoTorneo;
 }
 
 /** El «después» del reto: recortado y solo con el lado de la estrategia. */
-export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"]; direccion: Direccion; resultado: ResultadoLado }
+export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"]; direccion: Direccion; resultado: ResultadoLado;
+  puntos?: number | null }
 
 export interface FinalCorto { motivo: MotivoFinal; pct: number }
 
 /** `riesgo`: el guardado (nulo = «No entraría»); en un 409 «respondido» manda sobre el botón que se pulsó. */
-export interface RespuestaReto { despues: ResultadoReto; r: number; cambio: number; reto: EstadoReto; final?: FinalCorto; riesgo: number | null }
+export interface RespuestaReto { despues: ResultadoReto; r: number; cambio: number; reto: EstadoReto; final?: FinalCorto; riesgo: number | null;
+  puntuacion?: CambioPuntuacion; puntos?: number | null }
 
 export interface FinalReto {
   id: string; capital: number; estilo: "intradia" | "swing"; activos: string[]; desde: string; hasta: string;
   motivo: MotivoFinal; pct: number; saldo: number; curva: number[]; revision: RevisionFondeo;
+  modo?: ModoReto; temporada?: string; estadoTorneo?: EstadoTorneo;
 }
 
 export interface FilaHistorialReto {
   id: string; creada: string; capital: number; estilo: "intradia" | "swing"; activos: string[];
   estado: "en_curso" | "terminada"; motivo: MotivoFinal | null; pct: number | null;
+  modo?: ModoReto; temporada?: string; estadoTorneo?: EstadoTorneo;
 }
 
 /** El reto diario de una fecha y cómo lo lleva el usuario (spec del hito 6, §7); nunca trae fechas reales ni resultados. */
@@ -99,4 +121,16 @@ export interface FilaResultadoDiario { setup: string; decision: string; casilla:
 export interface ResultadoDiario { fecha: string; numero: number; sesion: string; setups: FilaResultadoDiario[]; casillas: Casilla[];
   rTotal: number; racha: number; rachaMaxima: number; texto: string }
 export interface FilaHistorialDiario { fecha: string; numero: number; casillas: Casilla[]; rTotal: number }
+export interface Privacidad { apodo: string | null; proximoCambio: string | null; oculto: boolean; publica: boolean }
+export interface PerfilPublico {
+  apodo: string; rango: VistaRango;
+  rankings: { tipo: TipoRanking; puesto: number; total: number; cifra: number }[];
+  publico?: {
+    grafica: { fecha: string; puntuacion: number }[];
+    aciertosMes: number | null;
+    fondeos: { modo: ModoReto; capital: number; saldo: number; pct: number | null; motivo: MotivoFinal | null; terminada: string | null }[];
+    racha: { actual: number; maxima: number };
+    diarios: { fecha: string; numero: number; rTotal: number }[];
+  };
+}
 export interface Suscripcion { endpoint: string; keys: { p256dh: string; auth: string }; zona: string; horaAviso: string; recordatorio: boolean }

@@ -84,7 +84,7 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" | "diario" 
       <DatosSetup antes={antes} nivel={nivel} zona={preferencias.zonaHoraria} euros={euros} dolaresPorR={dolares} />
       <PanelGraficos antes={antes} nivel={nivel} resultado={resultado} lado={ladoDelResultado(nivel, decision, resultado)}
         animar={!sinAnimar} saltar={0} indicadores={estrategia?.grafico ?? []} />
-      <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} moneda={euros ? "€" : "$"} />
+      <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} moneda={euros ? "€" : "$"} puntos={resultado.puntos ?? null} />
       {(anterior || siguiente) && (
         <nav aria-label={T.repaso.otros} className="flex flex-wrap justify-between gap-2">
           {anterior ? <BotonEnlace to={`${base}/${anterior.setup}`} variante="secundario">{T.repaso.anterior}</BotonEnlace> : <span />}

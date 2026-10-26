@@ -6,14 +6,16 @@ import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 import { entrarEscalonado } from "../utilidades/movimiento";
 import { CifraAnimada } from "./CifraAnimada";
+import { CambioPuntos } from "../rangos/CambioPuntos";
 
 /**
  * `animar`: acaba de revelarse (el precio tocó stop u objetivo): la tarjeta entra en orden de lectura y el importe
  * cuenta hasta su valor. `reducir`: el móvil pide menos animaciones (sin desplazamientos ni cuenta, solo aparece).
- * `moneda`: la del importe (euros con 1 lote; en el reto de fondeo, los $ del saldo).
+ * `moneda`: la del importe (euros con 1 lote; en el reto de fondeo, los $ del saldo). `puntos`: el cambio de la
+ * puntuación de ese setup (spec del hito 8, §9), si puntuó.
  */
-export function TarjetaResultado({ vista, explicacion, animar = false, reducir = false, moneda = "€" }: {
-  vista: VistaResultado; explicacion: Explicacion; animar?: boolean; reducir?: boolean; moneda?: Moneda;
+export function TarjetaResultado({ vista, explicacion, animar = false, reducir = false, moneda = "€", puntos = null }: {
+  vista: VistaResultado; explicacion: Explicacion; animar?: boolean; reducir?: boolean; moneda?: Moneda; puntos?: number | null;
 }) {
   const caja = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -38,6 +40,7 @@ export function TarjetaResultado({ vista, explicacion, animar = false, reducir =
           </p>
           {vista.importe !== null && <p className="cifras mt-1 text-xs text-gris">{formatearR(vista.r)}</p>}
           {vista.spread !== null && <p className="mt-0.5 text-[11px] text-gris">{T.resultado.spread(dinero(vista.spread))}</p>}
+          {puntos !== null && <CambioPuntos puntos={puntos} className="mt-1 text-sm" />}
         </div>
       </div>
       {vista.frase && <p className="text-sm font-semibold">{vista.frase}</p>}

@@ -1,7 +1,9 @@
 import { Check, CircleHelp, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
-import type { RevisionConPosicion } from "../api/tipos";
+import { Link, useLocation, useParams } from "react-router";
+import type { CambioPuntuacion, RevisionConPosicion } from "../api/tipos";
+import { CambioPuntos } from "../rangos/CambioPuntos";
+import { useAvisoRango } from "../rangos/avisoRango";
 import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
 import { Descargo } from "../componentes/Descargo";
 import { Cargando, ErrorVista } from "../componentes/Estados";
@@ -32,17 +34,23 @@ export function Revision() {
     };
   }, [cliente, id, intento]);
   useVolverAlSetup(`/examenes/${id}`, estado.fase === "lista");
+  // al llegar del cierre, el cambio de rango que trajo (spec del hito 8, §4.6)
+  const puntuacion = (useLocation().state as { puntuacion?: CambioPuntuacion | null } | null)?.puntuacion;
+  useAvisoRango(`examen-${id}`, puntuacion, estado.fase === "lista");
 
   if (estado.fase === "cargando") return <Cargando etiqueta={T.revision.cargando} />;
   if (estado.fase === "error") return <ErrorVista mensaje={T.revision.error} onReintentar={() => setIntento((i) => i + 1)} />;
   const { rev } = estado;
   const nombres = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
+  const puntos = rev.puntos ?? {};
+  const totalPuntos = Object.keys(puntos).length > 0 ? Object.values(puntos).reduce((a, b) => a + b, 0) : null;
 
   return (
     <section className="pagina flex flex-col gap-6 py-6">
       <h1 className="font-titular text-4xl">{T.revision.titulo}</h1>
       <Veredicto veredicto={rev.veredicto} />
       {!rev.completa && <p className="text-sm text-gris">{T.revision.incompleto(rev.respondidas, rev.tamano)}</p>}
+      {totalPuntos !== null && <p className="text-sm">{T.rangos.totalExamen}: <CambioPuntos puntos={totalPuntos} /></p>}
 
       <section aria-labelledby="numeros" className="flex flex-col gap-2">
         <h2 id="numeros" className={titulo}>{T.revision.numeros}</h2>
@@ -73,7 +81,10 @@ export function Revision() {
                       className={cn(s.acierto === null ? "text-gris" : s.acierto ? "text-sube" : "text-baja")} />
                     {T.revision.setup(i + 1)} · {T.decisiones[s.decision] ?? s.decision}
                   </span>
-                  <span className={cn("cifras", (s.r ?? 0) > 0 ? "text-sube" : (s.r ?? 0) < 0 ? "text-baja" : "text-gris")}>{s.r === null ? "—" : formatearR(s.r)}</span>
+                  <span className="flex items-center gap-3">
+                    {puntos[s.setup] !== undefined && <CambioPuntos puntos={puntos[s.setup]} className="text-xs" />}
+                    <span className={cn("cifras", (s.r ?? 0) > 0 ? "text-sube" : (s.r ?? 0) < 0 ? "text-baja" : "text-gris")}>{s.r === null ? "—" : formatearR(s.r)}</span>
+                  </span>
                 </Link>
               </li>
             );

@@ -21,6 +21,7 @@ import { PanelGraficos } from "../graficos/PanelGraficos";
 import { posicionReto } from "../lotes";
 import { costeSpreadR, vistaResultado } from "../resultado";
 import { useRevelacion } from "../revelacion";
+import { useAvisoRango } from "../rangos/avisoRango";
 import { T } from "../textos";
 import { useEnLinea } from "../utilidades/enLinea";
 import { entrarEscalonado } from "../utilidades/movimiento";
@@ -112,6 +113,7 @@ export function JugarReto() {
   const dolares = respuesta && respuesta.riesgo !== null ? dolaresPorR(respuesta.datos.cambio, respuesta.datos.r) : null;   // sin entrar, en R
   const vista = resultado && antes ? vistaResultado(1, decision, resultado, dolares, costeSpreadR(antes, resultado)) : null;
   const revelacion = useRevelacion(antes?.id ?? null, vista, animar, reducir);
+  useAvisoRango(antes?.id ?? null, respuesta?.datos.puntuacion, revelacion.revelado);
 
   useEffect(() => {
     if (cuenta.anonimo) return;
@@ -246,7 +248,8 @@ export function JugarReto() {
         <>
           {revelacion.revelado && (
             <>
-              <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelacion.tarjetaAnimada} reducir={reducir} moneda="$" />
+              <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelacion.tarjetaAnimada} reducir={reducir} moneda="$"
+                puntos={respuesta.datos.puntuacion?.cambio ?? respuesta.datos.puntos ?? null} />
               <p className="cifras text-sm text-gris">{T.fondeo.saldoNuevo(formatearDolares(respuesta.datos.reto.saldo))}</p>
             </>
           )}

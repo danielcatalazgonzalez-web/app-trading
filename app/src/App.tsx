@@ -27,6 +27,8 @@ import { HistorialRetos } from "./fondeo/HistorialRetos";
 import { HistorialDiario } from "./diario/HistorialDiario";
 import { JugarDiario } from "./diario/JugarDiario";
 import { ResultadoDiario } from "./diario/ResultadoDiario";
+import { Rankings } from "./rangos/Rankings";
+import { TuRango } from "./rangos/TuRango";
 
 export const RUTAS: RouteObject[] = [
   {
@@ -55,6 +57,8 @@ export const RUTAS: RouteObject[] = [
       { path: "diario/:fecha", element: <ResultadoDiario /> },
       { path: "diario/:id/:setup", element: <Repaso de="diario" /> },
       { path: "diarios", element: <HistorialDiario /> },
+      { path: "rankings", element: <Rankings /> },
+      { path: "rango", element: <TuRango /> },
       { path: "*", element: <NoEncontrado /> },
     ],
   },
