@@ -29,6 +29,9 @@ export async function fallosGraves(page: Page) {
   // con la pantalla quieta: a media entrada (opacidad baja) o con el latido del borde encima, el contraste medido no es
   // el que se lee
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"), null, { timeout: 10_000 });
+  // los avisos entran con motion (no con la Web Animations API): hasta que no se ven del todo, el contraste medido miente
+  await page.waitForFunction(() => [...document.querySelectorAll("[role=status].shadow-lg")].every((e) => getComputedStyle(e).opacity === "1"),
+    null, { timeout: 10_000 });
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   return violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id} (${v.nodes.length})`);
 }

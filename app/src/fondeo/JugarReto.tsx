@@ -219,7 +219,7 @@ export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
     <Latido senal={revelacion.senal} reducir={reducir} />
     <section ref={seccion} className="flex flex-col gap-4 py-4">
       {/* tras decidir sigue en el día del setup que se ve, con el saldo nuevo (al revelarse: antes chafaría el final), hasta «Siguiente» */}
-      <CabeceraReto reto={respuesta && revelacion.revelado ? { ...reto, saldo: respuesta.datos.reto.saldo } : reto} previsto={previsto} accion={(
+      <CabeceraReto reto={respuesta && revelacion.revelado ? { ...reto, saldo: respuesta.datos.reto.saldo, torneo: respuesta.datos.reto.torneo ?? reto.torneo } : reto} previsto={previsto} accion={(
         <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
           <Dialog.Trigger asChild>
             <button type="button" aria-label={T.fondeo.abandonarReto} title={T.fondeo.abandonarReto}

@@ -14,6 +14,9 @@ Cloudflare Worker con D1 (base de datos) y R2 (ficheros de setups). Verifica tok
     npm run cargar:local -w api                 # mete fabrica/salida en el D1 y el R2 locales
     npm run cargar:local -w api -- --completa   # lo mismo, vaciando antes la base local
     npm run reserva-diario:local -w api         # marca la reserva del reto diario (la carga ya lo hace al final)
+    npm run simular-rangos -w api               # simula 2.000 jugadores sobre el catálogo y da los cortes de los rangos (hito 8)
+    npm run puntuar-todo -w api                 # puntúa en el D1 local las respuestas guardadas antes del hito 8 (idempotente)
+    npm run sembrar-rankings -w api             # 40 jugadores de prueba en los rankings locales («-- --borrar» los quita)
     npm run dev -w api                          # arranca la API en http://localhost:8787
 
 El estado local vive en `api/.wrangler/` (ignorado por git). El cargador compara el `lote` de cada activo de la salida con lo que ya cargó (apuntado en `.wrangler/state/catalogo-cargado.json`):

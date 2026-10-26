@@ -547,8 +547,8 @@ Cada hito termina con algo que se puede probar y enseñar.
 5. **Examen, revisión y progreso.** Las listas largas (historial) se paginan. Incluye el registro opcional (Google o enlace por email), «Borrar mi cuenta» y guardar en la cuenta las preferencias, como los colores de los gráficos (decisión del 24-09-2026). También la barra de navegación con Inicio, Entrenar y Perfil (decisión del 26-09-2026).
 6. **Reto diario y notificaciones.** Los setups del reto diario salen de la reserva de competiciones (decisión del 26-09-2026).
 7. **Reto de fondeo simulado.** Solo un reto abierto a la vez; se cierra solo tras 30 días sin jugarse (decisión del 26-09-2026). Diseño en `2026-09-26-hito-7-reto-fondeo-design.md`, que concreta la §4.12.
-8. **Puntuación, rangos y rankings** (nuevo, 26-09-2026): puntuación tipo ajedrez, seis rangos, apodos y cuatro rankings. Diseño en `2026-09-26-rangos-rankings-competiciones-design.md`.
-9. **Competiciones** (nuevo, 26-09-2026): torneo semanal, ligas, fondeo competitivo, duelos y medallas. Mismo documento de diseño.
+8. **Puntuación, rangos y rankings** (nuevo, 26-09-2026): puntuación tipo ajedrez, seis rangos, apodos y cuatro rankings. Diseño en `2026-09-26-rangos-rankings-competiciones-design.md`, concretado en `2026-10-25-hito-8-puntuacion-rangos-rankings-design.md`, que añade el torneo de fondeo ranked de 2 meses (decisión del 25-10-2026).
+9. **Competiciones** (nuevo, 26-09-2026): torneo semanal, ligas, duelos y medallas. Mismo documento de diseño. El fondeo competitivo mensual sale de este hito: lo sustituye el torneo de fondeo del hito 8.
 10. **Fábrica con 22 activos** (el WTI, el Euro Stoxx 50 y los 4 de Dukascopy, al final). Diseño en `2026-10-01-hito-10-activos-design.md`.
 11. **Bienvenida, lista de espera Pro, cookies, píxeles y textos legales.** Incluye explicar los apodos públicos y las bases de las competiciones.
 12. **Cierre de seguridad** (revisión, copias y 2FA) **y beta cerrada.** Incluye además repetir con los datos de la beta la simulación que fija los cortes de los rangos, y:

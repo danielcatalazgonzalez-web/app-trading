@@ -102,7 +102,7 @@ export function ConfigurarReto() {
           )}
           <section aria-labelledby="capital" className="flex flex-col gap-2">
             <h2 id="capital" className="etiqueta">{T.fondeo.capital}</h2>
-            {elegido === "torneo" ? <p className="cifras text-sm">{T.torneo.capital}</p> : (
+            {elegido === "torneo" ? <p className="text-sm">{T.torneo.capital}</p> : (
               <div className="flex flex-wrap gap-2">
                 {CAPITALES.map((c) => <Chip key={c} activo={capital === c} onClick={() => setCapital(c)}>{formatearDolares(c * 100)}</Chip>)}
               </div>

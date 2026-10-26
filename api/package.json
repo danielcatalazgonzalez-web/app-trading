@@ -14,6 +14,7 @@
     "resumen": "tsx scripts/resumen-catalogo.ts",
     "simular-rangos": "tsx scripts/simular-rangos.ts",
     "puntuar-todo": "tsx scripts/puntuar-todo.ts",
+    "sembrar-rankings": "tsx scripts/sembrar-rankings.ts",
     "dev:local": "node scripts/preparar-local.mjs && wrangler dev -c wrangler.local.jsonc --ip 0.0.0.0 --port 8787 --test-scheduled",
     "claves-push": "tsx scripts/claves-push.ts"
   },

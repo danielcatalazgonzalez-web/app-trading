@@ -90,7 +90,7 @@ describe("Rankings", () => {
     expect(within(filas[1]).queryByRole("link")).toBeNull();
     expect(filas[1]).toHaveTextContent("Cuenta borrada");
     expect(screen.getByRole("status", { name: "Tu fila" })).toHaveTextContent("Eres el 347.º de 2130");
-    for (const p of ["Puntuación", "Torneo de fondeo", "Aciertos", "Reto diario"]) expect(screen.getByRole("radio", { name: p })).toBeInTheDocument();
+    for (const p of ["Puntuación", "Torneo", "Aciertos", "Reto diario"]) expect(screen.getByRole("radio", { name: p })).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "La anterior" })).toBeNull();   // la puntuación no tiene periodo anterior
     await userEvent.click(screen.getByRole("radio", { name: "Reto diario" }));
     expect(ranking).toHaveBeenLastCalledWith("diario", "actual");
@@ -115,8 +115,8 @@ describe("Rankings", () => {
       .mockResolvedValueOnce(datos({ filas: [] }));
     renderizar("/rankings", { cliente: { ranking } });
     await screen.findByRole("list");
-    await userEvent.click(screen.getByRole("radio", { name: "Torneo de fondeo" }));
-    const fila = within(await screen.findByRole("list", { name: "Torneo de fondeo" })).getByRole("listitem");
+    await userEvent.click(screen.getByRole("radio", { name: "Torneo" }));
+    const fila = within(await screen.findByRole("list", { name: "Torneo" })).getByRole("listitem");
     expect(fila).toHaveTextContent(/\+6,40\s%/);
     expect(fila).toHaveTextContent("7 de 10 días");
     expect(screen.getByRole("status", { name: "Tu fila" })).toHaveTextContent("Te faltan 3 días para clasificar");

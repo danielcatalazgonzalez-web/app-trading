@@ -370,3 +370,32 @@ Una sección nueva, «Rankings y privacidad»:
 - La gráfica de la puntuación (con la librería de gráficos que ya se usa).
 - La lista exacta de palabrotas, partiendo de una lista abierta conocida en español e inglés.
 - Cómo sembrar jugadores de prueba en local.
+
+## 16. Resultado (2026-10-26)
+
+- **Hecho en la rama `hito-8`:** las 13 tareas del plan. De la 1 a la 7, con un agente y una revisión por tarea; de la 8 a la 13, en la sesión principal, para gastar menos (petición del autor del 2026-10-26).
+- **Pruebas:**
+  - núcleo 273;
+  - servidor 337;
+  - app 522;
+  - navegador 125 de 126, más 6 saltadas a propósito. La que falló era un falso aviso de contraste a mitad de la entrada del aviso de rango; se corrigió la espera de `fallosGraves` y pasa;
+  - tipos limpios en los tres paquetes.
+- **Simulación** (118.800 setups, semilla 20261025):
+  - `FRECUENCIAS` = {1: gana 0,404, pierde 0,596; 2: compra 0,413, venta 0,404, ninguna 0,183};
+  - `CORTES` = {b: 1381, a: 1634} (W = 253);
+  - el nivel 2 empieza 180 puntos más arriba.
+
+  Decisión del autor tras el primer intento:
+  - redondear hacia fuera;
+  - A y B, de todos los jugadores sin ventaja;
+  - el desfase del nivel 2, con g(φ₀).
+- **En local:**
+  - la migración 0007 está aplicada;
+  - `npm run puntuar-todo -w @app/api` puntuó 6.991 respuestas guardadas;
+  - `npm run sembrar-rankings -w @app/api` siembra 40 jugadores de prueba, que hacen falta para las pruebas del navegador y las capturas.
+- **Capturas:** `docs/capturas/hito-8/`, con Rankings, el torneo, «Tu rango», el perfil público, Ajustes y la configuración del torneo, en móvil y ordenador, claro y oscuro.
+- **Lo aplazado** está en el registro del plan, en las líneas «minor (deferred)». Lo principal:
+  - el final del torneo no enseña el puesto ni «No clasificado» (la API del final no lo trae);
+  - al volver a abrir el resultado del reto diario, ya no sale el total de puntos de los 5 (llega con la navegación);
+  - las listas de rankings tardan hasta 5 minutos en reflejar a quien se oculta (solo la fila propia va al momento);
+  - `apodos_retenidos` no purga los caducados.

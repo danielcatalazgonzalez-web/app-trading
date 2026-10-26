@@ -511,7 +511,7 @@ export const T = {
   },
   rankings: {
     titulo: "Rankings",
-    pestanas: { puntuacion: "Puntuación", torneo: "Torneo de fondeo", aciertos: "Aciertos", diario: "Reto diario" },
+    pestanas: { puntuacion: "Puntuación", torneo: "Torneo", aciertos: "Aciertos", diario: "Reto diario" },
     periodos: {
       semana: ["Esta semana", "La anterior"], mes: ["Este mes", "El anterior"], temporada: ["Esta temporada", "La anterior"],
     },

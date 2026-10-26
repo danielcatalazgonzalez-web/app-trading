@@ -8,7 +8,8 @@ for (const modo of ["oscuro", "claro"] as const) {
       await comoRegistrado(context);
     });
 
-    for (const ruta of ["/", "/entrenar", "/ajustes", "/legal", "/bienvenida", "/perfil", "/progreso", "/examenes", "/fondeo", "/fondeos"]) {
+    for (const ruta of ["/", "/entrenar", "/ajustes", "/legal", "/bienvenida", "/perfil", "/progreso", "/examenes", "/fondeo", "/fondeos",
+      "/rankings", "/rango", "/jugador/Oso_Toro1"]) {
       test(`sin fallos graves de accesibilidad en ${ruta}`, async ({ page }) => {
         await page.goto(ruta);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
