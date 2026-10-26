@@ -20,6 +20,8 @@ import { historialRetos, verFinalReto } from "./fondeo-final";
 import { empezarDiario, historialDiarios, resultadoDiario, verDiario } from "./diario";
 import { borrarSuscripcion, claveAvisos, guardarSuscripcion, tareaProgramada } from "./avisos";
 import { verRango } from "./puntuacion";
+import { apodoLibre, elegirApodo, guardarPrivacidad, verPrivacidad } from "./apodos";
+import { verPerfil } from "./perfiles";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -61,6 +63,7 @@ const RUTA_RESULTADO = /^\/sesiones\/([^/]+)\/setups\/([^/]+)\/resultado$/;
 const RUTA_ABANDONAR = /^\/fondeo\/([^/]+)\/abandonar$/;
 const RUTA_RETO = /^\/fondeo\/([^/]+)$/;   // «/fondeo/actual» se mira antes
 const RUTA_DIARIO = /^\/diario\/(\d{4}-\d{2}-\d{2})\/resultado$/;
+const RUTA_PERFIL = /^\/perfiles\/([^/]+)$/;
 
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -73,12 +76,14 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
   const abandonar = RUTA_ABANDONAR.exec(ruta);
   const unReto = ruta === "/fondeo/actual" ? null : RUTA_RETO.exec(ruta);
   const diario = RUTA_DIARIO.exec(ruta);
+  const perfil = RUTA_PERFIL.exec(ruta);
   const clave = antes ? "/sesiones/:sesion/setups/:setup/antes"
     : resultado ? "/sesiones/:sesion/setups/:setup/resultado"
     : deSesion ? `/sesiones/:sesion/${deSesion[2]}`
     : abandonar ? "/fondeo/:id/abandonar"
     : unReto ? "/fondeo/:id"
-    : diario ? "/diario/:fecha/resultado" : ruta;
+    : diario ? "/diario/:fecha/resultado"
+    : perfil ? "/perfiles/:apodo" : ruta;
   const parametros = new URL(request.url).searchParams;
   switch (`${request.method} ${clave}`) {
     case "POST /alta":
@@ -93,6 +98,17 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return guardarPreferenciasCuenta(request, env, await autenticar(request, env, dependencias.claves));
     case "GET /yo/rango":
       return verRango(env, await autenticar(request, env, dependencias.claves));
+    case "GET /yo/apodo/libre":
+      return apodoLibre(env, await autenticar(request, env, dependencias.claves), parametros.get("apodo"));
+    case "PUT /yo/apodo":
+      return elegirApodo(request, env, await autenticar(request, env, dependencias.claves));
+    case "GET /yo/privacidad":
+      return verPrivacidad(env, await autenticar(request, env, dependencias.claves));
+    case "PUT /yo/privacidad":
+      return guardarPrivacidad(request, env, await autenticar(request, env, dependencias.claves));
+    case "GET /perfiles/:apodo":
+      await autenticar(request, env, dependencias.claves);   // cualquiera con sesión, también un invitado
+      return verPerfil(env, perfil![1]);
     case "POST /cuenta/fusionar":
       return fusionar(request, env, await autenticar(request, env, dependencias.claves), dependencias.claves);
     case "DELETE /cuenta":

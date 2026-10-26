@@ -334,6 +334,13 @@ export async function vistaRango(db: D1Database, usuarioId: string): Promise<Vis
   return vistaDe(jugadorDe(fila));
 }
 
+/** La gráfica de la puntuación, un punto por día UTC (la de «Tu rango» y la del perfil público). */
+export async function graficaDe(db: D1Database, usuarioId: string): Promise<{ fecha: string; puntuacion: number }[]> {
+  const { results } = await db.prepare("SELECT fecha, puntuacion FROM puntuaciones_dias WHERE usuario = ? ORDER BY fecha").bind(usuarioId)
+    .all<{ fecha: string; puntuacion: number }>();
+  return results.map((d) => ({ fecha: d.fecha, puntuacion: Math.round(d.puntuacion) }));
+}
+
 /**
  * GET /api/yo/rango: la vista, la puntuación en que empieza el tramo de arriba (null en Maestro I) y la gráfica, un punto
  * por día UTC. Antes puntúa lo pendiente (lo del invitado recién registrado).
@@ -341,12 +348,7 @@ export async function vistaRango(db: D1Database, usuarioId: string): Promise<Vis
 export async function verRango(env: Env, usuario: Usuario): Promise<Response> {
   exigirRegistrado(usuario);
   await puntuarPendientes(env.DB, usuario, Date.now());
-  const [vista, dias] = await Promise.all([
-    vistaRango(env.DB, usuario.id),
-    env.DB.prepare("SELECT fecha, puntuacion FROM puntuaciones_dias WHERE usuario = ? ORDER BY fecha").bind(usuario.id)
-      .all<{ fecha: string; puntuacion: number }>(),
-  ]);
+  const [vista, grafica] = await Promise.all([vistaRango(env.DB, usuario.id), graficaDe(env.DB, usuario.id)]);
   const { siguiente } = rangoDe(vista.puntuacion);
-  return json({ ...vista, siguiente: siguiente === null ? null : Math.ceil(siguiente),
-                grafica: dias.results.map((d) => ({ fecha: d.fecha, puntuacion: Math.round(d.puntuacion) })) });
+  return json({ ...vista, siguiente: siguiente === null ? null : Math.ceil(siguiente), grafica });
 }

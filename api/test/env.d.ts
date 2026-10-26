@@ -4,6 +4,7 @@ declare namespace Cloudflare {
     SETUPS: R2Bucket;
     LIMITE_IP: RateLimit;
     LIMITE_USUARIO: RateLimit;
+    LIMITE_APODO: RateLimit;
     FIREBASE_PROYECTO: string;
     ORIGEN_APP: string;
     TURNSTILE_SECRETO?: string;

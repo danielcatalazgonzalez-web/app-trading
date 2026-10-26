@@ -3,6 +3,7 @@ export interface Env {
   SETUPS: R2Bucket;
   LIMITE_IP: RateLimit;
   LIMITE_USUARIO: RateLimit;
+  LIMITE_APODO: RateLimit;      // «¿está libre?» mientras se escribe el apodo: 30 por minuto y usuario
   FIREBASE_PROYECTO: string;
   ORIGEN_APP: string;
   TURNSTILE_SECRETO?: string;   // secreto de Cloudflare; solo en producción

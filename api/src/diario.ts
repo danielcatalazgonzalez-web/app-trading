@@ -226,24 +226,28 @@ export async function resultadoDiario(env: Env, usuario: Usuario, fecha: string)
   return json(resultado);
 }
 
-/** GET /api/diarios?antes=: los retos completados, del más reciente al más antiguo, de 20 en 20. */
-export async function historialDiarios(env: Env, usuario: Usuario, antes: string | null): Promise<Response> {
-  if (antes !== null && !FECHA.test(antes)) throw new ErrorHttp(400, "peticion", "Petición no válida");
-  const { results: jugados } = await env.DB.prepare(
+/** Los retos completados de un usuario, del más reciente al más antiguo, de 20 en 20 (los anteriores a `antes`, si se da). */
+export async function filasHistorialDiario(db: D1Database, usuarioId: string, antes: string | null): Promise<FilaHistorialDiario[]> {
+  const { results: jugados } = await db.prepare(
     `SELECT dj.fecha, dj.sesion, rd.numero FROM diarios_jugados dj JOIN retos_diarios rd ON rd.fecha = dj.fecha
      WHERE dj.usuario = ?1 AND dj.completado IS NOT NULL AND (?2 IS NULL OR dj.fecha < ?2) ORDER BY dj.fecha DESC LIMIT ${PAGINA_DIARIOS}`,
-  ).bind(usuario.id, antes).all<{ fecha: string; sesion: string; numero: number }>();
-  if (jugados.length === 0) return json([]);
-  const { results } = await env.DB.prepare(
+  ).bind(usuarioId, antes).all<{ fecha: string; sesion: string; numero: number }>();
+  if (jugados.length === 0) return [];
+  const { results } = await db.prepare(
     `SELECT r.sesion AS sesion_diario, ${COLUMNAS_DECISION} FROM respuestas r JOIN setups st ON st.id = r.setup
      JOIN retos_diarios_setups rds ON rds.setup = r.setup
      WHERE r.sesion IN (${jugados.map(() => "?").join(", ")}) ORDER BY rds.orden`,
   ).bind(...jugados.map((j) => j.sesion)).all<FilaDecision & { sesion_diario: string }>();
-  const filas: FilaHistorialDiario[] = jugados.map((j) => {
+  return jugados.map((j) => {
     const ds = results.filter((r) => r.sesion_diario === j.sesion).map(aDecision);
     return { fecha: j.fecha, numero: j.numero, casillas: ds.map(casillaDe), rTotal: rTotalDiario(ds) };
   });
-  return json(filas);
+}
+
+/** GET /api/diarios?antes=: los retos completados, del más reciente al más antiguo, de 20 en 20. */
+export async function historialDiarios(env: Env, usuario: Usuario, antes: string | null): Promise<Response> {
+  if (antes !== null && !FECHA.test(antes)) throw new ErrorHttp(400, "peticion", "Petición no válida");
+  return json(await filasHistorialDiario(env.DB, usuario.id, antes));
 }
 
 /**

@@ -1,5 +1,5 @@
 /** Fusión de un invitado en una cuenta y borrado de la cuenta (spec del hito 5, §8.2 y §8.4). */
-import { periodoDe } from "@app/nucleo";
+import { DIAS_RETENCION_APODO, periodoDe } from "@app/nucleo";
 import type { JWTVerifyGetKey } from "jose";
 import { z } from "zod";
 import { exigirRegistrado } from "./acceso";
@@ -62,15 +62,21 @@ export function sentenciasBorrarUsuario(env: Env, usuarioId: string, ahora: numb
 }
 
 /**
- * Lo mismo para varios usuarios a la vez (como mucho 100, el tope de parámetros de D1): 16 sentencias en total. Los
+ * Lo mismo para varios usuarios a la vez (como mucho 100, el tope de parámetros de D1): 18 sentencias en total. Los
  * totales por periodo (spec del hito 8, §7.3): los del periodo en curso en `ahora` (o posterior: el reto diario de
  * mañana ya suma a su semana) se borran; los de periodos cerrados se quedan sin dueño, «Cuenta borrada». La clave de
  * cada periodo va en el texto, no como parámetro, para no pasar de 100: sale de `periodoDe`, nunca de la petición.
+ * El apodo de quien lo tenía queda retenido 30 días sin dueño (§6.1), y los que ya tenía retenidos de antes también
+ * pierden a su dueño: nadie los recupera. Su fecha va en el texto por lo mismo: sale de `ahora`, nunca de la petición.
  */
 export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number): D1PreparedStatement[] {
   const en = `IN (${ids.map(() => "?").join(", ")})`;
   const [mes, semana, temporada] = (["mes", "semana", "temporada"] as const).map((tipo) => periodoDe(tipo, ahora).clave);
+  const hasta = new Date(ahora + DIAS_RETENCION_APODO * 86_400_000).toISOString();
   return [
+    `UPDATE apodos_retenidos SET dueno = NULL WHERE dueno ${en}`,
+    `INSERT INTO apodos_retenidos (normal, dueno, hasta) SELECT apodo_normal, NULL, '${hasta}' FROM usuarios
+     WHERE id ${en} AND apodo_normal IS NOT NULL ON CONFLICT (normal) DO UPDATE SET dueno = NULL, hasta = excluded.hasta`,
     `DELETE FROM puntuaciones WHERE usuario ${en}`,
     `DELETE FROM puntuaciones_dias WHERE usuario ${en}`,
     `DELETE FROM dias_torneo WHERE usuario ${en}`,

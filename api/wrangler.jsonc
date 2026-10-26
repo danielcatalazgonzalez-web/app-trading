@@ -24,6 +24,7 @@
   // Limitador de Cloudflare: gratuito, aproximado y sin coste de base de datos. El periodo solo puede ser 10 o 60 s.
   "ratelimits": [
     { "name": "LIMITE_IP", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
-    { "name": "LIMITE_USUARIO", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }
+    { "name": "LIMITE_USUARIO", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIMITE_APODO", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } }
   ]
 }
