@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
 import type { EstadoReto } from "../api/tipos";
 import { renderizar } from "../test/renderizar";
-import { retoDePrueba } from "../test/reto";
+import { retoDePrueba, torneoDePrueba } from "../test/reto";
 
 const entrada = { id: "x", estrategia: "rebote_rsi", direccion: "compra",
   etiquetas: { tendencia: "alcista", volatilidad: "normal", sesion: "londres", dificultad: "facil", puntos_dificultad: 0, indicadores: [] } } as unknown as EntradaCatalogo;
@@ -102,44 +102,51 @@ describe("configurar el reto", () => {
   });
 });
 
-describe("el torneo de fondeo (spec del hito 8, §8)", () => {
-  it("sin capital que elegir, con el aviso antes de inscribirse; cancelar no crea nada", async () => {
+describe("el competitivo (spec del hito 8, §8 y §17)", () => {
+  it("no se elige capital, estilo ni activos; con el aviso antes de inscribirse; cancelar no crea nada", async () => {
     let creado: EstadoReto | null = null;
-    const crearReto = vi.fn(async () => (creado = retoDePrueba({ respondidos: 0, modo: "torneo" })));
+    const crearReto = vi.fn(async () => (creado = retoDePrueba({ respondidos: 0, modo: "torneo", torneo: torneoDePrueba() })));
     const { router } = renderizar("/fondeo", { cliente: { crearReto, retoActual: async (modo?: string) => (modo === "torneo" ? creado : null),
       antes: () => new Promise<never>(() => {}) } });
-    await userEvent.click(await screen.findByRole("radio", { name: "Torneo ranked" }));
-    expect(screen.getByText(/Una cuenta para toda la temporada/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "25.000 $" })).toBeNull();
+    await userEvent.click(await screen.findByRole("radio", { name: "Competitivo" }));
+    expect(screen.getByText(/setups difíciles al azar y las mismas reglas para todos/)).toBeInTheDocument();
+    expect(screen.getByText(/Difíciles y al azar, de todos los activos, intradía y swing/)).toBeInTheDocument();
     expect(screen.getByText(/el mismo para todos/)).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: "Oro" }));
-    await userEvent.click(screen.getByRole("button", { name: "Empezar reto" }));
-    const aviso = await screen.findByRole("dialog", { name: "¿Te inscribes en el torneo?" });
-    expect(aviso).toHaveTextContent(/no podrás apuntarte a otro hasta que acabe, el .+\. ¿Estás seguro\?/);
+    expect(screen.queryByRole("button", { name: "25.000 $" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Intradía" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Oro" })).toBeNull();
+    expect(screen.getByText(/50 setups jugados en 10 días distintos/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Inscribirme" }));
+    const aviso = await screen.findByRole("dialog", { name: "¿Te inscribes en el competitivo?" });
+    expect(aviso).toHaveTextContent(/no podrás volver a apuntarte hasta que acabe esta temporada, el .+\. ¿Estás seguro\?/);
     await userEvent.click(within(aviso).getByRole("button", { name: "Cancelar" }));
     expect(crearReto).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Empezar reto" }));
+    await userEvent.click(screen.getByRole("button", { name: "Inscribirme" }));
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Inscribirme" }));
-    expect(crearReto).toHaveBeenCalledWith({ modo: "torneo", estilo: "intradia", activos: ["xauusd"], zona: expect.any(String) });
-    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/fondeo/torneo"));
+    expect(crearReto).toHaveBeenCalledWith({ modo: "torneo", zona: expect.any(String) });
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/fondeo/competitivo"));
   });
 
-  it("con la cuenta del torneo y un libre abiertos, salen las dos; y si ya participaste, lo dice", async () => {
-    const torneo = retoDePrueba({ id: "t".repeat(8) + "-0000-4000-8000-000000000000", modo: "torneo",
-      torneo: { temporada: "2026-T5", cierra: "2026-11-01T00:00:00.000Z", dias: 4, diasMinimos: 10, puesto: 3, total: 41 } });
+  it("con la cuenta del competitivo y un libre abiertos, salen las dos; y si ya participaste, lo dice", async () => {
+    const torneo = retoDePrueba({ id: "t".repeat(8) + "-0000-4000-8000-000000000000", modo: "torneo", estilo: "mixto", activos: [],
+      torneo: torneoDePrueba() });
     renderizar("/fondeo", { cliente: { retoActual: async (modo?: string) => (modo === "torneo" ? torneo : retoDePrueba()) } });
-    expect(await screen.findByText("Tu cuenta del torneo")).toBeInTheDocument();
+    expect(await screen.findByText("Tu cuenta del competitivo")).toBeInTheDocument();
     expect(screen.getByText("Tu reto libre")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Continuar" })).toHaveLength(2);
-    expect(screen.getByText(/Día 4 de 10/)).toBeInTheDocument();
+    expect(screen.getByText(/\+3,40 puntos · 4\/10 días · 12\/50 setups/)).toBeInTheDocument();
 
     const ya = vi.fn(async () => { throw new ErrorApi(409, "ya_inscrito", "x"); });
     renderizar("/fondeo", { cliente: { crearReto: ya, retoActual: async () => null } });
-    await userEvent.click((await screen.findAllByRole("radio", { name: "Torneo ranked" })).at(-1)!);
-    await userEvent.click((await screen.findAllByRole("button", { name: "Oro" })).at(-1)!);
-    await userEvent.click(screen.getAllByRole("button", { name: "Empezar reto" }).at(-1)!);
+    await userEvent.click((await screen.findAllByRole("radio", { name: "Competitivo" })).at(-1)!);
+    await userEvent.click(screen.getAllByRole("button", { name: "Inscribirme" }).at(-1)!);
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Inscribirme" }));
-    expect(await screen.findByText("Ya participas en el torneo de esta temporada.")).toBeInTheDocument();
+    expect(await screen.findByText("Ya participas en el competitivo de esta temporada.")).toBeInTheDocument();
+  });
+
+  it("con ?modo=competitivo (la invitación de Inicio) ya viene elegido", async () => {
+    renderizar("/fondeo?modo=competitivo", { cliente: { retoActual: async () => null } });
+    expect(await screen.findByRole("radio", { name: "Competitivo" })).toBeChecked();
   });
 
   it("los pasos del riesgo del torneo van del 0,25 % al 2 %", async () => {

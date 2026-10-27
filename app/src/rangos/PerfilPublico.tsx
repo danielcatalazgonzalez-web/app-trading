@@ -5,6 +5,7 @@ import { ErrorApi } from "../api/cliente";
 import type { PerfilPublico as Perfil } from "../api/tipos";
 import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
 import { useCliente } from "../cuenta/Cuenta";
+import { textoMotivo } from "../fondeo/competitivo";
 import { formatearDolares } from "../fondeo/formato";
 import { UNIDAD, formatearNumero, formatearR } from "../graficos/formato";
 import { T } from "../textos";
@@ -76,7 +77,7 @@ export function PerfilPublico() {
                   <span className="font-bold">{f.modo === "torneo" ? T.torneo.distintivo : T.torneo.libre} · {formatearDolares(f.capital)}</span>
                   <span className={cn("cifras", (f.pct ?? 0) > 0 ? "text-sube" : (f.pct ?? 0) < 0 ? "text-baja" : "text-tinta")}>
                     {f.pct === null ? T.perfilPublico.abierto : `${formatearDolares(f.saldo)} · ${pct(f.pct)}`}
-                    {f.motivo && <span className="ml-2 text-gris">{T.fondeo.motivos[f.motivo]}</span>}
+                    {f.motivo && <span className="ml-2 text-gris">{textoMotivo(f.modo, f.motivo)}</span>}
                   </span>
                 </li>
               ))}

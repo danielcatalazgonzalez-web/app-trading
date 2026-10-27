@@ -90,12 +90,20 @@ describe("Rankings", () => {
     expect(within(filas[1]).queryByRole("link")).toBeNull();
     expect(filas[1]).toHaveTextContent("Cuenta borrada");
     expect(screen.getByRole("status", { name: "Tu fila" })).toHaveTextContent("Eres el 347.º de 2130");
-    for (const p of ["Puntuación", "Torneo", "Aciertos", "Reto diario"]) expect(screen.getByRole("radio", { name: p })).toBeInTheDocument();
+    for (const p of ["Puntuación", "Competitivo", "Aciertos", "Reto diario"]) expect(screen.getByRole("radio", { name: p })).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "La anterior" })).toBeNull();   // la puntuación no tiene periodo anterior
     await userEvent.click(screen.getByRole("radio", { name: "Reto diario" }));
     expect(ranking).toHaveBeenLastCalledWith("diario", "actual");
     await userEvent.click(screen.getByRole("radio", { name: "La anterior" }));
     expect(ranking).toHaveBeenLastCalledWith("diario", "anterior");
+  });
+
+  it("en una temporada cerrada sin los mínimos, tu fila dice «No clasificado» con lo que llevabas", async () => {
+    renderizar("/rankings", { cliente: { ranking: async (tipo: string) => datos(tipo === "torneo" ? { tipo: "torneo", periodo: "2026-T4",
+      cierra: "2026-09-01T00:00:00.000Z", filas: [], tu: { puesto: null, total: 0, cifra: 2, motivo: "no_clasificado", pct: 2, caida: 0, dias: 12, setups: 49 } } : {}) } });
+    await screen.findByRole("list");
+    await userEvent.click(screen.getByRole("radio", { name: "Competitivo" }));
+    expect(await screen.findByRole("status", { name: "Tu fila" })).toHaveTextContent("No clasificado: llevabas 49 setups en 12 días (hacían falta 50 en 10)");
   });
 
   it("tu fila dice lo que falta, o el puesto que tendrías sin apodo, con el enlace para elegirlo", async () => {
@@ -114,21 +122,24 @@ describe("Rankings", () => {
     expect(within(screen.getByRole("status", { name: "Tu fila" })).getByRole("link", { name: "Elige un apodo para aparecer" })).toBeInTheDocument();
   });
 
-  it("con el torneo, el % y los días; vacío, su texto; y si falla, el error con reintento", async () => {
+  it("en el competitivo, los puntos y de dónde salen; vacío, su texto; y si falla, el error con reintento", async () => {
     const ranking = vi.fn()
       .mockResolvedValueOnce(datos())
       .mockResolvedValueOnce(datos({ tipo: "torneo", periodo: "2026-T5", cierra: "2026-11-01T00:00:00.000Z",
-        filas: [{ puesto: 1, apodo: "Pepe_Trader", cifra: 6.4, dias: 7, estado: "en_curso" }],
-        tu: { puesto: null, total: 1, cifra: null, motivo: "faltan_dias", falta: 3 } }))
+        filas: [{ puesto: 1, apodo: "Pepe_Trader", cifra: 11, pct: 12, caida: 2, dias: 12, setups: 8, estado: "en_curso" }],
+        tu: { puesto: 2, total: 2, cifra: 3.4, motivo: null, pct: 4.2, caida: 1.6, dias: 4, setups: 60 } }))
       .mockRejectedValueOnce(new Error("sin red"))
       .mockResolvedValueOnce(datos({ filas: [] }));
     renderizar("/rankings", { cliente: { ranking } });
     await screen.findByRole("list");
-    await userEvent.click(screen.getByRole("radio", { name: "Torneo" }));
-    const fila = within(await screen.findByRole("list", { name: "Torneo" })).getByRole("listitem");
-    expect(fila).toHaveTextContent(/\+6,40\s%/);
-    expect(fila).toHaveTextContent("7 de 10 días");
-    expect(screen.getByRole("status", { name: "Tu fila" })).toHaveTextContent("Te faltan 3 días para clasificar");
+    await userEvent.click(screen.getByRole("radio", { name: "Competitivo" }));
+    const fila = within(await screen.findByRole("list", { name: "Competitivo" })).getByRole("listitem");
+    expect(fila).toHaveTextContent(/\+11,00\spts/);
+    expect(fila).toHaveTextContent(/\+12,00\s% · caída 2,00\s% · 12 días · 8\/50 setups/);
+    const tu = screen.getByRole("status", { name: "Tu fila" });
+    expect(tu).toHaveTextContent("Eres el 2.º de 2");
+    expect(tu).toHaveTextContent(/Para clasificar: 4\/10 días · 60 setups/);
+    expect(screen.getByText(/rentabilidad menos la mitad de tu peor caída/)).toBeInTheDocument();   // el «¿Qué es?»
     await userEvent.click(screen.getByRole("radio", { name: "Aciertos" }));
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Aún no hay nadie que cumpla los requisitos de este ranking.")).toBeInTheDocument();

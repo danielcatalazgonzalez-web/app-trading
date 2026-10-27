@@ -33,6 +33,17 @@ describe("historial de retos", () => {
     expect(screen.getAllByRole("link", { name: /25\.000\s\$/ })[20]).toHaveTextContent("Superado");
   });
 
+  it("las del competitivo: su distintivo y temporada, sin activos ni estilo; la abierta lleva a jugarla; sin setups, lo dice", async () => {
+    const torneo = (i: number, o: Partial<FilaHistorialReto>) => fila(i, { modo: "torneo", capital: 10_000_000, estilo: "mixto", activos: [],
+      temporada: "2026-T5", estadoTorneo: "terminada", ...o });
+    renderizar("/fondeos", { cliente: { retos: async () => [torneo(3, { estado: "en_curso", motivo: null, pct: null, estadoTorneo: "en_curso" }),
+      torneo(2, { motivo: "fin_mes", pct: 3.03 })] } });
+    const enlaces = await screen.findAllByRole("link", { name: /Competitivo · 100\.000\s\$/ });
+    expect(enlaces[0]).toHaveAttribute("href", "/fondeo/competitivo");
+    expect(enlaces[1]).toHaveTextContent("Se acabaron los setups de tu cuenta.");
+    expect(enlaces[1]).not.toHaveTextContent(/objetivo|Oro|Swing/);
+  });
+
   it("vacío: «Aún no has hecho ningún reto» con «Empezar un reto»", async () => {
     const { router } = renderizar("/fondeos");
     expect(await screen.findByText("Aún no has hecho ningún reto")).toBeInTheDocument();

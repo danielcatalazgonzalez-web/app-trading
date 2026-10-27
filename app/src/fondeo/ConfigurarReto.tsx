@@ -1,7 +1,7 @@
 import { CAPITALES, periodoDe } from "@app/nucleo";
 import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { ErrorApi } from "../api/cliente";
 import type { EstadoReto, ModoReto } from "../api/tipos";
 import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
@@ -16,27 +16,30 @@ import { PanelActivos } from "../pantallas/PanelActivos";
 import { fechaCierre } from "../rangos/formato";
 import { T } from "../textos";
 import { BloqueoInvitado } from "./BloqueoInvitado";
+import { formatearPuntosCompetitivo, progresoCompetitivo } from "./competitivo";
 import { formatearDolares } from "./formato";
 
 const MAX_ACTIVOS = 3;
 const titulo = <h1 className="font-titular text-4xl">{T.fondeo.titulo}</h1>;
 const dialogo = "fixed inset-x-4 top-1/3 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl border border-linea bg-papel p-5 text-tinta";
-const RUTA: Record<ModoReto, string> = { libre: "/fondeo/jugar", torneo: "/fondeo/torneo" };
+const RUTA: Record<ModoReto, string> = { libre: "/fondeo/jugar", torneo: "/fondeo/competitivo" };
 
 type Abiertos = { libre: EstadoReto | null; torneo: EstadoReto | null };
 
 /**
- * Configurar el reto de fondeo (spec del hito 7, §9, y del hito 8, §8): el modo (libre o torneo ranked), el capital (solo
- * en el libre), el estilo, de 1 a 3 activos y las reglas. Los retos abiertos (uno por modo) salen arriba para seguirlos.
+ * Configurar el reto de fondeo (spec del hito 7, §9, y del hito 8, §8 y §17): el modo (libre o competitivo); en el libre,
+ * el capital, el estilo y de 1 a 3 activos; en el competitivo no se elige nada. Y las reglas. Los retos abiertos (uno
+ * por modo) salen arriba para seguirlos. Con «?modo=competitivo» (la invitación de Inicio) viene elegido el competitivo.
  */
 export function ConfigurarReto() {
   const { estado: cuenta } = useCuenta();
   const cliente = useCliente();
   const catalogo = useResumenCatalogo();
   const navegar = useNavigate();
+  const [parametros] = useSearchParams();
   const [abiertos, setAbiertos] = useState<Abiertos | "cargando" | "error">("cargando");
   const [intento, setIntento] = useState(0);
-  const [modo, setModo] = useState<ModoReto>("libre");
+  const [modo, setModo] = useState<ModoReto>(parametros.get("modo") === "competitivo" ? "torneo" : "libre");
   const [capital, setCapital] = useState<number>(CAPITALES[0]);
   const [estilo, setEstilo] = useState<"intradia" | "swing">("intradia");
   const [activos, setActivos] = useState<string[]>([]);
@@ -68,13 +71,13 @@ export function ConfigurarReto() {
     setError(null);
     setCreando(true);
     try {
-      await cliente.crearReto(elegido === "torneo" ? { modo: "torneo", estilo, activos, zona: zonaDispositivo() } : { capital, estilo, activos });
+      await cliente.crearReto(elegido === "torneo" ? { modo: "torneo", zona: zonaDispositivo() } : { capital, estilo, activos });
       navegar(RUTA[elegido]);
     } catch (e) {
       setCreando(false);
       if (e instanceof ErrorApi && e.codigo === "reto_abierto") setIntento((i) => i + 1);
       else if (e instanceof ErrorApi && e.codigo === "ya_inscrito") setError(T.torneo.yaInscrito);
-      else if (e instanceof ErrorApi && (e.codigo === "sin_meses" || e.codigo === "limite_sesiones")) setError(e.message);
+      else if (e instanceof ErrorApi && (e.codigo === "sin_meses" || e.codigo === "sin_setups" || e.codigo === "limite_sesiones")) setError(e.message);
       else setError(T.fondeo.errorCrear);
     }
   }
@@ -108,25 +111,34 @@ export function ConfigurarReto() {
               </div>
             )}
           </section>
-          <section aria-labelledby="estilo" className="flex flex-col gap-2">
-            <h2 id="estilo" className="etiqueta">{T.fondeo.estilo}</h2>
-            <ControlSegmentado etiqueta={T.fondeo.estilo} id="estilo-reto" valor={estilo} onCambiar={setEstilo}
-              opciones={[{ valor: "intradia", etiqueta: T.fondeo.intradia }, { valor: "swing", etiqueta: T.fondeo.swing }]} />
-          </section>
-          <section aria-labelledby="activos" className="flex flex-col gap-2">
-            <h2 id="activos" className="etiqueta">{T.fondeo.activos}</h2>
-            {catalogo.estado === "listo" && (
-              <PanelActivos activos={catalogo.resumen.activos} elegidos={activos} onCambiar={setActivos} maximo={MAX_ACTIVOS} />
-            )}
-            {catalogo.estado === "cargando" && <p role="status" className="text-sm text-gris">{T.fondeo.cargandoActivos}</p>}
-            {catalogo.estado === "error" && (
-              <div role="alert" className="flex flex-col items-start gap-2 rounded-xl bg-hundido p-4 text-sm">
-                {T.fondeo.errorActivos}
-                <Boton variante="secundario" onClick={catalogo.reintentar}>{T.comun.reintentar}</Boton>
-              </div>
-            )}
-            {activos.length >= MAX_ACTIVOS && <p className="text-xs text-gris">{T.fondeo.maximoActivos}</p>}
-          </section>
+          {elegido === "torneo" ? (
+            <section aria-labelledby="setups" className="flex flex-col gap-2">
+              <h2 id="setups" className="etiqueta">{T.torneo.setupsTitulo}</h2>
+              <p className="text-sm">{T.torneo.setupsTexto}</p>
+            </section>
+          ) : (
+            <>
+              <section aria-labelledby="estilo" className="flex flex-col gap-2">
+                <h2 id="estilo" className="etiqueta">{T.fondeo.estilo}</h2>
+                <ControlSegmentado etiqueta={T.fondeo.estilo} id="estilo-reto" valor={estilo} onCambiar={setEstilo}
+                  opciones={[{ valor: "intradia", etiqueta: T.fondeo.intradia }, { valor: "swing", etiqueta: T.fondeo.swing }]} />
+              </section>
+              <section aria-labelledby="activos" className="flex flex-col gap-2">
+                <h2 id="activos" className="etiqueta">{T.fondeo.activos}</h2>
+                {catalogo.estado === "listo" && (
+                  <PanelActivos activos={catalogo.resumen.activos} elegidos={activos} onCambiar={setActivos} maximo={MAX_ACTIVOS} />
+                )}
+                {catalogo.estado === "cargando" && <p role="status" className="text-sm text-gris">{T.fondeo.cargandoActivos}</p>}
+                {catalogo.estado === "error" && (
+                  <div role="alert" className="flex flex-col items-start gap-2 rounded-xl bg-hundido p-4 text-sm">
+                    {T.fondeo.errorActivos}
+                    <Boton variante="secundario" onClick={catalogo.reintentar}>{T.comun.reintentar}</Boton>
+                  </div>
+                )}
+                {activos.length >= MAX_ACTIVOS && <p className="text-xs text-gris">{T.fondeo.maximoActivos}</p>}
+              </section>
+            </>
+          )}
           <section aria-labelledby="reglas" className="flex flex-col gap-2 rounded-2xl bg-hundido p-5">
             <h2 id="reglas" className="etiqueta">{T.fondeo.reglasTitulo}</h2>
             <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-tinta-2">
@@ -134,9 +146,9 @@ export function ConfigurarReto() {
             </ul>
           </section>
           {error && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{error}</p>}
-          <Boton variante="principal" className="self-start" disabled={activos.length === 0 || creando}
+          <Boton variante="principal" className="self-start" disabled={(elegido === "libre" && activos.length === 0) || creando}
             onClick={() => (elegido === "torneo" ? setInscribir(true) : void empezar())}>
-            {T.fondeo.empezar}
+            {elegido === "torneo" ? T.torneo.inscribirme : T.fondeo.empezar}
           </Boton>
           <Dialog.Root open={inscribir} onOpenChange={setInscribir}>
             <Dialog.Portal>
@@ -181,8 +193,9 @@ function TarjetaAbierto({ modo, reto, varios }: { modo: ModoReto; reto: EstadoRe
     <div className="flex flex-col gap-3 rounded-2xl border border-tinta bg-papel p-5">
       <p className="font-bold">{torneo ? T.torneo.tuCuenta : varios ? T.torneo.tuLibre : T.fondeo.aMedias}</p>
       <p className="cifras text-tinta-2">
-        {formatearDolares(reto.saldo)} · {T.fondeo.diaDe(reto.dia, reto.dias)}
-        {reto.torneo && <> · {T.torneo.dias(reto.torneo.dias, reto.torneo.diasMinimos)}</>}
+        {formatearDolares(reto.saldo)} · {reto.torneo
+          ? `${T.torneo.puntos(formatearPuntosCompetitivo(reto.torneo.puntos))} · ${progresoCompetitivo(reto.torneo.dias, reto.torneo.setups)}`
+          : T.fondeo.diaDe(reto.dia, reto.dias)}
       </p>
       <div className="flex flex-wrap gap-2">
         <Boton variante="principal" onClick={() => navegar(RUTA[modo])}>{T.fondeo.continuarCorto}</Boton>

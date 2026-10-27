@@ -1,13 +1,12 @@
 import type { SetupAntes } from "@app/nucleo";
 import type {
   CambioPuntuacion, Decision, EstadoDiario, EstadoReto, ExamenActual, FilaExamen, FilaHistorialDiario, FilaHistorialReto, FinalCorto, FinalReto,
-  ModoReto, PaginaDecisiones, PerfilPublico, PeticionSesion, Privacidad, RangoYo, Ranking, RespuestaApi, RespuestaReto, ResultadoDiario,
+  MiFila, ModoReto, PaginaDecisiones, PerfilPublico, PeticionSesion, Privacidad, RangoYo, Ranking, RespuestaApi, RespuestaReto, ResultadoDiario,
   ResultadoReto, ResultadoSetup, RevisionConPosicion, SesionCreada, Suscripcion, TipoRanking, Yo,
 } from "./tipos";
 
-/** El reto libre (con su capital) o el torneo (mismo capital para todos, con la zona del dispositivo). */
-export type PeticionReto = { modo?: "libre"; capital: number; estilo: "intradia" | "swing"; activos: string[] }
-  | { modo: "torneo"; estilo: "intradia" | "swing"; activos: string[]; zona: string };
+/** El reto libre (con su capital, estilo y activos) o el competitivo (todo igual para todos; solo la zona del dispositivo). */
+export type PeticionReto = { modo?: "libre"; capital: number; estilo: "intradia" | "swing"; activos: string[] } | { modo: "torneo"; zona: string };
 
 /** Error de la API (o de la red) con el código estable que devuelve el servidor. */
 export class ErrorApi extends Error {
@@ -63,6 +62,8 @@ export interface Cliente {
   borrarSuscripcion(endpoint: string): Promise<void>;
   rango(): Promise<RangoYo>;
   ranking(tipo: TipoRanking, periodo: "actual" | "anterior"): Promise<Ranking>;
+  /** Solo tu fila del periodo actual, sin la lista (Inicio la pide para el competitivo). */
+  miFila(tipo: TipoRanking): Promise<MiFila>;
   apodoLibre(apodo: string): Promise<{ libre: boolean; motivo?: string }>;
   cambiarApodo(apodo: string): Promise<{ apodo: string; proximoCambio: string }>;
   privacidad(): Promise<Privacidad>;
@@ -218,6 +219,7 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     borrarSuscripcion: async (endpoint) => void (await pedir("DELETE", "/api/push/suscripcion", { endpoint }, 1)),
     rango: () => leer<RangoYo>("/api/yo/rango"),
     ranking: (tipo, periodo) => leer<Ranking>(`/api/rankings/${tipo}?periodo=${periodo}`),
+    miFila: (tipo) => leer<MiFila>(`/api/rankings/${tipo}/yo`),
     apodoLibre: (apodo) => leer<{ libre: boolean; motivo?: string }>(`/api/yo/apodo/libre?apodo=${encodeURIComponent(apodo)}`),
     cambiarApodo: async (apodo) => (await pedir<{ apodo: string; proximoCambio: string }>("PUT", "/api/yo/apodo", { apodo }, 1)).datos,
     privacidad: () => leer<Privacidad>("/api/yo/privacidad"),

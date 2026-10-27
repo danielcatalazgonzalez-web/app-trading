@@ -10,15 +10,22 @@ export interface VistaRango { puntuacion: number; rango: Rango; division: Divisi
 export interface CambioPuntuacion { cambio: number; antes: VistaRango; despues: VistaRango }
 export type RangoYo = VistaRango & { siguiente: number | null; grafica: { fecha: string; puntuacion: number }[] };
 export type TipoRanking = "puntuacion" | "torneo" | "aciertos" | "diario";
-export interface FilaRanking { puesto: number; apodo: string | null; cifra: number; leyenda?: boolean; dias?: number; estado?: EstadoTorneo }
-export interface TuFila {
+/** Lo propio de una fila del competitivo: la cifra son los puntos, y aquí va de dónde salen (spec del hito 8, §17). */
+export interface DetalleTorneo { pct: number; caida: number; dias: number; setups: number }
+export interface FilaRanking extends Partial<DetalleTorneo> { puesto: number; apodo: string | null; cifra: number; leyenda?: boolean; estado?: EstadoTorneo }
+export interface TuFila extends Partial<DetalleTorneo> {
   puesto: number | null; total: number; cifra: number | null;
-  motivo: null | "sin_apodo" | "oculto" | "calibrando" | "inactivo" | "faltan_dias" | "faltan_decisiones" | "sin_participar" | "perdida";
+  motivo: null | "sin_apodo" | "oculto" | "calibrando" | "inactivo" | "no_clasificado" | "faltan_decisiones" | "sin_participar" | "perdida";
   falta?: number;
 }
 export interface Ranking { tipo: TipoRanking; periodo: string | null; cierra: string | null; filas: FilaRanking[]; tu: TuFila }
+export type MiFila = Omit<Ranking, "filas">;
 export type EstadoTorneo = "en_curso" | "terminada" | "perdida";
-export interface InfoTorneo { temporada: string; cierra: string; dias: number; diasMinimos: number; puesto: number | null; total: number }
+/** La cuenta del competitivo: `pct`, `caida` y `puntos` en %; `puesto`, `total` y `motivo`, de su fila en el ranking. */
+export interface InfoTorneo {
+  temporada: string; cierra: string; dias: number; diasMinimos: number; setups: number; setupsMinimos: number; pct: number; caida: number;
+  puntos: number; puesto: number | null; total: number; motivo: TuFila["motivo"];
+}
 
 export type Nivel = 1 | 2;
 export type DecisionNivel1 = "entraria" | "no_entraria" | "dudo";
@@ -85,9 +92,12 @@ export interface PaginaDecisiones {
   version: number;
 }
 
+/** El estilo del reto; el competitivo mezcla los dos. */
+export type EstiloReto = "intradia" | "swing" | "mixto";
+
 /** Reto de fondeo (spec del hito 7, §7). Importes en céntimos; nunca llega una fecha mientras está abierto. */
 export interface EstadoReto {
-  id: string; capital: number; estilo: "intradia" | "swing"; activos: string[]; saldo: number; saldoInicioDia: number;
+  id: string; capital: number; estilo: EstiloReto; activos: string[]; saldo: number; saldoInicioDia: number;
   dia: number; dias: number; hoy: number; hoyTotal: number; respondidos: number; total: number; setupActual: string | null;
   modo?: ModoReto; torneo?: InfoTorneo;
 }
@@ -103,13 +113,13 @@ export interface RespuestaReto { despues: ResultadoReto; r: number; cambio: numb
   puntuacion?: CambioPuntuacion; puntos?: number | null }
 
 export interface FinalReto {
-  id: string; capital: number; estilo: "intradia" | "swing"; activos: string[]; desde: string; hasta: string;
+  id: string; capital: number; estilo: EstiloReto; activos: string[]; desde: string; hasta: string;
   motivo: MotivoFinal; pct: number; saldo: number; curva: number[]; revision: RevisionFondeo;
-  modo?: ModoReto; temporada?: string; estadoTorneo?: EstadoTorneo;
+  modo?: ModoReto; temporada?: string; estadoTorneo?: EstadoTorneo; torneo?: InfoTorneo;
 }
 
 export interface FilaHistorialReto {
-  id: string; creada: string; capital: number; estilo: "intradia" | "swing"; activos: string[];
+  id: string; creada: string; capital: number; estilo: EstiloReto; activos: string[];
   estado: "en_curso" | "terminada"; motivo: MotivoFinal | null; pct: number | null;
   modo?: ModoReto; temporada?: string; estadoTorneo?: EstadoTorneo;
 }

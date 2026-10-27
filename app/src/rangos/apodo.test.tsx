@@ -90,7 +90,7 @@ describe("el perfil público", () => {
     } }) } });
     expect(await screen.findByRole("img", { name: /Su puntuación/ })).toBeInTheDocument();
     expect(screen.getByText(/61,20/)).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: "Retos de fondeo" })).getByRole("listitem")).toHaveTextContent("Torneo");
+    expect(within(screen.getByRole("list", { name: "Retos de fondeo" })).getByRole("listitem")).toHaveTextContent("Competitivo");
     expect(screen.getByText(/Racha del reto diario: 3 días/)).toBeInTheDocument();
   });
 

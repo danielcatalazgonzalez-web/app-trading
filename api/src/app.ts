@@ -22,7 +22,7 @@ import { borrarSuscripcion, claveAvisos, guardarSuscripcion, tareaProgramada } f
 import { verRango } from "./puntuacion";
 import { apodoLibre, elegirApodo, guardarPrivacidad, verPrivacidad } from "./apodos";
 import { verPerfil } from "./perfiles";
-import { verRanking } from "./rankings";
+import { verMiFila, verRanking } from "./rankings";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -66,6 +66,7 @@ const RUTA_RETO = /^\/fondeo\/([^/]+)$/;   // «/fondeo/actual» se mira antes
 const RUTA_DIARIO = /^\/diario\/(\d{4}-\d{2}-\d{2})\/resultado$/;
 const RUTA_PERFIL = /^\/perfiles\/([^/]+)$/;
 const RUTA_RANKING = /^\/rankings\/([^/]+)$/;
+const RUTA_MI_FILA = /^\/rankings\/([^/]+)\/yo$/;
 
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -80,6 +81,7 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
   const diario = RUTA_DIARIO.exec(ruta);
   const perfil = RUTA_PERFIL.exec(ruta);
   const ranking = RUTA_RANKING.exec(ruta);
+  const miFila = RUTA_MI_FILA.exec(ruta);
   const clave = antes ? "/sesiones/:sesion/setups/:setup/antes"
     : resultado ? "/sesiones/:sesion/setups/:setup/resultado"
     : deSesion ? `/sesiones/:sesion/${deSesion[2]}`
@@ -87,7 +89,8 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
     : unReto ? "/fondeo/:id"
     : diario ? "/diario/:fecha/resultado"
     : perfil ? "/perfiles/:apodo"
-    : ranking ? "/rankings/:tipo" : ruta;
+    : ranking ? "/rankings/:tipo"
+    : miFila ? "/rankings/:tipo/yo" : ruta;
   const parametros = new URL(request.url).searchParams;
   switch (`${request.method} ${clave}`) {
     case "POST /alta":
@@ -112,6 +115,8 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return guardarPrivacidad(request, env, await autenticar(request, env, dependencias.claves));
     case "GET /rankings/:tipo":
       return verRanking(env, await autenticar(request, env, dependencias.claves), ranking![1], parametros.get("periodo"));
+    case "GET /rankings/:tipo/yo":
+      return verMiFila(env, await autenticar(request, env, dependencias.claves), miFila![1], parametros.get("periodo"));
     case "GET /perfiles/:apodo":
       await autenticar(request, env, dependencias.claves);   // cualquiera con sesión, también un invitado
       return verPerfil(env, perfil![1]);

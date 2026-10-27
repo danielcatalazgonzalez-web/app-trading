@@ -26,6 +26,7 @@ export interface TuFila extends Partial<DetalleTorneo> {
   falta?: number;   // decisiones o partidas que faltan
 }
 export interface Ranking { tipo: TipoRanking; periodo: string | null; cierra: string | null; filas: FilaRanking[]; tu: TuFila }
+export type MiFila = Omit<Ranking, "filas">;
 
 const LISTA = 100;
 const CACHE_SEGUNDOS = 300;
@@ -215,17 +216,30 @@ export function periodoActual(tipo: TipoRanking, ahora = Date.now()): string | n
   return p ? periodoDe(p, ahora).clave : null;
 }
 
-/** GET /api/rankings/:tipo?periodo=actual|anterior: solo registrados. */
-export async function verRanking(env: Env, usuario: Usuario, tipo: string, periodo: string | null): Promise<Response> {
+/** El tipo y el periodo que se piden, comprobados («actual» si no se dice). */
+function pedido(usuario: Usuario, tipo: string, periodo: string | null, ahora: number) {
   exigirRegistrado(usuario);
   if (!(TIPOS_RANKING as readonly string[]).includes(tipo) || (periodo !== null && periodo !== "actual" && periodo !== "anterior")) {
     throw new ErrorHttp(400, "peticion", "Petición no válida");
   }
   const t = tipo as TipoRanking;
+  return { t, ...periodoPedido(DEFINICIONES[t], periodo === "anterior" ? "anterior" : "actual", ahora) };
+}
+
+/** GET /api/rankings/:tipo?periodo=actual|anterior: solo registrados. */
+export async function verRanking(env: Env, usuario: Usuario, tipo: string, periodo: string | null): Promise<Response> {
   const ahora = Date.now();
-  const { clave, cierra, cerrado } = periodoPedido(DEFINICIONES[t], periodo === "anterior" ? "anterior" : "actual", ahora);
+  const { t, clave, cierra, cerrado } = pedido(usuario, tipo, periodo, ahora);
   const { filas, total } = await lista(env, t, clave, cerrado, ahora);
   const tu = await tuFila(env.DB, t, clave, cerrado, total, usuario.id, ahora);
   const ranking: Ranking = { tipo: t, periodo: clave, cierra, filas, tu };
   return json(ranking);
+}
+
+/** GET /api/rankings/:tipo/yo?periodo=: solo tu fila, sin la lista (Inicio la pide para el competitivo). */
+export async function verMiFila(env: Env, usuario: Usuario, tipo: string, periodo: string | null): Promise<Response> {
+  const ahora = Date.now();
+  const { t, clave, cierra } = pedido(usuario, tipo, periodo, ahora);
+  const fila: MiFila = { tipo: t, periodo: clave, cierra, tu: await posicionEn(env.DB, t, clave, usuario.id, ahora) };
+  return json(fila);
 }

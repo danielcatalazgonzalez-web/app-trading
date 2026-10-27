@@ -1,4 +1,4 @@
-import { ClipboardCheck, type LucideIcon, Swords, Trash2, Trophy, Wallet } from "lucide-react";
+import { ClipboardCheck, type LucideIcon, Swords, Trash2, Wallet } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
@@ -11,6 +11,7 @@ import { usePreferencias } from "../contexto/Preferencias";
 import { bienvenidaVista } from "../cuenta/bienvenida";
 import { TarjetaDiario } from "../diario/TarjetaDiario";
 import { TarjetaRango } from "../rangos/TarjetaRango";
+import { TarjetaCompetitivo } from "../fondeo/TarjetaCompetitivo";
 import { formatearDolares } from "../fondeo/formato";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { detalleSesion, sesionesAMedias } from "../sesion/nombre";
@@ -20,8 +21,7 @@ import { T } from "../textos";
 
 /** Lo que llega en los próximos hitos; cada tarjeta se convierte en un acceso de verdad cuando llega el suyo. */
 const PROXIMAMENTE: { icono: LucideIcon; clave: keyof typeof T.inicio.novedades }[] = [
-  { icono: Trophy, clave: "rankings" },
-  { icono: Swords, clave: "competiciones" },
+  { icono: Swords, clave: "competiciones" },   // los rankings ya llegaron (hito 8)
 ];
 
 export function Inicio() {
@@ -161,6 +161,7 @@ export function Inicio() {
       </Dialog.Root>
       {cuenta.anonimo ? <Candado motivo={T.candados.examen}>{tarjetaExamen}</Candado> : tarjetaExamen}
       {cuenta.anonimo ? <Candado motivo={T.candados.fondeo}>{tarjetaReto}</Candado> : tarjetaReto}
+      <TarjetaCompetitivo />
       <section aria-labelledby="proximamente" className="flex flex-col gap-3">
         <h2 id="proximamente" className="etiqueta">{T.inicio.proximamente}</h2>
         <ul className="grid gap-3 sm:grid-cols-2">

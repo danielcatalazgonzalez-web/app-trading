@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
 import type { FinalReto } from "../api/tipos";
 import { renderizar } from "../test/renderizar";
-import { retoDePrueba } from "../test/reto";
+import { retoDePrueba, torneoDePrueba } from "../test/reto";
 
 const ID = retoDePrueba().id;
 const resumen = construirResumen([], [
@@ -30,12 +30,31 @@ const final = (o: Partial<FinalReto> = {}): FinalReto => ({
 });
 
 describe("final del reto", () => {
-  it("en el torneo: sin la línea del objetivo y, al acabarse los setups, sin hablar de objetivo", async () => {
-    renderizar(`/fondeo/${ID}`, { cliente: { finalReto: async () => final({ modo: "torneo", temporada: "2026-T5", estadoTorneo: "terminada",
-      motivo: "fin_mes", pct: 4.2 }) } });
-    expect(await screen.findByText("Se acabaron los setups de tu cuenta.")).toBeInTheDocument();
+  it("en el competitivo: los puntos, de dónde salen y el puesto; sin el mes, sin «habrías ganado» y sin la línea del objetivo", async () => {
+    renderizar(`/fondeo/${ID}`, { cliente: { finalReto: async () => final({ modo: "torneo", estilo: "mixto", activos: [], temporada: "2026-T5",
+      estadoTorneo: "terminada", motivo: "fin_mes", pct: 4.2, torneo: torneoDePrueba() }) } });
+    expect(await screen.findByRole("heading", { level: 1, name: "+3,40 puntos" })).toBeInTheDocument();
+    expect(screen.getByText("Se acabaron los setups de tu cuenta.")).toBeInTheDocument();
+    expect(screen.getByText(/Rentabilidad \+4,20\s% · Peor caída 1,60\s%/)).toBeInTheDocument();
+    expect(screen.getByText("3.º de 41")).toBeInTheDocument();
+    expect(screen.queryByText(/Si hubieras operado así/)).toBeNull();
+    expect(screen.queryByText(/^Del /)).toBeNull();
     expect(screen.queryByText(/^Objetivo /)).toBeNull();
     expect(screen.getByText(/^Límite total /)).toBeInTheDocument();
+  });
+
+  it("en el competitivo, sin llegar a los mínimos al cerrar la temporada: «No clasificado» con lo que llevaba", async () => {
+    renderizar(`/fondeo/${ID}`, { cliente: { finalReto: async () => final({ modo: "torneo", estilo: "mixto", activos: [], temporada: "2026-T5",
+      estadoTorneo: "terminada", motivo: "fin_temporada", pct: 4.2,
+      torneo: torneoDePrueba({ dias: 7, setups: 34, puesto: null, motivo: "no_clasificado" }) }) } });
+    expect(await screen.findByText("No clasificado: llevabas 34 setups en 7 días (hacían falta 50 en 10)")).toBeInTheDocument();
+  });
+
+  it("una cuenta del competitivo aún abierta lleva a jugarla", async () => {
+    const noEncontrado = async () => { throw new ErrorApi(404, "no_encontrado", "No encontrado"); };
+    const { router } = renderizar(`/fondeo/${ID}`, { cliente: { finalReto: noEncontrado,
+      retoActual: async (modo?: string) => (modo === "torneo" ? retoDePrueba({ modo: "torneo" }) : null) } });
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/fondeo/competitivo"));
   });
 
   it("superado: el mes revelado, lo que habrías ganado, la curva y la revisión", async () => {

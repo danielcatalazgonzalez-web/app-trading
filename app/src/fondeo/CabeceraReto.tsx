@@ -2,14 +2,15 @@ import type { ReactNode } from "react";
 import type { EstadoReto } from "../api/tipos";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
-import { formatearDolares } from "./formato";
 import { fechaCierre } from "../rangos/formato";
+import { formatearPuntosCompetitivo } from "./competitivo";
+import { formatearDolares } from "./formato";
 
 /**
  * Arriba del reto (spec del hito 7, §9): «Día 7 de 22 · 3 de 5 hoy» con la acción de salir (como en el ejercicio),
  * el saldo, el resultado del día y una barra del límite total (−10 %) al objetivo (+10 %) con la marca del límite diario.
- * En el torneo no hay objetivo (spec del hito 8, §8.2): la barra llega hasta el +10 % o hasta donde vaya el saldo, sin
- * nombrarlo.
+ * En el competitivo no hay objetivo (spec del hito 8, §8.2): la barra llega hasta el +10 % o hasta donde vaya el saldo,
+ * sin nombrarlo; ni días del mes (§17): «Setup 31», y debajo su puesto, sus puntos y lo que lleva para clasificar.
  * `previsto` (mientras se elige el riesgo, en céntimos): lo que se perdería en el stop y se ganaría en el objetivo; el
  * relleno acaba donde dejaría el stop, con un tramo rojo hasta el saldo y uno verde hasta donde llevaría el objetivo.
  */
@@ -31,15 +32,19 @@ export function CabeceraReto({ reto, accion, previsto = null }: {
   return (
     <header className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
-        <span className="cifras flex-1 text-xs text-gris">{T.fondeo.dia(reto.dia, reto.dias, reto.hoy, reto.hoyTotal)}</span>
+        <span className="cifras flex-1 text-xs text-gris">
+          {torneo ? T.torneo.setupN(reto.respondidos + 1) : T.fondeo.dia(reto.dia, reto.dias, reto.hoy, reto.hoyTotal)}
+        </span>
         {accion}
       </div>
       {reto.torneo && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gris">
           <span className="rounded-full bg-tinta px-2 py-0.5 font-bold text-papel">{T.torneo.distintivo}</span>
-          <span className="cifras">{T.torneo.dias(reto.torneo.dias, reto.torneo.diasMinimos)}</span>
-          <span>{T.torneo.cierra(fechaCierre(reto.torneo.cierra))}</span>
           {reto.torneo.puesto !== null && <span className="cifras font-bold text-tinta">{T.torneo.puesto(reto.torneo.puesto, reto.torneo.total)}</span>}
+          <span className="cifras">{T.torneo.puntos(formatearPuntosCompetitivo(reto.torneo.puntos))}</span>
+          <span className="cifras">{T.torneo.dias(reto.torneo.dias, reto.torneo.diasMinimos)}</span>
+          <span className="cifras">{T.torneo.setups(reto.torneo.setups, reto.torneo.setupsMinimos)}</span>
+          <span>{T.torneo.cierra(fechaCierre(reto.torneo.cierra))}</span>
         </p>
       )}
       <div className="flex items-baseline justify-between gap-3">

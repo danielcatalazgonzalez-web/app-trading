@@ -1,12 +1,14 @@
 import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import type { FilaRanking, Privacidad, Ranking, TipoRanking, TuFila } from "../api/tipos";
+import type { DetalleTorneo, FilaRanking, Privacidad, Ranking, TipoRanking, TuFila } from "../api/tipos";
 import { Boton } from "../componentes/Boton";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
 import { Cargando, ErrorVista } from "../componentes/Estados";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
+import { clasifica, formatearCaida, formatearPuntosCompetitivo, progresoCompetitivo, textoNoClasificado } from "../fondeo/competitivo";
+import { formatearPct } from "../fondeo/formato";
 import { UNIDAD, formatearNumero, formatearR } from "../graficos/formato";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
@@ -18,15 +20,20 @@ const OFRECIDO = "apodo-ofrecido";
 const TIPOS: TipoRanking[] = ["puntuacion", "torneo", "aciertos", "diario"];
 const PERIODO: Record<Exclude<TipoRanking, "puntuacion">, keyof typeof T.rankings.periodos> = { torneo: "temporada", aciertos: "mes", diario: "semana" };
 
-/** La cifra de cada ranking: la puntuación, el % del torneo (con signo), el % de aciertos y la R del reto diario. */
+/** La cifra de cada ranking: la puntuación, los puntos del competitivo (con signo), el % de aciertos y la R del reto diario. */
 export function formatearCifra(tipo: TipoRanking, cifra: number): string {
   if (tipo === "puntuacion") return formatearPuntuacion(cifra);
-  if (tipo === "torneo") return `${formatearNumero(cifra, 2)}${UNIDAD}%`;
+  if (tipo === "torneo") return `${formatearPuntosCompetitivo(cifra)}${UNIDAD}pts`;
   if (tipo === "aciertos") return `${formatearNumero(cifra, 2, false)}${UNIDAD}%`;
   return formatearR(cifra);
 }
 
+/** De dónde salen los puntos del competitivo: «+12,00 % · caída 2,00 % · 7/10 días · 34/50 setups». */
+const detalleCompetitivo = (d: DetalleTorneo) =>
+  `${formatearPct(d.pct)} · ${T.rankings.caida(formatearCaida(d.caida))} · ${progresoCompetitivo(d.dias, d.setups)}`;
+
 function textoTuFila(tu: TuFila): string {
+  if (tu.motivo === "no_clasificado") return textoNoClasificado(tu.dias ?? 0, tu.setups ?? 0);
   if (tu.motivo === null) return T.rankings.eres(tu.puesto!, tu.total);
   if (tu.motivo === "sin_apodo" || tu.motivo === "oculto") return T.rankings.estarias(tu.puesto!);
   const motivo = T.rankings.motivos[tu.motivo];
@@ -90,10 +97,10 @@ export function Rankings() {
         <ControlSegmentado etiqueta={T.rankings.periodo} id="periodo-ranking" valor={periodo} onCambiar={setPeriodo}
           opciones={[{ valor: "actual", etiqueta: T.rankings.periodos[PERIODO[tipo]][0] }, { valor: "anterior", etiqueta: T.rankings.periodos[PERIODO[tipo]][1] }]} />
       )}
-      {tipo === "aciertos" && (
+      {(tipo === "aciertos" || tipo === "torneo") && (
         <details className="text-sm text-tinta-2">
           <summary className="cursor-pointer font-bold text-tinta">{T.rankings.queEs}</summary>
-          <p className="mt-1">{T.rankings.ayudaAciertos}</p>
+          <p className="mt-1">{tipo === "torneo" ? T.rankings.ayudaTorneo : T.rankings.ayudaAciertos}</p>
         </details>
       )}
       {datos === "cargando" && <Cargando etiqueta={T.rankings.cargando} />}
@@ -132,6 +139,13 @@ function Lista({ tipo, datos, sinApodo }: { tipo: TipoRanking; datos: Ranking; s
         className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-tinta bg-papel px-4 py-3 text-sm md:bottom-4">
         <span className="font-bold">{textoTuFila(datos.tu)}</span>
         {datos.tu.cifra !== null && <span className="cifras">{formatearCifra(tipo, datos.tu.cifra)}</span>}
+        {/* en la temporada en curso: lo que lleva para clasificar al cerrarla */}
+        {tipo === "torneo" && !cerrado && datos.tu.dias !== undefined && datos.tu.motivo !== "perdida" && (
+          <span className="cifras w-full text-xs text-tinta-2">
+            {clasifica(datos.tu.dias, datos.tu.setups ?? 0) ? T.torneo.clasifica
+              : `${T.torneo.paraClasificar} ${progresoCompetitivo(datos.tu.dias, datos.tu.setups ?? 0)}`}
+          </span>
+        )}
         {sinApodo && <Link to="/ajustes" className="w-full text-sm underline">{T.rankings.eligeApodo}</Link>}
       </div>
     </>
@@ -139,17 +153,22 @@ function Lista({ tipo, datos, sinApodo }: { tipo: TipoRanking; datos: Ranking; s
 }
 
 function Fila({ tipo, f }: { tipo: TipoRanking; f: FilaRanking }) {
+  const { pct, caida, dias, setups } = f;
+  const detalle = tipo === "torneo" && pct !== undefined && caida !== undefined && dias !== undefined && setups !== undefined
+    ? detalleCompetitivo({ pct, caida, dias, setups }) : null;
   const contenido = (
     <>
-      <span className="flex items-center gap-3">
-        <span className="cifras w-8 text-right text-gris">{f.puesto}</span>
-        <span className={cn("font-bold", f.apodo === null && "font-normal italic text-gris")}>{f.apodo ?? T.rankings.cuentaBorrada}</span>
-        {f.leyenda && <span className="rounded-full bg-acento-suave px-2 py-0.5 text-[11px] font-bold text-acento-texto">{T.rangos.leyenda}</span>}
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="cifras w-8 shrink-0 text-right text-gris">{f.puesto}</span>
+        <span className="flex min-w-0 flex-col">
+          <span className="flex items-center gap-2">
+            <span className={cn("font-bold", f.apodo === null && "font-normal italic text-gris")}>{f.apodo ?? T.rankings.cuentaBorrada}</span>
+            {f.leyenda && <span className="rounded-full bg-acento-suave px-2 py-0.5 text-[11px] font-bold text-acento-texto">{T.rangos.leyenda}</span>}
+          </span>
+          {detalle && <span className="cifras text-xs text-gris">{detalle}</span>}
+        </span>
       </span>
-      <span className="flex items-center gap-3">
-        {f.dias !== undefined && <span className="cifras text-xs text-gris">{T.rankings.dias(f.dias)}</span>}
-        <span className="cifras font-bold">{formatearCifra(tipo, f.cifra)}</span>
-      </span>
+      <span className="cifras shrink-0 font-bold">{formatearCifra(tipo, f.cifra)}</span>
     </>
   );
   const clase = "flex items-center justify-between gap-3 px-4 py-3 text-sm";

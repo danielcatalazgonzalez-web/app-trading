@@ -20,7 +20,7 @@ export function Marco() {
   const destino = destinoVolver(pathname, key !== "default");   // «default»: la primera pantalla de la visita
   // Sin barra en la bienvenida, al completar el enlace por email y dentro de un ejercicio, del reto de fondeo o del
   // reto diario (tienen su propia barra abajo; en el móvil la de navegación la taparía).
-  const conBarra = !["/bienvenida", "/acceso/email", "/sesion", "/fondeo/jugar", "/fondeo/torneo", "/diario"].includes(pathname.replace(/\/+$/, ""));
+  const conBarra = !["/bienvenida", "/acceso/email", "/sesion", "/fondeo/jugar", "/fondeo/competitivo", "/diario"].includes(pathname.replace(/\/+$/, ""));
   return (
     <ProveedorRegistro>
     <SincronizarPreferencias />

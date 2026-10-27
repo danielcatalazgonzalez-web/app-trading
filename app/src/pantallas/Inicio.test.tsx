@@ -9,7 +9,7 @@ describe("inicio", () => {
     const seccion = (await screen.findByRole("heading", { name: "Próximamente" })).closest("section")!;
     const tarjetas = within(seccion).getAllByRole("listitem");
     expect(tarjetas.map((t) => within(t).getByRole("heading").textContent))
-      .toEqual(["Rankings", "Competiciones"]);   // el reto diario ya llegó (hito 6)
+      .toEqual(["Competiciones"]);   // el reto diario (hito 6) y los rankings (hito 8) ya llegaron
     for (const t of tarjetas) expect(t).toHaveTextContent("Llega pronto");
     expect(within(seccion).queryAllByRole("link")).toHaveLength(0);     // nada que pulsar todavía
     expect(within(seccion).queryAllByRole("button")).toHaveLength(0);

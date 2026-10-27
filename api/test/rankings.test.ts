@@ -1,4 +1,4 @@
-import { normalizarApodo, periodoAnterior, periodoDe } from "@app/nucleo";
+import { normalizarApodo, periodoAnterior, periodoDe, periodoDeClave } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import type { Ranking } from "../src/rankings";
@@ -177,4 +177,18 @@ it("el perfil público trae el puesto y la cifra de los rankings donde sale", as
   await puntuar(b.id, 1800);
   const perfil = await (await pedir("GET", `/api/perfiles/${a.apodo}`, { token: b.t })).json<{ rankings: unknown[] }>();
   expect(perfil.rankings).toEqual([{ tipo: "puntuacion", puesto: 2, total: 2, cifra: 1700 }]);
+});
+
+it("tu fila sola (GET /rankings/:tipo/yo): la del competitivo sin leer la lista, y 400 con un tipo que no existe", async () => {
+  const actual = periodoDe("temporada", Date.now()).clave;
+  const a = await jugador();
+  await env.DB.prepare(`INSERT INTO torneos_fondeo (temporada, usuario, sesion, zona, saldo, dias, estado, alcanzado, setups, caida, puntos)
+                        VALUES (?, ?, ?, 'UTC', 10400000, 3, 'en_curso', ?, 20, 1, 3.5)`).bind(actual, a.id, crypto.randomUUID(), hace(1)).run();
+  const r = await pedir("GET", "/api/rankings/torneo/yo", { token: a.t });
+  expect(r.status).toBe(200);
+  expect(await r.json()).toEqual({ tipo: "torneo", periodo: actual, cierra: new Date(periodoDeClave("temporada", actual).fin).toISOString(),
+    tu: { puesto: 1, total: 1, cifra: 3.5, motivo: null, pct: 4, caida: 1, dias: 3, setups: 20 } });
+  const nadie = await jugador();
+  expect(await (await pedir("GET", "/api/rankings/torneo/yo", { token: nadie.t })).json()).toMatchObject({ tu: { motivo: "sin_participar" } });
+  expect((await pedir("GET", "/api/rankings/otro/yo", { token: a.t })).status).toBe(400);
 });

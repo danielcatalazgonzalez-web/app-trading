@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { retoDePrueba } from "../test/reto";
+import { retoDePrueba, torneoDePrueba } from "../test/reto";
 import { T } from "../textos";
 import { CabeceraReto } from "./CabeceraReto";
 
@@ -39,5 +39,12 @@ describe("la cabecera del reto", () => {
 
   it("las reglas del libre dicen su riesgo de verdad (0,1 a 10 %)", () => {
     expect(T.fondeo.reglas).toContain("Riesgo por operación: de 0,1 a 10 % del saldo.");
+  });
+
+  it("en el competitivo: «Setup 31» en vez de los días del mes, y su fila con puesto, puntos, días y setups", () => {
+    render(<CabeceraReto reto={{ ...reto, modo: "torneo", estilo: "mixto", activos: [], dia: 0, dias: 0, hoy: 0, hoyTotal: 0, torneo: torneoDePrueba() }} />);
+    expect(screen.getByText("Setup 31")).toBeInTheDocument();
+    expect(screen.queryByText(/^Día /)).toBeNull();
+    for (const texto of ["Competitivo", "3.º de 41", "+3,40 puntos", "4/10 días", "12/50 setups"]) expect(screen.getByText(texto)).toBeInTheDocument();
   });
 });

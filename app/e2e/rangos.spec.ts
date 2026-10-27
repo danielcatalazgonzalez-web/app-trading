@@ -14,7 +14,7 @@ test("un registrado responde, ve el cambio de puntos y la tarjeta de Inicio dice
   await expect(page.getByRole("link", { name: /Calibrando 1\/20/ })).toBeVisible();
 });
 
-test("elige apodo, se inscribe en el torneo, sale en su ranking y, al ocultarse, desaparece", async ({ page, context }) => {
+test("elige apodo, se inscribe en el competitivo, sale en su ranking y en Inicio y, al ocultarse, desaparece", async ({ page, context }) => {
   await comoRegistrado(context);
   const apodo = `e2e_${Math.random().toString(36).slice(2, 10)}`;
   await page.goto("/ajustes");
@@ -24,28 +24,32 @@ test("elige apodo, se inscribe en el torneo, sale en su ranking y, al ocultarse,
   await expect(page.getByText(/^Podrás cambiarlo el /)).toBeVisible();
 
   await page.goto("/fondeo");
-  await page.getByRole("radio", { name: "Torneo ranked" }).click();
-  await page.getByRole("searchbox").fill("oro");
-  await page.getByRole("button", { name: "Oro", exact: true }).click();
-  await page.getByRole("button", { name: "Empezar reto" }).click();
+  await page.getByRole("radio", { name: "Competitivo" }).click();
+  await expect(page.getByRole("searchbox")).toHaveCount(0);   // ni activos ni estilo: los mismos para todos
+  await page.getByRole("button", { name: "Inscribirme" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Inscribirme" }).click();
-  await expect(page).toHaveURL(/\/fondeo\/torneo$/);
-  await expect(page.getByText("Día 0 de 10")).toBeVisible();
+  await expect(page).toHaveURL(/\/fondeo\/competitivo$/);
+  await expect(page.getByText("Setup 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("0/10 días")).toBeVisible();
   await page.getByRole("button", { name: /^Entrar con / }).click();
   await expect(page.getByText(/^(Tocó el|Se cerró)/)).toBeVisible();
-  await expect(page.getByText("Día 1 de 10")).toBeVisible();
+  await expect(page.getByText("1/10 días")).toBeVisible();
+  await expect(page.getByText("1/50 setups")).toBeVisible();
 
   // la lista pasa 5 minutos en la caché del Worker (decisión 7 del plan); tu fila se calcula al momento
   await page.goto("/rankings");
-  await page.getByRole("radio", { name: "Torneo" }).click();
-  await expect(page.getByRole("list", { name: "Torneo" })).toBeVisible();
+  await page.getByRole("radio", { name: "Competitivo" }).click();
+  await expect(page.getByRole("list", { name: "Competitivo" })).toBeVisible();
   await expect(page.getByRole("status", { name: "Tu fila" })).toContainText(/Eres el \d+\.º de \d+/);
+  await expect(page.getByRole("status", { name: "Tu fila" })).toContainText("Para clasificar: 1/10 días · 1/50 setups");
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /Competitivo/ })).toContainText(/\d+\.º de \d+/);
 
   await page.goto("/ajustes");
   await page.getByRole("switch", { name: "Ocultarme de los rankings" }).click();
   await expect(page.getByRole("switch", { name: "Ocultarme de los rankings" })).toBeChecked();
   await page.goto("/rankings");
-  await page.getByRole("radio", { name: "Torneo" }).click();
+  await page.getByRole("radio", { name: "Competitivo" }).click();
   await expect(page.getByRole("status", { name: "Tu fila" })).toContainText(/Estarías el \d+\.º/);
 });
 

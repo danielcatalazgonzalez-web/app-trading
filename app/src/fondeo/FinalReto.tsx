@@ -17,14 +17,16 @@ import { idFila, useVolverAlSetup } from "../pantallas/rutaAnterior";
 import { cn } from "../utilidades/cn";
 import { BloqueoInvitado } from "./BloqueoInvitado";
 import { CurvaSaldo } from "./CurvaSaldo";
+import { formatearCaida, formatearPuntosCompetitivo, progresoCompetitivo, textoMotivo, textoNoClasificado } from "./competitivo";
 import { etiquetaRiesgo, formatearDolares, formatearPct } from "./formato";
 import { textoMes } from "./mes";
 
-type Estado = { fase: "cargando" } | { fase: "error" } | { fase: "no_existe" } | { fase: "abierto" } | { fase: "lista"; final: DatosFinal };
+type Estado = { fase: "cargando" } | { fase: "error" } | { fase: "no_existe" } | { fase: "abierto"; ruta: string } | { fase: "lista"; final: DatosFinal };
 
 /**
  * El final del reto (spec del hito 7, §9): superado o no y por qué, el mes revelado, lo que habrías ganado o perdido,
- * la curva del saldo y la revisión como la del examen, con el riesgo y los $ de cada setup.
+ * la curva del saldo y la revisión como la del examen, con el riesgo y los $ de cada setup. En el competitivo (spec del
+ * hito 8, §17), en vez del mes y de lo que habrías ganado: los puntos, de dónde salen y el puesto (o por qué no clasificó).
  */
 export function FinalReto() {
   const { id = "" } = useParams();
@@ -40,9 +42,12 @@ export function FinalReto() {
     setEstado({ fase: "cargando" });
     cliente.finalReto(id).then((final) => vivo && setEstado({ fase: "lista", final })).catch(async (e) => {
       if (!(e instanceof ErrorApi && e.estado === 404)) return vivo && setEstado({ fase: "error" });
-      // 404: o sigue abierto (se juega) o no es suyo / no existe
-      const abierto = await cliente.retoActual().catch(() => null);
-      if (vivo) setEstado({ fase: abierto?.id === id ? "abierto" : "no_existe" });
+      // 404: o sigue abierto (se juega, en su modo) o no es suyo / no existe
+      const [libre, torneo] = await Promise.all([cliente.retoActual().catch(() => null), cliente.retoActual("torneo").catch(() => null)]);
+      if (!vivo) return;
+      if (libre?.id === id) setEstado({ fase: "abierto", ruta: "/fondeo/jugar" });
+      else if (torneo?.id === id) setEstado({ fase: "abierto", ruta: "/fondeo/competitivo" });
+      else setEstado({ fase: "no_existe" });
     });
     return () => {
       vivo = false;
@@ -52,7 +57,7 @@ export function FinalReto() {
 
   if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6"><BloqueoInvitado /></section>;
   if (estado.fase === "cargando") return <Cargando etiqueta={T.fondeo.cargando} />;
-  if (estado.fase === "abierto") return <Navigate to="/fondeo/jugar" replace />;
+  if (estado.fase === "abierto") return <Navigate to={estado.ruta} replace />;
   if (estado.fase === "error") return <ErrorVista mensaje={T.fondeo.errorFinal} onReintentar={() => setIntento((i) => i + 1)} />;
   if (estado.fase === "no_existe") {
     return <Vacio icono={SearchX} titulo={T.fondeo.noExiste} texto={T.fondeo.noExisteTexto}
@@ -62,6 +67,7 @@ export function FinalReto() {
   const rev = f.revision;
   const nombres = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
   const cambio = f.saldo - f.capital;
+  const t = f.modo === "torneo" ? f.torneo : undefined;
 
   return (
     <section className="pagina flex flex-col gap-6 py-6">
@@ -73,13 +79,25 @@ export function FinalReto() {
           </p>
         )}
         <h1 className="font-titular text-5xl leading-none">
-          {f.modo === "torneo" ? (f.estadoTorneo === "perdida" ? T.torneo.perdida : formatearPct(f.pct))
+          {f.modo === "torneo" ? (f.estadoTorneo === "perdida" ? T.torneo.perdida
+            : t ? T.torneo.puntos(formatearPuntosCompetitivo(t.puntos)) : formatearPct(f.pct))
             : f.motivo === "superado" ? T.fondeo.superado : T.fondeo.noSuperado}
         </h1>
-        <p className="text-tinta-2">{f.modo === "torneo" && f.motivo === "fin_mes" ? T.torneo.finSetups : T.fondeo.motivos[f.motivo]}</p>
+        <p className="text-tinta-2">{textoMotivo(f.modo, f.motivo)}</p>
       </header>
-      {catalogo.estado !== "cargando" && <p className="font-bold">{textoMes(f.desde, f.hasta, f.activos.map((a) => nombres[a] ?? a))}</p>}
-      <p className="cifras text-lg">{T.fondeo.habrias(cambio, formatearDolares(Math.abs(cambio)), formatearPct(f.pct))}</p>
+      {t ? (
+        <div className="flex flex-col gap-1">
+          <p className="cifras text-lg">{T.torneo.rentabilidad(formatearPct(t.pct))} · {T.torneo.caida(formatearCaida(t.caida))}</p>
+          <p className="cifras text-sm text-tinta-2">{progresoCompetitivo(t.dias, t.setups)}</p>
+          {t.motivo === "no_clasificado" ? <p className="font-bold">{textoNoClasificado(t.dias, t.setups)}</p>
+            : t.motivo !== "perdida" && t.puesto !== null && <p className="cifras font-bold">{T.torneo.puesto(t.puesto, t.total)}</p>}
+        </div>
+      ) : (
+        <>
+          {catalogo.estado !== "cargando" && <p className="font-bold">{textoMes(f.desde, f.hasta, f.activos.map((a) => nombres[a] ?? a))}</p>}
+          <p className="cifras text-lg">{T.fondeo.habrias(cambio, formatearDolares(Math.abs(cambio)), formatearPct(f.pct))}</p>
+        </>
+      )}
       <CurvaSaldo capital={f.capital} curva={f.curva} objetivo={f.modo !== "torneo"} />
 
       <Veredicto veredicto={rev.veredicto} />
