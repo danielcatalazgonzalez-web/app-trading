@@ -76,11 +76,11 @@ export function FinalReto() {
           {f.modo === "torneo" ? (f.estadoTorneo === "perdida" ? T.torneo.perdida : formatearPct(f.pct))
             : f.motivo === "superado" ? T.fondeo.superado : T.fondeo.noSuperado}
         </h1>
-        <p className="text-tinta-2">{T.fondeo.motivos[f.motivo]}</p>
+        <p className="text-tinta-2">{f.modo === "torneo" && f.motivo === "fin_mes" ? T.torneo.finSetups : T.fondeo.motivos[f.motivo]}</p>
       </header>
       {catalogo.estado !== "cargando" && <p className="font-bold">{textoMes(f.desde, f.hasta, f.activos.map((a) => nombres[a] ?? a))}</p>}
       <p className="cifras text-lg">{T.fondeo.habrias(cambio, formatearDolares(Math.abs(cambio)), formatearPct(f.pct))}</p>
-      <CurvaSaldo capital={f.capital} curva={f.curva} />
+      <CurvaSaldo capital={f.capital} curva={f.curva} objetivo={f.modo !== "torneo"} />
 
       <Veredicto veredicto={rev.veredicto} />
       <section aria-labelledby="numeros" className="flex flex-col gap-2">

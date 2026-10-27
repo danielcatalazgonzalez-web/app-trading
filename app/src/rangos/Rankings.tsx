@@ -44,7 +44,8 @@ export function Rankings() {
   const [periodo, setPeriodo] = useState<"actual" | "anterior">("actual");
   const [datos, setDatos] = useState<Ranking | "cargando" | "error">("cargando");
   const [intento, setIntento] = useState(0);
-  const [ofrecer, setOfrecer] = useState<Privacidad | null>(null);
+  const [privacidad, setPrivacidad] = useState<Privacidad | null>(null);
+  const [ofrecer, setOfrecer] = useState(false);
 
   useEffect(() => {
     if (cuenta.anonimo) return;
@@ -56,16 +57,26 @@ export function Rankings() {
     };
   }, [cliente, cuenta.anonimo, tipo, periodo, intento]);
 
+  // sin apodo, se ofrece aunque aún no cumpla los requisitos de la pestaña (spec del hito 8, §9)
   useEffect(() => {
-    if (datos === "cargando" || datos === "error" || datos.tu.motivo !== "sin_apodo") return;
-    try {
-      if (sessionStorage.getItem(OFRECIDO)) return;
-      sessionStorage.setItem(OFRECIDO, "1");
-    } catch {
-      // sin almacenamiento: se ofrece igual, una vez por visita a la pantalla
-    }
-    cliente.privacidad().then(setOfrecer).catch(() => {});
-  }, [datos, cliente]);
+    if (cuenta.anonimo) return;
+    let vivo = true;
+    cliente.privacidad().then((p) => {
+      if (!vivo) return;
+      setPrivacidad(p);
+      if (p.apodo !== null) return;
+      try {
+        if (sessionStorage.getItem(OFRECIDO)) return;
+        sessionStorage.setItem(OFRECIDO, "1");
+      } catch {
+        // sin almacenamiento: se ofrece igual, una vez por visita a la pantalla
+      }
+      setOfrecer(true);
+    }).catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [cliente, cuenta.anonimo]);
 
   const titulo = <h1 className="font-titular text-4xl">{T.rankings.titulo}</h1>;
   if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6">{titulo}<BloqueoInvitado motivo={T.candados.rankings} texto={T.rangos.frase} /></section>;
@@ -87,14 +98,16 @@ export function Rankings() {
       )}
       {datos === "cargando" && <Cargando etiqueta={T.rankings.cargando} />}
       {datos === "error" && <ErrorVista mensaje={T.rankings.error} onReintentar={() => setIntento((i) => i + 1)} />}
-      {datos !== "cargando" && datos !== "error" && <Lista tipo={tipo} datos={datos} />}
-      <Dialog.Root open={ofrecer !== null} onOpenChange={(abierto) => !abierto && setOfrecer(null)}>
+      {datos !== "cargando" && datos !== "error" && (
+        <Lista tipo={tipo} datos={datos} sinApodo={privacidad ? privacidad.apodo === null : datos.tu.motivo === "sin_apodo"} />
+      )}
+      <Dialog.Root open={ofrecer && privacidad !== null} onOpenChange={(abierto) => !abierto && setOfrecer(false)}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-velo" />
           <Dialog.Content className="fixed inset-x-4 top-1/4 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl border border-linea bg-papel p-5 text-tinta">
             <Dialog.Title className="font-titular text-2xl leading-none">{T.apodo.dialogoTitulo}</Dialog.Title>
             <Dialog.Description className="text-sm text-tinta-2">{T.apodo.dialogoTexto}</Dialog.Description>
-            {ofrecer && <CampoApodo privacidad={ofrecer} onGuardado={() => { setOfrecer(null); setIntento((i) => i + 1); }} />}
+            {privacidad && <CampoApodo privacidad={privacidad} onGuardado={(p) => { setPrivacidad(p); setOfrecer(false); setIntento((i) => i + 1); }} />}
             <Dialog.Close asChild><Boton variante="fantasma" className="self-start">{T.apodo.ahoraNo}</Boton></Dialog.Close>
           </Dialog.Content>
         </Dialog.Portal>
@@ -103,7 +116,7 @@ export function Rankings() {
   );
 }
 
-function Lista({ tipo, datos }: { tipo: TipoRanking; datos: Ranking }) {
+function Lista({ tipo, datos, sinApodo }: { tipo: TipoRanking; datos: Ranking; sinApodo: boolean }) {
   const cerrado = datos.cierra !== null && Date.parse(datos.cierra) <= Date.now();
   return (
     <>
@@ -119,7 +132,7 @@ function Lista({ tipo, datos }: { tipo: TipoRanking; datos: Ranking }) {
         className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-tinta bg-papel px-4 py-3 text-sm md:bottom-4">
         <span className="font-bold">{textoTuFila(datos.tu)}</span>
         {datos.tu.cifra !== null && <span className="cifras">{formatearCifra(tipo, datos.tu.cifra)}</span>}
-        {datos.tu.motivo === "sin_apodo" && <Link to="/ajustes" className="w-full text-sm underline">{T.rankings.eligeApodo}</Link>}
+        {sinApodo && <Link to="/ajustes" className="w-full text-sm underline">{T.rankings.eligeApodo}</Link>}
       </div>
     </>
   );

@@ -30,6 +30,14 @@ const final = (o: Partial<FinalReto> = {}): FinalReto => ({
 });
 
 describe("final del reto", () => {
+  it("en el torneo: sin la línea del objetivo y, al acabarse los setups, sin hablar de objetivo", async () => {
+    renderizar(`/fondeo/${ID}`, { cliente: { finalReto: async () => final({ modo: "torneo", temporada: "2026-T5", estadoTorneo: "terminada",
+      motivo: "fin_mes", pct: 4.2 }) } });
+    expect(await screen.findByText("Se acabaron los setups de tu cuenta.")).toBeInTheDocument();
+    expect(screen.queryByText(/^Objetivo /)).toBeNull();
+    expect(screen.getByText(/^Límite total /)).toBeInTheDocument();
+  });
+
   it("superado: el mes revelado, lo que habrías ganado, la curva y la revisión", async () => {
     renderizar(`/fondeo/${ID}`, { cliente: { finalReto: async () => final() } });
     expect(await screen.findByRole("heading", { level: 1, name: "Superado" })).toBeInTheDocument();

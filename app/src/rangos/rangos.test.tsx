@@ -105,6 +105,15 @@ describe("Rankings", () => {
     expect(within(fila).getByRole("link", { name: "Elige un apodo para aparecer" })).toHaveAttribute("href", "/ajustes");
   });
 
+  it("sin apodo, aún calibrando, ofrece elegirlo la primera vez y deja el enlace en tu fila", async () => {
+    sessionStorage.clear();
+    const privacidad = async () => ({ apodo: null, proximoCambio: null, oculto: false, publica: false });
+    renderizar("/rankings", { cliente: { privacidad, ranking: async () => datos({ tu: { puesto: null, total: 40, cifra: null, motivo: "calibrando", falta: 20 } }) } });
+    expect(await screen.findByRole("dialog", { name: "Elige un apodo para los rankings" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ahora no" }));
+    expect(within(screen.getByRole("status", { name: "Tu fila" })).getByRole("link", { name: "Elige un apodo para aparecer" })).toBeInTheDocument();
+  });
+
   it("con el torneo, el % y los días; vacío, su texto; y si falla, el error con reintento", async () => {
     const ranking = vi.fn()
       .mockResolvedValueOnce(datos())

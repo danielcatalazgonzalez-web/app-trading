@@ -8,20 +8,25 @@ import { fechaCierre } from "../rangos/formato";
 /**
  * Arriba del reto (spec del hito 7, §9): «Día 7 de 22 · 3 de 5 hoy» con la acción de salir (como en el ejercicio),
  * el saldo, el resultado del día y una barra del límite total (−10 %) al objetivo (+10 %) con la marca del límite diario.
+ * En el torneo no hay objetivo (spec del hito 8, §8.2): la barra llega hasta el +10 % o hasta donde vaya el saldo, sin
+ * nombrarlo.
  * `previsto` (mientras se elige el riesgo, en céntimos): lo que se perdería en el stop y se ganaría en el objetivo; el
  * relleno acaba donde dejaría el stop, con un tramo rojo hasta el saldo y uno verde hasta donde llevaría el objetivo.
  */
 export function CabeceraReto({ reto, accion, previsto = null }: {
   reto: EstadoReto; accion?: ReactNode; previsto?: { stop: number; objetivo: number } | null;
 }) {
+  const torneo = reto.modo === "torneo";
   const objetivo = Math.round(reto.capital * 1.1);
+  const tope = torneo ? Math.max(objetivo, reto.saldo + (previsto?.objetivo ?? 0)) : objetivo;
   const total = Math.round(reto.capital * 0.9);
   const diario = Math.round(reto.saldoInicioDia * 0.95);
-  const posicion = (v: number) => Math.min(100, Math.max(0, ((v - total) / (objetivo - total)) * 100));
+  const posicion = (v: number) => Math.min(100, Math.max(0, ((v - total) / (tope - total)) * 100));
   const hoy = reto.saldo - reto.saldoInicioDia;
   const relleno = previsto ? reto.saldo - previsto.stop : reto.saldo;
   const tramo = (desde: number, hasta: number) => ({ left: `${posicion(desde)}%`, width: `${posicion(hasta) - posicion(desde)}%` });
-  const etiqueta = T.fondeo.barra(formatearDolares(reto.saldo), formatearDolares(objetivo), formatearDolares(diario), formatearDolares(total))
+  const etiqueta = (torneo ? T.fondeo.barraTorneo(formatearDolares(reto.saldo), formatearDolares(diario), formatearDolares(total))
+    : T.fondeo.barra(formatearDolares(reto.saldo), formatearDolares(objetivo), formatearDolares(diario), formatearDolares(total)))
     + (previsto ? T.fondeo.barraPrevista(formatearDolares(reto.saldo - previsto.stop), formatearDolares(reto.saldo + previsto.objetivo)) : "");
   return (
     <header className="flex flex-col gap-2">
@@ -62,7 +67,7 @@ export function CabeceraReto({ reto, accion, previsto = null }: {
       </div>
       <div className="cifras flex justify-between gap-2 text-xs text-gris">
         <span>{formatearDolares(total)}</span>
-        <span>{formatearDolares(objetivo)}</span>
+        {!torneo && <span>{formatearDolares(objetivo)}</span>}
       </div>
     </header>
   );

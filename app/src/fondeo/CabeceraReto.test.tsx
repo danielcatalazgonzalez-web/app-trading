@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { retoDePrueba } from "../test/reto";
+import { T } from "../textos";
 import { CabeceraReto } from "./CabeceraReto";
 
 // La barra va del límite total (9000 $) al objetivo (11.000 $): cada 1 % de la barra son 20 $.
@@ -28,5 +29,15 @@ describe("la cabecera del reto", () => {
     expect(tramo("saldo")).toHaveStyle({ width: "0%" });
     expect(tramo("stop")).toHaveStyle({ left: "0%", width: "50%" });
     expect(tramo("objetivo")).toHaveStyle({ left: "50%", width: "50%" });
+  });
+
+  it("en el torneo no hay objetivo: ni en la barra ni en su nombre", () => {
+    render(<CabeceraReto reto={{ ...reto, modo: "torneo" }} previsto={{ stop: 10_000, objetivo: 20_000 }} />);
+    expect(screen.getByRole("img")).not.toHaveAccessibleName(/objetivo 11\.000/);
+    expect(screen.queryByText(/^11\.000\s\$$/)).toBeNull();
+  });
+
+  it("las reglas del libre dicen su riesgo de verdad (0,1 a 10 %)", () => {
+    expect(T.fondeo.reglas).toContain("Riesgo por operación: de 0,1 a 10 % del saldo.");
   });
 });
