@@ -17,7 +17,7 @@ import { ErrorHttp, ID_SESION, json } from "./http";
 import { comprobarLimites } from "./limites";
 import { type CambioPuntuacion, puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
-import { anotarJugadaTorneo, cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoConPuesto, perderTorneo } from "./torneo";
+import { cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoConPuesto, sentenciasJugadaTorneo } from "./torneo";
 
 export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"]; direccion: "compra" | "venta"; resultado: ResultadoLado }
 export interface RespuestaReto {
@@ -107,8 +107,9 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
   const final: MotivoFinal | null = paso.final ?? (estado.respondidos === lista.length ? "fin_mes" : null);
   const pct = final ? pctFinal(estado.saldo, f.capital) : null;
   const momento = new Date(ahora).toISOString();
-  // Avance condicional: de dos peticiones a la vez con el mismo estado, solo una guarda la respuesta y mueve el reto.
-  const [, avance] = await env.DB.batch([
+  // Avance condicional: de dos peticiones a la vez con el mismo estado, solo una guarda la respuesta y mueve el reto. El
+  // cierre de la sesión y la cuenta del torneo van en el mismo lote: si algo falla, no queda nada a medias.
+  const resultados = await env.DB.batch<{ dias: number }>([
     env.DB.prepare(
       `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada, riesgo)
        SELECT ?, ?, ?, 1, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM retos_fondeo WHERE sesion = ? AND respondidos = ? AND motivo IS NULL)
@@ -118,14 +119,15 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
       `UPDATE retos_fondeo SET saldo = ?, saldo_dia = ?, dia = ?, respondidos = respondidos + 1, ultima = ?, motivo = ?, pct = ?, terminada = ?
        WHERE sesion = ? AND respondidos = ? AND motivo IS NULL`,
     ).bind(estado.saldo, estado.saldoDia, estado.dia, momento, final, pct, final ? momento : null, f.sesion, f.respondidos),
+    ...(final ? cierreDeSesion(env.DB, f.sesion, f.usuario, momento) : []),
+    ...(t ? sentenciasJugadaTorneo(env.DB, f.sesion, t, entra, estado.saldo, final, ahora, { respondidos: f.respondidos + 1, ultima: momento }) : []),
   ]);
-  if (avance.meta.changes === 0) {   // otra petición (otro dispositivo) se adelantó
+  if (resultados[1].meta.changes === 0) {   // otra petición (otro dispositivo) se adelantó
     f = (await filaDeReto(env.DB, f.sesion))!;
     if (await yaRespondido(f.sesion)) throw respondido(await respuestaGuardada(env, f, lista, setup, datos.direccion));
     throw f.motivo ? cerrado() : new ErrorHttp(409, "fuera_de_turno", "Este no es el setup que toca");
   }
-  if (final) await env.DB.batch(cierreDeSesion(env.DB, f.sesion, f.usuario, momento));
-  const dias = t ? await anotarJugadaTorneo(env.DB, f.sesion, t, entra, estado.saldo, final, ahora) : 0;
+  const dias = t ? resultados.at(-1)?.results[0]?.dias ?? t.dias : 0;
   const { cambio: puntuacion } = await puntuarPendientes(env.DB, usuario, ahora);
   const nueva: FilaReto = { ...f, saldo: estado.saldo, saldo_dia: estado.saldoDia, dia: estado.dia, respondidos: estado.respondidos,
                             ultima: momento, motivo: final, pct, terminada: final ? momento : null };
@@ -152,10 +154,7 @@ export async function abandonarReto(env: Env, usuario: Usuario, id: string): Pro
     // si ya había caducado, terminó al caducar, como lo habría cerrado retoAbierto (el torneo no caduca)
     const ahora = Date.now();
     const cierre = (torneo ? null : caducado(f, ahora)) ?? new Date(ahora).toISOString();
-    if (await cerrarReto(env.DB, f, "abandonado", f.saldo, cierre)) {
-      if (torneo) await perderTorneo(env.DB, id);
-      break;
-    }
+    if (await cerrarReto(env.DB, f, "abandonado", f.saldo, cierre)) break;   // en el torneo, también pierde la cuenta
     f = await filaDeReto(env.DB, id);
   }
   f = (await filaDeReto(env.DB, id))!;

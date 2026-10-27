@@ -12,8 +12,8 @@ import { exigirRegistrado } from "./acceso";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
-import { comprobarLimiteSesiones } from "./sesiones";
-import { type InfoTorneo, cerrarSiAcabo, filaTorneo, infoConPuesto, temporadaActual } from "./torneo";
+import { comprobarLimiteSesiones, setupsAbiertos } from "./sesiones";
+import { type InfoTorneo, cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoConPuesto, temporadaActual } from "./torneo";
 
 const DIA_MS = 86_400_000;
 const FILAS_POR_INSERT = 33;   // 3 parámetros por fila: 99 (D1 admite 100 por consulta)
@@ -84,6 +84,10 @@ export async function cerrarReto(db: D1Database, f: FilaReto, motivo: MotivoFina
     db.prepare("UPDATE retos_fondeo SET motivo = ?, pct = ?, saldo = ?, terminada = ? WHERE sesion = ? AND motivo IS NULL AND respondidos = ?")
       .bind(motivo, pctFinal(saldo, f.capital), saldo, terminada, f.sesion, f.respondidos),
     ...cierreDeSesion(db, f.sesion, f.usuario, terminada),
+    // en el torneo, la cuenta del ranking se cierra en el mismo paso (salirse la pierde; el fin de temporada la termina)
+    ...(f.modo === "torneo" ? [db.prepare(`UPDATE torneos_fondeo SET estado = ?1 WHERE sesion = ?2 AND estado = 'en_curso'
+                                           AND EXISTS (SELECT 1 FROM retos_fondeo WHERE sesion = ?2 AND motivo = ?3)`)
+      .bind(estadoTrasFinal(motivo), f.sesion, motivo)] : []),
   ]);
   return (cierre?.meta.changes ?? 0) > 0;
 }
@@ -136,10 +140,11 @@ export function estadoReto(f: FilaReto, lista: SetupLista[], torneo?: InfoTorneo
   };
 }
 
-interface FilaCandidata { id: string; activo: string; momento: string; cierre: number; visto: number; en_examen: number }
+interface FilaCandidata { id: string; activo: string; momento: string; cierre: number; visto: number }
 
 /**
- * El mes del reto (§5): 12 ventanas de 30 días al azar; en cada una, la lista sin vistos, sin los del examen abierto,
+ * El mes del reto (§5): 12 ventanas de 30 días al azar; en cada una, la lista sin vistos, sin los del examen y el otro reto
+ * abiertos (el libre y el torneo pueden estar a la vez: ninguno enseña cómo acaba un setup que el otro tiene por delante),
  * sin solapes y con 5 por día como mucho. Gana la de menos vistos con 20 setups o más. Null si no hay ninguna. El
  * torneo pide ventanas de 60 días con 40 setups o más.
  */
@@ -151,19 +156,17 @@ async function elegirMes(db: D1Database, usuarioId: string, activos: string[], e
      WHERE reserva = 0 AND activo IN (${enActivos}) AND estilo = ? AND momento IS NOT NULL AND cierre IS NOT NULL`,
   ).bind(...activos, estilo).first<{ primera: string | null; ultima: string | null }>();
   if (!rango?.primera || !rango.ultima) return null;
-  const examen = await db.prepare("SELECT id FROM sesiones WHERE usuario = ? AND tipo = 'examen' AND estado = 'en_curso'")
-    .bind(usuarioId).first<{ id: string }>();
+  const abiertos = await setupsAbiertos(db, usuarioId);
   const inicios = iniciosVentanas(rango.primera, rango.ultima, CANDIDATOS_RETO, azar, dias);
   const respuestas = await db.batch<FilaCandidata>(inicios.map((inicio) => db.prepare(
     `SELECT s.id, s.activo, s.momento, s.cierre,
-            EXISTS (SELECT 1 FROM respuestas r WHERE r.usuario = ? AND r.setup = s.id) AS visto,
-            EXISTS (SELECT 1 FROM sesion_setups x WHERE x.sesion = ? AND x.setup = s.id) AS en_examen
+            EXISTS (SELECT 1 FROM respuestas r WHERE r.usuario = ? AND r.setup = s.id) AS visto
      FROM setups s INDEXED BY setups_fondeo
      WHERE s.reserva = 0 AND s.activo IN (${enActivos}) AND s.estilo = ? AND s.momento >= ? AND s.momento < ? AND s.cierre IS NOT NULL
      ORDER BY s.momento`,
-  ).bind(usuarioId, examen?.id ?? "", ...activos, estilo, inicio, finVentana(inicio, dias))));
+  ).bind(usuarioId, ...activos, estilo, inicio, finVentana(inicio, dias))));
   const ventanas = respuestas.map(({ results }) => {
-    const excluidos = new Set(results.filter((f) => f.visto || f.en_examen).map((f) => f.id));
+    const excluidos = new Set(results.filter((f) => f.visto || abiertos.has(f.id)).map((f) => f.id));
     const candidatos = results.map(({ id, activo, momento, cierre }) => ({ id, activo, momento, cierre }));
     return { lista: construirListaReto(candidatos, excluidos, semilla()), vistos: results.filter((f) => f.visto).length };
   });

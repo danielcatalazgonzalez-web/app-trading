@@ -49,38 +49,40 @@ export async function cerrarSiAcabo(db: D1Database, f: FilaReto, ahora: number, 
   // si se cuela una decisión entre leer y cerrar, se vuelve a leer y se cierra con su saldo (como al abandonar)
   let fila: FilaReto | null = f;
   for (let intento = 0; fila && !fila.motivo && intento < 3; intento++) {
-    if (await cerrarReto(db, fila, "fin_temporada", fila.saldo, cierre)) break;
+    if (await cerrarReto(db, fila, "fin_temporada", fila.saldo, cierre)) break;   // también termina la cuenta del torneo
     fila = await filaDeReto(db, f.sesion);
   }
-  await db.prepare(`UPDATE torneos_fondeo SET estado = 'terminada' WHERE sesion = ?1 AND estado = 'en_curso'
-                    AND EXISTS (SELECT 1 FROM retos_fondeo WHERE sesion = ?1 AND motivo = 'fin_temporada')`).bind(f.sesion).run();
   return true;
 }
 
 /**
  * Tras una decisión del torneo: el saldo (y cuándo cambió, para los empates), el estado y, si entró, su fecha local en
- * los días operados. Devuelve los días operados de la temporada.
+ * los días operados. La última sentencia devuelve los días operados de la temporada. Con `tras`, van en el mismo lote
+ * que el avance del reto y solo cuentan si el reto quedó en ese punto: o se guarda todo, o nada.
  */
-export async function anotarJugadaTorneo(db: D1Database, sesion: string, t: FilaTorneo, entra: boolean, saldo: number,
-                                         final: MotivoFinal | null, ahora: number): Promise<number> {
+export function sentenciasJugadaTorneo(db: D1Database, sesion: string, t: FilaTorneo, entra: boolean, saldo: number, final: MotivoFinal | null,
+                                       ahora: number, tras?: { respondidos: number; ultima: string }): D1PreparedStatement[] {
+  const avanzo = (n: number) => tras ? ` AND EXISTS (SELECT 1 FROM retos_fondeo WHERE sesion = ?1 AND respondidos = ?${n} AND ultima = ?${n + 1})` : "";
+  const extra = tras ? [tras.respondidos, tras.ultima] : [];
   const sentencias: D1PreparedStatement[] = [];
   if (entra) {
     sentencias.push(db.prepare(`INSERT OR IGNORE INTO dias_torneo (temporada, usuario, fecha)
-                                SELECT temporada, usuario, ?2 FROM torneos_fondeo WHERE sesion = ?1 AND usuario IS NOT NULL`)
-      .bind(sesion, fechaLocal(t.zona, ahora)));
+                                SELECT temporada, usuario, ?2 FROM torneos_fondeo WHERE sesion = ?1 AND usuario IS NOT NULL${avanzo(3)}`)
+      .bind(sesion, fechaLocal(t.zona, ahora), ...extra));
   }
   sentencias.push(db.prepare(
     `UPDATE torneos_fondeo SET saldo = ?2, estado = ?3, alcanzado = CASE WHEN saldo <> ?2 THEN ?4 ELSE alcanzado END,
        dias = (SELECT COUNT(*) FROM dias_torneo d WHERE d.temporada = torneos_fondeo.temporada AND d.usuario = torneos_fondeo.usuario)
-     WHERE sesion = ?1 RETURNING dias`,
-  ).bind(sesion, saldo, estadoTrasFinal(final), iso(ahora)));
-  const resultados = await db.batch<{ dias: number }>(sentencias);
-  return resultados.at(-1)?.results[0]?.dias ?? t.dias;
+     WHERE sesion = ?1${avanzo(5)} RETURNING dias`,
+  ).bind(sesion, saldo, estadoTrasFinal(final), iso(ahora), ...extra));
+  return sentencias;
 }
 
-/** Al salirse del torneo: la cuenta queda perdida, vaya como vaya. */
-export async function perderTorneo(db: D1Database, sesion: string): Promise<void> {
-  await db.prepare("UPDATE torneos_fondeo SET estado = 'perdida' WHERE sesion = ? AND estado = 'en_curso'").bind(sesion).run();
+/** Lo mismo, guardado por su cuenta. Devuelve los días operados de la temporada. */
+export async function anotarJugadaTorneo(db: D1Database, sesion: string, t: FilaTorneo, entra: boolean, saldo: number,
+                                         final: MotivoFinal | null, ahora: number): Promise<number> {
+  const resultados = await db.batch<{ dias: number }>(sentenciasJugadaTorneo(db, sesion, t, entra, saldo, final, ahora));
+  return resultados.at(-1)?.results[0]?.dias ?? t.dias;
 }
 
 interface FilaCierre { sesion: string; usuario: string; capital: number; saldo: number; temporada: string }

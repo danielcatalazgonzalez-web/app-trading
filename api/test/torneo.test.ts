@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import { filaDeReto } from "../src/fondeo";
-import { anotarJugadaTorneo, cerrarTemporada, filaTorneo, finTemporada, temporadaActual } from "../src/torneo";
+import type { MotivoFinal } from "@app/nucleo";
+import { anotarJugadaTorneo, cerrarTemporada, estadoTrasFinal, filaTorneo, finTemporada, temporadaActual } from "../src/torneo";
 import { pedir, sembrarMes, token, vaciarTablasRangos } from "./ayudas";
 
 type Reto = { id: string; capital: number; saldo: number; respondidos: number; setupActual: string | null; modo: string;
@@ -179,4 +180,41 @@ it("el historial y el final llevan el modo, y en el torneo su temporada y estado
   expect(historial[0]).toMatchObject({ id: reto.id, modo: "torneo", temporada: temporadaActual(Date.now()), estadoTorneo: "perdida" });
   const final = await (await pedir("GET", `/api/fondeo/${reto.id}`, { token: t })).json();
   expect(final).toMatchObject({ modo: "torneo", temporada: temporadaActual(Date.now()), estadoTorneo: "perdida", motivo: "limite_total" });
+});
+
+it("un reto libre nunca saca los setups de la cuenta del torneo abierta (ni al revés)", async () => {
+  const { t, activo, reto } = await inscribir();
+  const libre = await pedir("POST", "/api/fondeo", { token: t, cuerpo: { capital: 10_000, estilo: "intradia", activos: [activo] } });
+  expect([201, 422]).toContain(libre.status);
+  const { results } = await env.DB.prepare(
+    `SELECT a.setup FROM sesion_setups a JOIN sesion_setups b ON b.setup = a.setup JOIN sesiones s ON s.id = b.sesion
+     WHERE a.sesion = ? AND b.sesion <> a.sesion AND s.tipo = 'fondeo'`,
+  ).bind(reto.id).all();
+  expect(results).toEqual([]);
+});
+
+it("si la petición falla tras la decisión que rompe el −10 %, la cuenta del torneo no se queda abierta en el ranking", async () => {
+  const { t, reto } = await inscribir({ r: () => -5 });
+  await env.DB.exec("CREATE TRIGGER falla_cierre BEFORE UPDATE OF estado ON sesiones WHEN NEW.estado = 'terminada' BEGIN SELECT RAISE(ABORT, 'falla'); END");
+  try {
+    expect((await decidir(t, reto.id, reto.setupActual!, 2)).status).toBe(500);
+  } finally {
+    await env.DB.exec("DROP TRIGGER falla_cierre");
+  }
+  const fila = await env.DB.prepare("SELECT f.motivo, f.saldo AS saldo_reto, t.estado, t.saldo FROM retos_fondeo f JOIN torneos_fondeo t ON t.sesion = f.sesion WHERE f.sesion = ?")
+    .bind(reto.id).first<{ motivo: MotivoFinal | null; saldo_reto: number; estado: string; saldo: number }>();
+  expect([fila?.estado, fila?.saldo]).toEqual([estadoTrasFinal(fila!.motivo), fila?.saldo_reto]);
+});
+
+it("salirse pierde la cuenta en el mismo paso que cierra el reto", async () => {
+  const { t, reto } = await inscribir();
+  await env.DB.exec("CREATE TRIGGER falla_cierre BEFORE UPDATE OF estado ON torneos_fondeo WHEN NEW.estado = 'perdida' BEGIN SELECT RAISE(ABORT, 'falla'); END");
+  try {
+    expect((await pedir("POST", `/api/fondeo/${reto.id}/abandonar`, { token: t })).status).toBe(500);
+  } finally {
+    await env.DB.exec("DROP TRIGGER falla_cierre");
+  }
+  const fila = await env.DB.prepare("SELECT f.motivo, t.estado FROM retos_fondeo f JOIN torneos_fondeo t ON t.sesion = f.sesion WHERE f.sesion = ?")
+    .bind(reto.id).first<{ motivo: MotivoFinal | null; estado: string }>();
+  expect(fila?.estado).toBe(estadoTrasFinal(fila!.motivo));
 });
