@@ -7,21 +7,21 @@ import { exigirRegistrado } from "./acceso";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { decisionesDeSesion } from "./examenes";
-import { filaDeReto, listaDeReto, retoAbierto } from "./fondeo";
+import { type EstiloReto, filaDeReto, listaDeReto, retoAbierto } from "./fondeo";
 import { pasosDeReto } from "./fondeo-jugar";
 import { ErrorHttp, ID_SESION, json } from "./http";
-import { type EstadoTorneo, filaTorneo } from "./torneo";
+import { type EstadoTorneo, type InfoTorneo, filaTorneo, infoConPuesto } from "./torneo";
 
 export const PAGINA_RETOS = 20;
 
 export interface FinalReto {
-  id: string; capital: number; estilo: "intradia" | "swing"; activos: string[]; desde: string; hasta: string;   // "YYYY-MM-DD", incluidos
+  id: string; capital: number; estilo: EstiloReto; activos: string[]; desde: string; hasta: string;           // "YYYY-MM-DD", incluidos
   motivo: MotivoFinal; pct: number; saldo: number; curva: number[]; revision: RevisionFondeo;                     // curva: saldo tras cada decisión
-  modo: ModoReto; temporada?: string; estadoTorneo?: EstadoTorneo;                                              // los dos últimos, en el torneo
+  modo: ModoReto; temporada?: string; estadoTorneo?: EstadoTorneo; torneo?: InfoTorneo;                        // los tres últimos, en el torneo
 }
 
 export interface FilaHistorialReto {
-  id: string; creada: string; capital: number; estilo: "intradia" | "swing"; activos: string[];
+  id: string; creada: string; capital: number; estilo: EstiloReto; activos: string[];
   estado: "en_curso" | "terminada"; motivo: MotivoFinal | null; pct: number | null;
   modo: ModoReto; temporada?: string; estadoTorneo?: EstadoTorneo;
 }
@@ -31,9 +31,9 @@ export async function verFinalReto(env: Env, usuario: Usuario, id: string): Prom
   exigirRegistrado(usuario);
   const f = ID_SESION.test(id) ? await filaDeReto(env.DB, id) : null;
   if (!f || f.usuario !== usuario.id || !f.motivo) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
-  const [lista, pasos, decisiones] = await Promise.all([listaDeReto(env.DB, id), pasosDeReto(env.DB, id), decisionesDeSesion(env.DB, id)]);
-  const { cambios, curva } = repetirReto(f.capital / 100, pasos.map((p) => p.paso), f.modo !== "torneo");
   const t = f.modo === "torneo" ? await filaTorneo(env.DB, id) : null;
+  const [lista, pasos, decisiones] = await Promise.all([listaDeReto(env.DB, id), pasosDeReto(env.DB, id, t?.zona ?? null), decisionesDeSesion(env.DB, id)]);
+  const { cambios, curva } = repetirReto(f.capital / 100, pasos.map((p) => p.paso), f.modo !== "torneo");
   const porSetup = new Map(pasos.map((p, i) => [p.setup, { riesgo: p.paso.riesgo, cambio: cambios[i] ?? 0 }]));
   const base = construirRevision(decisiones, 1, lista.length);
   const revision: RevisionFondeo = {
@@ -44,7 +44,7 @@ export async function verFinalReto(env: Env, usuario: Usuario, id: string): Prom
     // la ventana [desde, hasta) no incluye su fin, que no tiene por qué ser medianoche: el último día es el de un instante antes
     desde: f.desde.slice(0, 10), hasta: new Date(Date.parse(f.hasta) - 1).toISOString().slice(0, 10),
     motivo: f.motivo, pct: f.pct ?? 0, saldo: f.saldo, curva, revision, modo: f.modo,
-    ...(t ? { temporada: t.temporada, estadoTorneo: t.estado } : {}),
+    ...(t ? { temporada: t.temporada, estadoTorneo: t.estado, torneo: await infoConPuesto(env.DB, t, usuario.id) } : {}),
   };
   return json(final);
 }

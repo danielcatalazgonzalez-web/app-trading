@@ -4,8 +4,8 @@
  * no se congelan: se leen de los mismos totales, y una fila sin dueño es una «Cuenta borrada».
  */
 import {
-  CALIBRACION, CAPITAL_TORNEO, DIAS_MINIMOS_TORNEO, LEYENDAS, MIN_DECISIONES_ACIERTOS, MIN_GANADORES, MIN_PERDEDORES, type TipoPeriodo,
-  esLeyendable, pctFinal, periodoAnterior, periodoDe, periodoDeClave, rangoDe,
+  CALIBRACION, CAPITAL_TORNEO, DIAS_MINIMOS_TORNEO, LEYENDAS, MIN_DECISIONES_ACIERTOS, MIN_GANADORES, MIN_PERDEDORES, SETUPS_MINIMOS_TORNEO,
+  type TipoPeriodo, esLeyendable, pctFinal, periodoAnterior, periodoDe, periodoDeClave, rangoDe,
 } from "@app/nucleo";
 import { exigirRegistrado } from "./acceso";
 import type { Usuario } from "./auth";
@@ -15,11 +15,15 @@ import { ErrorHttp, json } from "./http";
 export type TipoRanking = "puntuacion" | "torneo" | "aciertos" | "diario";
 export const TIPOS_RANKING: readonly TipoRanking[] = ["puntuacion", "torneo", "aciertos", "diario"];
 type EstadoTorneo = "en_curso" | "terminada" | "perdida";
-export interface FilaRanking { puesto: number; apodo: string | null; cifra: number; leyenda?: boolean; dias?: number; estado?: EstadoTorneo }
-export interface TuFila {
+/** Lo propio de una fila del competitivo (spec del hito 8, §17): la cifra son los puntos, y aquí va de dónde salen. */
+export interface DetalleTorneo { pct: number; caida: number; dias: number; setups: number }
+export interface FilaRanking extends Partial<DetalleTorneo> {
+  puesto: number; apodo: string | null; cifra: number; leyenda?: boolean; estado?: EstadoTorneo;
+}
+export interface TuFila extends Partial<DetalleTorneo> {
   puesto: number | null; total: number; cifra: number | null;
-  motivo: null | "sin_apodo" | "oculto" | "calibrando" | "inactivo" | "faltan_dias" | "faltan_decisiones" | "sin_participar" | "perdida";
-  falta?: number;   // días, decisiones o partidas que faltan
+  motivo: null | "sin_apodo" | "oculto" | "calibrando" | "inactivo" | "no_clasificado" | "faltan_decisiones" | "sin_participar" | "perdida";
+  falta?: number;   // decisiones o partidas que faltan
 }
 export interface Ranking { tipo: TipoRanking; periodo: string | null; cierra: string | null; filas: FilaRanking[]; tu: TuFila }
 
@@ -44,10 +48,11 @@ const DEFINICIONES: Record<TipoRanking, Definicion> = {
     periodo: null, desde: "puntuaciones x JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: null, orden: "x.puntuacion",
     requisito: () => `x.partidas >= ${CALIBRACION} AND x.ultima >= ?hace`, extra: "x.partidas, x.ultima", cifra: Math.round,
   },
+  // mientras dura la temporada sale todo el que sigue en pie; al cerrar, solo quien llegó a 50 setups en 10 días
   torneo: {
-    periodo: "temporada", desde: "torneos_fondeo x LEFT JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: "x.temporada", orden: "x.saldo",
-    requisito: (cerrado) => `x.estado IN ('en_curso', 'terminada')${cerrado ? ` AND x.dias >= ${DIAS_MINIMOS_TORNEO}` : ""}`,
-    extra: "x.dias, x.estado", cifra: (saldo) => pctFinal(saldo, CAPITAL_TORNEO * 100),
+    periodo: "temporada", desde: "torneos_fondeo x LEFT JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: "x.temporada", orden: "x.puntos",
+    requisito: (cerrado) => `x.estado IN ('en_curso', 'terminada')${cerrado ? ` AND x.dias >= ${DIAS_MINIMOS_TORNEO} AND x.setups >= ${SETUPS_MINIMOS_TORNEO}` : ""}`,
+    extra: "x.dias, x.estado, x.setups, x.saldo, x.caida", cifra: (v) => v,
   },
   aciertos: {
     periodo: "mes", desde: "aciertos_mes x LEFT JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: "x.mes", orden: "x.pct",
@@ -63,8 +68,12 @@ const DEFINICIONES: Record<TipoRanking, Definicion> = {
 
 interface FilaLeida {
   usuario: string | null; apodo: string | null; oculto: number | null; valor: number; alcanzado: string;
-  partidas?: number; ultima?: string; dias?: number; estado?: EstadoTorneo; decisiones?: number; gan_vistos?: number; perd_vistos?: number;
+  partidas?: number; ultima?: string; dias?: number; estado?: EstadoTorneo; setups?: number; saldo?: number; caida?: number;
+  decisiones?: number; gan_vistos?: number; perd_vistos?: number;
 }
+
+const detalleTorneo = (f: FilaLeida): DetalleTorneo =>
+  ({ pct: pctFinal(f.saldo ?? 0, CAPITAL_TORNEO * 100), caida: f.caida ?? 0, dias: f.dias ?? 0, setups: f.setups ?? 0 });
 
 /** Quién sale: con apodo y sin ocultarse; en un periodo cerrado, también las cuentas borradas. */
 const visible = (cerrado: boolean) => `((u.apodo IS NOT NULL AND u.oculto = 0)${cerrado ? " OR x.usuario IS NULL" : ""})`;
@@ -100,13 +109,13 @@ function aFila(tipo: TipoRanking, d: Definicion, f: FilaLeida, puesto: number): 
   const cifra = d.cifra(f.valor);
   const fila: FilaRanking = { puesto, apodo: f.usuario === null ? null : f.apodo, cifra };
   if (tipo === "puntuacion" && puesto <= LEYENDAS && esLeyendable(rangoDe(f.valor).rango)) fila.leyenda = true;
-  if (tipo === "torneo") Object.assign(fila, { dias: f.dias, estado: f.estado });
+  if (tipo === "torneo") Object.assign(fila, detalleTorneo(f), { estado: f.estado });
   return fila;
 }
 
 /** La lista de los 100 primeros y el total de visibles, de la caché del Worker si es reciente (decisión 7 del plan). */
 async function lista(env: Env, tipo: TipoRanking, periodo: string | null, cerrado: boolean, ahora: number): Promise<{ filas: FilaRanking[]; total: number }> {
-  const clave = new Request(`https://rankings.interno/${tipo}/${periodo ?? "siempre"}`);
+  const clave = new Request(`https://rankings.interno/${tipo}/${periodo ?? "siempre"}/${cerrado ? "cerrado" : "abierto"}`);
   const conCache = env.SIN_CACHE_RANKINGS !== "1";
   if (conCache) {
     const guardada = await caches.default.match(clave);
@@ -139,7 +148,7 @@ function loQueFalta(tipo: TipoRanking, f: FilaLeida, cerrado: boolean, ahora: nu
       return null;
     case "torneo":
       if (f.estado === "perdida") return { motivo: "perdida" };
-      if (cerrado && (f.dias ?? 0) < DIAS_MINIMOS_TORNEO) return { motivo: "faltan_dias", falta: DIAS_MINIMOS_TORNEO - (f.dias ?? 0) };
+      if (cerrado && ((f.dias ?? 0) < DIAS_MINIMOS_TORNEO || (f.setups ?? 0) < SETUPS_MINIMOS_TORNEO)) return { motivo: "no_clasificado" };
       return null;
     case "aciertos": {
       const falta = Math.max(MIN_DECISIONES_ACIERTOS - (f.decisiones ?? 0), MIN_GANADORES - (f.gan_vistos ?? 0), MIN_PERDEDORES - (f.perd_vistos ?? 0));
@@ -170,15 +179,18 @@ async function tuFila(db: D1Database, tipo: TipoRanking, periodo: string | null,
   ).bind(usuarioId, ...(d.columnaPeriodo ? [periodo] : [])).first<FilaLeida>();
   if (!propia) return { puesto: null, total, cifra: null, ...SIN_FILA[tipo] };
   const cifra = d.cifra(propia.valor);
+  const detalle = tipo === "torneo" ? detalleTorneo(propia) : {};
   const falta = loQueFalta(tipo, propia, cerrado, ahora);
-  if (falta) return { puesto: null, total, cifra, ...falta };
+  if (falta) return { puesto: null, total, cifra, ...falta, ...detalle };
   const { donde, valores } = consulta(d, periodo, cerrado, ahora);
   const delante = await db.prepare(
     `SELECT COUNT(*) AS n FROM ${d.desde} WHERE ${donde} AND ${visible(cerrado)}
        AND (${d.orden} > ? OR (${d.orden} = ? AND x.alcanzado < ?)) AND (x.usuario IS NULL OR x.usuario != ?)`,
   ).bind(...valores, propia.valor, propia.valor, propia.alcanzado, usuarioId).first<{ n: number }>();
   const motivo: TuFila["motivo"] = propia.apodo === null ? "sin_apodo" : propia.oculto === 1 ? "oculto" : null;
-  return { puesto: (delante?.n ?? 0) + 1, total: total + (motivo === null ? 0 : 1), cifra, motivo };
+  const puesto = (delante?.n ?? 0) + 1;
+  // el total de la lista puede venir de la caché (hasta 5 minutos): nunca menos que tu puesto
+  return { puesto, total: Math.max(total + (motivo === null ? 0 : 1), puesto), cifra, motivo, ...detalle };
 }
 
 /** Tu fila en un ranking y periodo (el perfil público y el estado del torneo la usan con el periodo actual). */

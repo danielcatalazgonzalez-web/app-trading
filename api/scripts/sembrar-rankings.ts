@@ -35,6 +35,11 @@ if (!process.argv.includes("--borrar")) {
     const id = `${PREFIJO}${String(i).padStart(2, "0")}`;
     const apodo = `${NOMBRES[i % NOMBRES.length]}_${NOMBRES[Math.floor(i / NOMBRES.length) % NOMBRES.length]}${i}`;
     const alcanzado = iso(ahora - (i + 1) * 60_000);
+    // el competitivo: rentabilidades de +6 % a −13,5 %, caídas de 0 a 8,75 % y los puntos de la regla (rentabilidad − ½ caída)
+    const capital = CAPITAL_TORNEO * 100;
+    const saldo = capital + (12 - i) * 50_000;
+    const pct = ((saldo - capital) / capital) * 100;
+    const caida = (i % 8) * 1.25;
     sentencias.push(
       `INSERT INTO usuarios (id, anonimo, creado, apodo, apodo_normal, apodo_cambiado, oculto, publica)
        VALUES (${q(id)}, 0, ${q(iso(ahora - 86_400_000))}, ${q(apodo)}, ${q(normalizarApodo(apodo))}, ${q(alcanzado)}, 0, ${i % 2})`,
@@ -44,8 +49,9 @@ if (!process.argv.includes("--borrar")) {
       `INSERT INTO aciertos_mes (usuario, mes, gan_vistos, gan_cogidos, perd_vistos, perd_evitados, decisiones, pct, alcanzado)
        VALUES (${q(id)}, ${q(mes)}, 50, ${35 - (i % 20)}, 70, ${50 - (i % 25)}, 120, ${Math.round(((35 - (i % 20)) / 50 + (50 - (i % 25)) / 70) * 5000) / 100}, ${q(alcanzado)})`,
       `INSERT INTO diario_semanas (usuario, semana, r_total, retos, alcanzado) VALUES (${q(id)}, ${q(semana)}, ${Math.round((4 - i * 0.2) * 100) / 100}, ${1 + (i % 5)}, ${q(alcanzado)})`,
-      `INSERT INTO torneos_fondeo (temporada, usuario, sesion, zona, saldo, dias, estado, alcanzado)
-       VALUES (${q(temporada)}, ${q(id)}, NULL, 'Europe/Madrid', ${CAPITAL_TORNEO * 100 + (12 - i) * 50_000}, ${i % 14}, ${q(i % 9 === 8 ? "perdida" : "en_curso")}, ${q(alcanzado)})`,
+      `INSERT INTO torneos_fondeo (temporada, usuario, sesion, zona, saldo, dias, estado, alcanzado, setups, maximo, caida, puntos)
+       VALUES (${q(temporada)}, ${q(id)}, NULL, 'Europe/Madrid', ${saldo}, ${i % 14}, ${q(i % 9 === 8 ? "perdida" : "en_curso")}, ${q(alcanzado)},
+               ${(i * 7) % 90}, ${Math.max(capital, saldo)}, ${caida}, ${Math.round((pct - caida / 2) * 100) / 100})`,
     );
   }
 }

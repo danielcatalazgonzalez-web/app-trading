@@ -1,15 +1,27 @@
 /**
- * El torneo de fondeo (spec del hito 8, §8): una cuenta por participante y temporada de 2 meses (UTC), sin objetivo y
- * sin cierre por inactividad. Romper un límite o salirse la pierde; al acabar la temporada se cierra con su %.
+ * El competitivo, el torneo de fondeo (spec del hito 8, §8 y §17): una cuenta por participante y temporada de 2 meses
+ * (UTC), sin objetivo y sin cierre por inactividad. Romper un límite o salirse la pierde; al acabar la temporada se
+ * cierra con su %. El ranking lo ordenan los puntos: la rentabilidad menos la mitad de la peor caída desde el máximo.
  */
-import { DIAS_MINIMOS_TORNEO, type MotivoFinal, fechaLocal, pctFinal, periodoDe, periodoDeClave } from "@app/nucleo";
+import {
+  CAPITAL_TORNEO, DIAS_MINIMOS_TORNEO, type MotivoFinal, SETUPS_MINIMOS_TORNEO, fechaLocal, pctFinal, periodoDe, periodoDeClave,
+} from "@app/nucleo";
 import { type FilaReto, cerrarReto, filaDeReto } from "./fondeo";
-import { posicionEn } from "./rankings";
+import { type TuFila, posicionEn } from "./rankings";
 
 export type EstadoTorneo = "en_curso" | "terminada" | "perdida";
-export interface FilaTorneo { temporada: string; zona: string; dias: number; estado: EstadoTorneo }
-/** Lo que ve la app del torneo; `puesto` y `total` salen del ranking (tarea 9). */
-export interface InfoTorneo { temporada: string; cierra: string; dias: number; diasMinimos: number; puesto: number | null; total: number }
+/** La cuenta del torneo tal como se guarda: `caida` (la peor desde el máximo) y `puntos`, en %. */
+export interface FilaTorneo {
+  temporada: string; zona: string; dias: number; estado: EstadoTorneo; setups: number; saldo: number; caida: number; puntos: number;
+}
+/** Lo que ve la app del torneo; `puesto`, `total` y `motivo` salen de su fila en el ranking. */
+export interface InfoTorneo {
+  temporada: string; cierra: string; dias: number; diasMinimos: number; setups: number; setupsMinimos: number; pct: number; caida: number;
+  puntos: number; puesto: number | null; total: number; motivo: TuFila["motivo"];
+}
+
+const COLUMNAS_TORNEO = "temporada, zona, dias, estado, setups, saldo, caida, puntos";
+const CAPITAL = CAPITAL_TORNEO * 100;   // en céntimos
 
 const POR_LOTE = 20;   // 5 parámetros por cuenta en el cierre: 100 (D1 admite 100 por consulta)
 
@@ -24,17 +36,24 @@ export function estadoTrasFinal(final: MotivoFinal | null): EstadoTorneo {
 }
 
 export async function filaTorneo(db: D1Database, sesion: string): Promise<FilaTorneo | null> {
-  return db.prepare("SELECT temporada, zona, dias, estado FROM torneos_fondeo WHERE sesion = ?").bind(sesion).first<FilaTorneo>();
+  return db.prepare(`SELECT ${COLUMNAS_TORNEO} FROM torneos_fondeo WHERE sesion = ?`).bind(sesion).first<FilaTorneo>();
 }
+
+/** La cuenta recién inscrita: el capital entero, sin caída ni puntos. */
+export const torneoNuevo = (temporada: string, zona: string): FilaTorneo =>
+  ({ temporada, zona, dias: 0, estado: "en_curso", setups: 0, saldo: CAPITAL, caida: 0, puntos: 0 });
 
 export function infoTorneo(t: FilaTorneo): InfoTorneo {
-  return { temporada: t.temporada, cierra: iso(finTemporada(t.temporada)), dias: t.dias, diasMinimos: DIAS_MINIMOS_TORNEO, puesto: null, total: 0 };
+  return {
+    temporada: t.temporada, cierra: iso(finTemporada(t.temporada)), dias: t.dias, diasMinimos: DIAS_MINIMOS_TORNEO, setups: t.setups,
+    setupsMinimos: SETUPS_MINIMOS_TORNEO, pct: pctFinal(t.saldo, CAPITAL), caida: t.caida, puntos: t.puntos, puesto: null, total: 0, motivo: null,
+  };
 }
 
-/** Lo mismo con tu puesto en el ranking del torneo de esa temporada (el que tendrías, si aún no sales en él). */
+/** Lo mismo con tu fila en el ranking del torneo de esa temporada (el puesto que tendrías, si aún no sales en él). */
 export async function infoConPuesto(db: D1Database, t: FilaTorneo, usuarioId: string): Promise<InfoTorneo> {
   const tu = await posicionEn(db, "torneo", t.temporada, usuarioId);
-  return { ...infoTorneo(t), puesto: tu.puesto, total: tu.total };
+  return { ...infoTorneo(t), puesto: tu.puesto, total: tu.total, motivo: tu.motivo };
 }
 
 /**
@@ -56,13 +75,17 @@ export async function cerrarSiAcabo(db: D1Database, f: FilaReto, ahora: number, 
 }
 
 /**
- * Tras una decisión del torneo: el saldo (y cuándo cambió, para los empates), el estado y, si entró, su fecha local en
- * los días operados. La última sentencia devuelve los días operados de la temporada. Con `tras`, van en el mismo lote
- * que el avance del reto y solo cuentan si el reto quedó en ese punto: o se guarda todo, o nada.
+ * Tras una decisión del torneo: el saldo (y cuándo cambió, para los empates), el estado, un setup jugado más, el máximo,
+ * la peor caída desde él, los puntos y, si entró, su fecha local en los días operados. La última sentencia devuelve la
+ * cuenta como queda. Con `tras`, van en el mismo lote que el avance del reto y solo cuentan si el reto quedó en ese
+ * punto: o se guarda todo, o nada.
  */
 export function sentenciasJugadaTorneo(db: D1Database, sesion: string, t: FilaTorneo, entra: boolean, saldo: number, final: MotivoFinal | null,
                                        ahora: number, tras?: { respondidos: number; ultima: string }): D1PreparedStatement[] {
   const avanzo = (n: number) => tras ? ` AND EXISTS (SELECT 1 FROM retos_fondeo WHERE sesion = ?1 AND respondidos = ?${n} AND ultima = ?${n + 1})` : "";
+  // en el SET, las columnas valen lo de antes: la caída nueva sale del máximo nuevo, y los puntos, de la caída nueva
+  const maximo = "MAX(maximo, ?2)";
+  const caida = `MAX(caida, ROUND((${maximo} - ?2) * 100.0 / ${maximo}, 2))`;
   const extra = tras ? [tras.respondidos, tras.ultima] : [];
   const sentencias: D1PreparedStatement[] = [];
   if (entra) {
@@ -72,16 +95,17 @@ export function sentenciasJugadaTorneo(db: D1Database, sesion: string, t: FilaTo
   }
   sentencias.push(db.prepare(
     `UPDATE torneos_fondeo SET saldo = ?2, estado = ?3, alcanzado = CASE WHEN saldo <> ?2 THEN ?4 ELSE alcanzado END,
+       setups = setups + 1, maximo = ${maximo}, caida = ${caida}, puntos = ROUND(?5 - ${caida} / 2.0, 2),
        dias = (SELECT COUNT(*) FROM dias_torneo d WHERE d.temporada = torneos_fondeo.temporada AND d.usuario = torneos_fondeo.usuario)
-     WHERE sesion = ?1${avanzo(5)} RETURNING dias`,
-  ).bind(sesion, saldo, estadoTrasFinal(final), iso(ahora), ...extra));
+     WHERE sesion = ?1${avanzo(6)} RETURNING ${COLUMNAS_TORNEO}`,
+  ).bind(sesion, saldo, estadoTrasFinal(final), iso(ahora), pctFinal(saldo, CAPITAL), ...extra));
   return sentencias;
 }
 
 /** Lo mismo, guardado por su cuenta. Devuelve los días operados de la temporada. */
 export async function anotarJugadaTorneo(db: D1Database, sesion: string, t: FilaTorneo, entra: boolean, saldo: number,
                                          final: MotivoFinal | null, ahora: number): Promise<number> {
-  const resultados = await db.batch<{ dias: number }>(sentenciasJugadaTorneo(db, sesion, t, entra, saldo, final, ahora));
+  const resultados = await db.batch<FilaTorneo>(sentenciasJugadaTorneo(db, sesion, t, entra, saldo, final, ahora));
   return resultados.at(-1)?.results[0]?.dias ?? t.dias;
 }
 

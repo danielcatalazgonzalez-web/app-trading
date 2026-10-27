@@ -3,7 +3,7 @@
  * servidor. El «después» llega recortado y sin el lado contrario a la estrategia (decisión 2 del plan).
  */
 import {
-  type MotivoFinal, type PasoReto, type ResultadoLado, type SetupDespues, aplicarDecision, pctFinal, recortarVelas, riesgoValido,
+  type MotivoFinal, type PasoReto, type ResultadoLado, type SetupDespues, aplicarDecision, fechaLocal, pctFinal, recortarVelas, riesgoValido,
   recorteDespues, repetirReto,
 } from "@app/nucleo";
 import { exigirRegistrado } from "./acceso";
@@ -11,13 +11,13 @@ import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import {
-  type EstadoReto, type FilaReto, type SetupLista, caducado, cerrarReto, cierreDeSesion, estadoReto, filaDeReto, listaDeReto,
+  type EstadoReto, type FilaReto, type SetupLista, caducado, cerrarReto, cierreDeSesion, estadoReto, filaDeReto, listaDeReto, vistaTorneo,
 } from "./fondeo";
 import { ErrorHttp, ID_SESION, json } from "./http";
 import { comprobarLimites } from "./limites";
 import { type CambioPuntuacion, puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
-import { cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoConPuesto, sentenciasJugadaTorneo } from "./torneo";
+import { type FilaTorneo, cerrarSiAcabo, filaTorneo, sentenciasJugadaTorneo } from "./torneo";
 
 export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"]; direccion: "compra" | "venta"; resultado: ResultadoLado }
 export interface RespuestaReto {
@@ -31,17 +31,21 @@ const cerrado = () => new ErrorHttp(409, "reto_cerrado", "Este reto ya está cer
 const respondido = (cuerpo: RespuestaReto) => new ErrorHttp(409, "respondido", "Este setup ya está respondido", {}, { ...cuerpo });
 const conFinal = (f: FilaReto) => (f.motivo ? { final: { motivo: f.motivo, pct: f.pct ?? 0 } } : {});
 
-/** Las decisiones del reto en su orden, listas para repetirlas con `repetirReto`. */
-export async function pasosDeReto(db: D1Database, sesion: string): Promise<{ setup: string; paso: PasoReto; puntos: number | null }[]> {
+/**
+ * Las decisiones del reto en su orden, listas para repetirlas con `repetirReto`. El día de cada una es el del mes del
+ * setup; en el torneo (con su `zona`), el del jugador cuando respondió, como al jugarla.
+ */
+export async function pasosDeReto(db: D1Database, sesion: string, zona: string | null = null): Promise<{ setup: string; paso: PasoReto; puntos: number | null }[]> {
   const { results } = await db.prepare(
-    `SELECT r.setup, r.riesgo, r.r_compra, r.r_venta, r.puntos, st.direccion, st.momento
+    `SELECT r.setup, r.riesgo, r.r_compra, r.r_venta, r.puntos, r.creada, st.direccion, st.momento
      FROM respuestas r JOIN sesion_setups ss ON ss.sesion = r.sesion AND ss.setup = r.setup JOIN setups st ON st.id = r.setup
      WHERE r.sesion = ? ORDER BY ss.orden`,
-  ).bind(sesion).all<{ setup: string; riesgo: number | null; r_compra: number; r_venta: number; puntos: number | null; direccion: string;
-    momento: string }>();
+  ).bind(sesion).all<{ setup: string; riesgo: number | null; r_compra: number; r_venta: number; puntos: number | null; creada: string;
+    direccion: string; momento: string }>();
   return results.map((f) => ({
-    setup: f.setup, paso: { riesgo: f.riesgo, r: f.direccion === "compra" ? f.r_compra : f.r_venta, dia: f.momento.slice(0, 10) },
-    puntos: f.puntos,
+    setup: f.setup, puntos: f.puntos,
+    paso: { riesgo: f.riesgo, r: f.direccion === "compra" ? f.r_compra : f.r_venta,
+            dia: zona === null ? f.momento.slice(0, 10) : fechaLocal(zona, Date.parse(f.creada)) },
   }));
 }
 
@@ -61,12 +65,13 @@ export async function despuesDeReto(env: Env, lista: SetupLista[], setup: string
  * los puntos, de lo guardado.
  */
 async function respuestaGuardada(env: Env, f: FilaReto, lista: SetupLista[], setup: string, direccion: "compra" | "venta"): Promise<RespuestaReto> {
-  const pasos = await pasosDeReto(env.DB, f.sesion);
+  const t = f.modo === "torneo" ? await filaTorneo(env.DB, f.sesion) : null;
+  const pasos = await pasosDeReto(env.DB, f.sesion, t?.zona ?? null);
   const { cambios } = repetirReto(f.capital / 100, pasos.map((p) => p.paso), f.modo !== "torneo");
   const i = pasos.findIndex((p) => p.setup === setup);
-  const t = f.modo === "torneo" ? await filaTorneo(env.DB, f.sesion) : null;
   return { despues: await despuesDeReto(env, lista, setup, direccion), r: pasos[i].paso.r, cambio: cambios[i] ?? 0,
-           reto: estadoReto(f, lista, t ? await infoConPuesto(env.DB, t, f.usuario) : undefined), ...conFinal(f), riesgo: pasos[i].paso.riesgo, puntos: pasos[i].puntos };
+           reto: estadoReto(f, lista, t ? await vistaTorneo(env.DB, t, f.usuario) : undefined), ...conFinal(f), riesgo: pasos[i].paso.riesgo,
+           puntos: pasos[i].puntos };
 }
 
 const temporadaCerrada = () => new ErrorHttp(409, "temporada_cerrada", "La temporada del torneo ya ha terminado");
@@ -101,15 +106,17 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
   const r = despues[datos.direccion].r;
   const riesgoAplicado = entra ? Math.round(riesgo! * 100) / 100 : null;   // 0,15000000000000002 → 0,15
+  // el día del límite diario: en el libre, el del mes del setup; en el torneo, el del jugador (su fecha de hoy)
+  const dia = t ? fechaLocal(t.zona, ahora) : lista[datos.orden].momento.slice(0, 10);
   const paso = aplicarDecision({ capital: f.capital, saldo: f.saldo, saldoDia: f.saldo_dia, dia: f.dia, respondidos: f.respondidos },
-                               { riesgo: riesgoAplicado, r, dia: lista[datos.orden].momento.slice(0, 10) }, !torneo);
+                               { riesgo: riesgoAplicado, r, dia }, !torneo);
   const { estado, cambio } = paso;
   const final: MotivoFinal | null = paso.final ?? (estado.respondidos === lista.length ? "fin_mes" : null);
   const pct = final ? pctFinal(estado.saldo, f.capital) : null;
   const momento = new Date(ahora).toISOString();
   // Avance condicional: de dos peticiones a la vez con el mismo estado, solo una guarda la respuesta y mueve el reto. El
   // cierre de la sesión y la cuenta del torneo van en el mismo lote: si algo falla, no queda nada a medias.
-  const resultados = await env.DB.batch<{ dias: number }>([
+  const resultados = await env.DB.batch<FilaTorneo>([
     env.DB.prepare(
       `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada, riesgo)
        SELECT ?, ?, ?, 1, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM retos_fondeo WHERE sesion = ? AND respondidos = ? AND motivo IS NULL)
@@ -127,12 +134,12 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
     if (await yaRespondido(f.sesion)) throw respondido(await respuestaGuardada(env, f, lista, setup, datos.direccion));
     throw f.motivo ? cerrado() : new ErrorHttp(409, "fuera_de_turno", "Este no es el setup que toca");
   }
-  const dias = t ? resultados.at(-1)?.results[0]?.dias ?? t.dias : 0;
+  const cuenta = t ? resultados.at(-1)?.results[0] ?? t : null;   // la cuenta del torneo como quedó
   const { cambio: puntuacion } = await puntuarPendientes(env.DB, usuario, ahora);
   const nueva: FilaReto = { ...f, saldo: estado.saldo, saldo_dia: estado.saldoDia, dia: estado.dia, respondidos: estado.respondidos,
                             ultima: momento, motivo: final, pct, terminada: final ? momento : null };
-  const info = t ? await infoConPuesto(env.DB, { ...t, dias, estado: estadoTrasFinal(final) }, usuario.id) : undefined;
-  const cuerpo: RespuestaReto = { despues: recortado(despues, lista, setup, datos.direccion), r, cambio, reto: estadoReto(nueva, lista, info),
+  const vista = cuenta ? await vistaTorneo(env.DB, cuenta, usuario.id, ahora) : undefined;
+  const cuerpo: RespuestaReto = { despues: recortado(despues, lista, setup, datos.direccion), r, cambio, reto: estadoReto(nueva, lista, vista),
                                   ...conFinal(nueva), riesgo: riesgoAplicado, ...(puntuacion ? { puntuacion } : {}) };
   return json(cuerpo, 201);
 }

@@ -399,3 +399,15 @@ Una sección nueva, «Rankings y privacidad»:
   - al volver a abrir el resultado del reto diario, ya no sale el total de puntos de los 5 (llega con la navegación);
   - las listas de rankings tardan hasta 5 minutos en reflejar a quien se oculta (solo la fila propia va al momento);
   - `apodos_retenidos` no purga los caducados.
+
+## 17. El competitivo (cambio del 2026-10-27)
+
+Tras ver el hito en local, el torneo cambia así. Donde choque con §8 o §9, manda esto.
+
+1. **Nombre.** En la app se llama «Competitivo»: la opción del reto de fondeo, la pestaña de Rankings y su distintivo. Por dentro sigue siendo `torneo` (modo, tipo de ranking y tablas). La ruta pasa a `/fondeo/competitivo`.
+2. **Setups.** No se eligen activos ni estilo: la cuenta saca al azar setups **difíciles** de todos los activos, de intradía y swing mezclados, sin los ya vistos ni los de un examen o reto abiertos. Cada participante tiene su propia lista, en orden de fecha y sin dos del mismo activo que se solapen (como en el libre). Como mucho 500 setups; si se acaban, la cuenta termina (`fin_mes`, «Se acabaron los setups de tu cuenta») y sigue en el ranking. Para inscribirse tiene que haber al menos 50.
+3. **Indicadores.** Lo único que cada uno cambia son los indicadores del gráfico, como en el resto de la app.
+4. **El día.** El límite diario (−5 %) va por el día real del jugador, en la zona fijada al inscribirse, no por el día del mercado del setup. El límite total es fijo: 90.000 $ (el capital menos un 10 %), suba lo que suba el saldo.
+5. **Puntos.** El ranking se ordena por **puntos = rentabilidad − ½ × peor caída**, los dos en %. La peor caída es lo máximo que ha bajado el saldo desde el más alto que tuvo (que empieza en el capital). Empate: quien llegó antes. Cada fila enseña los puntos, la rentabilidad, la caída, los días operados y los setups jugados.
+6. **Clasificar.** Mientras dura la temporada sale todo el que sigue en pie. Al cerrarla solo cuentan quienes jugaron al menos **50 setups** (también los «No entrar») en al menos **10 días distintos** con alguna entrada; los demás quedan «No clasificado».
+7. **Inicio.** Con una cuenta abierta, Inicio enseña su puesto, sus puntos, la rentabilidad y lo que le falta para clasificar, junto a la tarjeta del reto de fondeo. Sin cuenta, invita a inscribirse.

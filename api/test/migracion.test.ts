@@ -192,7 +192,10 @@ it("hito 8: tablas, columnas e índices nuevos, y vaciarTablasRangos las deja va
   expect(await columnasDe("puntuaciones_dias")).toEqual(["usuario", "fecha", "puntuacion"]);
   expect(await columnasDe("aciertos_mes")).toEqual(["id", "usuario", "mes", "gan_vistos", "gan_cogidos", "perd_vistos", "perd_evitados", "decisiones", "pct", "alcanzado"]);
   expect(await columnasDe("diario_semanas")).toEqual(["id", "usuario", "semana", "r_total", "retos", "alcanzado"]);
-  expect(await columnasDe("torneos_fondeo")).toEqual(["id", "temporada", "usuario", "sesion", "zona", "saldo", "dias", "estado", "alcanzado"]);
+  expect(await columnasDe("torneos_fondeo")).toEqual(["id", "temporada", "usuario", "sesion", "zona", "saldo", "dias", "estado", "alcanzado",
+    "setups", "maximo", "caida", "puntos"]);   // las cuatro últimas, del competitivo (0008)
+  const ranking = await env.DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'torneos_fondeo_ranking'").first<{ sql: string }>();
+  expect(ranking?.sql).toContain("(temporada, estado, puntos DESC, alcanzado)");
   expect(await columnasDe("dias_torneo")).toEqual(["temporada", "usuario", "fecha"]);
   const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all<{ name: string }>();
   expect(results.map((r) => r.name)).toEqual(expect.arrayContaining(["usuarios_apodo", "respuestas_pendientes", "puntuaciones_ranking", "aciertos_mes_usuario",

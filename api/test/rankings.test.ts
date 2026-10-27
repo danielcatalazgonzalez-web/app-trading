@@ -80,24 +80,32 @@ it("Leyenda: solo los 10 primeros que sean al menos Experto", async () => {
   expect((await (await pedir("GET", "/api/yo/rango", { token: jugadores[11].t })).json<{ leyenda: boolean }>()).leyenda).toBe(false);
 });
 
-it("torneo: el perdido no sale; en la temporada anterior hacen falta 10 días", async () => {
+it("competitivo: ordena por puntos (rentabilidad − ½ caída), el perdido no sale y al cerrar hacen falta 50 setups en 10 días", async () => {
   const actual = periodoDe("temporada", Date.now()).clave;
   const anterior = periodoAnterior("temporada", actual);
-  const [a, b, c] = [await jugador(), await jugador(), await jugador()];
-  const fila = (usuario: string, temporada: string, saldo: number, dias: number, estado: string) =>
-    env.DB.prepare("INSERT INTO torneos_fondeo (temporada, usuario, sesion, zona, saldo, dias, estado, alcanzado) VALUES (?, ?, ?, 'UTC', ?, ?, ?, ?)")
-      .bind(temporada, usuario, crypto.randomUUID(), saldo, dias, estado, hace(1)).run();
-  await fila(a.id, actual, 10_500_000, 3, "en_curso");
-  await fila(b.id, actual, 11_000_000, 4, "perdida");
-  await fila(a.id, anterior, 10_800_000, 12, "terminada");
-  await fila(c.id, anterior, 11_500_000, 7, "terminada");
+  const [a, b, c, d] = [await jugador(), await jugador(), await jugador(), await jugador()];
+  const fila = (usuario: string, temporada: string, saldo: number, caida: number, dias: number, setups: number, estado: string) =>
+    env.DB.prepare(`INSERT INTO torneos_fondeo (temporada, usuario, sesion, zona, saldo, dias, estado, alcanzado, setups, caida, puntos)
+                    VALUES (?, ?, ?, 'UTC', ?, ?, ?, ?, ?, ?, ROUND((? - 10000000) / 100000.0 - ? / 2.0, 2))`)
+      .bind(temporada, usuario, crypto.randomUUID(), saldo, dias, estado, hace(1), setups, caida, saldo, caida).run();
+  await fila(a.id, actual, 11_500_000, 9, 3, 20, "en_curso");    // +15 % − 4,5 = 10,5
+  await fila(d.id, actual, 11_200_000, 2, 2, 8, "en_curso");     // +12 % − 1 = 11: gana con menos rentabilidad
+  await fila(b.id, actual, 11_000_000, 0, 4, 30, "perdida");
+  await fila(a.id, anterior, 10_800_000, 0, 12, 60, "terminada");
+  await fila(c.id, anterior, 11_500_000, 0, 12, 49, "terminada");   // 10 días pero 49 setups
+  await fila(d.id, anterior, 11_500_000, 0, 9, 80, "terminada");    // 80 setups pero 9 días
   const ahora = (await ranking(c.t, "torneo")).cuerpo!;
-  expect(ahora.filas).toEqual([{ puesto: 1, apodo: a.apodo, cifra: 5, dias: 3, estado: "en_curso" }]);
+  expect(ahora.filas).toEqual([
+    { puesto: 1, apodo: d.apodo, cifra: 11, pct: 12, caida: 2, dias: 2, setups: 8, estado: "en_curso" },
+    { puesto: 2, apodo: a.apodo, cifra: 10.5, pct: 15, caida: 9, dias: 3, setups: 20, estado: "en_curso" },
+  ]);
   expect(ahora.tu).toMatchObject({ motivo: "sin_participar" });
+  expect((await ranking(a.t, "torneo")).cuerpo!.tu).toEqual({ puesto: 2, total: 2, cifra: 10.5, motivo: null, pct: 15, caida: 9, dias: 3, setups: 20 });
   expect((await ranking(b.t, "torneo")).cuerpo!.tu).toMatchObject({ motivo: "perdida" });
   const antes = (await ranking(c.t, "torneo", "anterior")).cuerpo!;
   expect(antes.filas.map((f) => f.apodo)).toEqual([a.apodo]);
-  expect(antes.tu).toEqual({ puesto: null, total: 1, cifra: 15, motivo: "faltan_dias", falta: 3 });
+  expect(antes.tu).toEqual({ puesto: null, total: 1, cifra: 15, motivo: "no_clasificado", pct: 15, caida: 0, dias: 12, setups: 49 });
+  expect((await ranking(d.t, "torneo", "anterior")).cuerpo!.tu).toMatchObject({ motivo: "no_clasificado", dias: 9, setups: 80 });
   expect(antes.periodo).toBe(anterior);
 });
 

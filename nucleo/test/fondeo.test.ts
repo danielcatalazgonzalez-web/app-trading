@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  CAPITAL_TORNEO, type CandidatoReto, DIAS_MINIMOS_TORNEO, DIAS_VENTANA_TORNEO, MIN_SETUPS_TORNEO, RIESGO_MAX_TORNEO, RIESGO_MIN_TORNEO,
-  aplicarDecision, construirListaReto, elegirVentana, estadoInicial, iniciosVentanas, pctFinal, posicionDia, recortarVelas, recorteDespues,
+  CAPITAL_TORNEO, type CandidatoReto, DIAS_MINIMOS_TORNEO, LISTA_TORNEO, RIESGO_MAX_TORNEO, RIESGO_MIN_TORNEO, SETUPS_MINIMOS_TORNEO,
+  aplicarDecision, construirListaReto, elegirListaTorneo, elegirVentana, estadoInicial, iniciosVentanas, pctFinal, posicionDia, recortarVelas, recorteDespues,
   repetirReto, riesgoValido,
 } from "../src/fondeo";
 
@@ -25,8 +25,8 @@ describe("riesgoValido", () => {
 });
 
 describe("las condiciones del torneo", () => {
-  it("las mismas para todos: 100.000 $, 60 días con al menos 40 setups y 10 días operados", () => {
-    expect([CAPITAL_TORNEO, DIAS_VENTANA_TORNEO, MIN_SETUPS_TORNEO, DIAS_MINIMOS_TORNEO]).toEqual([100_000, 60, 40, 10]);
+  it("las mismas para todos: 100.000 $, hasta 500 setups y, para clasificar, 50 setups en 10 días operados", () => {
+    expect([CAPITAL_TORNEO, LISTA_TORNEO, SETUPS_MINIMOS_TORNEO, DIAS_MINIMOS_TORNEO]).toEqual([100_000, 500, 50, 10]);
   });
 });
 
@@ -166,5 +166,22 @@ describe("posición del día y recorte del «después»", () => {
     expect(recortadas.M5!.at(-1)![0]).toBe(42_900);
     expect(recortadas.H1!.map((v) => v[0])).toEqual([39_600]);
     expect(recortarVelas(velas, null)).toEqual(velas);
+  });
+});
+
+describe("elegirListaTorneo", () => {
+  it("toma los candidatos en el orden que llegan (el azar) y devuelve la lista por momento", () => {
+    const lista = elegirListaTorneo([c("b", "x", "2024-03-06T10:00:00Z"), c("a", "y", "2021-01-04T10:00:00Z"), c("z", "x", "2019-05-02T10:00:00Z")], 2);
+    expect(lista.map((s) => s.id)).toEqual(["a", "b"]);
+  });
+  it("del mismo activo no deja dos que se solapen, en ningún sentido; de otro activo, sí", () => {
+    const lista = elegirListaTorneo([c("tarde", "x", "2024-03-04T11:00:00Z"), c("antes", "x", "2024-03-04T10:00:00Z", 90),
+      c("despues", "x", "2024-03-04T11:20:00Z"), c("otro", "y", "2024-03-04T11:10:00Z"), c("luego", "x", "2024-03-04T11:30:00Z")], 10);
+    expect(lista.map((s) => s.id)).toEqual(["tarde", "otro", "luego"]);
+  });
+  it("como mucho 5 por día UTC, y no pasa de n", () => {
+    const dia = Array.from({ length: 8 }, (_, i) => c(`s${i}`, `a${i}`, `2024-03-04T${String(10 + i).padStart(2, "0")}:00:00Z`));
+    expect(elegirListaTorneo(dia, 10).map((s) => s.id)).toEqual(["s0", "s1", "s2", "s3", "s4"]);
+    expect(elegirListaTorneo(dia, 3)).toHaveLength(3);
   });
 });

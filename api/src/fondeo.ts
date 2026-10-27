@@ -3,9 +3,9 @@
  * cierre en general. El servidor fija la lista al crearlo; la app nunca la recibe ni ve una fecha hasta el final.
  */
 import {
-  CANDIDATOS_RETO, CAPITALES, CAPITAL_TORNEO, type CandidatoReto, DIAS_INACTIVIDAD, DIAS_VENTANA, DIAS_VENTANA_TORNEO,
-  MIN_SETUPS_RETO, MIN_SETUPS_TORNEO, type ModoReto, type MotivoFinal, construirListaReto, elegirVentana, iniciosVentanas,
-  pctFinal, posicionDia, zonaValida,
+  CANDIDATOS_RETO, CAPITALES, CAPITAL_TORNEO, type CandidatoReto, DIAS_INACTIVIDAD, DIAS_VENTANA, LISTA_TORNEO, MIN_SETUPS_RETO,
+  type ModoReto, type MotivoFinal, SETUPS_MINIMOS_TORNEO, construirListaReto, elegirListaTorneo, elegirVentana, fechaLocal,
+  iniciosVentanas, pctFinal, posicionDia, zonaValida,
 } from "@app/nucleo";
 import { z } from "zod";
 import { exigirRegistrado } from "./acceso";
@@ -13,19 +13,26 @@ import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
 import { comprobarLimiteSesiones, setupsAbiertos } from "./sesiones";
-import { type InfoTorneo, cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoConPuesto, temporadaActual } from "./torneo";
+import { type FilaTorneo, type InfoTorneo, cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoConPuesto, temporadaActual, torneoNuevo } from "./torneo";
 
 const DIA_MS = 86_400_000;
 const FILAS_POR_INSERT = 33;   // 3 parámetros por fila: 99 (D1 admite 100 por consulta)
+const VENTANA_TORNEO = 4000;   // filas del índice (reserva, azar) por tramo: con ~30 % de difíciles, sobran para la lista
+
+/** El estilo del reto; el competitivo mezcla los dos. */
+export type EstiloReto = "intradia" | "swing" | "mixto";
 
 export interface EstadoReto {
-  id: string; capital: number; estilo: "intradia" | "swing"; activos: string[]; saldo: number; saldoInicioDia: number;
+  id: string; capital: number; estilo: EstiloReto; activos: string[]; saldo: number; saldoInicioDia: number;
   dia: number; dias: number; hoy: number; hoyTotal: number; respondidos: number; total: number; setupActual: string | null;
   modo: ModoReto; torneo?: InfoTorneo;
 }
 
+/** Lo del torneo que necesita el estado: la información para la app y la fecha de hoy del jugador (en su zona). */
+export interface VistaTorneo { info: InfoTorneo; hoy: string }
+
 export interface FilaReto {
-  sesion: string; usuario: string; capital: number; estilo: "intradia" | "swing"; activos: string; saldo: number; saldo_dia: number;
+  sesion: string; usuario: string; capital: number; estilo: EstiloReto; activos: string; saldo: number; saldo_dia: number;
   dia: string | null; respondidos: number; desde: string; hasta: string; ultima: string; motivo: MotivoFinal | null; pct: number | null;
   terminada: string | null; modo: ModoReto;
 }
@@ -39,10 +46,11 @@ const PeticionReto = z.strictObject({
   estilo: z.enum(["intradia", "swing"]),
   activos: ACTIVOS,
 });
-/** El torneo (spec del hito 8, §8.1): sin capital, que es el mismo para todos, y con la zona para contar los días. */
-const PeticionTorneo = z.strictObject({
-  modo: z.literal("torneo"), estilo: z.enum(["intradia", "swing"]), activos: ACTIVOS, zona: z.string().max(64),
-});
+/**
+ * El competitivo (spec del hito 8, §17): no se elige nada, ni capital ni activos ni estilo, que son los mismos para todos;
+ * solo va la zona, para contar los días.
+ */
+const PeticionTorneo = z.strictObject({ modo: z.literal("torneo"), zona: z.string().max(64) });
 
 const COLUMNAS_RETO = `f.sesion, f.usuario, f.capital, f.estilo, f.activos, f.saldo, f.saldo_dia, f.dia, f.respondidos, f.desde,
   f.hasta, f.ultima, f.motivo, f.pct, f.terminada, f.modo`;
@@ -127,17 +135,25 @@ export async function retoAbierto(db: D1Database, usuarioId: string, modo: ModoR
   return f;
 }
 
-/** Lo que ve la app: saldo, «Día 7 de 22 · 3 de 5 hoy» y el setup que toca. Ninguna fecha. */
-export function estadoReto(f: FilaReto, lista: SetupLista[], torneo?: InfoTorneo): EstadoReto {
-  const posicion = posicionDia(lista.map((s) => s.momento), f.respondidos);
+/**
+ * Lo que ve la app: saldo, «Día 7 de 22 · 3 de 5 hoy» y el setup que toca. Ninguna fecha. En el torneo no hay días del
+ * mes: el día es el del jugador, el de hoy en su zona.
+ */
+export function estadoReto(f: FilaReto, lista: SetupLista[], torneo?: VistaTorneo): EstadoReto {
+  const posicion = torneo ? { dia: 0, dias: 0, hoy: 0, hoyTotal: 0 } : posicionDia(lista.map((s) => s.momento), f.respondidos);
   // si el que toca es de un día nuevo, el día empieza con el saldo actual (como en aplicarDecision)
-  const diaActual = lista[f.respondidos]?.momento.slice(0, 10);
+  const diaActual = torneo ? torneo.hoy : lista[f.respondidos]?.momento.slice(0, 10);
   const saldoInicioDia = !f.motivo && f.dia !== null && diaActual !== undefined && diaActual > f.dia ? f.saldo : f.saldo_dia;
   return {
     id: f.sesion, capital: f.capital, estilo: f.estilo, activos: JSON.parse(f.activos) as string[], saldo: f.saldo, saldoInicioDia,
     ...posicion, respondidos: f.respondidos, total: lista.length, setupActual: f.motivo ? null : lista[f.respondidos]?.setup ?? null,
-    modo: f.modo, ...(torneo ? { torneo } : {}),
+    modo: f.modo, ...(torneo ? { torneo: torneo.info } : {}),
   };
+}
+
+/** La vista del torneo de una cuenta: su información, con su fila en el ranking, y la fecha de hoy en su zona. */
+export async function vistaTorneo(db: D1Database, t: FilaTorneo, usuarioId: string, ahora = Date.now()): Promise<VistaTorneo> {
+  return { info: await infoConPuesto(db, t, usuarioId), hoy: fechaLocal(t.zona, ahora) };
 }
 
 interface FilaCandidata { id: string; activo: string; momento: string; cierre: number; visto: number }
@@ -145,11 +161,10 @@ interface FilaCandidata { id: string; activo: string; momento: string; cierre: n
 /**
  * El mes del reto (§5): 12 ventanas de 30 días al azar; en cada una, la lista sin vistos, sin los del examen y el otro reto
  * abiertos (el libre y el torneo pueden estar a la vez: ninguno enseña cómo acaba un setup que el otro tiene por delante),
- * sin solapes y con 5 por día como mucho. Gana la de menos vistos con 20 setups o más. Null si no hay ninguna. El
- * torneo pide ventanas de 60 días con 40 setups o más.
+ * sin solapes y con 5 por día como mucho. Gana la de menos vistos con 20 setups o más. Null si no hay ninguna.
  */
-async function elegirMes(db: D1Database, usuarioId: string, activos: string[], estilo: string, dias = DIAS_VENTANA,
-                         minimo = MIN_SETUPS_RETO): Promise<{ lista: CandidatoReto[]; desde: string; hasta: string } | null> {
+async function elegirMes(db: D1Database, usuarioId: string, activos: string[], estilo: string,
+                         dias = DIAS_VENTANA): Promise<{ lista: CandidatoReto[]; desde: string; hasta: string } | null> {
   const enActivos = activos.map(() => "?").join(", ");
   const rango = await db.prepare(
     `SELECT MIN(momento) AS primera, MAX(momento) AS ultima FROM setups INDEXED BY setups_fondeo
@@ -170,9 +185,34 @@ async function elegirMes(db: D1Database, usuarioId: string, activos: string[], e
     const candidatos = results.map(({ id, activo, momento, cierre }) => ({ id, activo, momento, cierre }));
     return { lista: construirListaReto(candidatos, excluidos, semilla()), vistos: results.filter((f) => f.visto).length };
   });
-  const elegida = elegirVentana(ventanas, azar, minimo);
+  const elegida = elegirVentana(ventanas, azar, MIN_SETUPS_RETO);
   if (elegida === null) return null;
   return { lista: ventanas[elegida].lista, desde: inicios[elegida], hasta: finVentana(inicios[elegida], dias) };
+}
+
+/**
+ * La lista del competitivo (spec del hito 8, §17): difíciles al azar de todos los activos y estilos, sin los vistos ni los
+ * de un examen o reto abiertos. Recorre un tramo del índice (reserva, azar) desde un punto al azar y, si no basta, da la
+ * vuelta desde el principio (como Entrenar). Null si no llegan a los 50 que hacen falta para clasificar.
+ */
+async function listaDelTorneo(db: D1Database, usuarioId: string): Promise<{ lista: CandidatoReto[]; desde: string; hasta: string } | null> {
+  const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
+  const quiero = Math.ceil(LISTA_TORNEO * 1.5);   // de sobra para los que se caen por solaparse o llenar su día
+  // la subconsulta con LIMIT no se funde con la de fuera: primero se corta el tramo y después se filtra
+  const tramo = (operador: ">=" | "<", cuantos: number) => db.prepare(
+    `SELECT c.id, c.activo, c.momento, c.cierre FROM (
+       SELECT id, activo, momento, cierre, dificultad, azar FROM setups INDEXED BY setups_azar
+       WHERE reserva = 0 AND azar ${operador} ? ORDER BY azar LIMIT ${VENTANA_TORNEO}
+     ) c WHERE c.dificultad = 'dificil' AND c.momento IS NOT NULL AND c.cierre IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM respuestas r WHERE r.usuario = ? AND r.setup = c.id)
+     ORDER BY c.azar LIMIT ?`,
+  ).bind(inicio, usuarioId, cuantos).all<CandidatoReto>();
+  let filas = (await tramo(">=", quiero)).results;
+  if (filas.length < quiero) filas = filas.concat((await tramo("<", quiero - filas.length)).results);
+  const abiertos = await setupsAbiertos(db, usuarioId);
+  const lista = elegirListaTorneo(filas.filter((s) => !abiertos.has(s.id)), LISTA_TORNEO);
+  if (lista.length < SETUPS_MINIMOS_TORNEO) return null;
+  return { lista, desde: lista[0].momento, hasta: iso(Date.parse(lista.at(-1)!.momento) + 1000) };
 }
 
 export async function crearReto(request: Request, env: Env, usuario: Usuario): Promise<Response> {
@@ -180,9 +220,9 @@ export async function crearReto(request: Request, env: Env, usuario: Usuario): P
   const cuerpo = await leerJson(request);
   const torneo = typeof cuerpo === "object" && cuerpo !== null && (cuerpo as { modo?: unknown }).modo === "torneo";
   const datos = torneo ? PeticionTorneo.safeParse(cuerpo) : PeticionReto.safeParse(cuerpo);
-  const activos = datos.success ? [...new Set(datos.data.activos)] : [];
-  if (!datos.success || activos.length < 1 || activos.length > 3) throw new ErrorHttp(400, "peticion", "Petición no válida");
-  const { estilo } = datos.data;
+  const activos = datos.success && "activos" in datos.data ? [...new Set(datos.data.activos)] : [];
+  if (!datos.success || (!torneo && (activos.length < 1 || activos.length > 3))) throw new ErrorHttp(400, "peticion", "Petición no válida");
+  const estilo: EstiloReto = "estilo" in datos.data ? datos.data.estilo : "mixto";
   const modo: ModoReto = torneo ? "torneo" : "libre";
   const capital = "capital" in datos.data ? datos.data.capital : CAPITAL_TORNEO;
   const zona = "zona" in datos.data ? datos.data.zona : null;
@@ -194,13 +234,13 @@ export async function crearReto(request: Request, env: Env, usuario: Usuario): P
   if (await retoAbierto(env.DB, usuario.id, modo)) throw new ErrorHttp(409, "reto_abierto", "Ya tienes un reto de fondeo a medias");
   await comprobarLimiteSesiones(env.DB, usuario.id);
   const ahora = new Date().toISOString();
-  const filtros = JSON.stringify({ activos, estilos: [estilo] });
-  const mes = torneo ? await elegirMes(env.DB, usuario.id, activos, estilo, DIAS_VENTANA_TORNEO, MIN_SETUPS_TORNEO)
-    : await elegirMes(env.DB, usuario.id, activos, estilo);
+  const filtros = JSON.stringify(torneo ? { dificultades: ["dificil"] } : { activos, estilos: [estilo] });
+  const mes = torneo ? await listaDelTorneo(env.DB, usuario.id) : await elegirMes(env.DB, usuario.id, activos, estilo);
   if (!mes) {
     // como en el examen: el intento se apunta como una sesión vacía y terminada, así cuenta para el tope
     await env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, estado) VALUES (?, ?, 'entrenamiento', 1, ?, ?, 'terminada')")
       .bind(crypto.randomUUID(), usuario.id, filtros, ahora).run();
+    if (torneo) throw new ErrorHttp(422, "sin_setups", "Ahora mismo no quedan setups difíciles sin ver para el competitivo");
     throw new ErrorHttp(422, "sin_meses", "No quedan meses con setups sin ver para esos activos; prueba con otros");
   }
   const id = crypto.randomUUID();
@@ -219,8 +259,8 @@ export async function crearReto(request: Request, env: Env, usuario: Usuario): P
       env.DB.prepare(`INSERT INTO retos_fondeo (sesion, usuario, capital, estilo, activos, saldo, saldo_dia, desde, hasta, ultima, modo)
                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .bind(id, usuario.id, centimos, estilo, JSON.stringify(activos), centimos, centimos, mes.desde, mes.hasta, ahora, modo),
-      ...(torneo ? [env.DB.prepare("INSERT INTO torneos_fondeo (temporada, usuario, sesion, zona, saldo, alcanzado) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(temporada, usuario.id, id, zona, centimos, ahora)] : []),
+      ...(torneo ? [env.DB.prepare("INSERT INTO torneos_fondeo (temporada, usuario, sesion, zona, saldo, maximo, alcanzado) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(temporada, usuario.id, id, zona, centimos, centimos, ahora)] : []),
     ]);
   } catch (e) {
     // otra creación a la vez ganó un índice único («retos_fondeo_abierto» o la inscripción); el lote entero se deshace
@@ -233,11 +273,11 @@ export async function crearReto(request: Request, env: Env, usuario: Usuario): P
     dia: null, respondidos: 0, desde: mes.desde, hasta: mes.hasta, ultima: ahora, motivo: null, pct: null, terminada: null, modo,
   };
   const lista = mes.lista.map((s, orden) => ({ setup: s.id, orden, activo: s.activo, momento: s.momento }));
-  const info = zona !== null ? await infoConPuesto(env.DB, { temporada, zona, dias: 0, estado: "en_curso" }, usuario.id) : undefined;
-  return json(estadoReto(fila, lista, info), 201);
+  const vista = zona !== null ? await vistaTorneo(env.DB, torneoNuevo(temporada, zona), usuario.id) : undefined;
+  return json(estadoReto(fila, lista, vista), 201);
 }
 
-const yaInscrito = () => new ErrorHttp(409, "ya_inscrito", "Ya participas en el torneo de esta temporada");
+const yaInscrito = () => new ErrorHttp(409, "ya_inscrito", "Ya participas en el competitivo de esta temporada");
 
 /** El reto abierto (cerrado antes por inactividad si toca), para seguirlo desde cualquier dispositivo; 204 si no hay. */
 export async function retoActual(env: Env, usuario: Usuario, modo: string | null = null): Promise<Response> {
@@ -246,5 +286,5 @@ export async function retoActual(env: Env, usuario: Usuario, modo: string | null
   const f = await retoAbierto(env.DB, usuario.id, modo ?? "libre");
   if (!f) return new Response(null, { status: 204 });
   const t = f.modo === "torneo" ? await filaTorneo(env.DB, f.sesion) : null;
-  return json(estadoReto(f, await listaDeReto(env.DB, f.sesion), t ? await infoConPuesto(env.DB, t, usuario.id) : undefined));
+  return json(estadoReto(f, await listaDeReto(env.DB, f.sesion), t ? await vistaTorneo(env.DB, t, usuario.id) : undefined));
 }

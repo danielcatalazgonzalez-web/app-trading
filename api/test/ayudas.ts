@@ -170,12 +170,12 @@ export function responder(t: string, sesion: string, setup: string, decision: st
  * ficheros. El «después» da `r(i)` a la compra (la dirección de la estrategia) y lo contrario a la venta.
  */
 export async function sembrarMes(o: { activo: string; base: number; n: number; desde?: string; cadaMin?: number; cierre?: number;
-  estilo?: string; r?: (i: number) => number; despues?: (f: FilaSetup, i: number) => SetupDespues }): Promise<FilaSetup[]> {
+  estilo?: string; dificultad?: string; r?: (i: number) => number; despues?: (f: FilaSetup, i: number) => SetupDespues }): Promise<FilaSetup[]> {
   const desde = Date.parse(o.desde ?? "2024-03-01T00:00:00Z");
   const cada = (o.cadaMin ?? 720) * 60_000;
   const r = o.r ?? (() => 1);
   const filas = Array.from({ length: o.n }, (_, i) => fila(o.base + i, {
-    activo: o.activo, estilo: o.estilo ?? "intradia", cierre: o.cierre ?? 60,
+    activo: o.activo, estilo: o.estilo ?? "intradia", cierre: o.cierre ?? 60, ...(o.dificultad ? { dificultad: o.dificultad } : {}),
     momento: new Date(desde + i * cada).toISOString().replace(/\.\d{3}Z$/, "Z"),
   }));
   await sembrarFilas(filas);

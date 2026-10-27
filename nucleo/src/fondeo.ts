@@ -15,12 +15,15 @@ export const DIAS_VENTANA = 30;
 export const CANDIDATOS_RETO = 12;
 export const DIAS_INACTIVIDAD = 30;
 
-/** El torneo de fondeo (spec del hito 8, §8): las mismas condiciones para todos. */
+/**
+ * El competitivo, el torneo de fondeo (spec del hito 8, §8 y §17): las mismas condiciones para todos. Setups difíciles
+ * al azar de todos los activos y estilos; para clasificar al cerrar la temporada, 50 setups jugados en 10 días operados.
+ */
 export const RIESGO_MIN_TORNEO = 0.25;
 export const RIESGO_MAX_TORNEO = 2;
 export const CAPITAL_TORNEO = 100_000;                                         // $
-export const DIAS_VENTANA_TORNEO = 60;
-export const MIN_SETUPS_TORNEO = 40;
+export const LISTA_TORNEO = 500;                                               // setups de la cuenta, como mucho
+export const SETUPS_MINIMOS_TORNEO = 50;
 export const DIAS_MINIMOS_TORNEO = 10;
 
 export type ModoReto = "libre" | "torneo";
@@ -141,6 +144,30 @@ export function construirListaReto(candidatos: CandidatoReto[], vistos: Readonly
 }
 
 /** De las ventanas con al menos `minimo` setups (20), la de menos vistos; si empatan, una al azar. Null si ninguna llega. */
+/**
+ * La lista del competitivo: toma los candidatos en el orden en que llegan (ya al azar) y se queda con cada uno que no se
+ * solape con otro elegido del mismo activo ni llene más de 5 de su día UTC, hasta `n`. Devuelve la lista por momento,
+ * como la del reto libre: así ningún gráfico enseña cómo acaba un setup que aún está por delante.
+ */
+export function elegirListaTorneo(candidatos: CandidatoReto[], n: number): CandidatoReto[] {
+  const tramos = new Map<string, [number, number][]>();
+  const porDia = new Map<string, number>();
+  const elegidos: CandidatoReto[] = [];
+  for (const s of candidatos) {
+    if (elegidos.length >= n) break;
+    const inicio = Date.parse(s.momento);
+    const fin = inicio + s.cierre * 60_000;
+    const delActivo = tramos.get(s.activo) ?? [];
+    const dia = s.momento.slice(0, 10);
+    if ((porDia.get(dia) ?? 0) >= MAX_POR_DIA_RETO || delActivo.some(([a, b]) => inicio < b && a < fin)) continue;
+    delActivo.push([inicio, fin]);
+    tramos.set(s.activo, delActivo);
+    porDia.set(dia, (porDia.get(dia) ?? 0) + 1);
+    elegidos.push(s);
+  }
+  return elegidos.sort((a, b) => (a.momento < b.momento ? -1 : a.momento > b.momento ? 1 : a.id < b.id ? -1 : 1));
+}
+
 export function elegirVentana(listas: { lista: CandidatoReto[]; vistos: number }[], azar: () => number, minimo = MIN_SETUPS_RETO): number | null {
   const validas = listas.map((l, i) => ({ ...l, i })).filter((l) => l.lista.length >= minimo);
   if (validas.length === 0) return null;
