@@ -1,7 +1,7 @@
 /**
  * Puntuación (spec del hito 8, §4.1): cada respuesta es una partida del usuario contra el setup, y cada partida pesa
  * según su clase para que se puntúe contra el azar y no contra el acierto a secas. También el conteo del % de aciertos
- * equilibrado, que mide lo mismo. Funciones puras.
+ * del examen (nivel 2). Funciones puras.
  */
 import { type Glicko, MARGEN_INICIAL, VOLATILIDAD_INICIAL, glicko2 } from "./glicko";
 import { type DecisionRevelada, aciertoDe, rEstrategia } from "./progreso";
@@ -76,32 +76,26 @@ export function jugarPartida(u: Glicko, s: Glicko, d: DecisionRevelada, f: typeo
   };
 }
 
-/** Del mes: ganadores y perdedores vistos, cuántos ganadores se cogieron y perdedores se evitaron, y las decisiones contadas. */
-export interface ConteoAciertos { ganVistos: number; ganCogidos: number; perdVistos: number; perdEvitados: number; decisiones: number }
+/** Del mes, en los exámenes (spec del 2026-10-29, §4.4): respuestas buenas y decisiones contadas. */
+export interface ConteoAciertos { buenas: number; decisiones: number }
 
-export const MIN_DECISIONES_ACIERTOS = 100;
-export const MIN_GANADORES = 20;
-export const MIN_PERDEDORES = 20;
+/** 90 decisiones de examen en el mes: tres exámenes de 30. */
+export const MIN_DECISIONES_ACIERTOS = 90;
+/** Lo que se acierta al azar con tres respuestas posibles. */
+export const PCT_AZAR_NIVEL2 = 33.33;
 
-/** Suma una decisión al conteo. Solo cuenta el nivel 1; «Dudo» no suma nada. */
+/** Suma una decisión al conteo. Solo cuenta el nivel 2: la buena es la que ganaba, o «No operar» si no ganaba ninguna. */
 export function sumarAcierto(c: ConteoAciertos, d: DecisionRevelada): ConteoAciertos {
-  if (d.nivel !== 1 || d.decision === "dudo") return c;
-  const gana = claseDe(d) === "gana";
-  return {
-    ganVistos: c.ganVistos + (gana ? 1 : 0),
-    ganCogidos: c.ganCogidos + (gana && d.decision === "entraria" ? 1 : 0),
-    perdVistos: c.perdVistos + (gana ? 0 : 1),
-    perdEvitados: c.perdEvitados + (!gana && d.decision === "no_entraria" ? 1 : 0),
-    decisiones: c.decisiones + 1,
-  };
+  if (d.nivel !== 2) return c;
+  return { buenas: c.buenas + (aciertoDe(d) ? 1 : 0), decisiones: c.decisiones + 1 };
 }
 
-/** (ganadores cogidos ÷ vistos + perdedores evitados ÷ vistos) ÷ 2, en % con 2 decimales; null sin unos o sin otros. */
-export function aciertoEquilibrado(c: ConteoAciertos): number | null {
-  if (c.ganVistos === 0 || c.perdVistos === 0) return null;
-  return Math.round(((c.ganCogidos / c.ganVistos + c.perdEvitados / c.perdVistos) / 2) * 10_000) / 100;
+/** Respuestas buenas ÷ decisiones, en % con 2 decimales; null sin decisiones. */
+export function pctAciertos(c: ConteoAciertos): number | null {
+  if (c.decisiones === 0) return null;
+  return Math.round((c.buenas / c.decisiones) * 10_000) / 100;
 }
 
 export function cumpleAciertos(c: ConteoAciertos): boolean {
-  return c.decisiones >= MIN_DECISIONES_ACIERTOS && c.ganVistos >= MIN_GANADORES && c.perdVistos >= MIN_PERDEDORES;
+  return c.decisiones >= MIN_DECISIONES_ACIERTOS;
 }

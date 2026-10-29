@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { type Glicko, glicko2 } from "../src/glicko";
 import type { CategoriasSetup, DecisionRevelada } from "../src/progreso";
 import {
-  type ConteoAciertos, DESFASE_NIVEL_2, FRECUENCIAS, claseDe, aciertoEquilibrado, cumpleAciertos, jugarPartida, pesoDe,
-  resultadoDe, setupInicial, sumarAcierto,
+  type ConteoAciertos, DESFASE_NIVEL_2, FRECUENCIAS, MIN_DECISIONES_ACIERTOS, PCT_AZAR_NIVEL2, claseDe, cumpleAciertos, jugarPartida,
+  pctAciertos, pesoDe, resultadoDe, setupInicial, sumarAcierto,
 } from "../src/puntuacion";
 
 const categorias: CategoriasSetup =
@@ -145,56 +145,45 @@ describe("contra el azar", () => {
   });
 });
 
-describe("% de aciertos equilibrado", () => {
-  const vacio: ConteoAciertos = { ganVistos: 0, ganCogidos: 0, perdVistos: 0, perdEvitados: 0, decisiones: 0 };
+describe("% de aciertos del nivel 2", () => {
+  const vacio: ConteoAciertos = { buenas: 0, decisiones: 0 };
 
-  it("suma cada decisión de nivel 1 a su clase", () => {
-    let c = vacio;
-    c = sumarAcierto(c, d1("entraria", 1));        // ganador cogido
-    c = sumarAcierto(c, d1("no_entraria", 1));     // ganador que se escapa
-    c = sumarAcierto(c, d1("entraria", -1));       // perdedor en el que entra
-    c = sumarAcierto(c, d1("no_entraria", -1));    // perdedor evitado
-    c = sumarAcierto(c, d1("no_entraria", -1));
-    expect(c).toEqual({ ganVistos: 2, ganCogidos: 1, perdVistos: 3, perdEvitados: 2, decisiones: 5 });
+  it("suma la respuesta buena de cada clase", () => {
+    expect(sumarAcierto(vacio, d2("compra", 1.2, -1))).toEqual({ buenas: 1, decisiones: 1 });
+    expect(sumarAcierto(vacio, d2("venta", 1, -0.8))).toEqual({ buenas: 0, decisiones: 1 });
+    expect(sumarAcierto(vacio, d2("no_operar", -1, 0))).toEqual({ buenas: 1, decisiones: 1 });
+    expect(sumarAcierto(vacio, d2("no_operar", -1, 2))).toEqual({ buenas: 0, decisiones: 1 });
   });
 
   it("no cambia el conteo de origen", () => {
-    sumarAcierto(vacio, d1("entraria", 1));
-    expect(vacio).toEqual({ ganVistos: 0, ganCogidos: 0, perdVistos: 0, perdEvitados: 0, decisiones: 0 });
+    sumarAcierto(vacio, d2("compra", 1, -1));
+    expect(vacio).toEqual({ buenas: 0, decisiones: 0 });
   });
 
-  it("«Dudo» y el nivel 2 no suman nada", () => {
-    const c: ConteoAciertos = { ganVistos: 3, ganCogidos: 2, perdVistos: 4, perdEvitados: 1, decisiones: 7 };
-    expect(sumarAcierto(c, d1("dudo", 1))).toEqual(c);
-    expect(sumarAcierto(c, d1("dudo", -1))).toEqual(c);
-    expect(sumarAcierto(c, d2("compra", 1, -1))).toEqual(c);
+  it("el nivel 1 no suma nada", () => {
+    const c: ConteoAciertos = { buenas: 3, decisiones: 7 };
+    expect(sumarAcierto(c, d1("entraria", 1))).toBe(c);
+    expect(sumarAcierto(c, d1("no_entraria", -1))).toBe(c);
+    expect(sumarAcierto(c, d1("dudo", 1))).toBe(c);
   });
 
-  it("siempre «No entraría» con 40 ganadores y 60 perdedores da 50", () => {
-    expect(aciertoEquilibrado({ ganVistos: 40, ganCogidos: 0, perdVistos: 60, perdEvitados: 60, decisiones: 100 })).toBe(50);
+  it("buenas ÷ decisiones en %, con 2 decimales", () => {
+    expect(pctAciertos({ buenas: 2, decisiones: 3 })).toBe(66.67);
+    expect(pctAciertos({ buenas: 30, decisiones: 90 })).toBe(33.33);
+    expect(pctAciertos({ buenas: 45, decisiones: 90 })).toBe(50);
   });
 
-  it("30 de 40 cogidos y 45 de 60 evitados da 75", () => {
-    expect(aciertoEquilibrado({ ganVistos: 40, ganCogidos: 30, perdVistos: 60, perdEvitados: 45, decisiones: 100 })).toBe(75);
+  it("sin decisiones, null", () => {
+    expect(pctAciertos(vacio)).toBeNull();
   });
 
-  it("redondea a 2 decimales", () => {
-    expect(aciertoEquilibrado({ ganVistos: 3, ganCogidos: 1, perdVistos: 3, perdEvitados: 2, decisiones: 6 })).toBe(50);
-    expect(aciertoEquilibrado({ ganVistos: 3, ganCogidos: 2, perdVistos: 3, perdEvitados: 2, decisiones: 6 })).toBe(66.67);
+  it("al azar se acierta un tercio", () => {
+    expect(PCT_AZAR_NIVEL2).toBe(33.33);
   });
 
-  it("sin ganadores o sin perdedores vistos, null", () => {
-    expect(aciertoEquilibrado({ ganVistos: 5, ganCogidos: 3, perdVistos: 0, perdEvitados: 0, decisiones: 5 })).toBeNull();
-    expect(aciertoEquilibrado({ ganVistos: 0, ganCogidos: 0, perdVistos: 5, perdEvitados: 3, decisiones: 5 })).toBeNull();
-    expect(aciertoEquilibrado(vacio)).toBeNull();
-  });
-
-  it("cumpleAciertos exige 100 decisiones, 20 ganadores y 20 perdedores", () => {
-    const base: ConteoAciertos = { ganVistos: 40, ganCogidos: 20, perdVistos: 60, perdEvitados: 30, decisiones: 100 };
-    expect(cumpleAciertos(base)).toBe(true);
-    expect(cumpleAciertos({ ...base, decisiones: 99 })).toBe(false);
-    expect(cumpleAciertos({ ...base, ganVistos: 19 })).toBe(false);
-    expect(cumpleAciertos({ ...base, perdVistos: 19 })).toBe(false);
-    expect(cumpleAciertos({ ...base, ganVistos: 20, perdVistos: 20 })).toBe(true);
+  it("cumpleAciertos exige 90 decisiones", () => {
+    expect(MIN_DECISIONES_ACIERTOS).toBe(90);
+    expect(cumpleAciertos({ buenas: 0, decisiones: 90 })).toBe(true);
+    expect(cumpleAciertos({ buenas: 89, decisiones: 89 })).toBe(false);
   });
 });
