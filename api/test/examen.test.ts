@@ -2,7 +2,8 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { elegirNoVistos } from "../src/examenes";
 import {
-  TOPE_CONSULTAS, catalogo24, contarConsultas, fila, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, sembrarMes, token,
+  TOPE_CONSULTAS, catalogo24, contarConsultas, decodificarSub, fila, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, sembrarMes,
+  token,
 } from "./ayudas";
 
 describe("examen", () => {
@@ -18,6 +19,21 @@ describe("examen", () => {
     expect(setups).toHaveLength(100);
     expect(consultas()).toBeLessThanOrEqual(TOPE_CONSULTAS);
     expect(await (await pedir("GET", "/api/sesiones/actual", { token: t })).json()).toMatchObject({ id, setups });   // en su orden
+  });
+
+  it("dos peticiones a la vez no abren dos exámenes: una da 409 (auditoría del 2026-10-28, §3.5)", async () => {
+    await sembrarCompletos(Array.from({ length: 60 }, (_, i) => fila(i + 920_000, { activo: "doble1" })));
+    const t = await token();
+    const usuario = decodificarSub(t);
+    const crear = () => pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen", nivel: 1, tamano: 30, filtros: { activos: ["doble1"] } } });
+    const [a, b] = await Promise.all([crear(), crear()]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect(await (a.status === 409 ? a : b).json()).toMatchObject({ codigo: "examen_abierto" });
+    const abiertos = "SELECT COUNT(*) AS n FROM sesiones WHERE usuario = ? AND tipo = 'examen' AND estado = 'en_curso'";
+    expect(await env.DB.prepare(abiertos).bind(usuario).first()).toEqual({ n: 1 });
+    // y aunque alguien se saltara la comprobación, la base de datos no admite un segundo examen abierto
+    await expect(env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'examen', 1, '{}', ?, 30)")
+      .bind(crypto.randomUUID(), usuario, new Date().toISOString()).run()).rejects.toThrow(/UNIQUE constraint failed: sesiones\.usuario/);
   });
 
   it("crea un examen solo con setups no vistos y responde sin resultado", async () => {

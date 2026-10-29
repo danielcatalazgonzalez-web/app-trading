@@ -83,10 +83,12 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
   return elegidos;
 }
 
+const examenAbierto = () => new ErrorHttp(409, "examen_abierto", "Ya tienes un examen a medias: termínalo antes de empezar otro");
+
 export async function crearExamen(env: Env, usuario: Usuario, p: { nivel: 1 | 2; tamano: number; filtros: Filtros }): Promise<Response> {
   const abierto = await env.DB.prepare("SELECT id FROM sesiones WHERE usuario = ? AND tipo = 'examen' AND estado = 'en_curso'")
     .bind(usuario.id).first();
-  if (abierto) throw new ErrorHttp(409, "examen_abierto", "Ya tienes un examen a medias: termínalo antes de empezar otro");
+  if (abierto) throw examenAbierto();
   await comprobarLimiteSesiones(env.DB, usuario.id);
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
   const ids = await elegirNoVistos(env.DB, usuario.id, p.filtros, p.tamano, inicio);
@@ -98,11 +100,17 @@ export async function crearExamen(env: Env, usuario: Usuario, p: { nivel: 1 | 2;
     throw new ErrorHttp(422, "sin_setups", "No hay suficientes setups sin ver con esos filtros", {}, { disponibles: ids.length });
   }
   const id = crypto.randomUUID();
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'examen', ?, ?, ?, ?)")
-      .bind(id, usuario.id, p.nivel, JSON.stringify(p.filtros), new Date().toISOString(), p.tamano),
-    ...sentenciasSesionSetups(env.DB, id, ids),
-  ]);
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'examen', ?, ?, ?, ?)")
+        .bind(id, usuario.id, p.nivel, JSON.stringify(p.filtros), new Date().toISOString(), p.tamano),
+      ...sentenciasSesionSetups(env.DB, id, ids),
+    ]);
+  } catch (e) {
+    // dos peticiones a la vez pasaron la comprobación de arriba: el índice sesiones_examen_abierto solo deja guardar una
+    if (String(e).includes("UNIQUE constraint failed: sesiones.usuario")) throw examenAbierto();
+    throw e;
+  }
   return json({ id, setups: ids }, 201);
 }
 
