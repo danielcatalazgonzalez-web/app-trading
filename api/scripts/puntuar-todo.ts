@@ -53,7 +53,7 @@ const setups = new Map(leer<FilaSetupPuntuado>(
   `SELECT setup, nivel, puntuacion, margen, volatilidad, partidas FROM puntuaciones_setups WHERE setup IN (SELECT setup FROM (${PENDIENTES}))`,
 ).map((f) => [claveSetup(f.setup, f.nivel), setupDeFila(f)]));
 const puntuados = porUsuario(leer<{ usuario: string; setup: string }>(
-  `SELECT DISTINCT usuario, setup FROM respuestas WHERE puntua = 1 AND usuario IN (SELECT usuario FROM (${PENDIENTES}))`,
+  `SELECT DISTINCT usuario, setup FROM respuestas WHERE puntua IS NOT NULL AND usuario IN (SELECT usuario FROM (${PENDIENTES}))`,
 ));
 const meses = porUsuario(leer<{ usuario: string; mes: string; gan_vistos: number; gan_cogidos: number; perd_vistos: number; perd_evitados: number;
   decisiones: number; alcanzado: string }>(

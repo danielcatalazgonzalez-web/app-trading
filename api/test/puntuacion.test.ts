@@ -417,6 +417,21 @@ describe("invitado", () => {
     const progreso = await (await pedir("GET", "/api/progreso/decisiones?desde=0", { token: cuenta })).json<{ decisiones: unknown[] }>();
     expect(progreso.decisiones).toHaveLength(4);
   });
+
+  it("un setup que llegó en una fusión tampoco puntúa si Entrenar lo vuelve a sacar (§18)", async () => {
+    const [f] = await setups("pun31", 13_300, 1);
+    const cuenta = await token();
+    const idCuenta = decodificarSub(cuenta);
+    const inv = await token({ proveedor: "anonymous" });
+    const delInvitado = await nuevaSesion(inv, { tamano: 1, filtros: { activos: ["pun31"] } });
+    expect((await responder(inv, delInvitado.id, f.id, "no_entraria")).status).toBe(201);
+    expect((await pedir("POST", "/api/cuenta/fusionar", { token: cuenta, cuerpo: { paseInvitado: inv } })).status).toBe(200);
+    const s = await nuevaSesion(cuenta, { tamano: 1, filtros: { activos: ["pun31"] } });   // no hay otro: sale el ya visto
+    expect(s.setups).toEqual([f.id]);
+    expect((await responder(cuenta, s.id, f.id, "entraria")).status).toBe(201);
+    expect(await respuesta(s.id, f.id)).toEqual({ puntua: 0, puntos: null });
+    expect(await puntuacionDe(idCuenta)).toBeNull();
+  });
 });
 
 describe("% de aciertos del mes", () => {

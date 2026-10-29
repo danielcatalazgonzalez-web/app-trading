@@ -416,7 +416,7 @@ Tras ver el hito en local, el torneo cambia así. Donde choque con §8 o §9, ma
 
 La auditoría del 2026-10-28 (§3.2) vio que una cuenta puede fusionar todos los invitados que quiera y quedarse solo con los que salieron bien, y así inflar los rankings. Decisión del autor (opción a): lo que llega de un invitado al fusionarlo en una cuenta que ya existía no cuenta para los rankings, solo para el historial y Progreso.
 
-1. **Respuestas.** Llegan con `puntua = 0` («no puntúa»): no juegan partida, así que no cuentan para la puntuación, la de los setups ni el % del mes.
+1. **Respuestas.** Llegan con `puntua = 0` («no puntúa»): no juegan partida, así que no cuentan para la puntuación, la de los setups ni el % del mes. Y su setup ya no puntúa nunca: si Entrenar lo vuelve a sacar (cuando no quedan sin ver), esa respuesta tampoco cuenta.
 2. **Retos diarios.** Llegan marcados (`diarios_jugados.fusionado = 1`, migración 0009), y el total de la semana no los suma, aunque la cuenta termine uno que el invitado dejó a medias. Siguen en el historial y en la racha.
 3. **Enlazar** el invitado (registrarse sin cuenta previa) no cambia: lo pendiente puntúa como antes.
 4. **Queda fuera:** jugar el reto diario con un invitado para ver los resultados antes de jugarlo con la cuenta no necesita fusión (opción c de la auditoría, sin decidir).

@@ -124,7 +124,8 @@ async function leer(db: D1Database, usuarioId: string, ahora: number): Promise<L
     db.prepare("SELECT puntuacion, margen, volatilidad, partidas, ultima FROM puntuaciones WHERE usuario = ?").bind(usuarioId),
     db.prepare(`SELECT setup, nivel, puntuacion, margen, volatilidad, partidas FROM puntuaciones_setups WHERE setup IN (${lista(ids.length)})`)
       .bind(...ids),
-    db.prepare(`SELECT DISTINCT setup FROM respuestas WHERE usuario = ? AND puntua = 1 AND setup IN (${lista(ids.length)})`)
+    // también los que llegaron en una fusión (0): ese setup ya no puntúa aunque Entrenar lo vuelva a sacar (spec §18)
+    db.prepare(`SELECT DISTINCT setup FROM respuestas WHERE usuario = ? AND puntua IS NOT NULL AND setup IN (${lista(ids.length)})`)
       .bind(usuarioId, ...ids),
     db.prepare("SELECT gan_vistos, gan_cogidos, perd_vistos, perd_evitados, decisiones, alcanzado FROM aciertos_mes WHERE usuario = ? AND mes = ?")
       .bind(usuarioId, mes),
