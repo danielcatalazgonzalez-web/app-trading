@@ -159,37 +159,41 @@ it("los 100 primeros y tu fila, aunque estés más abajo", async () => {
 });
 
 it("con la caché, la lista se repite en 5 minutos pero tu fila no", async () => {
-  await caches.default.delete(new Request("https://rankings.interno/diario/" + periodoDe("semana", Date.now()).clave));
+  const mes = periodoDe("mes", Date.now()).clave;
+  await caches.default.delete(new Request(`https://rankings.interno/aciertos/${mes}/abierto`));
   const [a, b] = [await jugador(), await jugador()];
-  const semana = periodoDe("semana", Date.now()).clave;
-  const fila = (id: string, r: number) => env.DB.prepare(
-    `INSERT INTO diario_semanas (usuario, semana, r_total, retos, alcanzado) VALUES (?, ?, ?, 1, ?)
-     ON CONFLICT (usuario, semana) DO UPDATE SET r_total = excluded.r_total`).bind(id, semana, r, hace(1)).run();
-  await fila(a.id, 2);
-  await fila(b.id, 1);
+  const fila = (id: string, pct: number) => env.DB.prepare(
+    `INSERT INTO aciertos_mes (usuario, mes, buenas, decisiones, pct, alcanzado) VALUES (?, ?, 45, 90, ?, ?)
+     ON CONFLICT (usuario, mes) DO UPDATE SET pct = excluded.pct`).bind(id, mes, pct, hace(1)).run();
+  await fila(a.id, 50);
+  await fila(b.id, 40);
   const conCache = { SIN_CACHE_RANKINGS: undefined };
-  const primera = (await ranking(b.t, "diario", "actual", conCache)).cuerpo!;
+  const primera = (await ranking(b.t, "aciertos", "actual", conCache)).cuerpo!;
   expect(primera.filas.map((f) => f.apodo)).toEqual([a.apodo, b.apodo]);
-  await fila(b.id, 3);
-  const segunda = (await ranking(b.t, "diario", "actual", conCache)).cuerpo!;
+  await fila(b.id, 60);
+  const segunda = (await ranking(b.t, "aciertos", "actual", conCache)).cuerpo!;
   expect(segunda.filas.map((f) => f.apodo)).toEqual([a.apodo, b.apodo]);   // la lista de antes
-  expect(segunda.tu).toMatchObject({ puesto: 1, cifra: 3 });                  // tu fila, al momento
-  expect((await ranking(b.t, "diario")).cuerpo!.filas.map((f) => f.apodo)).toEqual([b.apodo, a.apodo]);   // sin caché
+  expect(segunda.tu).toMatchObject({ puesto: 1, cifra: 60 });                 // tu fila, al momento
+  expect((await ranking(b.t, "aciertos")).cuerpo!.filas.map((f) => f.apodo)).toEqual([b.apodo, a.apodo]);   // sin caché
 });
 
-it("el invitado no ve rankings; tipo o periodo raros dan 400", async () => {
+it("el invitado no ve rankings; tipo o periodo raros dan 400, y el reto diario ya no tiene ranking (spec del 2026-10-29, §4.5)", async () => {
   const invitado = await token({ proveedor: "anonymous" });
   expect((await ranking(invitado, "puntuacion")).estado).toBe(403);
   const j = await jugador();
   expect((await ranking(j.t, "fondeo")).estado).toBe(400);
-  expect((await ranking(j.t, "diario", "siempre")).estado).toBe(400);
+  expect((await ranking(j.t, "diario")).estado).toBe(400);
+  expect((await pedir("GET", "/api/rankings/diario/yo", { token: j.t })).status).toBe(400);
+  expect((await ranking(j.t, "aciertos", "siempre")).estado).toBe(400);
   expect((await ranking(j.t, "puntuacion", "anterior")).estado).toBe(400);
 });
 
-it("el perfil público trae el puesto y la cifra de los rankings donde sale", async () => {
+it("el perfil público trae el puesto y la cifra de los rankings donde sale, y ya no el del reto diario", async () => {
   const [a, b] = [await jugador(), await jugador()];
   await puntuar(a.id, 1700);
   await puntuar(b.id, 1800);
+  await env.DB.prepare("INSERT INTO diario_semanas (usuario, semana, r_total, retos, alcanzado) VALUES (?, ?, 2.5, 1, ?)")
+    .bind(a.id, periodoDe("semana", Date.now()).clave, hace(1)).run();   // una semana que quedó de antes
   const perfil = await (await pedir("GET", `/api/perfiles/${a.apodo}`, { token: b.t })).json<{ rankings: unknown[] }>();
   expect(perfil.rankings).toEqual([{ tipo: "puntuacion", puesto: 2, total: 2, cifra: 1700 }]);
 });

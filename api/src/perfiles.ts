@@ -9,14 +9,14 @@ import type { Env } from "./env";
 import { filasHistorialDiario, rachaDe } from "./diario";
 import { ErrorHttp, json } from "./http";
 import { type VistaRango, graficaDe, vistaRango } from "./puntuacion";
-import { TIPOS_RANKING, esLeyenda, periodoActual, posicionEn } from "./rankings";
+import { TIPOS_RANKING, type TipoRanking, esLeyenda, periodoActual, posicionEn } from "./rankings";
 
 /** Cuántos retos de fondeo salen en un perfil público. */
 export const MAX_FONDEOS_PERFIL = 20;
 
 export interface PerfilPublico {
   apodo: string; rango: VistaRango;
-  rankings: { tipo: "puntuacion" | "torneo" | "aciertos" | "diario"; puesto: number; total: number; cifra: number }[];   // periodo actual, solo donde sale
+  rankings: { tipo: TipoRanking; puesto: number; total: number; cifra: number }[];   // periodo actual, solo donde sale
   publico?: {
     grafica: { fecha: string; puntuacion: number }[];
     aciertosMes: number | null;

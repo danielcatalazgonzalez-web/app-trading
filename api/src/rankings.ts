@@ -1,7 +1,8 @@
 /**
- * Los cuatro rankings (spec del hito 8, §5): los 100 primeros y tu fila. Solo salen los registrados con apodo que no se
- * ocultan y que cumplen los requisitos; los demás no cuentan en el puesto ni en el total de nadie. Los periodos cerrados
- * no se congelan: se leen de los mismos totales, y una fila sin dueño es una «Cuenta borrada».
+ * Los tres rankings (spec del hito 8, §5; el del reto diario se quitó, spec del 2026-10-29, §4.5): los 100 primeros y tu
+ * fila. Solo salen los registrados con apodo que no se ocultan y que cumplen los requisitos; los demás no cuentan en el
+ * puesto ni en el total de nadie. Los periodos cerrados no se congelan: se leen de los mismos totales, y una fila sin
+ * dueño es una «Cuenta borrada».
  */
 import {
   CALIBRACION, CAPITAL_TORNEO, DIAS_MINIMOS_TORNEO, LEYENDAS, MIN_DECISIONES_ACIERTOS, SETUPS_MINIMOS_TORNEO,
@@ -12,8 +13,8 @@ import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, json } from "./http";
 
-export type TipoRanking = "puntuacion" | "torneo" | "aciertos" | "diario";
-export const TIPOS_RANKING: readonly TipoRanking[] = ["puntuacion", "torneo", "aciertos", "diario"];
+export type TipoRanking = "puntuacion" | "torneo" | "aciertos";
+export const TIPOS_RANKING: readonly TipoRanking[] = ["puntuacion", "torneo", "aciertos"];
 type EstadoTorneo = "en_curso" | "terminada" | "perdida";
 /** Lo propio de una fila del competitivo (spec del hito 8, §17): la cifra son los puntos, y aquí va de dónde salen. */
 export interface DetalleTorneo { pct: number; caida: number; dias: number; setups: number }
@@ -59,10 +60,6 @@ const DEFINICIONES: Record<TipoRanking, Definicion> = {
     periodo: "mes", desde: "aciertos_mes x LEFT JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: "x.mes", orden: "x.pct",
     // las decisiones de examen del mes (spec del 2026-10-29, §4.4)
     requisito: () => `x.pct IS NOT NULL AND x.decisiones >= ${MIN_DECISIONES_ACIERTOS}`, extra: "x.decisiones", cifra: (v) => v,
-  },
-  diario: {
-    periodo: "semana", desde: "diario_semanas x LEFT JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: "x.semana", orden: "x.r_total",
-    requisito: () => "x.retos >= 1", extra: "x.retos", cifra: (v) => Math.round(v * 100) / 100,
   },
 };
 
@@ -154,8 +151,6 @@ function loQueFalta(tipo: TipoRanking, f: FilaLeida, cerrado: boolean, ahora: nu
       const falta = MIN_DECISIONES_ACIERTOS - (f.decisiones ?? 0);
       return falta > 0 ? { motivo: "faltan_decisiones", falta } : null;
     }
-    case "diario":
-      return null;   // con una fila ya hay un reto completado
   }
 }
 
@@ -163,7 +158,6 @@ const SIN_FILA: Record<TipoRanking, Pick<TuFila, "motivo" | "falta">> = {
   puntuacion: { motivo: "calibrando", falta: CALIBRACION },
   torneo: { motivo: "sin_participar" },
   aciertos: { motivo: "faltan_decisiones", falta: MIN_DECISIONES_ACIERTOS },
-  diario: { motivo: "sin_participar" },
 };
 
 /**
