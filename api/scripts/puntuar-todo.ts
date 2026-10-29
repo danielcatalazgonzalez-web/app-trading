@@ -1,6 +1,7 @@
 /**
- * Puntuación retroactiva en el D1 local (spec del hito 8, §4.2 y §13): puntúa con las mismas reglas que la API todas las
- * respuestas pendientes y ya reveladas de los registrados, en orden global (creada, id) entre usuarios, para que los
+ * Puntuación retroactiva en el D1 local (spec del hito 8, §4.2 y §13): puntúa con las mismas reglas que la API (solo el
+ * examen juega partida; spec del 2026-10-29, §4.2) todas las respuestas pendientes y ya reveladas de los registrados, en
+ * orden global (creada, id) entre usuarios, para que los
  * setups evolucionen como lo habrían hecho. Cada respuesta se juega en el instante en que se dio (su día, su mes y la
  * inactividad entre una y otra). Juega con `jugarPendiente`, el mismo paso de la API. Escribe todo en un .sql dentro de
  * `.wrangler/` y lo ejecuta de una vez (en local, wrangler lo aplica en un solo lote). Idempotente: solo toca las
@@ -11,7 +12,7 @@
 import { execSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { aciertoEquilibrado } from "@app/nucleo";
+import { pctAciertos } from "@app/nucleo";
 import { COLUMNAS_DECISION, type FilaDecision, aDecision } from "../src/examenes.ts";
 import {
   type FilaPuntuacion, type FilaSetupPuntuado, type Ficha, type Jugador, type MesAciertos, type SetupJugado, type TipoSesion, claveSetup,
@@ -55,9 +56,8 @@ const setups = new Map(leer<FilaSetupPuntuado>(
 const puntuados = porUsuario(leer<{ usuario: string; setup: string }>(
   `SELECT DISTINCT usuario, setup FROM respuestas WHERE puntua IS NOT NULL AND usuario IN (SELECT usuario FROM (${PENDIENTES}))`,
 ));
-const meses = porUsuario(leer<{ usuario: string; mes: string; gan_vistos: number; gan_cogidos: number; perd_vistos: number; perd_evitados: number;
-  decisiones: number; alcanzado: string }>(
-  `SELECT usuario, mes, gan_vistos, gan_cogidos, perd_vistos, perd_evitados, decisiones, alcanzado FROM aciertos_mes
+const meses = porUsuario(leer<{ usuario: string; mes: string; buenas: number; decisiones: number; alcanzado: string }>(
+  `SELECT usuario, mes, buenas, decisiones, alcanzado FROM aciertos_mes
    WHERE usuario IN (SELECT usuario FROM (${PENDIENTES}))`,
 ));
 
@@ -68,7 +68,7 @@ function fichaDe(usuario: string) {
   if (!f) {
     const antes = usuarios.get(usuario) ?? jugadorDe(null);
     const mesesAntes = new Map((meses.get(usuario) ?? []).map((m) => [m.mes, {
-      conteo: { ganVistos: m.gan_vistos, ganCogidos: m.gan_cogidos, perdVistos: m.perd_vistos, perdEvitados: m.perd_evitados, decisiones: m.decisiones },
+      conteo: { buenas: m.buenas, decisiones: m.decisiones },
       alcanzado: Date.parse(m.alcanzado),
     }]));
     const ficha: Ficha = { jugador: antes, puntuados: new Set((puntuados.get(usuario) ?? []).map((p) => p.setup)),
@@ -131,8 +131,7 @@ for (const [usuario, { ficha, antes, mesesAntes }] of fichas) {
   for (const [mes, m] of ficha.meses) {
     if (mesesAntes.get(mes) === m) continue;
     const c = m.conteo;
-    filasMeses.push(`(${u}, ${texto(mes)}, ${c.ganVistos}, ${c.ganCogidos}, ${c.perdVistos}, ${c.perdEvitados}, ${c.decisiones}, `
-      + `${numero(aciertoEquilibrado(c))}, ${texto(iso(m.alcanzado))})`);
+    filasMeses.push(`(${u}, ${texto(mes)}, ${c.buenas}, ${c.decisiones}, ${numero(pctAciertos(c))}, ${texto(iso(m.alcanzado))})`);
   }
 }
 insertar("INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado)", filasUsuarios,
@@ -140,10 +139,8 @@ insertar("INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, pa
   partidas = excluded.partidas, ultima = excluded.ultima, alcanzado = excluded.alcanzado`);
 insertar("INSERT INTO puntuaciones_dias (usuario, fecha, puntuacion)", filasDias,
   "ON CONFLICT (usuario, fecha) DO UPDATE SET puntuacion = excluded.puntuacion");
-insertar("INSERT INTO aciertos_mes (usuario, mes, gan_vistos, gan_cogidos, perd_vistos, perd_evitados, decisiones, pct, alcanzado)", filasMeses,
-  `ON CONFLICT (usuario, mes) DO UPDATE SET gan_vistos = excluded.gan_vistos, gan_cogidos = excluded.gan_cogidos,
-  perd_vistos = excluded.perd_vistos, perd_evitados = excluded.perd_evitados, decisiones = excluded.decisiones, pct = excluded.pct,
-  alcanzado = excluded.alcanzado`);
+insertar("INSERT INTO aciertos_mes (usuario, mes, buenas, decisiones, pct, alcanzado)", filasMeses,
+  "ON CONFLICT (usuario, mes) DO UPDATE SET buenas = excluded.buenas, decisiones = excluded.decisiones, pct = excluded.pct, alcanzado = excluded.alcanzado");
 insertar("INSERT INTO puntuaciones_setups (setup, nivel, puntuacion, margen, volatilidad, partidas)", [...movidos].map((clave) => {
   const s: SetupJugado = setups.get(clave)!;
   const [setup, nivel] = clave.split(":");
@@ -166,5 +163,5 @@ writeFileSync(FICHERO, `${sql.join("\n")}\n`);
 console.log(`Escribiendo ${sql.length} sentencias (${FICHERO})…`);
 execSync(`npx wrangler d1 execute entrenamiento --local --file "${FICHERO}"`, { cwd: RAIZ, stdio: ["ignore", "ignore", "inherit"] });
 const segundos = ((Date.now() - inicio) / 1000).toFixed(1);
-console.log(`Respuestas puntuadas: ${puntuadas} (y ${respuestas.length - puntuadas} que no puntúan: su setup ya se había puntuado),`
+console.log(`Respuestas puntuadas: ${puntuadas} (y ${respuestas.length - puntuadas} que no puntúan: no son de examen o su setup ya no puntuaba),`
   + ` de ${filasUsuarios.length} registrados; ${movidos.size} setups movidos. En ${segundos} s.`);

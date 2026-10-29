@@ -190,10 +190,9 @@ export async function responderDiario(env: Env, usuario: Usuario, datos: DatosSe
     env.DB.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ? AND EXISTS (SELECT 1 FROM sesiones WHERE id = ? AND terminada = ?)")
       .bind(usuario.id, datos.id, ahora),
   ]);
-  // ya revelado: las 5 puntúan, y se rehace el total de la semana de su fecha (solo el registrado; rehacerlo no suma dos
-  // veces, y si esta petición muere antes, lo rehace la siguiente que puntúe estas respuestas)
-  const { cambio } = await puntuarPendientes(env.DB, usuario, instante, { diarios: [jugado.fecha] });
-  return json(cambio ? { ok: true, completado: true, puntuacion: cambio } : { ok: true, completado: true }, 201);
+  // ya revelado: el reto no puntúa (spec del 2026-10-29, §4.5); las 5 quedan en «no puntúa» (solo el registrado)
+  await puntuarPendientes(env.DB, usuario, instante);
+  return json({ ok: true, completado: true }, 201);
 }
 
 /** Lo que hicieron todos en esos setups del reto: cuántos respondieron y cuántos entraron. */

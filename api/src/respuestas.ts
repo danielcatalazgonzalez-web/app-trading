@@ -61,6 +61,7 @@ export async function responder(request: Request, env: Env, usuario: Usuario): P
     return json({ error: "Este setup ya está respondido", codigo: "respondido", decision: previa?.decision, despues: resultado,
                   puntos: previa?.puntos ?? null }, 409);
   }
-  const { cambio } = await puntuarPendientes(env.DB, usuario, Date.now());
-  return json(cambio ? { ...resultado, puntuacion: cambio } : resultado, 201);
+  // Entrenar no puntúa (spec del 2026-10-29, §4.6): la deja en «no puntúa» y resuelve lo pendiente, sin enseñar el cambio
+  await puntuarPendientes(env.DB, usuario, Date.now());
+  return json(resultado, 201);
 }

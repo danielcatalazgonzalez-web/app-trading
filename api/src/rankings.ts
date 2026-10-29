@@ -4,7 +4,7 @@
  * no se congelan: se leen de los mismos totales, y una fila sin dueño es una «Cuenta borrada».
  */
 import {
-  CALIBRACION, CAPITAL_TORNEO, DIAS_MINIMOS_TORNEO, LEYENDAS, MIN_DECISIONES_ACIERTOS, MIN_GANADORES, MIN_PERDEDORES, SETUPS_MINIMOS_TORNEO,
+  CALIBRACION, CAPITAL_TORNEO, DIAS_MINIMOS_TORNEO, LEYENDAS, MIN_DECISIONES_ACIERTOS, SETUPS_MINIMOS_TORNEO,
   type TipoPeriodo, esLeyendable, pctFinal, periodoAnterior, periodoDe, periodoDeClave, rangoDe,
 } from "@app/nucleo";
 import { exigirRegistrado } from "./acceso";
@@ -57,9 +57,8 @@ const DEFINICIONES: Record<TipoRanking, Definicion> = {
   },
   aciertos: {
     periodo: "mes", desde: "aciertos_mes x LEFT JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: "x.mes", orden: "x.pct",
-    requisito: () => `x.pct IS NOT NULL AND x.decisiones >= ${MIN_DECISIONES_ACIERTOS} AND x.gan_vistos >= ${MIN_GANADORES}
-                      AND x.perd_vistos >= ${MIN_PERDEDORES}`,
-    extra: "x.decisiones, x.gan_vistos, x.perd_vistos", cifra: (v) => v,
+    // las decisiones de examen del mes (spec del 2026-10-29, §4.4)
+    requisito: () => `x.pct IS NOT NULL AND x.decisiones >= ${MIN_DECISIONES_ACIERTOS}`, extra: "x.decisiones", cifra: (v) => v,
   },
   diario: {
     periodo: "semana", desde: "diario_semanas x LEFT JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: "x.semana", orden: "x.r_total",
@@ -70,7 +69,7 @@ const DEFINICIONES: Record<TipoRanking, Definicion> = {
 interface FilaLeida {
   usuario: string | null; apodo: string | null; oculto: number | null; valor: number; alcanzado: string;
   partidas?: number; ultima?: string; dias?: number; estado?: EstadoTorneo; setups?: number; saldo?: number; caida?: number;
-  decisiones?: number; gan_vistos?: number; perd_vistos?: number;
+  decisiones?: number;
 }
 
 const detalleTorneo = (f: FilaLeida): DetalleTorneo =>
@@ -152,7 +151,7 @@ function loQueFalta(tipo: TipoRanking, f: FilaLeida, cerrado: boolean, ahora: nu
       if (cerrado && ((f.dias ?? 0) < DIAS_MINIMOS_TORNEO || (f.setups ?? 0) < SETUPS_MINIMOS_TORNEO)) return { motivo: "no_clasificado" };
       return null;
     case "aciertos": {
-      const falta = Math.max(MIN_DECISIONES_ACIERTOS - (f.decisiones ?? 0), MIN_GANADORES - (f.gan_vistos ?? 0), MIN_PERDEDORES - (f.perd_vistos ?? 0));
+      const falta = MIN_DECISIONES_ACIERTOS - (f.decisiones ?? 0);
       return falta > 0 ? { motivo: "faltan_decisiones", falta } : null;
     }
     case "diario":

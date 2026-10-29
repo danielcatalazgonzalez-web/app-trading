@@ -15,7 +15,7 @@ import {
 } from "./fondeo";
 import { ErrorHttp, ID_SESION, json } from "./http";
 import { comprobarLimites } from "./limites";
-import { type CambioPuntuacion, puntuarPendientes } from "./puntuacion";
+import { puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
 import { type FilaTorneo, cerrarSiAcabo, filaTorneo, sentenciasJugadaTorneo } from "./torneo";
 
@@ -23,8 +23,7 @@ export interface ResultadoReto { v: 1; id: string; velas: SetupDespues["velas"];
 export interface RespuestaReto {
   despues: ResultadoReto; r: number; cambio: number; reto: EstadoReto; final?: { motivo: MotivoFinal; pct: number };
   riesgo: number | null;   // el guardado: nulo = «No entraría». En el 409 «respondido» manda sobre lo que se pulsó
-  puntuacion?: CambioPuntuacion;   // si esta respuesta (o lo pendiente) puntuó (spec del hito 8, §4.2)
-  puntos?: number | null;          // solo en el 409 «respondido»: los guardados de ese setup, sin puntuar otra vez
+  puntos?: number | null;  // solo en el 409 «respondido»: los guardados de ese setup (el fondeo no puntúa: null)
 }
 
 const cerrado = () => new ErrorHttp(409, "reto_cerrado", "Este reto ya está cerrado");
@@ -135,12 +134,12 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
     throw f.motivo ? cerrado() : new ErrorHttp(409, "fuera_de_turno", "Este no es el setup que toca");
   }
   const cuenta = t ? resultados.at(-1)?.results[0] ?? t : null;   // la cuenta del torneo como quedó
-  const { cambio: puntuacion } = await puntuarPendientes(env.DB, usuario, ahora);
+  await puntuarPendientes(env.DB, usuario, ahora);   // el fondeo no puntúa (spec del 2026-10-29, §4.2): queda en «no puntúa»
   const nueva: FilaReto = { ...f, saldo: estado.saldo, saldo_dia: estado.saldoDia, dia: estado.dia, respondidos: estado.respondidos,
                             ultima: momento, motivo: final, pct, terminada: final ? momento : null };
   const vista = cuenta ? await vistaTorneo(env.DB, cuenta, usuario.id, ahora) : undefined;
   const cuerpo: RespuestaReto = { despues: recortado(despues, lista, setup, datos.direccion), r, cambio, reto: estadoReto(nueva, lista, vista),
-                                  ...conFinal(nueva), riesgo: riesgoAplicado, ...(puntuacion ? { puntuacion } : {}) };
+                                  ...conFinal(nueva), riesgo: riesgoAplicado };
   return json(cuerpo, 201);
 }
 

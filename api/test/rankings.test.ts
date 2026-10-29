@@ -112,12 +112,27 @@ it("competitivo: ordena por puntos (rentabilidad − ½ caída), el perdido no s
 it("una cuenta borrada sale en los periodos cerrados como «Cuenta borrada» (apodo null)", async () => {
   const mesAnterior = periodoAnterior("mes", periodoDe("mes", Date.now()).clave);
   const j = await jugador();
-  await env.DB.prepare(`INSERT INTO aciertos_mes (usuario, mes, gan_vistos, gan_cogidos, perd_vistos, perd_evitados, decisiones, pct, alcanzado)
-                        VALUES (NULL, ?, 50, 30, 70, 40, 120, 58.57, ?), (?, ?, 50, 25, 70, 40, 120, 53.57, ?)`)
+  await env.DB.prepare(`INSERT INTO aciertos_mes (usuario, mes, buenas, decisiones, pct, alcanzado)
+                        VALUES (NULL, ?, 70, 120, 58.33, ?), (?, ?, 64, 120, 53.33, ?)`)
     .bind(mesAnterior, hace(40), j.id, mesAnterior, hace(40)).run();
   const { cuerpo } = await ranking(j.t, "aciertos", "anterior");
-  expect(cuerpo!.filas).toEqual([{ puesto: 1, apodo: null, cifra: 58.57 }, { puesto: 2, apodo: j.apodo, cifra: 53.57 }]);
+  expect(cuerpo!.filas).toEqual([{ puesto: 1, apodo: null, cifra: 58.33 }, { puesto: 2, apodo: j.apodo, cifra: 53.33 }]);
   expect(cuerpo!.tu).toMatchObject({ puesto: 2, total: 2 });
+});
+
+it("% de aciertos: ordena por el %, y hacen falta 90 decisiones de examen en el mes (spec del 2026-10-29, §4.4)", async () => {
+  const mes = periodoDe("mes", Date.now()).clave;
+  const [a, b, c, sinFila] = [await jugador(), await jugador(), await jugador(), await jugador()];
+  const fila = (usuario: string, buenas: number, decisiones: number) => env.DB.prepare(
+    "INSERT INTO aciertos_mes (usuario, mes, buenas, decisiones, pct, alcanzado) VALUES (?, ?, ?, ?, ROUND(100.0 * ?3 / ?4, 2), ?)",
+  ).bind(usuario, mes, buenas, decisiones, hace(1)).run();
+  await fila(a.id, 40, 90);    // 44,44 %
+  await fila(b.id, 54, 120);   // 45 %
+  await fila(c.id, 60, 89);    // 67,42 %, pero le falta una decisión
+  const { cuerpo } = await ranking(c.t, "aciertos");
+  expect(cuerpo!.filas.map((f) => [f.apodo, f.cifra])).toEqual([[b.apodo, 45], [a.apodo, 44.44]]);
+  expect(cuerpo!.tu).toEqual({ puesto: null, total: 2, cifra: 67.42, motivo: "faltan_decisiones", falta: 1 });
+  expect((await ranking(sinFila.t, "aciertos")).cuerpo!.tu).toMatchObject({ motivo: "faltan_decisiones", falta: 90 });
 });
 
 it("los 100 primeros y tu fila, aunque estés más abajo", async () => {

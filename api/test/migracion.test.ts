@@ -190,7 +190,8 @@ it("hito 8: tablas, columnas e índices nuevos, y vaciarTablasRangos las deja va
   expect(await columnasDe("puntuaciones")).toEqual(["usuario", "puntuacion", "margen", "volatilidad", "partidas", "ultima", "alcanzado"]);
   expect(await columnasDe("puntuaciones_setups")).toEqual(["setup", "nivel", "puntuacion", "margen", "volatilidad", "partidas"]);
   expect(await columnasDe("puntuaciones_dias")).toEqual(["usuario", "fecha", "puntuacion"]);
-  expect(await columnasDe("aciertos_mes")).toEqual(["id", "usuario", "mes", "gan_vistos", "gan_cogidos", "perd_vistos", "perd_evitados", "decisiones", "pct", "alcanzado"]);
+  expect(await columnasDe("aciertos_mes")).toEqual(["id", "usuario", "mes", "gan_vistos", "gan_cogidos", "perd_vistos", "perd_evitados", "decisiones", "pct", "alcanzado",
+    "buenas"]);   // la última, del examen (0012)
   expect(await columnasDe("diario_semanas")).toEqual(["id", "usuario", "semana", "r_total", "retos", "alcanzado"]);
   expect(await columnasDe("torneos_fondeo")).toEqual(["id", "temporada", "usuario", "sesion", "zona", "saldo", "dias", "estado", "alcanzado",
     "setups", "maximo", "caida", "puntos"]);   // las cuatro últimas, del competitivo (0008)
@@ -221,4 +222,22 @@ it("hito 8: tablas, columnas e índices nuevos, y vaciarTablasRangos las deja va
   expect(await Promise.all(tablasRangos.map(cuenta))).toEqual(tablasRangos.map(() => 1));
   await vaciarTablasRangos();
   expect(await Promise.all(tablasRangos.map(cuenta))).toEqual(tablasRangos.map(() => 0));
+});
+
+it("rankings del examen: la 0012 añade «buenas» a aciertos_mes y vacía los totales del nivel 1", async () => {
+  const { results: tablas } = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
+  ).all<{ name: string }>();
+  await env.DB.batch([env.DB.prepare("PRAGMA defer_foreign_keys = true"), ...tablas.map((t) => env.DB.prepare(`DROP TABLE "${t.name}"`))]);
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.filter((m) => m.name < "0012"));
+  const ahora = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES ('u1', 0, ?)").bind(ahora),
+    env.DB.prepare(`INSERT INTO aciertos_mes (usuario, mes, gan_vistos, gan_cogidos, perd_vistos, perd_evitados, decisiones, pct, alcanzado)
+                    VALUES ('u1', '2026-10', 40, 30, 60, 45, 100, 75, ?)`).bind(ahora),
+  ]);
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+  expect(await filasDe("aciertos_mes", "id")).toEqual([]);
+  await env.DB.prepare("INSERT INTO aciertos_mes (usuario, mes, alcanzado) VALUES ('u1', '2026-10', ?)").bind(ahora).run();
+  expect(await env.DB.prepare("SELECT buenas, decisiones, pct FROM aciertos_mes").first()).toEqual({ buenas: 0, decisiones: 0, pct: null });
 });

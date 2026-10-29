@@ -138,9 +138,8 @@ describe("el reto diario", () => {
     const version = await env.DB.prepare("SELECT progreso_version AS v FROM usuarios WHERE id = ?").bind(usuario).first<{ v: number }>();
     const quinta = await responder(t, sesion, setups[4], "no_entraria");
     expect(quinta.status).toBe(201);
-    // con la 5.ª puntúan las 5 (spec del hito 8, §4.2)
-    expect(await quinta.json()).toEqual({ ok: true, completado: true, puntuacion: {
-      cambio: expect.any(Number), antes: expect.objectContaining({ calibrando: 0 }), despues: expect.objectContaining({ calibrando: 5 }) } });
+    // el reto no puntúa (spec del 2026-10-29, §4.5): al acabar no hay puntos
+    expect(await quinta.json()).toEqual({ ok: true, completado: true });
     expect(await env.DB.prepare("SELECT estado FROM sesiones WHERE id = ?").bind(sesion).first()).toEqual({ estado: "terminada" });
     expect((await env.DB.prepare("SELECT completado FROM diarios_jugados WHERE sesion = ?").bind(sesion).first<{ completado: string }>())!.completado)
       .not.toBeNull();

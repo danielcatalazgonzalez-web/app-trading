@@ -25,10 +25,8 @@ describe("POST /respuestas", () => {
     const { f, t, s } = await preparar(6000, "resp1");
     const r = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "entraria" } });
     expect(r.status).toBe(201);
-    // un registrado: la primera respuesta puntúa (spec del hito 8, §4.2)
-    expect(await r.json()).toEqual({ ...despuesDe(f), direccion: "compra", puntuacion: {
-      cambio: expect.any(Number), antes: expect.objectContaining({ puntuacion: 1500, calibrando: 0 }),
-      despues: expect.objectContaining({ calibrando: 1 }) } });
+    // Entrenar no puntúa (spec del 2026-10-29, §4.6): solo el resultado
+    expect(await r.json()).toEqual({ ...despuesDe(f), direccion: "compra" });
     const guardada = await env.DB.prepare("SELECT decision, nivel, r_compra, r_venta FROM respuestas WHERE sesion = ? AND setup = ?")
       .bind(s.id, f.id).first();
     expect(guardada).toEqual({ decision: "entraria", nivel: 1, r_compra: 1.17, r_venta: -1.03 });
@@ -39,12 +37,11 @@ describe("POST /respuestas", () => {
     const cuerpo = { sesion: s.id, setup: f.id, decision: "no_entraria" };
     const primera = await pedir("POST", "/api/respuestas", { token: t, cuerpo });
     expect(primera.status).toBe(201);
-    const { puntuacion } = await primera.json<{ puntuacion: { cambio: number } }>();
     const otra = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { ...cuerpo, decision: "entraria" } });
     expect(otra.status).toBe(409);
-    // la app puede haber perdido el 201: el reintento recibe la decisión guardada, el resultado y los puntos guardados
+    // la app puede haber perdido el 201: el reintento recibe la decisión guardada y el resultado (Entrenar no tiene puntos)
     expect(await otra.json()).toEqual({ error: "Este setup ya está respondido", codigo: "respondido", decision: "no_entraria",
-                                        despues: { ...despuesDe(f), direccion: "compra" }, puntos: puntuacion.cambio });
+                                        despues: { ...despuesDe(f), direccion: "compra" }, puntos: null });
   });
 
   it("con dos respuestas a la vez (doble clic) solo se guarda una", async () => {

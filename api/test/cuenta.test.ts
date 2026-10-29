@@ -160,12 +160,14 @@ describe("borrar la cuenta", () => {
 
   it("borra la puntuación y los totales del periodo en curso; los de periodos cerrados quedan sin dueño (spec del hito 8, §7.3)", async () => {
     await vaciarTablasRangos();
-    await sembrarCompletos([fila(170, { activo: "bor01" })]);
+    await sembrarCompletos(Array.from({ length: 30 }, (_, i) => fila(300 + i, { activo: "bor01" })));
     const t = await token();
     const sub = decodificarSub(t);
     const subOtro = decodificarSub(await token());
-    const s = await nuevaSesion(t, { filtros: { activos: ["bor01"] } });
-    expect((await responder(t, s.id, s.setups[0], "entraria")).status).toBe(201);   // su puntuación, su día y su mes, de verdad
+    // su puntuación, su día y su mes, de verdad: con un examen, lo único que puntúa (spec del 2026-10-29, §4.2)
+    const s = await nuevaSesion(t, { tipo: "examen", nivel: 2, tamano: 30, filtros: { activos: ["bor01"] } });
+    expect((await responder(t, s.id, s.setups[0], "compra")).status).toBe(201);
+    expect((await pedir("POST", `/api/sesiones/${s.id}/terminar`, { token: t })).status).toBe(200);
     const ahora = Date.now();
     const cuando = new Date(ahora).toISOString();
     const [mes, semana, temporada] = (["mes", "semana", "temporada"] as const).map((tipo) => periodoDe(tipo, ahora).clave);
