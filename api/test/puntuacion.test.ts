@@ -341,6 +341,23 @@ describe("reto diario", () => {
     expect(await semanaDe(sub)).toMatchObject([{ semana: semanaDeFecha(hoy), r_total: 3.6, retos: 1 }]);
   });
 
+  it("el reto de un invitado fusionado pasa al historial de la cuenta, pero no suma a su semana (§18)", async () => {
+    await sembrarReserva(8, 20, 64_000);
+    const cuenta = await token();
+    const idCuenta = decodificarSub(cuenta);
+    const hoy = fechaUtc(Date.now());
+    const [d1, d2] = semanaDeFecha(sumarDias(hoy, 1)) === semanaDeFecha(hoy) ? [hoy, sumarDias(hoy, 1)] : [sumarDias(hoy, -1), hoy];
+    const inv = await token({ proveedor: "anonymous" });
+    const delInvitado = await jugarDiario(inv, d1, Array(5).fill("entraria"));                     // 5 × 1,2 R
+    const fusion = await pedir("POST", "/api/cuenta/fusionar", { token: cuenta, cuerpo: { paseInvitado: inv } });
+    expect(await fusion.json()).toEqual({ movidas: 5 });
+    for (const x of delInvitado.setups) expect(await respuesta(delInvitado.sesion, x)).toEqual({ puntua: 0, puntos: null });
+    await jugarDiario(cuenta, d2, ["entraria", "no_entraria", "entraria", "dudo", "no_entraria"]);   // 2 × 1,2 R: rehace la semana
+    expect(await semanaDe(idCuenta)).toMatchObject([{ semana: semanaDeFecha(d2), r_total: 2.4, retos: 1 }]);
+    const historial = await (await pedir("GET", "/api/diarios", { token: cuenta })).json<{ fecha: string }[]>();
+    expect(historial.map((f) => f.fecha)).toEqual([d2, d1]);
+  });
+
   it("el invitado completa el reto sin puntuar ni sumar a su semana", async () => {
     await sembrarReserva(8, 20, 61_000);
     const t = await token({ proveedor: "anonymous" });
@@ -380,19 +397,25 @@ describe("invitado", () => {
     expect((await puntuacionDe(sub))?.partidas).toBe(3);
   });
 
-  it("en la fusión, las respuestas movidas llegan sin puntuar y puntúan en la siguiente llamada", async () => {
-    await setups("pun11", 11_000, 2);
+  it("lo fusionado no puntúa: sigue en Progreso, pero ni la puntuación, ni los setups, ni el % del mes lo cuentan (§18)", async () => {
+    // dos invitados en la misma cuenta, como en la prueba de la auditoría del 2026-10-28 (§3.2): antes puntuaban los dos
+    const filas = [...await setups("pun11", 11_000, 2), ...await setups("pun30", 13_200, 2)];
     const cuenta = await token();
     const idCuenta = decodificarSub(cuenta);
-    const inv = await token({ proveedor: "anonymous" });
-    const s = await nuevaSesion(inv, { tamano: 2, filtros: { activos: ["pun11"] } });
-    for (const x of s.setups) await responder(inv, s.id, x, "no_entraria");
-    const fusion = await pedir("POST", "/api/cuenta/fusionar", { token: cuenta, cuerpo: { paseInvitado: inv } });
-    expect(await fusion.json()).toEqual({ movidas: 2 });
-    for (const x of s.setups) expect(await respuesta(s.id, x)).toEqual({ puntua: null, puntos: null });
+    for (const activo of ["pun11", "pun30"]) {
+      const inv = await token({ proveedor: "anonymous" });
+      const s = await nuevaSesion(inv, { tamano: 2, filtros: { activos: [activo] } });
+      for (const x of s.setups) expect((await responder(inv, s.id, x, "entraria")).status).toBe(201);
+      const fusion = await pedir("POST", "/api/cuenta/fusionar", { token: cuenta, cuerpo: { paseInvitado: inv } });
+      expect(await fusion.json()).toEqual({ movidas: 2 });
+      for (const x of s.setups) expect(await respuesta(s.id, x)).toEqual({ puntua: 0, puntos: null });
+    }
+    expect((await (await rango(cuenta)).json<Vista>()).calibrando).toBe(0);
     expect(await puntuacionDe(idCuenta)).toBeNull();
-    expect((await (await rango(cuenta)).json<Vista>()).calibrando).toBe(2);
-    for (const x of s.setups) expect((await respuesta(s.id, x))!.puntua).toBe(1);
+    for (const f of filas) expect(await setupDe(f.id)).toEqual([]);
+    expect(await aciertosDe(idCuenta)).toEqual([]);
+    const progreso = await (await pedir("GET", "/api/progreso/decisiones?desde=0", { token: cuenta })).json<{ decisiones: unknown[] }>();
+    expect(progreso.decisiones).toHaveLength(4);
   });
 });
 

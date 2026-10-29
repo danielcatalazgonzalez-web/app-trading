@@ -13,8 +13,9 @@ const paseNoValido = () => new ErrorHttp(400, "pase_invitado", "El pase del invi
 /**
  * Pasa a la cuenta lo jugado por el invitado de este dispositivo: sus respuestas (salvo las de setups que la
  * cuenta ya tenía: cuenta la primera), sus sesiones, sus retos diarios (salvo las fechas que la cuenta ya tenía: gana
- * la cuenta) y sus suscripciones de avisos. Después borra al invitado. Todo en una sola transacción. Las respuestas
- * movidas llegan sin puntuar y se puntúan en la siguiente llamada que puntúe (spec del hito 8, §10.2).
+ * la cuenta) y sus suscripciones de avisos. Después borra al invitado. Todo en una sola transacción. Lo movido no
+ * cuenta para los rankings, solo para el historial y Progreso (spec del hito 8, §18): las respuestas llegan como «no
+ * puntúa» y los retos diarios, marcados como fusionados, que el total de su semana no suma.
  */
 export async function fusionar(request: Request, env: Env, usuario: Usuario, claves: JWTVerifyGetKey): Promise<Response> {
   exigirRegistrado(usuario);
@@ -32,11 +33,12 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
     "SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ?1 AND setup NOT IN (SELECT setup FROM respuestas WHERE usuario = ?2)",
   ).bind(invitado.id, usuario.id).first<{ n: number }>();
   await env.DB.batch([
-    env.DB.prepare("UPDATE respuestas SET usuario = ?2 WHERE usuario = ?1 AND setup NOT IN (SELECT setup FROM respuestas WHERE usuario = ?2)")
+    env.DB.prepare("UPDATE respuestas SET usuario = ?2, puntua = 0 WHERE usuario = ?1 AND setup NOT IN (SELECT setup FROM respuestas WHERE usuario = ?2)")
       .bind(invitado.id, usuario.id),
     env.DB.prepare("DELETE FROM respuestas WHERE usuario = ?").bind(invitado.id),
     env.DB.prepare("UPDATE sesiones SET usuario = ?2 WHERE usuario = ?1").bind(invitado.id, usuario.id),
-    env.DB.prepare("UPDATE diarios_jugados SET usuario = ?2 WHERE usuario = ?1 AND fecha NOT IN (SELECT fecha FROM diarios_jugados WHERE usuario = ?2)")
+    env.DB.prepare(`UPDATE diarios_jugados SET usuario = ?2, fusionado = 1
+                    WHERE usuario = ?1 AND fecha NOT IN (SELECT fecha FROM diarios_jugados WHERE usuario = ?2)`)
       .bind(invitado.id, usuario.id),
     env.DB.prepare("DELETE FROM diarios_jugados WHERE usuario = ?").bind(invitado.id),
     env.DB.prepare("UPDATE suscripciones_push SET usuario = ?2 WHERE usuario = ?1").bind(invitado.id, usuario.id),

@@ -276,8 +276,8 @@ async function repetirSetups(db: D1Database, choques: Jugada[]): Promise<void> {
  * Puntúa, en orden y como mucho 60, las respuestas reveladas y pendientes del usuario. Al invitado no le toca nada (sus
  * respuestas esperan a que la cuenta sea registrada). `porSetup`: los puntos de cada setup que ha puntuado esta llamada;
  * `cambio`: el de todas juntas, o null si no ha puntuado ninguna. Después rehace el total de la semana de cada reto
- * diario cuyas respuestas ha puntuado (lo del invitado que se registra o se fusiona) y de los de `diarios` (las fechas
- * del reto recién completado), haya puntuado algo o no.
+ * diario cuyas respuestas ha puntuado (lo del invitado que se registra; lo de uno fusionado llega ya como «no puntúa»)
+ * y de los de `diarios` (las fechas del reto recién completado), haya puntuado algo o no.
  */
 export async function puntuarPendientes(db: D1Database, usuario: { id: string; anonimo: boolean }, ahora: number,
                                         { diarios = [] }: { diarios?: readonly string[] } = {}): Promise<Resultado> {
@@ -300,7 +300,8 @@ export async function puntuarPendientes(db: D1Database, usuario: { id: string; a
 
 /**
  * El total de cada semana de esas fechas, rehecho desde cero con los retos diarios completados del usuario en ella (la
- * suma de R de cada uno y cuántos son): repetirlo no suma dos veces. `alcanzado` solo cambia si cambia el total.
+ * suma de R de cada uno y cuántos son): repetirlo no suma dos veces. `alcanzado` solo cambia si cambia el total. Los
+ * que llegaron de un invitado fusionado no suman (spec del hito 8, §18).
  */
 export async function recalcularSemanasDiario(db: D1Database, usuarioId: string, fechas: readonly string[], ahora: number): Promise<void> {
   const semanas = [...new Set(fechas.map(semanaDeFecha))].sort();
@@ -308,7 +309,7 @@ export async function recalcularSemanasDiario(db: D1Database, usuarioId: string,
   const { results } = await db.prepare(
     `SELECT dj.fecha AS diario, ${COLUMNAS_DECISION} FROM diarios_jugados dj
      JOIN respuestas r ON r.sesion = dj.sesion JOIN setups st ON st.id = r.setup
-     WHERE dj.usuario = ? AND dj.completado IS NOT NULL AND (${semanas.map(() => "dj.fecha BETWEEN ? AND ?").join(" OR ")})
+     WHERE dj.usuario = ? AND dj.completado IS NOT NULL AND dj.fusionado = 0 AND (${semanas.map(() => "dj.fecha BETWEEN ? AND ?").join(" OR ")})
      ORDER BY dj.fecha, r.id`,
   ).bind(usuarioId, ...semanas.flatMap((s) => [s, sumarDias(s, 6)])).all<FilaDecision & { diario: string }>();
   const porDiario = new Map<string, DecisionRevelada[]>();

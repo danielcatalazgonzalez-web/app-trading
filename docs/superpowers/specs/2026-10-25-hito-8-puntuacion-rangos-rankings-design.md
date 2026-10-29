@@ -66,7 +66,7 @@ Que la app pique y demuestre nivel desde el lanzamiento: una puntuación tipo aj
   - entrenamiento y reto de fondeo: al responder;
   - examen: al cerrarlo, en el orden en que se respondió;
   - reto diario: al completar los 5.
-- **Invitados:** sus respuestas se guardan sin puntuar. En cuanto la cuenta pasa a registrada (enlazando el invitado o fusionándolo en una cuenta existente), la siguiente petición que toque la puntuación puntúa todas sus respuestas pendientes, en el orden en que se dieron.
+- **Invitados:** sus respuestas se guardan sin puntuar. En cuanto la cuenta pasa a registrada (enlazando el invitado), la siguiente petición que toque la puntuación puntúa todas sus respuestas pendientes, en el orden en que se dieron. Si el invitado se fusiona en una cuenta que ya existía, lo suyo no puntúa (§18).
 - Cada respuesta puntuada guarda su cambio («+12»), para la revisión y el repaso.
 - **Puntuación retroactiva:** al instalar el hito, un script repasa en orden (fecha y id) todas las respuestas guardadas de los registrados con las mismas reglas.
 
@@ -319,7 +319,7 @@ Una sección nueva, «Rankings y privacidad»:
 - **API:**
   - cada setup puntúa una sola vez por usuario;
   - examen y reto diario puntúan solo al cerrar;
-  - el invitado no puntúa, y al registrarse o fusionarse puntúa lo pendiente;
+  - el invitado no puntúa, al registrarse puntúa lo pendiente y lo fusionado no puntúa (§18);
   - rankings con ocultos, sin apodo y sin requisitos, sin que su presencia se note en el puesto ni el total de otros;
   - empates;
   - periodo anterior;
@@ -411,3 +411,12 @@ Tras ver el hito en local, el torneo cambia así. Donde choque con §8 o §9, ma
 5. **Puntos.** El ranking se ordena por **puntos = rentabilidad − ½ × peor caída**, los dos en %. La peor caída es lo máximo que ha bajado el saldo desde el más alto que tuvo (que empieza en el capital). Empate: quien llegó antes. Cada fila enseña los puntos, la rentabilidad, la caída, los días operados y los setups jugados.
 6. **Clasificar.** Mientras dura la temporada sale todo el que sigue en pie. Al cerrarla solo cuentan quienes jugaron al menos **50 setups** (también los «No entrar») en al menos **10 días distintos** con alguna entrada; los demás quedan «No clasificado».
 7. **Inicio.** Con una cuenta abierta, Inicio enseña su puesto, sus puntos, la rentabilidad y lo que le falta para clasificar, junto a la tarjeta del reto de fondeo. Sin cuenta, invita a inscribirse.
+
+## 18. Lo fusionado no puntúa (cambio del 2026-10-28)
+
+La auditoría del 2026-10-28 (§3.2) vio que una cuenta puede fusionar todos los invitados que quiera y quedarse solo con los que salieron bien, y así inflar los rankings. Decisión del autor (opción a): lo que llega de un invitado al fusionarlo en una cuenta que ya existía no cuenta para los rankings, solo para el historial y Progreso.
+
+1. **Respuestas.** Llegan con `puntua = 0` («no puntúa»): no juegan partida, así que no cuentan para la puntuación, la de los setups ni el % del mes.
+2. **Retos diarios.** Llegan marcados (`diarios_jugados.fusionado = 1`, migración 0009), y el total de la semana no los suma, aunque la cuenta termine uno que el invitado dejó a medias. Siguen en el historial y en la racha.
+3. **Enlazar** el invitado (registrarse sin cuenta previa) no cambia: lo pendiente puntúa como antes.
+4. **Queda fuera:** jugar el reto diario con un invitado para ver los resultados antes de jugarlo con la cuenta no necesita fusión (opción c de la auditoría, sin decidir).

@@ -75,7 +75,7 @@ it("hito 6: la 0005 conserva sesiones, respuestas y retos de fondeo, y admite el
   expect(await columnas("retos_diarios")).toEqual(["fecha", "numero", "intento", "creado"]);
   expect(await columnas("retos_diarios_setups")).toEqual(["fecha", "orden", "setup"]);
   expect(await columnas("reserva_diario")).toEqual(["setup", "activo", "momento", "estado"]);
-  expect(await columnas("diarios_jugados")).toEqual(["usuario", "fecha", "sesion", "completado"]);
+  expect(await columnas("diarios_jugados")).toEqual(["usuario", "fecha", "sesion", "completado", "fusionado"]);
   expect(await columnas("suscripciones_push")).toEqual(["endpoint", "usuario", "p256dh", "auth", "zona", "hora_aviso", "recordatorio",
     "proximo_aviso", "proximo_recordatorio", "envios_fecha", "envios", "creada"]);
   const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all<{ name: string }>();
