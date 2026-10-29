@@ -25,7 +25,6 @@ import { PanelGraficos } from "../graficos/PanelGraficos";
 import { eurosDeDistancia } from "../lotes";
 import { costeSpreadR, ladoDelResultado, vistaResultado } from "../resultado";
 import { useRevelacion } from "../revelacion";
-import { useAvisoRango } from "../rangos/avisoRango";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
 import { entrarEscalonado, useTrasRetraso } from "../utilidades/movimiento";
@@ -147,7 +146,6 @@ export function Ejercicio() {
     ? vistaResultado(s.nivel, respuesta.decision, resultado, eurosDeDistancia(antes.activo, antes.stop), costeSpreadR(antes, resultado))
     : null;
   const revelacion = useRevelacion(id ?? null, vista, animar, reducir);
-  useAvisoRango(id ?? null, resultado?.puntuacion, revelacion.revelado);
 
   if (!estado.cargado) return <Cargando forma="ejercicio" etiqueta={T.ejercicio.cargando} />;
   // Mientras se cierra el examen el motor ya no tiene sesión: esta pantalla manda hasta ir a la revisión.
@@ -233,8 +231,8 @@ export function Ejercicio() {
         }} />
       {vista && resultado && (
         <>
-          {revelacion.revelado && <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelacion.tarjetaAnimada} reducir={reducir}
-            puntos={resultado.puntuacion?.cambio ?? resultado.puntos} />}
+          {/* sin puntos: Entrenar no puntúa (spec del 2026-10-29, §4.6) */}
+          {revelacion.revelado && <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelacion.tarjetaAnimada} reducir={reducir} />}
           <Aparece retraso={reducir ? 0 : 280} reducir={reducir} className="flex flex-wrap gap-2">
             {animar && <Boton variante="fantasma" onClick={() => setSaltar((n) => n + 1)}>{T.resultado.saltar}</Boton>}
             {botonSiguiente}

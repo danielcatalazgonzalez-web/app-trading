@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
@@ -32,6 +32,16 @@ describe("el resultado del reto diario", () => {
     renderizar(`/diario/${FECHA}`, { cliente: { resultadoDiario: async () => RES } });
     expect(await screen.findByRole("heading", { level: 1, name: "Reto #6" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Tus 5 setups: acierto, fallo, acierto, fallo, duda" })).toBeInTheDocument();
+  });
+
+  it("al llegar de acabarlo no salen puntos, aunque vengan: el reto no puntúa (spec del 2026-10-29, §4.5)", async () => {
+    const vista = { puntuacion: 1500, rango: "intermedio", division: 2, calibrando: 4, leyenda: false };
+    const { router } = renderizar(`/diario/${FECHA}`, { cliente: { resultadoDiario: async () => RES } });
+    await screen.findByRole("heading", { level: 1, name: "Reto #6" });
+    await act(() => router.navigate(`/diario/${FECHA}`, { state: { puntuacion: { cambio: 12, antes: vista, despues: { ...vista, calibrando: 9 } } } }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Reto #6" })).toBeInTheDocument();
+    expect(screen.queryByText(/Puntos de este reto/)).toBeNull();
+    expect(screen.queryByLabelText("+12 puntos")).toBeNull();
   });
 
   it("cada setup: la decisión, la R y lo que hicieron los demás, y lleva a su repaso", async () => {

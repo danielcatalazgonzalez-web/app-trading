@@ -6,8 +6,9 @@ const MENOS = "−";
 /** «Avanzado II»; con Leyenda, «Leyenda». */
 export const nombreDivision = (rango: Rango, division: Division) => `${T.rangos.nombres[rango]} ${T.rangos.divisiones[division]}`;
 
-/** Lo que se ve en lugar del rango: «Leyenda», «Avanzado II» o «Calibrando 7/20». */
+/** Lo que se ve en lugar del rango: «Leyenda», «Avanzado II», «Calibrando 7/20» o, sin ningún examen, «Sin rango». */
 export function nombreRango(v: VistaRango): string {
+  if (v.calibrando === 0) return T.rangos.sinRango;
   if (v.calibrando !== null) return T.rangos.calibrando(v.calibrando);
   return v.leyenda ? T.rangos.leyenda : nombreDivision(v.rango, v.division);
 }

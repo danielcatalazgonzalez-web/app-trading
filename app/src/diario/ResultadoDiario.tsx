@@ -1,8 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
-import type { CambioPuntuacion } from "../api/tipos";
-import { CambioPuntos } from "../rangos/CambioPuntos";
-import { useAvisoRango } from "../rangos/avisoRango";
+import { Link, useNavigate, useParams } from "react-router";
 import { ErrorApi } from "../api/cliente";
 import type { Casilla, ResultadoDiario as Resultado } from "../api/tipos";
 import { Boton, BotonEnlace } from "../componentes/Boton";
@@ -34,9 +31,6 @@ export function ResultadoDiario() {
   const [intento, setIntento] = useState(0);
   const [compartido, setCompartido] = useState<"copiado" | "fallo" | null>(null);
   const [ofrecerAvisos, setOfrecerAvisos] = useState(false);
-  // al llegar de completar el 5.º: el cambio de puntuación de los 5 y su aviso de rango (spec del hito 8, §9)
-  const puntuacion = (useLocation().state as { puntuacion?: CambioPuntuacion } | null)?.puntuacion;
-  useAvisoRango(`diario-${fecha}`, puntuacion, datos !== "cargando" && datos !== "error");
 
   useEffect(() => {
     let vivo = true;
@@ -83,7 +77,6 @@ export function ResultadoDiario() {
         <div className="rounded-xl border border-linea bg-papel p-4">
           <dt className="etiqueta">{T.diario.rTotal}</dt>
           <dd className={cn("cifras mt-1 font-titular text-3xl leading-none", tono(r.rTotal))}>{formatearR(r.rTotal)}</dd>
-          {puntuacion && <dd className="mt-1 text-xs text-gris">{T.rangos.totalDiario}: <CambioPuntos puntos={puntuacion.cambio} /></dd>}
         </div>
         <div className="rounded-xl border border-linea bg-papel p-4">
           <dt className="etiqueta">{T.diario.tuRacha}</dt>

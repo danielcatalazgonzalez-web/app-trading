@@ -81,9 +81,9 @@ export function JugarDiario() {
     setEnviando(true);
     setFallida(null);
     try {
-      const { completado, puntuacion } = await cliente.responderDiario(reto.sesion, reto.setups[indice], decision as DecisionNivel1);
+      const { completado } = await cliente.responderDiario(reto.sesion, reto.setups[indice], decision as DecisionNivel1);
       if (completado || indice + 1 >= reto.setups.length) {
-        navegar(`/diario/${fecha}`, { replace: true, state: { puntuacion } });
+        navegar(`/diario/${fecha}`, { replace: true });
         return;
       }
       // si esto falla, la decisión ya está guardada: reintentar la vuelve a mandar (un 409 «respondido» vale) y sigue

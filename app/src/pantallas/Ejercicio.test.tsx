@@ -97,6 +97,20 @@ describe("sesión de entrenamiento", () => {
     expect(responder.mock.calls.map((c) => c[2])).toEqual(["entraria", "no_entraria"]);
   });
 
+  it("al responder no salen puntos, aunque la respuesta los traiga: Entrenar no puntúa (spec del 2026-10-29, §4.6)", async () => {
+    const vista = { puntuacion: 1500, rango: "intermedio", division: 2, calibrando: null, leyenda: false };
+    const conPuntos = (setup: string) => ({ ...resultadoFalso(setup), puntos: 12,
+      puntuacion: { cambio: 12, antes: vista, despues: { ...vista, puntuacion: 1512 } } }) as unknown as ResultadoSetup;
+    renderizar("/entrenar", {
+      cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder: async (_s, setup) => conPuntos(setup) },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await screen.findByText("COMPRA");
+    await userEvent.keyboard("s");
+    expect(await screen.findByText("Tocó el objetivo en 47 min")).toBeInTheDocument();
+    expect(screen.queryByLabelText("+12 puntos")).toBeNull();
+  });
+
   it("invitado que se queda sin setups de prueba a mitad: aviso con «Crea tu cuenta gratis», sin error ni botones", async () => {
     renderizar("/entrenar", {
       cliente: {

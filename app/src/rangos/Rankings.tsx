@@ -1,3 +1,4 @@
+import { CALIBRACION } from "@app/nucleo";
 import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -9,7 +10,7 @@ import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { clasifica, formatearCaida, formatearPuntosCompetitivo, progresoCompetitivo, textoNoClasificado } from "../fondeo/competitivo";
 import { formatearPct } from "../fondeo/formato";
-import { UNIDAD, formatearNumero, formatearR } from "../graficos/formato";
+import { UNIDAD, formatearNumero } from "../graficos/formato";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 import { CampoApodo } from "./CampoApodo";
@@ -17,15 +18,14 @@ import { fechaCierre, formatearPuntuacion } from "./formato";
 
 const OFRECIDO = "apodo-ofrecido";
 
-const TIPOS: TipoRanking[] = ["puntuacion", "torneo", "aciertos", "diario"];
-const PERIODO: Record<Exclude<TipoRanking, "puntuacion">, keyof typeof T.rankings.periodos> = { torneo: "temporada", aciertos: "mes", diario: "semana" };
+const TIPOS: TipoRanking[] = ["puntuacion", "torneo", "aciertos"];
+const PERIODO: Record<Exclude<TipoRanking, "puntuacion">, keyof typeof T.rankings.periodos> = { torneo: "temporada", aciertos: "mes" };
 
-/** La cifra de cada ranking: la puntuación, los puntos del competitivo (con signo), el % de aciertos y la R del reto diario. */
+/** La cifra de cada ranking: la puntuación, los puntos del competitivo (con signo) y el % de aciertos. */
 export function formatearCifra(tipo: TipoRanking, cifra: number): string {
   if (tipo === "puntuacion") return formatearPuntuacion(cifra);
   if (tipo === "torneo") return `${formatearPuntosCompetitivo(cifra)}${UNIDAD}pts`;
-  if (tipo === "aciertos") return `${formatearNumero(cifra, 2, false)}${UNIDAD}%`;
-  return formatearR(cifra);
+  return `${formatearNumero(cifra, 2, false)}${UNIDAD}%`;
 }
 
 /** De dónde salen los puntos del competitivo: «+12,00 % · caída 2,00 % · 7/10 días · 34/50 setups». */
@@ -36,13 +36,15 @@ function textoTuFila(tu: TuFila): string {
   if (tu.motivo === "no_clasificado") return textoNoClasificado(tu.dias ?? 0, tu.setups ?? 0);
   if (tu.motivo === null) return T.rankings.eres(tu.puesto!, tu.total);
   if (tu.motivo === "sin_apodo" || tu.motivo === "oculto") return T.rankings.estarias(tu.puesto!);
+  if (tu.motivo === "calibrando" && tu.falta === CALIBRACION) return T.rankings.sinExamen;   // aún sin ningún examen
   const motivo = T.rankings.motivos[tu.motivo];
   return typeof motivo === "function" ? motivo(tu.falta ?? 0) : motivo;
 }
 
 /**
- * Rankings (spec del hito 8, §5 y §9): cuatro pestañas, el periodo actual y el anterior, los 100 primeros y tu fila
- * fija abajo. El invitado solo ve el candado. La primera vez sin apodo, ofrece elegirlo.
+ * Rankings (spec del hito 8, §5 y §9): tres pestañas (el reto diario no tiene ranking, spec del 2026-10-29, §4.5), el
+ * periodo actual y el anterior, los 100 primeros y tu fila fija abajo. El invitado solo ve el candado. La primera vez
+ * sin apodo, ofrece elegirlo.
  */
 export function Rankings() {
   const { estado: cuenta } = useCuenta();

@@ -1,6 +1,6 @@
 import type { SetupAntes } from "@app/nucleo";
 import type {
-  CambioPuntuacion, Decision, EstadoDiario, EstadoReto, ExamenActual, FilaExamen, FilaHistorialDiario, FilaHistorialReto, FinalCorto, FinalReto,
+  Decision, EstadoDiario, EstadoReto, ExamenActual, FilaExamen, FilaHistorialDiario, FilaHistorialReto, FinalCorto, FinalReto,
   MiFila, ModoReto, PaginaDecisiones, PerfilPublico, PeticionSesion, Privacidad, RangoYo, Ranking, RespuestaApi, RespuestaReto, ResultadoDiario,
   ResultadoReto, ResultadoSetup, RevisionConPosicion, SesionCreada, Suscripcion, TipoRanking, Yo,
 } from "./tipos";
@@ -53,8 +53,7 @@ export interface Cliente {
   diario(fecha: string): Promise<EstadoDiario>;
   empezarDiario(fecha: string): Promise<{ sesion: string; setups: string[] }>;
   /** Solo confirma (como en el examen): un 409 «respondido» vale como enviado. */
-  responderDiario(sesion: string, setup: string, decision: "entraria" | "no_entraria" | "dudo"):
-    Promise<{ completado: boolean; puntuacion?: CambioPuntuacion }>;
+  responderDiario(sesion: string, setup: string, decision: "entraria" | "no_entraria" | "dudo"): Promise<{ completado: boolean }>;
   resultadoDiario(fecha: string): Promise<ResultadoDiario>;
   diarios(antes?: string): Promise<FilaHistorialDiario[]>;
   claveAvisos(): Promise<string>;
@@ -208,11 +207,10 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     empezarDiario: async (fecha) => (await pedir<{ sesion: string; setups: string[] }>("POST", "/api/diario", { fecha }, 1)).datos,
     async responderDiario(sesion, setup, decision) {
       // Sin reintentos: la pantalla decide (sin conexión no se juega). Nada del resultado hasta completar.
-      const { estado, datos } = await pedir<{ completado?: boolean; puntuacion?: CambioPuntuacion; codigo?: string; error?: string }>(
+      const { estado, datos } = await pedir<{ completado?: boolean; codigo?: string; error?: string }>(
         "POST", "/api/respuestas", { sesion, setup, decision }, 0, [409]);
       if (estado === 409 && datos.codigo !== "respondido") throw new ErrorApi(409, datos.codigo ?? "desconocido", datos.error ?? "Error inesperado");
-      const completado = estado !== 409 && datos.completado === true;
-      return completado && datos.puntuacion ? { completado, puntuacion: datos.puntuacion } : { completado };
+      return { completado: estado !== 409 && datos.completado === true };
     },
     resultadoDiario: (fecha) => leer<ResultadoDiario>(`/api/diario/${encodeURIComponent(fecha)}/resultado`),
     diarios: (antes) => leer<FilaHistorialDiario[]>(antes ? `/api/diarios?antes=${encodeURIComponent(antes)}` : "/api/diarios"),

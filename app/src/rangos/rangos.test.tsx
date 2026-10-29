@@ -23,6 +23,7 @@ describe("formato y cambio de puntos", () => {
     expect(nombreRango(vista())).toBe("Avanzado II");
     expect(nombreRango(vista({ leyenda: true }))).toBe("Leyenda");
     expect(nombreRango(vista({ calibrando: 7 }))).toBe("Calibrando 7/20");
+    expect(nombreRango(vista({ calibrando: 0 }))).toBe("Sin rango");   // sin ningún examen: nada de «0/20»
     expect(nombreTemporada("2026-T5")).toBe("sept-oct 2026");
   });
 });
@@ -60,6 +61,26 @@ describe("Inicio y «Tu rango»", () => {
     renderizar("/", { cliente: { rango: async () => rangoYo({ calibrando: 7 }) } });
     expect(await screen.findByRole("link", { name: /Calibrando 7\/20/ })).toBeInTheDocument();
   });
+  it("sin ningún examen, la tarjeta dice «Sin rango» y pide el primero, sin ceros raros (Review Focus 1)", async () => {
+    renderizar("/", { cliente: { rango: async () => rangoYo({ puntuacion: 1500, calibrando: 0, grafica: [] }) } });
+    const tarjeta = await screen.findByRole("link", { name: /Sin rango/ });
+    expect(tarjeta).toHaveTextContent("Haz tu primer examen para tener rango.");
+    expect(tarjeta).not.toHaveTextContent(/0\/20|1\.500/);
+  });
+  it("«Tu rango» sin ningún examen: lo dice y lleva a empezar uno en Entrenar (Review Focus 1)", async () => {
+    const { router } = renderizar("/rango", { cliente: { rango: async () => rangoYo({ puntuacion: 1500, calibrando: 0, grafica: [] }) } });
+    expect(await screen.findByText("Sin rango")).toBeInTheDocument();
+    expect(screen.getByText("Haz tu primer examen para tener rango.")).toBeInTheDocument();
+    expect(screen.queryByText(/0\/20/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Hacer un examen" }));
+    expect(router.state.location.pathname).toBe("/entrenar");
+    expect(JSON.parse(localStorage.getItem("preferencias")!).modoSesion).toBe("examen");
+  });
+  it("calibrando, «Tu rango» dice que lo sitúan los 20 primeros setups de examen", async () => {
+    renderizar("/rango", { cliente: { rango: async () => rangoYo({ calibrando: 7 }) } });
+    expect(await screen.findByText("Calibrando 7/20")).toBeInTheDocument();
+    expect(screen.getByText("Los primeros 20 setups de examen sirven para situarte.")).toBeInTheDocument();
+  });
   it("«Tu rango»: rango, lo que falta, la gráfica, la escalera y la frase", async () => {
     renderizar("/rango", { cliente: { rango: async () => rangoYo({ siguiente: 1803 }) } });   // el corte de Avanzado I
     expect(await screen.findByText("Avanzado II")).toBeInTheDocument();
@@ -79,7 +100,7 @@ describe("Rankings", () => {
     tu: { puesto: 347, total: 2130, cifra: 1500, motivo: null }, ...o,
   });
 
-  it("cuatro pestañas, las filas con su enlace, la Leyenda, la «Cuenta borrada» y tu fila", async () => {
+  it("tres pestañas, sin la del reto diario; las filas con su enlace, la Leyenda, la «Cuenta borrada» y tu fila", async () => {
     const ranking = vi.fn(async () => datos());
     renderizar("/rankings", { cliente: { ranking } });
     const lista = await screen.findByRole("list", { name: "Puntuación" });
@@ -90,12 +111,31 @@ describe("Rankings", () => {
     expect(within(filas[1]).queryByRole("link")).toBeNull();
     expect(filas[1]).toHaveTextContent("Cuenta borrada");
     expect(screen.getByRole("status", { name: "Tu fila" })).toHaveTextContent("Eres el 347.º de 2130");
-    for (const p of ["Puntuación", "Competitivo", "Aciertos", "Reto diario"]) expect(screen.getByRole("radio", { name: p })).toBeInTheDocument();
-    expect(screen.queryByRole("radio", { name: "La anterior" })).toBeNull();   // la puntuación no tiene periodo anterior
-    await userEvent.click(screen.getByRole("radio", { name: "Reto diario" }));
-    expect(ranking).toHaveBeenLastCalledWith("diario", "actual");
-    await userEvent.click(screen.getByRole("radio", { name: "La anterior" }));
-    expect(ranking).toHaveBeenLastCalledWith("diario", "anterior");
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual(["Puntuación", "Competitivo", "Aciertos"]);   // la puntuación no tiene periodos
+    expect(screen.queryByRole("radio", { name: "El anterior" })).toBeNull();   // la puntuación no tiene periodo anterior
+    await userEvent.click(screen.getByRole("radio", { name: "Aciertos" }));
+    expect(ranking).toHaveBeenLastCalledWith("aciertos", "actual");
+    await userEvent.click(screen.getByRole("radio", { name: "El anterior" }));
+    expect(ranking).toHaveBeenLastCalledWith("aciertos", "anterior");
+  });
+
+  it("aciertos: el «¿Qué es?» dice que al azar se acierta un 33 % y que hacen falta 90 decisiones de examen; tu fila, las que faltan", async () => {
+    renderizar("/rankings", { cliente: { ranking: async (tipo: string) => datos(tipo === "aciertos" ? { tipo: "aciertos", periodo: "2026-10",
+      cierra: "2026-11-01T00:00:00.000Z", filas: [], tu: { puesto: null, total: 3, cifra: null, motivo: "faltan_decisiones", falta: 90 } } : {}) } });
+    await screen.findByRole("list");
+    await userEvent.click(screen.getByRole("radio", { name: "Aciertos" }));
+    expect(await screen.findByRole("status", { name: "Tu fila" })).toHaveTextContent("Te faltan 90 decisiones de examen para entrar");
+    const ayuda = screen.getByText(/Al azar se acierta un 33\s%/);
+    expect(ayuda).toHaveTextContent(/90 decisiones de examen/);
+    expect(ayuda).toHaveTextContent(/un 50\s% es muy bueno/);
+  });
+
+  it("puntuación: sin ningún examen tu fila lo pide; calibrando, dice los setups de examen que faltan (Review Focus 1)", async () => {
+    const sinExamen = renderizar("/rankings", { cliente: { ranking: async () => datos({ tu: { puesto: null, total: 40, cifra: null, motivo: "calibrando", falta: 20 } }) } });
+    expect(await screen.findByRole("status", { name: "Tu fila" })).toHaveTextContent("Haz tu primer examen para entrar");
+    sinExamen.unmount();
+    renderizar("/rankings", { cliente: { ranking: async () => datos({ tu: { puesto: null, total: 40, cifra: 1540, motivo: "calibrando", falta: 13 } }) } });
+    expect(await screen.findByRole("status", { name: "Tu fila" })).toHaveTextContent("Calibrando: te faltan 13 setups de examen");
   });
 
   it("en una temporada cerrada sin los mínimos, tu fila dice «No clasificado» con lo que llevabas", async () => {

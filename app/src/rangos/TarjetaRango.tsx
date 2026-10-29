@@ -6,7 +6,10 @@ import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { T } from "../textos";
 import { formatearPuntuacion, nombreRango } from "./formato";
 
-/** La tarjeta de Inicio (spec del hito 8, §9): tu rango, división y puntuación, o «Calibrando 7/20»; lleva a «Tu rango». */
+/**
+ * La tarjeta de Inicio (spec del hito 8, §9): tu rango, división y puntuación, «Calibrando 7/20» o, sin ningún examen,
+ * «Sin rango» y que hagas el primero; lleva a «Tu rango».
+ */
 export function TarjetaRango() {
   const { estado: cuenta } = useCuenta();
   const cliente = useCliente();
@@ -29,7 +32,7 @@ export function TarjetaRango() {
         <span className="font-titular text-2xl leading-none">{nombreRango(rango)}</span>
         {rango.calibrando === null
           ? <span className="cifras text-sm text-tinta-2">{formatearPuntuacion(rango.puntuacion)}</span>
-          : <span className="text-sm text-tinta-2">{T.rangos.calibrandoNota}</span>}
+          : <span className="text-sm text-tinta-2">{rango.calibrando === 0 ? T.rangos.sinExamen : T.rangos.calibrandoNota}</span>}
       </span>
       <ChevronRight aria-hidden size={20} className="text-gris" />
     </Link>

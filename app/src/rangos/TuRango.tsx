@@ -1,7 +1,10 @@
 import { CORTES, rangoDe } from "@app/nucleo";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import type { RangoYo } from "../api/tipos";
+import { Boton } from "../componentes/Boton";
 import { Cargando, ErrorVista } from "../componentes/Estados";
+import { usePreferencias } from "../contexto/Preferencias";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { T } from "../textos";
@@ -20,10 +23,15 @@ const ESCALERA = [
   { nombre: T.rangos.nombres.principiante, desde: null },
 ] as const;
 
-/** «Tu rango» (spec del hito 8, §9): el rango, lo que falta para el siguiente corte, la gráfica, la escalera y la frase. */
+/**
+ * «Tu rango» (spec del hito 8, §9): el rango, lo que falta para el siguiente corte, la gráfica, la escalera y la frase.
+ * Sin ningún examen, que el rango sale de ellos y el botón que empieza uno (spec del 2026-10-29, §4.2).
+ */
 export function TuRango() {
   const { estado: cuenta } = useCuenta();
   const cliente = useCliente();
+  const { cambiar } = usePreferencias();
+  const navegar = useNavigate();
   const [rango, setRango] = useState<RangoYo | "cargando" | "error">("cargando");
   const [intento, setIntento] = useState(0);
 
@@ -57,6 +65,11 @@ export function TuRango() {
                 : T.rangos.cima}
             </p>
           </>
+        ) : rango.calibrando === 0 ? (
+          <div className="mt-2 flex flex-col items-start gap-3">
+            <p className="text-sm text-tinta-2">{T.rangos.sinExamen}</p>
+            <Boton variante="principal" onClick={() => { cambiar({ modoSesion: "examen" }); navegar("/entrenar"); }}>{T.historial.hacer}</Boton>
+          </div>
         ) : <p className="text-sm text-tinta-2">{T.rangos.calibrandoNota}</p>}
       </div>
       <GraficaPuntuacion puntos={rango.grafica} />

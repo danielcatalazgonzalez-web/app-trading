@@ -9,7 +9,7 @@ export type { Casilla, Division, ModoReto, MotivoFinal, Rango, RevisionFondeo };
 export interface VistaRango { puntuacion: number; rango: Rango; division: Division; calibrando: number | null; leyenda: boolean }
 export interface CambioPuntuacion { cambio: number; antes: VistaRango; despues: VistaRango }
 export type RangoYo = VistaRango & { siguiente: number | null; grafica: { fecha: string; puntuacion: number }[] };
-export type TipoRanking = "puntuacion" | "torneo" | "aciertos" | "diario";
+export type TipoRanking = "puntuacion" | "torneo" | "aciertos";
 /** Lo propio de una fila del competitivo: la cifra son los puntos, y aquí va de dónde salen (spec del hito 8, §17). */
 export interface DetalleTorneo { pct: number; caida: number; dias: number; setups: number }
 export interface FilaRanking extends Partial<DetalleTorneo> { puesto: number; apodo: string | null; cifra: number; leyenda?: boolean; estado?: EstadoTorneo }
@@ -33,8 +33,11 @@ export type DecisionNivel2 = "compra" | "venta" | "no_operar";
 export type Decision = DecisionNivel1 | DecisionNivel2;
 export type Direccion = "compra" | "venta";
 
-/** Lo que devuelve la API al responder: el «después» más la dirección de la estrategia. */
-export type ResultadoSetup = SetupDespues & { direccion: Direccion; puntuacion?: CambioPuntuacion; puntos?: number | null };
+/**
+ * Lo que devuelve la API al responder: el «después» más la dirección de la estrategia. `puntos`, los de un setup de
+ * examen en su repaso; Entrenar no puntúa (spec del 2026-10-29, §4.6).
+ */
+export type ResultadoSetup = SetupDespues & { direccion: Direccion; puntos?: number | null };
 
 export interface PeticionSesion {
   tipo: "entrenamiento" | "examen";
@@ -110,7 +113,7 @@ export interface FinalCorto { motivo: MotivoFinal; pct: number }
 
 /** `riesgo`: el guardado (nulo = «No entraría»); en un 409 «respondido» manda sobre el botón que se pulsó. */
 export interface RespuestaReto { despues: ResultadoReto; r: number; cambio: number; reto: EstadoReto; final?: FinalCorto; riesgo: number | null;
-  puntuacion?: CambioPuntuacion; puntos?: number | null }
+  puntos?: number | null }
 
 export interface FinalReto {
   id: string; capital: number; estilo: EstiloReto; activos: string[]; desde: string; hasta: string;

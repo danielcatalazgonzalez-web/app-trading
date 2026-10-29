@@ -3,15 +3,17 @@ import { comoRegistrado, empezar } from "./ayudas";
 
 // Necesita los jugadores de prueba en el D1 local: npm run sembrar-rankings -w @app/api (spec del hito 8, §13).
 
-test("un registrado responde, ve el cambio de puntos y la tarjeta de Inicio dice «Calibrando»", async ({ page, context }, info) => {
+test("un registrado responde en Entrenar sin ver puntos, y la tarjeta de Inicio le pide su primer examen", async ({ page, context }, info) => {
   await comoRegistrado(context);
   await empezar(page);
   if (info.project.name === "ordenador") await page.keyboard.press("s");
   else await page.getByRole("button", { name: /Entraría/ }).first().click();
   await expect(page.getByText(/^(Tocó el|Se cerró)/)).toBeVisible();
-  await expect(page.getByLabel(/^(\+\d+|−\d+|±0) puntos$/)).toBeVisible();
+  await expect(page.getByLabel(/^(\+\d+|−\d+|±0) puntos$/)).toHaveCount(0);   // Entrenar no puntúa (spec del 2026-10-29, §4.6)
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /Calibrando 1\/20/ })).toBeVisible();
+  const tarjeta = page.getByRole("link", { name: /Sin rango/ });
+  await expect(tarjeta).toBeVisible();
+  await expect(tarjeta).toContainText("Haz tu primer examen para tener rango.");
 });
 
 test("elige apodo, se inscribe en el competitivo, sale en su ranking y en Inicio y, al ocultarse, desaparece", async ({ page, context }) => {
