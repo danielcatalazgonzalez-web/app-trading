@@ -100,8 +100,8 @@ async function repartir(env: Env, ahora: number, hacerFetch: typeof fetch, tipo:
                         quiere: (s: FilaSuscripcion, hoy: string) => Aviso | null): Promise<{ enviados: number; borradas: number }> {
   const columna = tipo === "aviso" ? "proximo_aviso" : "proximo_recordatorio";
   let enviados = 0;
-  let borradas = 0;
-  const cambios: D1PreparedStatement[] = [];
+  const caducadas: string[] = [];
+  const reprogramadas: Reprogramada[] = [];
   for (const s of filas) {
     const hoy = fechaLocal(s.zona, ahora);
     const enviosHoy = s.envios_fecha === hoy ? s.envios : 0;
@@ -109,17 +109,41 @@ async function repartir(env: Env, ahora: number, hacerFetch: typeof fetch, tipo:
     const aviso = enviosHoy < MAX_AVISOS_DIA ? quiere(s, hoy) : null;
     const resultado = aviso ? await enviarAviso(env, s, aviso, hacerFetch, ahora) : null;
     if (resultado === "caducada") {
-      borradas++;
-      cambios.push(env.DB.prepare("DELETE FROM suscripciones_push WHERE endpoint = ?").bind(s.endpoint));
+      caducadas.push(s.endpoint);
       continue;
     }
     if (resultado === "enviado") enviados++;
-    const envios = resultado === "enviado" ? enviosHoy + 1 : enviosHoy;
-    cambios.push(env.DB.prepare(`UPDATE suscripciones_push SET ${columna} = ?, envios = ?, envios_fecha = ? WHERE endpoint = ?`)
-      .bind(siguiente, envios, hoy, s.endpoint));
+    reprogramadas.push({ endpoint: s.endpoint, siguiente, envios: resultado === "enviado" ? enviosHoy + 1 : enviosHoy, hoy });
   }
+  const cambios = sentenciasReparto(env.DB, columna, caducadas, reprogramadas);
   if (cambios.length > 0) await env.DB.batch(cambios);
-  return { enviados, borradas };
+  return { enviados, borradas: caducadas.length };
+}
+
+const FILAS_POR_UPDATE = 25;   // 4 parámetros por fila: 100, lo más que admite D1 por consulta
+
+/** Una suscripción que sigue tras el reparto: cuándo le toca el siguiente y los envíos de su día local. */
+interface Reprogramada { endpoint: string; siguiente: number; envios: number; hoy: string }
+
+/**
+ * Lo que deja el reparto, en pocas sentencias: las caducadas, en un solo DELETE (como mucho LOTE_AVISOS parámetros), y
+ * las demás de 25 en 25. Con una sentencia por suscripción eran hasta 51 consultas por tipo, y D1 admite unas 50 por
+ * petición en el plan gratuito: el lote fallaba después de mandar los avisos (variante del §3.6 de la auditoría del
+ * 2026-10-28).
+ */
+function sentenciasReparto(db: D1Database, columna: string, caducadas: string[], reprogramadas: Reprogramada[]): D1PreparedStatement[] {
+  const sentencias: D1PreparedStatement[] = [];
+  if (caducadas.length) {
+    sentencias.push(db.prepare(`DELETE FROM suscripciones_push WHERE endpoint IN (${caducadas.map(() => "?").join(", ")})`).bind(...caducadas));
+  }
+  for (let i = 0; i < reprogramadas.length; i += FILAS_POR_UPDATE) {
+    const trozo = reprogramadas.slice(i, i + FILAS_POR_UPDATE);
+    sentencias.push(db.prepare(
+      `UPDATE suscripciones_push SET ${columna} = v.column2, envios = v.column3, envios_fecha = v.column4
+       FROM (VALUES ${trozo.map(() => "(?, ?, ?, ?)").join(", ")}) AS v WHERE suscripciones_push.endpoint = v.column1`,
+    ).bind(...trozo.flatMap((r) => [r.endpoint, r.siguiente, r.envios, r.hoy])));
+  }
+  return sentencias;
 }
 
 /** Las fechas con el reto completado de cada uno de esos usuarios (una consulta para todo el lote). */

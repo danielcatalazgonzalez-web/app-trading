@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { claveAvisos, tareaProgramada } from "../src/avisos";
 import type { Env } from "../src/env";
-import { decodificarSub, pedir, sembrarReserva, token } from "./ayudas";
+import { TOPE_CONSULTAS, contarConsultas, decodificarSub, pedir, sembrarReserva, token } from "./ayudas";
 import { deB64u, descifrar, suscripcionDePrueba } from "./push-ayudas";
 
 type Envio = { url: string; cabeceras: Record<string, string>; cuerpo: Uint8Array };
@@ -135,6 +135,21 @@ describe("la tarea programada", () => {
     const e = await suscripcion(await usuarioNuevo(), { aviso: ahora - 60_000 });
     expect(await tareaProgramada(env, ahora, servicioPush([e]).hacerFetch)).toMatchObject({ avisos: 0, borradas: 1 });
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM suscripciones_push").first()).toEqual({ n: 0 });
+  });
+
+  it("con 50 avisos vencidos, la pasada no pasa del tope de consultas de D1 (variante del §3.6 de la auditoría del 2026-10-28)", async () => {
+    const ahora = Date.parse("2026-10-20T07:05:00Z");
+    const usuario = await usuarioNuevo();
+    const todas: string[] = [];
+    for (let i = 0; i < 50; i++) todas.push(await suscripcion(usuario, { aviso: ahora - 60_000 - i }));
+    const caducadas = todas.slice(0, 2);
+    const push = servicioPush(caducadas);
+    const { db, consultas } = contarConsultas();
+    expect(await tareaProgramada({ ...env, DB: db } as unknown as Env, ahora, push.hacerFetch)).toMatchObject({ avisos: 48, borradas: 2 });
+    expect(consultas()).toBeLessThanOrEqual(TOPE_CONSULTAS);
+    expect(push.envios).toHaveLength(50);
+    const { results } = await env.DB.prepare("SELECT proximo_aviso, envios, envios_fecha, COUNT(*) AS n FROM suscripciones_push GROUP BY 1, 2, 3").all();
+    expect(results).toEqual([{ proximo_aviso: Date.parse("2026-10-21T07:00:00Z"), envios: 1, envios_fecha: "2026-10-20", n: 48 }]);
   });
 
   it("de 50 en 50: con 60 avisos vencidos, 50 y luego 10", async () => {
