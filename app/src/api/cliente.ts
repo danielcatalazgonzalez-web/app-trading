@@ -165,7 +165,7 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     },
     crearSesion: async (peticion) => (await pedir<SesionCreada>("POST", "/api/sesiones", peticion, 1)).datos,
     antes: async (sesion, setup) =>
-      (await pedir<SetupAntes>("GET", `/api/sesiones/${sesion}/setups/${setup}/antes`, undefined, 3)).datos,
+      (await pedir<SetupAntes>("GET", `/api/sesiones/${encodeURIComponent(sesion)}/setups/${encodeURIComponent(setup)}/antes`, undefined, 3)).datos,
     async responder(sesion, setup, decision) {
       // Sin reintentos aquí: la cola del motor decide cuándo reintentar. Un 409 trae el resultado ya guardado.
       // En un examen la respuesta es { ok: true }, y un 409 no trae nada: se da por enviada.
@@ -179,9 +179,10 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
       throw new ErrorApi(409, codigo ?? "desconocido", error ?? "Error inesperado");
     },
     confirmarEdad: async () => void (await pedir("PUT", "/api/yo", { mayorEdad: true }, 1)),
-    terminarExamen: async (sesion) => (await pedir<RevisionConPosicion>("POST", `/api/sesiones/${sesion}/terminar`, undefined, 1)).datos,
-    revision: (sesion) => leer<RevisionConPosicion>(`/api/sesiones/${sesion}/revision`),
-    resultado: (sesion, setup) => leer<ResultadoSetup>(`/api/sesiones/${sesion}/setups/${setup}/resultado`),
+    terminarExamen: async (sesion) =>
+      (await pedir<RevisionConPosicion>("POST", `/api/sesiones/${encodeURIComponent(sesion)}/terminar`, undefined, 1)).datos,
+    revision: (sesion) => leer<RevisionConPosicion>(`/api/sesiones/${encodeURIComponent(sesion)}/revision`),
+    resultado: (sesion, setup) => leer<ResultadoSetup>(`/api/sesiones/${encodeURIComponent(sesion)}/setups/${encodeURIComponent(setup)}/resultado`),
     examenActual: () => leer<ExamenActual | null>("/api/sesiones/actual"),
     examenes: (antes) => leer<FilaExamen[]>(antes ? `/api/examenes?antes=${encodeURIComponent(antes)}` : "/api/examenes"),
     decisiones: (desde) => leer<PaginaDecisiones>(`/api/progreso/decisiones?desde=${desde}`),
@@ -198,10 +199,11 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
       if (estado === 409 && datos.codigo !== "respondido") throw new ErrorApi(409, datos.codigo ?? "desconocido", datos.error ?? "Error inesperado");
       return datos;
     },
-    abandonarReto: async (id) => (await pedir<{ final: FinalCorto }>("POST", `/api/fondeo/${id}/abandonar`, undefined, 1)).datos.final,
-    finalReto: (id) => leer<FinalReto>(`/api/fondeo/${id}`),
+    abandonarReto: async (id) =>
+      (await pedir<{ final: FinalCorto }>("POST", `/api/fondeo/${encodeURIComponent(id)}/abandonar`, undefined, 1)).datos.final,
+    finalReto: (id) => leer<FinalReto>(`/api/fondeo/${encodeURIComponent(id)}`),
     retos: (antes) => leer<FilaHistorialReto[]>(antes ? `/api/fondeo?antes=${encodeURIComponent(antes)}` : "/api/fondeo"),
-    resultadoReto: (sesion, setup) => leer<ResultadoReto>(`/api/sesiones/${sesion}/setups/${setup}/resultado`),
+    resultadoReto: (sesion, setup) => leer<ResultadoReto>(`/api/sesiones/${encodeURIComponent(sesion)}/setups/${encodeURIComponent(setup)}/resultado`),
     diario: (fecha) => leer<EstadoDiario>(`/api/diario?fecha=${encodeURIComponent(fecha)}`),
     empezarDiario: async (fecha) => (await pedir<{ sesion: string; setups: string[] }>("POST", "/api/diario", { fecha }, 1)).datos,
     async responderDiario(sesion, setup, decision) {

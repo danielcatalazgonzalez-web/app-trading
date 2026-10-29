@@ -38,6 +38,13 @@ describe("cliente de la API", () => {
     expect(cabecera(llamadas[0].init, "Authorization")).toBe("Bearer pase");
   });
 
+  it("codifica los ids que van en la ruta: uno raro de la dirección no cambia de recurso (auditoría del 2026-10-28, §3.7)", async () => {
+    const { cliente, llamadas } = preparar([respuesta(200, {}), respuesta(200, {})]);
+    await cliente.finalReto("../cuenta");
+    await cliente.resultadoReto("a/b", "c?d#e");
+    expect(llamadas.map((l) => l.url)).toEqual(["/api/fondeo/..%2Fcuenta", "/api/sesiones/a%2Fb/setups/c%3Fd%23e/resultado"]);
+  });
+
   it("reintenta un GET tras fallos de red, con esperas de 1 y 2 s", async () => {
     const { cliente, esperas } = preparar([new TypeError("fallo"), new TypeError("fallo"), respuesta(200, { id: "abc" })]);
     expect(await cliente.antes("s1", "abc")).toEqual({ id: "abc" });
