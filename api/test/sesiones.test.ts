@@ -1,7 +1,9 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { VENTANA, elegirSetups } from "../src/sesiones";
-import { catalogo24, fila, nuevaSesion, pedir, sembrarCompletos, sembrarFilas, sembrarMes, token } from "./ayudas";
+import {
+  TOPE_CONSULTAS, catalogo24, contarConsultas, fila, nuevaSesion, pedir, sembrarCompletos, sembrarFilas, sembrarMes, token,
+} from "./ayudas";
 
 type Sesion = { id: string; setups: string[] };
 const cuerpoBase = { tipo: "entrenamiento", nivel: 1 };
@@ -70,6 +72,17 @@ describe("POST /sesiones", () => {
     const s = await r.json() as Sesion;
     expect(s.setups).toHaveLength(20);
     expect(s.setups.every((id) => Array.from({ length: 20 }, (_, i) => fila(2100 + i).id).includes(id))).toBe(true);
+  });
+
+  it("crear una de 50 no pasa del tope de consultas de D1: la lista va de 33 en 33 (auditoría del 2026-10-28, §3.6)", async () => {
+    await sembrarFilas(Array.from({ length: 50 }, (_, i) => fila(910_000 + i, { activo: "tope2" })));
+    const { db, consultas } = contarConsultas();
+    const r = await pedir("POST", "/api/sesiones", {
+      token: await token(), cuerpo: { ...cuerpoBase, tamano: 50, filtros: { activos: ["tope2"] } }, entorno: { DB: db },
+    });
+    expect(r.status).toBe(201);
+    expect((await r.json() as Sesion).setups).toHaveLength(50);
+    expect(consultas()).toBeLessThanOrEqual(TOPE_CONSULTAS);
   });
 
   it("da prioridad a los setups que el usuario no ha respondido", async () => {

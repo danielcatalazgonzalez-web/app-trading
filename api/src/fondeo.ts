@@ -12,11 +12,10 @@ import { exigirRegistrado } from "./acceso";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
-import { comprobarLimiteSesiones, setupsAbiertos } from "./sesiones";
+import { comprobarLimiteSesiones, sentenciasSesionSetups, setupsAbiertos } from "./sesiones";
 import { type FilaTorneo, type InfoTorneo, cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoConPuesto, temporadaActual, torneoNuevo } from "./torneo";
 
 const DIA_MS = 86_400_000;
-const FILAS_POR_INSERT = 33;   // 3 parámetros por fila: 99 (D1 admite 100 por consulta)
 const VENTANA_TORNEO = 4000;   // filas del índice (reserva, azar) por tramo: con ~30 % de difíciles, sobran para la lista
 
 /** El estilo del reto; el competitivo mezcla los dos. */
@@ -245,12 +244,7 @@ export async function crearReto(request: Request, env: Env, usuario: Usuario): P
   }
   const id = crypto.randomUUID();
   const centimos = capital * 100;
-  const inserciones: D1PreparedStatement[] = [];
-  for (let i = 0; i < mes.lista.length; i += FILAS_POR_INSERT) {
-    const trozo = mes.lista.slice(i, i + FILAS_POR_INSERT);
-    inserciones.push(env.DB.prepare(`INSERT INTO sesion_setups (sesion, setup, orden) VALUES ${trozo.map(() => "(?, ?, ?)").join(", ")}`)
-      .bind(...trozo.flatMap((s, k) => [id, s.id, i + k])));
-  }
+  const inserciones = sentenciasSesionSetups(env.DB, id, mes.lista.map((s) => s.id));
   try {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'fondeo', 1, ?, ?, ?)")

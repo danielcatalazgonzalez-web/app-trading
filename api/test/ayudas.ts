@@ -222,3 +222,29 @@ const TABLAS_RANGOS = ["apodos_retenidos", "puntuaciones", "puntuaciones_setups"
 export async function vaciarTablasRangos(): Promise<void> {
   await env.DB.batch(TABLAS_RANGOS.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 }
+
+/** Lo más que debería hacer una petición: D1 admite unas 50 consultas por petición en el plan gratuito; esto deja margen. */
+export const TOPE_CONSULTAS = 40;
+
+/** El D1 de las pruebas, contando cada consulta suelta y cada sentencia de cada lote (cada una cuenta como una). */
+export function contarConsultas(): { db: D1Database; consultas: () => number } {
+  let n = 0;
+  const contar = (s: D1PreparedStatement): D1PreparedStatement => {
+    for (const m of ["first", "all", "run", "raw"] as const) {
+      const original = (s[m] as (...a: unknown[]) => unknown).bind(s);
+      (s as unknown as Record<string, unknown>)[m] = (...a: unknown[]) => { n++; return original(...a); };
+    }
+    const bind = s.bind.bind(s);
+    s.bind = (...valores: unknown[]) => contar(bind(...valores));
+    return s;
+  };
+  const db = new Proxy(env.DB, {
+    get(o, k) {
+      if (k === "prepare") return (sql: string) => contar(o.prepare(sql));
+      if (k === "batch") return (sentencias: D1PreparedStatement[]) => { n += sentencias.length; return o.batch(sentencias); };
+      const v = Reflect.get(o, k, o);
+      return typeof v === "function" ? v.bind(o) : v;
+    },
+  });
+  return { db, consultas: () => n };
+}

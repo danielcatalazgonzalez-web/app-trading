@@ -1,9 +1,25 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { elegirNoVistos } from "../src/examenes";
-import { catalogo24, fila, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, sembrarMes, token } from "./ayudas";
+import {
+  TOPE_CONSULTAS, catalogo24, contarConsultas, fila, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, sembrarMes, token,
+} from "./ayudas";
 
 describe("examen", () => {
+  it("crear uno de 100 no pasa del tope de consultas de D1: la lista va de 33 en 33 (auditoría del 2026-10-28, §3.6)", async () => {
+    await sembrarCompletos(Array.from({ length: 100 }, (_, i) => fila(i + 900_000, { activo: "tope1" })));   // con sus ficheros: las demás pruebas pueden sacarlos
+    const t = await token();
+    const { db, consultas } = contarConsultas();
+    const r = await pedir("POST", "/api/sesiones", {
+      token: t, cuerpo: { tipo: "examen", nivel: 1, tamano: 100, filtros: { activos: ["tope1"] } }, entorno: { DB: db },
+    });
+    expect(r.status).toBe(201);
+    const { id, setups } = await r.json<{ id: string; setups: string[] }>();
+    expect(setups).toHaveLength(100);
+    expect(consultas()).toBeLessThanOrEqual(TOPE_CONSULTAS);
+    expect(await (await pedir("GET", "/api/sesiones/actual", { token: t })).json()).toMatchObject({ id, setups });   // en su orden
+  });
+
   it("crea un examen solo con setups no vistos y responde sin resultado", async () => {
     await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 1)));
     const t = await token();

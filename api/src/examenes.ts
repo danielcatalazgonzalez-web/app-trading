@@ -8,7 +8,9 @@ import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SESION, json } from "./http";
-import { type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, distanciaDesde, porActivo, setupsAbiertos } from "./sesiones";
+import {
+  type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, distanciaDesde, porActivo, sentenciasSesionSetups, setupsAbiertos,
+} from "./sesiones";
 import { despuesDeDiario } from "./diario";
 import { despuesDeReto } from "./fondeo-jugar";
 import { listaDeReto } from "./fondeo";
@@ -99,7 +101,7 @@ export async function crearExamen(env: Env, usuario: Usuario, p: { nivel: 1 | 2;
   await env.DB.batch([
     env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'examen', ?, ?, ?, ?)")
       .bind(id, usuario.id, p.nivel, JSON.stringify(p.filtros), new Date().toISOString(), p.tamano),
-    ...ids.map((setup, orden) => env.DB.prepare("INSERT INTO sesion_setups (sesion, setup, orden) VALUES (?, ?, ?)").bind(id, setup, orden)),
+    ...sentenciasSesionSetups(env.DB, id, ids),
   ]);
   return json({ id, setups: ids }, 201);
 }

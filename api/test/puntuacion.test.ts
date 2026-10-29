@@ -6,8 +6,8 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { puntuarPendientes, recalcularSemanasDiario } from "../src/puntuacion";
 import {
-  decodificarSub, fila, idPrueba, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, sembrarMes, sembrarReserva, token,
-  vaciarTablasRangos,
+  TOPE_CONSULTAS, contarConsultas, decodificarSub, fila, idPrueba, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, sembrarMes,
+  sembrarReserva, token, vaciarTablasRangos,
 } from "./ayudas";
 
 // El almacenamiento dura todo el fichero: cada prueba usa usuarios nuevos y setups de un activo propio («punNN»).
@@ -620,31 +620,6 @@ describe("contra pisarse (decisión 3 del plan)", () => {
 });
 
 describe("tope de consultas de D1 (cada sentencia de un lote cuenta como una)", () => {
-  const TOPE = 40;
-
-  /** El D1 de las pruebas, contando cada consulta suelta y cada sentencia de cada lote. */
-  function contarConsultas(): { db: D1Database; consultas: () => number } {
-    let n = 0;
-    const contar = (s: D1PreparedStatement): D1PreparedStatement => {
-      for (const m of ["first", "all", "run", "raw"] as const) {
-        const original = (s[m] as (...a: unknown[]) => unknown).bind(s);
-        (s as unknown as Record<string, unknown>)[m] = (...a: unknown[]) => { n++; return original(...a); };
-      }
-      const bind = s.bind.bind(s);
-      s.bind = (...valores: unknown[]) => contar(bind(...valores));
-      return s;
-    };
-    const db = new Proxy(env.DB, {
-      get(o, k) {
-        if (k === "prepare") return (sql: string) => contar(o.prepare(sql));
-        if (k === "batch") return (sentencias: D1PreparedStatement[]) => { n += sentencias.length; return o.batch(sentencias); };
-        const v = Reflect.get(o, k, o);
-        return typeof v === "function" ? v.bind(o) : v;
-      },
-    });
-    return { db, consultas: () => n };
-  }
-
   const insertarRespuesta = (usuario: string, sesion: string, setup: string, decision: string, instante: number) => env.DB.prepare(
     "INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, ?, ?, 1, ?, 1.2, -1, ?)",
   ).bind(usuario, sesion, setup, decision, new Date(instante).toISOString());
@@ -663,7 +638,7 @@ describe("tope de consultas de D1 (cada sentencia de un lote cuenta como una)", 
     expect(cuerpo.respondidas).toBe(50);
     expect(Object.keys(cuerpo.puntos)).toHaveLength(50);
     expect(cuerpo.puntuacion?.despues.calibrando).toBeNull();
-    expect(consultas()).toBeLessThanOrEqual(TOPE);
+    expect(consultas()).toBeLessThanOrEqual(TOPE_CONSULTAS);
   });
 
   it("«Tu rango» con las 60 que dejó un invitado al registrarse (20 de entrenamiento y 8 retos diarios)", async () => {
@@ -692,7 +667,7 @@ describe("tope de consultas de D1 (cada sentencia de un lote cuenta como una)", 
     const r = await pedir("GET", "/api/yo/rango", { token: reg, entorno: { DB: db } });
     expect(r.status).toBe(200);
     expect((await r.json<Vista>()).calibrando).toBeNull();
-    expect(consultas()).toBeLessThanOrEqual(TOPE);
+    expect(consultas()).toBeLessThanOrEqual(TOPE_CONSULTAS);
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ? AND puntua = 1").bind(sub).first()).toEqual({ n: 60 });
     // y la semana de cada reto, rehecha: 6 R por reto (5 entradas de 1,2 R)
     const esperadas = new Map<string, number>();
