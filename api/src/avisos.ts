@@ -145,8 +145,8 @@ async function paso<T>(nombre: string, hacer: () => Promise<T>, siFalla: T): Pro
 
 /**
  * La tarea programada (cron cada 15 minutos; en las pruebas, a mano). Cada paso va aparte: si uno falla, los demás
- * siguen. La reserva se cuenta solo cuando acaba de preparar retos, y los invitados inactivos se borran una vez al día
- * (en la pasada de las 3:00 UTC): así no se recorren tablas enteras cada 15 minutos.
+ * siguen. La reserva se cuenta solo cuando acaba de preparar retos. Los invitados inactivos se borran en cada pasada,
+ * 50 como mucho (auditoría del 2026-10-28, §3.3): se buscan por un índice de solo invitados, sin recorrer los usuarios.
  */
 export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeof fetch):
     Promise<{ preparados: number; avisos: number; recordatorios: number; borradas: number; invitadosBorrados: number }> {
@@ -177,8 +177,6 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
   }
   // las cuentas del torneo de temporadas ya acabadas (una consulta que no encuentra nada salvo tras el cierre)
   await paso("cerrar la temporada del torneo", () => cerrarTemporada(env.DB, ahora), 0);
-  const hora = new Date(ahora);
-  const invitadosBorrados = hora.getUTCHours() === 3 && hora.getUTCMinutes() < 15
-    ? await paso("borrar invitados inactivos", () => borrarInvitadosInactivos(env, ahora), 0) : 0;
+  const invitadosBorrados = await paso("borrar invitados inactivos", () => borrarInvitadosInactivos(env, ahora), 0);
   return { preparados, avisos: avisos.enviados, recordatorios: recordatorios.enviados, borradas: avisos.borradas + recordatorios.borradas, invitadosBorrados };
 }
