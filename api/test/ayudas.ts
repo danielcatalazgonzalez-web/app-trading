@@ -155,6 +155,21 @@ export async function nuevaSesion(t: string, cuerpo: Record<string, unknown> = {
   return r.json();
 }
 
+/** El examen, con la única petición que admite: no se elige nada (spec del 2026-10-29, §4.3). */
+export async function nuevoExamen(t: string): Promise<{ id: string; setups: string[] }> {
+  const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen" } });
+  if (r.status !== 201) throw new Error(`No se pudo crear el examen: ${r.status}`);
+  return r.json();
+}
+
+/**
+ * Saca del catálogo público (reserva 1) lo que sembraron antes las otras pruebas del fichero, que comparten el
+ * almacenamiento: el examen saca de todo el catálogo, así solo puede sacar lo que siembre la prueba.
+ */
+export async function retirarCatalogo(): Promise<void> {
+  await env.DB.prepare("UPDATE setups SET reserva = 1 WHERE reserva = 0").run();
+}
+
 /** El «sub» (id de usuario) de un pase de prueba, sin verificar la firma. */
 export function decodificarSub(t: string): string {
   const cuerpo = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");

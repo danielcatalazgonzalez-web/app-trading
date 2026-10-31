@@ -6,12 +6,16 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { puntuarPendientes } from "../src/puntuacion";
 import {
-  TOPE_CONSULTAS, contarConsultas, decodificarSub, fila, idPrueba, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, sembrarMes,
-  sembrarReserva, token, vaciarTablasRangos,
+  TOPE_CONSULTAS, contarConsultas, decodificarSub, fila, idPrueba, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos,
+  sembrarFilas, sembrarMes, sembrarReserva, token, vaciarTablasRangos,
 } from "./ayudas";
 
-// El almacenamiento dura todo el fichero: cada prueba usa usuarios nuevos y setups de un activo propio («punNN»).
-beforeEach(vaciarTablasRangos);
+// El almacenamiento dura todo el fichero: cada prueba usa usuarios nuevos y setups de un activo propio («punNN»), y el
+// examen, que saca de todo el catálogo, solo ve los de la prueba.
+beforeEach(async () => {
+  await vaciarTablasRangos();
+  await retirarCatalogo();
+});
 
 interface Vista { puntuacion: number; rango: string; division: number; calibrando: number | null; leyenda: boolean }
 interface Cambio { cambio: number; antes: Vista; despues: Vista }
@@ -33,8 +37,8 @@ async function setups(activo: string, base: number, n: number, cambios: Paramete
   return filas;
 }
 
-/** Un examen de nivel 2 de 30 con los setups de ese activo. */
-const examen = (t: string, activo: string, tamano = 30) => nuevaSesion(t, { tipo: "examen", nivel: 2, tamano, filtros: { activos: [activo] } });
+/** Lo que siembra una prueba para el examen, que solo saca difíciles. */
+const DIFICIL = { dificultad: "dificil" };
 
 /**
  * Una sesión de nivel 2 con sus respuestas pendientes, puesta a mano (como las que deja un invitado al registrarse o un
@@ -171,10 +175,10 @@ describe("examen", () => {
   });
 
   it("las respuestas no puntúan hasta cerrarlo; «terminar» las puntúa en orden y devuelve los puntos por setup", async () => {
-    await setups("pun06", 10_500, 40);
+    await setups("pun06", 10_500, 40, DIFICIL);
     const t = await token();
     const id = decodificarSub(t);
-    const e = await examen(t, "pun06");
+    const e = await nuevoExamen(t);
     const decisiones = ["compra", "venta", "no_operar", "compra"];
     for (const [i, d] of decisiones.entries()) expect((await responder(t, e.id, e.setups[i], d)).status).toBe(201);
     const respondidos = e.setups.slice(0, decisiones.length);
@@ -189,7 +193,7 @@ describe("examen", () => {
     let u = INICIAL;
     const esperados: Record<string, number> = {};
     for (const [i, d] of decisiones.entries()) {
-      const p = jugarPartida(u, setupInicial(2, "facil"), decision(respondidos[i], d));
+      const p = jugarPartida(u, setupInicial(2, "dificil"), decision(respondidos[i], d));
       esperados[respondidos[i]] = Math.round(p.usuario.puntuacion) - Math.round(u.puntuacion);
       u = p.usuario;
     }
@@ -210,10 +214,10 @@ describe("examen", () => {
   });
 
   it("al responder el último, el examen se cierra solo pero no puntúa: lo puntúa «terminar», con el cambio y todos los puntos", async () => {
-    await setups("pun07", 10_600, 30);
+    await setups("pun07", 10_600, 30, DIFICIL);
     const t = await token();
     const id = decodificarSub(t);
-    const e = await examen(t, "pun07");
+    const e = await nuevoExamen(t);
     for (const x of e.setups) expect((await responder(t, e.id, x, "no_operar")).status).toBe(201);
     expect((await pedir("GET", "/api/sesiones/actual", { token: t })).status).toBe(204);   // se cerró solo
     for (const x of e.setups) expect(await respuesta(e.id, x)).toEqual({ puntua: null, puntos: null });
@@ -228,9 +232,9 @@ describe("examen", () => {
   });
 
   it("si se pierde la respuesta de «terminar», la revisión puntúa antes y sale con todos los puntos", async () => {
-    await setups("pun26", 12_500, 30);
+    await setups("pun26", 12_500, 30, DIFICIL);
     const t = await token();
-    const e = await examen(t, "pun26");
+    const e = await nuevoExamen(t);
     for (const x of e.setups) expect((await responder(t, e.id, x, "venta")).status).toBe(201);   // se cierra solo
     for (const x of e.setups) expect((await respuesta(e.id, x))!.puntua).toBeNull();
     const revision = await (await pedir("GET", `/api/sesiones/${e.id}/revision`, { token: t })).json<{ puntos: Record<string, number> }>();
@@ -244,9 +248,9 @@ describe("examen", () => {
   });
 
   it("si la app no llega a pedir «terminar», el examen cerrado solo puntúa en la siguiente llamada que puntúe", async () => {
-    await setups("pun25", 12_400, 30);
+    await setups("pun25", 12_400, 30, DIFICIL);
     const t = await token();
-    const e = await examen(t, "pun25");
+    const e = await nuevoExamen(t);
     for (const x of e.setups) expect((await responder(t, e.id, x, "compra")).status).toBe(201);
     for (const x of e.setups) expect((await respuesta(e.id, x))!.puntua).toBeNull();
     expect((await (await rango(t)).json<Vista>()).calibrando).toBeNull();   // 30 partidas: calibración terminada
@@ -255,13 +259,13 @@ describe("examen", () => {
 
   it("registrarse con un examen a medias: lo de Entrenar no puntúa, y el examen sigue pendiente tras «Tu rango» y puntúa al cerrarlo", async () => {
     await setups("pun08", 10_700, 2);    // lo jugado como invitado
-    await setups("pun09", 10_800, 40);   // el examen
+    await setups("pun09", 10_800, 40, DIFICIL);   // el examen
     const sub = crypto.randomUUID();
     const inv = await token({ sub, proveedor: "anonymous" });
     const s = await nuevaSesion(inv, { tamano: 2, filtros: { activos: ["pun08"] } });
     for (const x of s.setups) expect((await responder(inv, s.id, x, "entraria")).status).toBe(201);
     const reg = await token({ sub });   // vincula Google: la cuenta pasa a registrada en su siguiente petición
-    const e = await examen(reg, "pun09");
+    const e = await nuevoExamen(reg);
     const delExamen = e.setups.slice(0, 2);
     for (const x of delExamen) expect((await responder(reg, e.id, x, "compra")).status).toBe(201);
 
@@ -302,6 +306,27 @@ describe("una vez por setup", () => {
     expect(await respuesta(entrenar, f.id)).toEqual({ puntua: 0, puntos: null });
     expect(await respuesta(e, f.id)).toEqual({ puntua: 0, puntos: null });
     expect(await puntuacionDe(id)).toBeNull();
+  });
+
+  it("un difícil puntuado hace 200 días vuelve a puntuar en un examen; uno visto hace 100 días no (Review Focus 3)", async () => {
+    const [viejo, reciente] = await setups("pun36", 13_800, 2, DIFICIL);
+    const id = decodificarSub(await token());
+    const ahora = Date.now();
+    const antes = await aMano(id, "examen", [{ setup: viejo.id, decision: "compra" }], ahora - 200 * DIA_MS);
+    const entrenar = await aMano(id, "entrenamiento", [{ setup: reciente.id, decision: "compra" }], ahora - 100 * DIA_MS);
+    await puntuarPendientes(env.DB, { id, anonimo: false }, ahora);
+    expect((await respuesta(antes, viejo.id))!.puntua).toBe(1);
+    expect((await respuesta(entrenar, reciente.id))!.puntua).toBe(0);
+
+    // los dos llegan a un examen (el reciente, en una carrera): solo el viejo juega otra partida y suma al %
+    const e = await aMano(id, "examen", [{ setup: viejo.id, decision: "compra" }, { setup: reciente.id, decision: "compra" }]);
+    const { porSetup } = await puntuarPendientes(env.DB, { id, anonimo: false }, ahora);
+    expect([...porSetup.keys()]).toEqual([viejo.id]);
+    expect(await respuesta(e, viejo.id)).toEqual({ puntua: 1, puntos: porSetup.get(viejo.id) });
+    expect(await respuesta(e, reciente.id)).toEqual({ puntua: 0, puntos: null });
+    expect((await puntuacionDe(id))!.partidas).toBe(2);
+    expect(await setupDe(viejo.id)).toMatchObject([{ nivel: 2, partidas: 2 }]);
+    expect(await aciertosDe(id)).toEqual([{ mes: periodoDe("mes", ahora).clave, buenas: 2, decisiones: 2, pct: 100 }]);
   });
 });
 
@@ -427,10 +452,10 @@ describe("invitado", () => {
 
 describe("% de aciertos del mes (spec del 2026-10-29, §4.4)", () => {
   it("un examen de nivel 2 suma sus respuestas buenas y sus decisiones al mes en que se puntúa", async () => {
-    await setups("pun13", 11_200, 30);
+    await setups("pun13", 11_200, 30, DIFICIL);
     const t = await token();
     const id = decodificarSub(t);
-    const e = await examen(t, "pun13");
+    const e = await nuevoExamen(t);
     // ganaba la compra (+1,17 R): «Compra» es la buena, y «Venta» y «No operar», fallos
     for (const [i, d] of ["compra", "venta", "no_operar", "compra"].entries()) expect((await responder(t, e.id, e.setups[i], d)).status).toBe(201);
     expect((await terminar(t, e.id)).status).toBe(200);
@@ -612,21 +637,24 @@ describe("tope de consultas de D1 (cada sentencia de un lote cuenta como una)", 
     "INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, ?, ?, ?, ?, 1.2, -1, ?)",
   ).bind(usuario, sesion, setup, nivel, decision, iso(instante));
 
-  it("«terminar» un examen con 50 respuestas pendientes", async () => {
-    await sembrarFilas(Array.from({ length: 60 }, (_, i) => fila(13_000 + i, { activo: "pun27" })));
+  it("«terminar» con 50 respuestas pendientes: las 30 del examen y 20 de otro cerrado cuyo «terminar» se perdió", async () => {
+    const filas = Array.from({ length: 50 }, (_, i) => fila(13_000 + i, { activo: "pun27", ...DIFICIL }));
+    await sembrarFilas(filas);
     const t = await token();
     const id = decodificarSub(t);
-    const e = await examen(t, "pun27", 60);
     const antes = Date.now() - 600_000;   // puestas a mano: 50 seguidas pasarían del límite de 30 por minuto
-    await env.DB.batch(e.setups.slice(0, 50).map((x, i) => insertarRespuesta(id, e.id, x, 2, i % 3 ? "compra" : "no_operar", antes + i * 1000)));
+    await aMano(id, "examen", filas.slice(0, 20).map((f) => ({ setup: f.id, decision: "compra" })), antes - 60_000);
+    const e = await nuevoExamen(t);   // los otros 30: esos 20 ya los ha visto
+    await env.DB.batch(e.setups.map((x, i) => insertarRespuesta(id, e.id, x, 2, i % 3 ? "compra" : "no_operar", antes + i * 1000)));
     const { db, consultas } = contarConsultas();
     const r = await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: t, entorno: { DB: db } });
     expect(r.status).toBe(200);
     const cuerpo = await r.json<{ puntos: Record<string, number>; puntuacion: Cambio | null; respondidas: number }>();
-    expect(cuerpo.respondidas).toBe(50);
-    expect(Object.keys(cuerpo.puntos)).toHaveLength(50);
-    expect(cuerpo.puntuacion?.despues.calibrando).toBeNull();
+    expect(cuerpo.respondidas).toBe(30);
+    expect(Object.keys(cuerpo.puntos)).toHaveLength(30);
+    expect(cuerpo.puntuacion).toMatchObject({ antes: { calibrando: 0 }, despues: { calibrando: null } });   // las 50 en esta llamada
     expect(consultas()).toBeLessThanOrEqual(TOPE_CONSULTAS);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ? AND puntua = 1").bind(id).first()).toEqual({ n: 50 });
   });
 
   it("«Tu rango» con las 60 que dejó un invitado al registrarse (30 de un examen, 20 de entrenamiento y 2 retos diarios)", async () => {

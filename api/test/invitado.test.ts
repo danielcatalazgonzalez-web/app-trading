@@ -6,12 +6,18 @@ const invitado = () => token({ proveedor: "anonymous" });
 
 describe("invitado: lo que no puede hacer", () => {
   it.each([
-    [{ nivel: 2 }], [{ tipo: "examen", tamano: 30 }], [{ filtros: { dificultades: ["dificil"] } }],
+    [{ nivel: 2 }], [{ filtros: { dificultades: ["dificil"] } }],
     [{ filtros: { activos: ["xauusd", "eurusd"] } }], [{ filtros: { estilos: ["intradia", "swing"] } }],
     [{ filtros: { dificultades: ["facil", "media"] } }], [{ filtros: { tendencias: ["alcista"] } }],
     [{ filtros: { volatilidades: ["alta"] } }], [{ filtros: { sesiones: ["londres"] } }], [{ filtros: { estrategias: ["rebote_rsi"] } }],
   ])("el invitado no puede %j → 403 solo_registrados", async (extra) => {
     const r = await pedir("POST", "/api/sesiones", { token: await invitado(), cuerpo: { tipo: "entrenamiento", nivel: 1, tamano: 10, ...extra } });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ codigo: "solo_registrados" });
+  });
+
+  it("el invitado no puede hacer exámenes → 403 solo_registrados", async () => {
+    const r = await pedir("POST", "/api/sesiones", { token: await invitado(), cuerpo: { tipo: "examen" } });
     expect(r.status).toBe(403);
     expect(await r.json()).toMatchObject({ codigo: "solo_registrados" });
   });

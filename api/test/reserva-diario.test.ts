@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { FilaSetup } from "../src/catalogo";
 import { sentenciasReservaDiario } from "../src/reserva-diario";
-import { fila, pedir, sembrarFilas, sembrarMes, token } from "./ayudas";
+import { fila, pedir, retirarCatalogo, sembrarFilas, sembrarMes, token } from "./ayudas";
 
 const DIA_MS = 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -77,14 +77,16 @@ describe("la reserva del reto diario", () => {
   });
 
   it("la reserva 2 no sale en Entrenar, examen ni fondeo", async () => {
-    await sembrarMes({ activo: "rd05", base: 14_000, n: 40 });
+    await retirarCatalogo();   // el examen saca de todo el catálogo: así solo podría sacar estos
+    await sembrarMes({ activo: "rd05", base: 14_000, n: 40, dificultad: "dificil" });
     await aplicar(40);   // todo el activo pasa al reto diario
     const t = await token();
     const entrenar = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 1, tamano: 10, filtros: { activos: ["rd05"] } } });
     expect(entrenar.status).toBe(422);
     expect(await entrenar.json()).toMatchObject({ codigo: "sin_setups" });
-    const examen = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen", nivel: 1, tamano: 30, filtros: { activos: ["rd05"] } } });
+    const examen = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen" } });
     expect(examen.status).toBe(422);
+    expect(await examen.json()).toMatchObject({ codigo: "sin_setups", disponibles: 0 });
     const fondeo = await pedir("POST", "/api/fondeo", { token: t, cuerpo: { capital: 10_000, estilo: "intradia", activos: ["rd05"] } });
     expect(fondeo.status).toBe(422);
     expect(await fondeo.json()).toMatchObject({ codigo: "sin_meses" });

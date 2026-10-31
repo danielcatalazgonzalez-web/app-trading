@@ -45,12 +45,8 @@ const PeticionSesion = z.discriminatedUnion("tipo", [
     tamano: z.number().int().min(1).max(50).default(20),
     filtros: FiltrosEsquema.default({}),
   }),
-  z.strictObject({
-    tipo: z.literal("examen"),
-    nivel: Nivel,
-    tamano: z.union([z.literal(30), z.literal(60), z.literal(100)]),
-    filtros: FiltrosEsquema.default({}),
-  }),
+  // el examen es igual para todos: ni nivel, ni tamaño, ni filtros (spec del 2026-10-29, §4.3)
+  z.strictObject({ tipo: z.literal("examen") }),
 ]);
 
 const COLUMNAS: Record<keyof Filtros, string> = {
@@ -192,8 +188,8 @@ export async function crearSesion(request: Request, env: Env, usuario: Usuario):
   const datos = PeticionSesion.safeParse(await leerJson(request));
   if (!datos.success) throw new ErrorHttp(400, "peticion", "Petición no válida");
   const peticion = datos.data;
+  if (peticion.tipo === "examen") return crearExamen(env, usuario);
   const tamano = tamanoPermitido(peticion, usuario, usuario.anonimo ? await contarRespondidas(env.DB, usuario.id) : 0);
-  if (peticion.tipo === "examen") return crearExamen(env, usuario, { ...peticion, tamano });
   await comprobarLimiteSesiones(env.DB, usuario.id);
   const { nivel, filtros } = peticion;
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;

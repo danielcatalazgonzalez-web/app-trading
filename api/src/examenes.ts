@@ -1,11 +1,13 @@
 /**
- * Examen (spec del hito 5, §5 y §6): setups nunca vistos, sin resultados hasta cerrar, revisión con el núcleo
- * y posición frente a los exámenes completos del mismo tamaño y nivel.
+ * Examen (spec del hito 5, §5 y §6, y spec del 2026-10-29, §4.3): igual para todos, 30 difíciles de nivel 2 que el usuario
+ * no haya visto, sin resultados hasta cerrar, revisión con el núcleo y posición frente a los exámenes completos del mismo
+ * tamaño y nivel.
  */
 import { type DecisionRevelada, type RevisionExamen, type SetupDespues, construirRevision, percentil } from "@app/nucleo";
 import { exigirRegistrado } from "./acceso";
 import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
+import { azarDe } from "./catalogo";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SESION, json } from "./http";
 import {
@@ -18,6 +20,12 @@ import { puntuarPendientes } from "./puntuacion";
 import { datosDeSesion } from "./setups";
 
 export const MAX_TRAMOS_EXAMEN = 6;   // como mucho 6 × VENTANA filas del índice por examen
+/** El examen, igual para todos (spec del 2026-10-29, §4.3): ni el tamaño ni el nivel se eligen. */
+export const TAMANO_EXAMEN = 30;
+export const NIVEL_EXAMEN = 2;
+/** Un difícil visto por última vez hace 180 días o más puede volver a salir en un examen, y vuelve a puntuar. */
+export const DIAS_REPETIR = 180;
+const DIA_MS = 86_400_000;
 
 interface FilaCandidato {
   id: string; azar: number; activo: string; estilo: string; estrategia: string;
@@ -83,27 +91,59 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
   return elegidos;
 }
 
+/** Hasta `cuantos` difíciles que el usuario vio por última vez hace DIAS_REPETIR días o más, fuera de lo que tiene abierto. */
+async function dificilesViejos(db: D1Database, usuarioId: string, cuantos: number, inicio: number, ahora: number): Promise<string[]> {
+  const { results } = await db.prepare(
+    `SELECT r.setup FROM respuestas r JOIN setups st ON st.id = r.setup
+     WHERE r.usuario = ?1 AND st.reserva = 0 AND st.dificultad = 'dificil'
+       AND r.setup NOT IN (SELECT ss.setup FROM sesiones s JOIN sesion_setups ss ON ss.sesion = s.id
+                           WHERE s.usuario = ?1 AND s.tipo IN ('examen', 'fondeo') AND s.estado = 'en_curso')
+     GROUP BY r.setup HAVING MAX(r.creada) < ?2
+     ORDER BY (st.azar - ?3 + ${2 ** 31}) % ${2 ** 31} LIMIT ?4`,
+  ).bind(usuarioId, new Date(ahora - DIAS_REPETIR * DIA_MS).toISOString(), inicio, cuantos).all<{ setup: string }>();
+  return results.map((f) => f.setup);
+}
+
+/**
+ * Los setups de un examen (spec del 2026-10-29, §4.3): difíciles que el usuario no haya visto nunca y, si no llegan a 30,
+ * medios sin ver y difíciles vistos por última vez hace 180 días o más, mezclados al azar. Puede devolver menos de 30.
+ */
+export async function elegirExamen(db: D1Database, usuarioId: string, inicio: number, ahora: number): Promise<string[]> {
+  const dificiles = await elegirNoVistos(db, usuarioId, { dificultades: ["dificil"] }, TAMANO_EXAMEN, inicio);
+  const falta = TAMANO_EXAMEN - dificiles.length;
+  if (falta === 0) return dificiles;
+  const [medios, viejos] = await Promise.all([
+    elegirNoVistos(db, usuarioId, { dificultades: ["media"] }, falta, inicio),
+    dificilesViejos(db, usuarioId, falta, inicio, ahora),
+  ]);
+  // el azar del índice decide: de los dos, los más cercanos al punto de partida, y en ese orden todo el examen
+  const distancia = (id: string) => distanciaDesde(inicio)(azarDe(id));
+  const porDistancia = (a: string, b: string) => distancia(a) - distancia(b);
+  return [...dificiles, ...[...medios, ...viejos].sort(porDistancia).slice(0, falta)].sort(porDistancia);
+}
+
 const examenAbierto = () => new ErrorHttp(409, "examen_abierto", "Ya tienes un examen a medias: termínalo antes de empezar otro");
 
-export async function crearExamen(env: Env, usuario: Usuario, p: { nivel: 1 | 2; tamano: number; filtros: Filtros }): Promise<Response> {
+export async function crearExamen(env: Env, usuario: Usuario): Promise<Response> {
+  exigirRegistrado(usuario, "hacer exámenes");
   const abierto = await env.DB.prepare("SELECT id FROM sesiones WHERE usuario = ? AND tipo = 'examen' AND estado = 'en_curso'")
     .bind(usuario.id).first();
   if (abierto) throw examenAbierto();
   await comprobarLimiteSesiones(env.DB, usuario.id);
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
-  const ids = await elegirNoVistos(env.DB, usuario.id, p.filtros, p.tamano, inicio);
+  const ids = await elegirExamen(env.DB, usuario.id, inicio, Date.now());
   // Sin setups suficientes no se crea el examen (uno vacío bloquearía los siguientes), pero el intento se apunta
   // como una sesión de entrenamiento vacía y ya terminada: así cuenta para el tope y buscar no sale gratis.
-  if (ids.length < p.tamano) {
-    await env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, estado) VALUES (?, ?, 'entrenamiento', ?, ?, ?, 'terminada')")
-      .bind(crypto.randomUUID(), usuario.id, p.nivel, JSON.stringify(p.filtros), new Date().toISOString()).run();
-    throw new ErrorHttp(422, "sin_setups", "No hay suficientes setups sin ver con esos filtros", {}, { disponibles: ids.length });
+  if (ids.length < TAMANO_EXAMEN) {
+    await env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, estado) VALUES (?, ?, 'entrenamiento', ?, '{}', ?, 'terminada')")
+      .bind(crypto.randomUUID(), usuario.id, NIVEL_EXAMEN, new Date().toISOString()).run();
+    throw new ErrorHttp(422, "sin_setups", "No quedan setups suficientes para un examen", {}, { disponibles: ids.length });
   }
   const id = crypto.randomUUID();
   try {
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'examen', ?, ?, ?, ?)")
-        .bind(id, usuario.id, p.nivel, JSON.stringify(p.filtros), new Date().toISOString(), p.tamano),
+      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'examen', ?, '{}', ?, ?)")
+        .bind(id, usuario.id, NIVEL_EXAMEN, new Date().toISOString(), TAMANO_EXAMEN),
       ...sentenciasSesionSetups(env.DB, id, ids),
     ]);
   } catch (e) {

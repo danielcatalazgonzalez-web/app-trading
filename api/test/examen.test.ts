@@ -1,74 +1,129 @@
 import { env } from "cloudflare:workers";
-import { describe, expect, it } from "vitest";
-import { elegirNoVistos } from "../src/examenes";
+import { beforeEach, describe, expect, it } from "vitest";
+import { elegirExamen, elegirNoVistos } from "../src/examenes";
 import {
-  TOPE_CONSULTAS, catalogo24, contarConsultas, decodificarSub, fila, nuevaSesion, pedir, responder, sembrarCompletos, sembrarFilas, sembrarMes,
-  token,
+  TOPE_CONSULTAS, catalogo24, contarConsultas, decodificarSub, fila, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo,
+  sembrarCompletos, sembrarFilas, sembrarMes, token,
 } from "./ayudas";
 
+const DIA_MS = 86_400_000;
+
+/** `n` setups de esa dificultad desde `base`. */
+const deDificultad = (dificultad: string, base: number, n: number, activo = "xauusd") =>
+  Array.from({ length: n }, (_, i) => fila(base + i, { activo, dificultad }));
+const dificiles = (base: number, n: number, activo?: string) => deDificultad("dificil", base, n, activo);
+const medios = (base: number, n: number, activo?: string) => deDificultad("media", base, n, activo);
+
+/** Respuestas del usuario a esos setups en `instante`, en una sesión de Entrenar ya terminada. */
+async function vistos(usuario: string, setups: { id: string }[], instante: number): Promise<void> {
+  const sesion = crypto.randomUUID();
+  const cuando = new Date(instante).toISOString();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano, estado) VALUES (?, ?, 'entrenamiento', 2, '{}', ?, ?, 'terminada')")
+      .bind(sesion, usuario, cuando, setups.length),
+    ...setups.map((f) => env.DB.prepare(
+      "INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, ?, ?, 2, 'compra', 1.17, -1.03, ?)",
+    ).bind(usuario, sesion, f.id, cuando)),
+  ]);
+}
+
+const crear = (t: string, cuerpo: unknown = { tipo: "examen" }) => pedir("POST", "/api/sesiones", { token: t, cuerpo });
+
 describe("examen", () => {
-  it("crear uno de 100 no pasa del tope de consultas de D1: la lista va de 33 en 33 (auditoría del 2026-10-28, §3.6)", async () => {
-    await sembrarCompletos(Array.from({ length: 100 }, (_, i) => fila(i + 900_000, { activo: "tope1" })));   // con sus ficheros: las demás pruebas pueden sacarlos
+  // El almacenamiento dura todo el fichero: cada prueba empieza con el catálogo vacío y siembra el suyo.
+  beforeEach(retirarCatalogo);
+
+  it("sale con 30 setups difíciles de nivel 2, de los activos que haya, y sin medios si hay difíciles (spec del 2026-10-29, §4.3)", async () => {
+    await sembrarFilas([...dificiles(950_000, 20, "igu01"), ...dificiles(950_100, 20, "igu02"), ...dificiles(950_200, 20, "igu03"),
+                        ...medios(950_300, 20, "igu04"), ...deDificultad("facil", 950_400, 20, "igu05")]);
+    const t = await token();
+    const e = await nuevoExamen(t);
+    expect(e.setups).toHaveLength(30);
+    expect(new Set(e.setups).size).toBe(30);
+    const { results } = await env.DB.prepare(`SELECT activo, dificultad FROM setups WHERE id IN (${e.setups.map(() => "?").join(", ")})`)
+      .bind(...e.setups).all<{ activo: string; dificultad: string }>();
+    expect(results.map((f) => f.dificultad)).toEqual(Array(30).fill("dificil"));
+    expect(new Set(results.map((f) => f.activo)).size).toBeGreaterThan(1);   // como mucho 20 de cada uno
+    expect(await (await pedir("GET", "/api/sesiones/actual", { token: t })).json()).toMatchObject({ id: e.id, nivel: 2, tamano: 30, setups: e.setups });
+  });
+
+  it.each([
+    ["el nivel", { nivel: 1 }],
+    ["el tamaño", { tamano: 100 }],
+    ["filtros", { filtros: {} }],
+    ["el nivel, el tamaño y los fáciles, como antes", { nivel: 2, tamano: 30, filtros: { dificultades: ["facil"] } }],
+  ])("pedir %s da 400: en el examen no se elige nada", async (_nombre, extra) => {
+    await sembrarFilas(deDificultad("facil", 951_000, 30));
+    const t = await token();
+    const r = await crear(t, { tipo: "examen", ...extra });
+    expect(r.status).toBe(400);
+    expect(await r.json()).toMatchObject({ codigo: "peticion" });
+    expect((await pedir("GET", "/api/sesiones/actual", { token: t })).status).toBe(204);
+  });
+
+  it("crearlo no pasa del tope de consultas de D1, tampoco cuando se acaban los difíciles (auditoría del 2026-10-28, §3.6)", async () => {
+    await sembrarFilas([...dificiles(900_000, 10), ...medios(900_100, 25)]);
     const t = await token();
     const { db, consultas } = contarConsultas();
-    const r = await pedir("POST", "/api/sesiones", {
-      token: t, cuerpo: { tipo: "examen", nivel: 1, tamano: 100, filtros: { activos: ["tope1"] } }, entorno: { DB: db },
-    });
+    const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen" }, entorno: { DB: db } });
     expect(r.status).toBe(201);
     const { id, setups } = await r.json<{ id: string; setups: string[] }>();
-    expect(setups).toHaveLength(100);
+    expect(setups).toHaveLength(30);
     expect(consultas()).toBeLessThanOrEqual(TOPE_CONSULTAS);
     expect(await (await pedir("GET", "/api/sesiones/actual", { token: t })).json()).toMatchObject({ id, setups });   // en su orden
   });
 
   it("dos peticiones a la vez no abren dos exámenes: una da 409 (auditoría del 2026-10-28, §3.5)", async () => {
-    await sembrarCompletos(Array.from({ length: 60 }, (_, i) => fila(i + 920_000, { activo: "doble1" })));
+    await sembrarFilas(dificiles(920_000, 60));
     const t = await token();
     const usuario = decodificarSub(t);
-    const crear = () => pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen", nivel: 1, tamano: 30, filtros: { activos: ["doble1"] } } });
-    const [a, b] = await Promise.all([crear(), crear()]);
+    const [a, b] = await Promise.all([crear(t), crear(t)]);
     expect([a.status, b.status].sort()).toEqual([201, 409]);
     expect(await (a.status === 409 ? a : b).json()).toMatchObject({ codigo: "examen_abierto" });
     const abiertos = "SELECT COUNT(*) AS n FROM sesiones WHERE usuario = ? AND tipo = 'examen' AND estado = 'en_curso'";
     expect(await env.DB.prepare(abiertos).bind(usuario).first()).toEqual({ n: 1 });
     // y aunque alguien se saltara la comprobación, la base de datos no admite un segundo examen abierto
-    await expect(env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'examen', 1, '{}', ?, 30)")
+    await expect(env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'examen', 2, '{}', ?, 30)")
       .bind(crypto.randomUUID(), usuario, new Date().toISOString()).run()).rejects.toThrow(/UNIQUE constraint failed: sesiones\.usuario/);
   });
 
   it("crea un examen solo con setups no vistos y responde sin resultado", async () => {
-    await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 1)));
+    await sembrarCompletos(dificiles(1, 80));
     const t = await token();
-    const previa = await nuevaSesion(t, { tamano: 5 });
+    const previa = await nuevaSesion(t, { tamano: 5, filtros: { dificultades: ["dificil"] } });
     for (const s of previa.setups) await responder(t, previa.id, s, "dudo");
-    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30 });
+    const e = await nuevoExamen(t);
     expect(e.setups).toHaveLength(30);
     expect(e.setups.some((s) => previa.setups.includes(s))).toBe(false);
-    const r = await responder(t, e.id, e.setups[0], "entraria");
+    const r = await responder(t, e.id, e.setups[0], "compra");
     expect(r.status).toBe(201);
     expect(await r.json()).toEqual({ ok: true });
-    const repetida = await responder(t, e.id, e.setups[0], "entraria");
+    const repetida = await responder(t, e.id, e.setups[0], "compra");
     expect(repetida.status).toBe(409);
     expect(JSON.stringify(await repetida.json())).not.toMatch(/"(compra|venta)":\{|"toca"|despues/);
     const antes = await pedir("GET", `/api/sesiones/${e.id}/setups/${e.setups[1]}/antes`, { token: t });
     expect(JSON.stringify(await antes.json())).not.toMatch(/"(compra|venta)":\{|"toca"/);
   });
 
-  it("sin setups suficientes: 422 con disponibles y no queda ningún examen abierto", async () => {
-    await sembrarCompletos(Array.from({ length: 10 }, (_, i) => fila(i + 200, { activo: "eurusd" })));
+  it("si no llega a 30 ni con medios y difíciles de hace 180 días: 422 con disponibles y ningún examen abierto (Review Focus 2)", async () => {
+    const viejos = dificiles(200, 5);
+    const yaVistos = [...dificiles(210, 10), ...medios(220, 10)];   // difíciles de hace 100 días y medios de hace 200: no valen
+    await sembrarFilas([...dificiles(230, 10), ...medios(240, 5), ...viejos, ...yaVistos]);
     const t = await token();
-    const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen", nivel: 1, tamano: 30, filtros: { activos: ["eurusd"] } } });
+    const usuario = decodificarSub(t);
+    await vistos(usuario, [...viejos, ...yaVistos.slice(10)], Date.now() - 200 * DIA_MS);
+    await vistos(usuario, yaVistos.slice(0, 10), Date.now() - 100 * DIA_MS);
+    const r = await crear(t);
     expect(r.status).toBe(422);
-    expect(await r.json()).toMatchObject({ codigo: "sin_setups", disponibles: 10 });
+    expect(await r.json()).toMatchObject({ codigo: "sin_setups", disponibles: 20 });
     expect((await pedir("GET", "/api/sesiones/actual", { token: t })).status).toBe(204);
   });
 
   it("los intentos sin setups suficientes cuentan para el tope: el 21.º en una hora da 429", async () => {
-    await sembrarCompletos(Array.from({ length: 10 }, (_, i) => fila(i + 250, { activo: "gbpusd" })));
+    await sembrarFilas(dificiles(250, 10));
     const t = await token();
-    const intento = () => pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen", nivel: 1, tamano: 30, filtros: { activos: ["gbpusd"] } } });
-    for (let i = 0; i < 20; i++) expect((await intento()).status).toBe(422);
-    const r = await intento();
+    for (let i = 0; i < 20; i++) expect((await crear(t)).status).toBe(422);
+    const r = await crear(t);
     expect(r.status).toBe(429);
     expect(await r.json()).toMatchObject({ codigo: "limite_sesiones" });
     // Ni examen abierto ni exámenes fantasma en el historial.
@@ -77,15 +132,15 @@ describe("examen", () => {
   });
 
   it("un solo examen abierto; al responder el último se cierra solo; terminar es idempotente", async () => {
-    await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 300)));
+    await sembrarCompletos(dificiles(300, 80));
     const t = await token();
-    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30 });
+    const e = await nuevoExamen(t);
     const actual = await (await pedir("GET", "/api/sesiones/actual", { token: t })).json();
-    expect(actual).toMatchObject({ id: e.id, nivel: 1, tamano: 30, setups: e.setups, respondidos: [] });
-    const otro = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen", nivel: 1, tamano: 30 } });
+    expect(actual).toMatchObject({ id: e.id, nivel: 2, tamano: 30, setups: e.setups, respondidos: [] });
+    const otro = await crear(t);
     expect(otro.status).toBe(409);
     expect(await otro.json()).toMatchObject({ codigo: "examen_abierto" });
-    for (const s of e.setups) expect((await responder(t, e.id, s, "entraria")).status).toBe(201);
+    for (const s of e.setups) expect((await responder(t, e.id, s, "compra")).status).toBe(201);
     expect((await pedir("GET", "/api/sesiones/actual", { token: t })).status).toBe(204);   // se cerró solo
     const r1 = await (await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: t })).json();
     const r2 = await (await pedir("GET", `/api/sesiones/${e.id}/revision`, { token: t })).json();
@@ -95,24 +150,67 @@ describe("examen", () => {
   });
 
   it("«Terminar ahora» con 5 respuestas: incompleto y datos insuficientes; responder después → examen_cerrado", async () => {
-    await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 400)));
+    await sembrarCompletos(dificiles(400, 80));
     const t = await token();
-    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30 });
-    for (const s of e.setups.slice(0, 5)) await responder(t, e.id, s, "dudo");
+    const e = await nuevoExamen(t);
+    for (const s of e.setups.slice(0, 5)) await responder(t, e.id, s, "no_operar");
     const rev = await (await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: t })).json();
-    expect(rev).toMatchObject({ respondidas: 5, completa: false, veredicto: { estado: "datos_insuficientes" }, dudas: { total: 5 } });
-    const r = await responder(t, e.id, e.setups[6], "dudo");
+    expect(rev).toMatchObject({ respondidas: 5, completa: false, veredicto: { estado: "datos_insuficientes" } });
+    const r = await responder(t, e.id, e.setups[6], "no_operar");
     expect(r.status).toBe(409);
     expect(await r.json()).toMatchObject({ codigo: "examen_cerrado" });
     expect((await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: t })).status).toBe(200);
   });
 
   it("la revisión de un examen abierto o ajeno no existe (404)", async () => {
-    await sembrarCompletos(Array.from({ length: 40 }, (_, i) => fila(i + 600)));
+    await sembrarFilas(dificiles(600, 40));
     const t = await token();
-    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30 });
+    const e = await nuevoExamen(t);
     expect((await pedir("GET", `/api/sesiones/${e.id}/revision`, { token: t })).status).toBe(404);
     expect((await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: await token() })).status).toBe(404);
+  });
+
+  it("no saca setups de un reto abierto", async () => {
+    await sembrarMes({ activo: "fon12", base: 730_000, n: 40, dificultad: "dificil" });   // con tiempos: el reto se los queda todos
+    const otros = dificiles(731_000, 30, "fon12");   // sin tiempos
+    await sembrarFilas(otros);
+    const t = await token();
+    const reto = await pedir("POST", "/api/fondeo", { token: t, cuerpo: { capital: 10_000, estilo: "intradia", activos: ["fon12"] } });
+    expect(reto.status).toBe(201);
+    const { id } = await reto.json<{ id: string }>();
+    const lista = new Set((await env.DB.prepare("SELECT setup FROM sesion_setups WHERE sesion = ?").bind(id).all<{ setup: string }>())
+      .results.map((f) => f.setup));
+    expect(lista.size).toBe(40);
+    const e = await nuevoExamen(t);
+    expect([...e.setups].sort()).toEqual(otros.map((f) => f.id).sort());
+  });
+});
+
+describe("elegirExamen (spec del 2026-10-29, §4.3)", () => {
+  beforeEach(retirarCatalogo);
+
+  it("con 20 difíciles sin ver, 15 medios sin ver y 10 difíciles vistos hace 200 días, mezcla las tres fuentes; nunca uno de hace 100 días", async () => {
+    const ahora = Date.now();
+    const sinVer = dificiles(960_000, 20);
+    const mediosSinVer = medios(960_100, 15);
+    const viejos = dificiles(960_200, 10);
+    const recientes = dificiles(960_300, 10);
+    const mediosVistos = medios(960_400, 5);
+    await sembrarFilas([...sinVer, ...mediosSinVer, ...viejos, ...recientes, ...mediosVistos]);
+    const usuario = decodificarSub(await token());
+    await vistos(usuario, [...viejos, ...mediosVistos], ahora - 200 * DIA_MS);
+    await vistos(usuario, recientes, ahora - 100 * DIA_MS);
+
+    const ids = await elegirExamen(env.DB, usuario, 123_456_789, ahora);
+    expect(ids).toHaveLength(30);
+    expect(new Set(ids).size).toBe(30);
+    const de = (filas: { id: string }[]) => ids.filter((id) => filas.some((f) => f.id === id));
+    expect(de(sinVer)).toHaveLength(20);   // primero, todos los difíciles sin ver
+    expect(de(mediosSinVer).length + de(viejos).length).toBe(10);
+    expect(de(mediosSinVer).length).toBeGreaterThan(0);
+    expect(de(viejos).length).toBeGreaterThan(0);
+    expect(de(recientes)).toEqual([]);
+    expect(de(mediosVistos)).toEqual([]);
   });
 });
 
@@ -151,18 +249,4 @@ describe("elegirNoVistos", () => {
     expect(consultas.filter((q) => q.includes("FROM respuestas")).length).toBeGreaterThan(1);   // varios trozos
     expect(consultas.filter((q) => q.includes("sesion_setups"))).toHaveLength(1);
   });
-});
-
-it("el examen no saca setups de un reto abierto", async () => {
-  await sembrarMes({ activo: "fon12", base: 730_000, n: 40 });   // con tiempos: el reto se los queda todos
-  await sembrarCompletos(Array.from({ length: 30 }, (_, i) => fila(731_000 + i, { activo: "fon12" })));   // sin tiempos
-  const t = await token();
-  const reto = await pedir("POST", "/api/fondeo", { token: t, cuerpo: { capital: 10_000, estilo: "intradia", activos: ["fon12"] } });
-  expect(reto.status).toBe(201);
-  const { id } = await reto.json<{ id: string }>();
-  const lista = new Set((await env.DB.prepare("SELECT setup FROM sesion_setups WHERE sesion = ?").bind(id).all<{ setup: string }>())
-    .results.map((f) => f.setup));
-  expect(lista.size).toBe(40);
-  const e = await nuevaSesion(t, { tipo: "examen", tamano: 30, filtros: { activos: ["fon12"] } });
-  expect(e.setups.filter((x) => lista.has(x))).toEqual([]);
 });

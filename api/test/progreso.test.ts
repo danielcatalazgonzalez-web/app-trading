@@ -1,14 +1,14 @@
 import type { DecisionRevelada } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { decodificarSub, fila, nuevaSesion, pedir, responder, sembrarCompletos, token } from "./ayudas";
+import { decodificarSub, fila, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, token } from "./ayudas";
 
 describe("repaso: resultado de un setup", () => {
   it("no con el examen abierto; sí cerrado y respondido; en Entrenamiento solo lo respondido", async () => {
-    await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 1)));
+    await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 1, { dificultad: "dificil" })));
     const t = await token();
-    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30 });
-    await responder(t, e.id, e.setups[0], "entraria");
+    const e = await nuevoExamen(t);
+    await responder(t, e.id, e.setups[0], "compra");
     expect((await pedir("GET", `/api/sesiones/${e.id}/setups/${e.setups[0]}/resultado`, { token: t })).status).toBe(404);
     await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: t });
     const r = await pedir("GET", `/api/sesiones/${e.id}/setups/${e.setups[0]}/resultado`, { token: t });
@@ -27,10 +27,11 @@ describe("repaso: resultado de un setup", () => {
 
 describe("decisiones reveladas para el progreso", () => {
   it("solo reveladas, la primera por setup, con categorías y versión", async () => {
-    await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 100)));
+    await retirarCatalogo();   // el examen saca de todo el catálogo: así solo ve los 30 difíciles de aquí
+    await sembrarCompletos([...Array.from({ length: 80 }, (_, i) => fila(i + 100)), ...Array.from({ length: 30 }, (_, i) => fila(i + 200, { dificultad: "dificil" }))]);
     const t = await token();
     const sub = decodificarSub(t);
-    const s = await nuevaSesion(t, { tamano: 2 });
+    const s = await nuevaSesion(t, { tamano: 2, filtros: { dificultades: ["facil"] } });
     for (const x of s.setups) await responder(t, s.id, x, "entraria");
     // la misma decisión otra vez en otra sesión (más tarde): no cuenta
     const otra = crypto.randomUUID();
@@ -38,8 +39,8 @@ describe("decisiones reveladas para el progreso", () => {
       .bind(otra, sub, new Date().toISOString()).run();
     await env.DB.prepare("INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, ?, ?, 1, 'no_entraria', 1.17, -1.03, ?)")
       .bind(sub, otra, s.setups[0], new Date().toISOString()).run();
-    const e = await nuevaSesion(t, { tipo: "examen", tamano: 30 });
-    await responder(t, e.id, e.setups[0], "dudo");   // examen abierto: no sale
+    const e = await nuevoExamen(t);
+    await responder(t, e.id, e.setups[0], "compra");   // examen abierto: no sale
 
     const pagina = await (await pedir("GET", "/api/progreso/decisiones?desde=0", { token: t })).json();
     expect(pagina.decisiones.map((d: DecisionRevelada) => d.setup)).toEqual(s.setups);

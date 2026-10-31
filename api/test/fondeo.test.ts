@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { decodificarSub, fila, nuevaSesion, pedir, responder, sembrarCompletos, sembrarMes, token } from "./ayudas";
+import { decodificarSub, fila, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, sembrarMes, token } from "./ayudas";
 
 const crear = (t: string, cuerpo: unknown) => pedir("POST", "/api/fondeo", { token: t, cuerpo });
 const FECHAS = /momento|cierre|"20\d\d-/;
@@ -73,12 +73,12 @@ it("los setups sin tiempos no entran: 422 sin_meses", async () => {
 });
 
 it("no entran los ya vistos ni los del examen abierto", async () => {
-  await sembrarMes({ activo: "fon05", base: 704_000, n: 70, cadaMin: 600 });   // 29 días: una sola ventana
+  await retirarCatalogo();   // el examen saca de todo el catálogo: así solo saca de estos
+  await sembrarMes({ activo: "fon05", base: 704_000, n: 70, cadaMin: 600, dificultad: "dificil" });   // 29 días: una sola ventana
   const t = await token();
-  const filtros = { activos: ["fon05"] };
-  const s = await nuevaSesion(t, { tamano: 10, filtros });
+  const s = await nuevaSesion(t, { tamano: 10, filtros: { activos: ["fon05"] } });
   for (const id of s.setups) await responder(t, s.id, id, "dudo");
-  const examen = await nuevaSesion(t, { tipo: "examen", tamano: 30, filtros });
+  const examen = await nuevoExamen(t);
   const r = await crear(t, { capital: 10_000, estilo: "intradia", activos: ["fon05"] });
   expect(r.status).toBe(201);
   const { id, total } = await r.json<{ id: string; total: number }>();

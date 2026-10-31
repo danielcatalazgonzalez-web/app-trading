@@ -1,7 +1,9 @@
 import { periodoAnterior, periodoDe } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { decodificarSub, fila, idPrueba, nuevaSesion, pedir, responder, sembrarCompletos, token, vaciarTablasRangos } from "./ayudas";
+import {
+  decodificarSub, fila, idPrueba, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, token, vaciarTablasRangos,
+} from "./ayudas";
 
 describe("preferencias en la cuenta", () => {
   it("hasta 8 KB, objeto JSON, solo registrados", async () => {
@@ -160,12 +162,13 @@ describe("borrar la cuenta", () => {
 
   it("borra la puntuación y los totales del periodo en curso; los de periodos cerrados quedan sin dueño (spec del hito 8, §7.3)", async () => {
     await vaciarTablasRangos();
-    await sembrarCompletos(Array.from({ length: 30 }, (_, i) => fila(300 + i, { activo: "bor01" })));
+    await retirarCatalogo();   // el examen saca de todo el catálogo: así solo ve estos
+    await sembrarCompletos(Array.from({ length: 30 }, (_, i) => fila(300 + i, { activo: "bor01", dificultad: "dificil" })));
     const t = await token();
     const sub = decodificarSub(t);
     const subOtro = decodificarSub(await token());
     // su puntuación, su día y su mes, de verdad: con un examen, lo único que puntúa (spec del 2026-10-29, §4.2)
-    const s = await nuevaSesion(t, { tipo: "examen", nivel: 2, tamano: 30, filtros: { activos: ["bor01"] } });
+    const s = await nuevoExamen(t);
     expect((await responder(t, s.id, s.setups[0], "compra")).status).toBe(201);
     expect((await pedir("POST", `/api/sesiones/${s.id}/terminar`, { token: t })).status).toBe(200);
     const ahora = Date.now();

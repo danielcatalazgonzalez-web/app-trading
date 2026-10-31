@@ -14,18 +14,16 @@ export async function contarRespondidas(db: D1Database, usuarioId: string): Prom
   return fila?.n ?? 0;
 }
 
-export function exigirRegistrado(usuario: Usuario): void {
-  if (usuario.anonimo) throw new ErrorHttp(403, "solo_registrados", "Regístrate gratis para usar esto");
-}
-
 const soloRegistrados = (que: string) => new ErrorHttp(403, "solo_registrados", `Regístrate gratis para ${que}`);
 
-/** Tamaño de sesión permitido: el pedido para un registrado; para un invitado, 10 como mucho y lo que le quede. */
-export function tamanoPermitido(peticion: { tipo: string; nivel: number; tamano: number; filtros: Filtros },
-                                usuario: Usuario, respondidas: number): number {
+export function exigirRegistrado(usuario: Usuario, que = "usar esto"): void {
+  if (usuario.anonimo) throw soloRegistrados(que);
+}
+
+/** Tamaño de una sesión de Entrenar permitido: el pedido para un registrado; para un invitado, 10 como mucho y lo que le quede. */
+export function tamanoPermitido(peticion: { nivel: number; tamano: number; filtros: Filtros }, usuario: Usuario, respondidas: number): number {
   if (!usuario.anonimo) return peticion.tamano;
   const f = peticion.filtros;
-  if (peticion.tipo !== "entrenamiento") throw soloRegistrados("hacer exámenes");
   if (peticion.nivel !== 1) throw soloRegistrados("usar el nivel 2");
   if (f.estrategias?.length || f.tendencias?.length || f.volatilidades?.length || f.sesiones?.length) {
     throw soloRegistrados("usar los filtros avanzados");
