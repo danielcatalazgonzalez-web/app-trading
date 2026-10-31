@@ -61,7 +61,7 @@ test("«Terminar ahora» con 5 respuestas: examen incompleto y sin datos suficie
   await page.getByRole("button", { name: "Terminar ahora" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Terminar el examen" }).click();
   await expect(page.getByText("Aún no hay datos suficientes")).toBeVisible();
-  await expect(page.getByText("Examen incompleto: respondiste 5 de 30.")).toBeVisible();
+  await expect(page.getByText("Examen incompleto: respondiste 5 de 30; los 25 que faltaban cuentan como fallados.")).toBeVisible();
   await page.goto("/examenes");
   await expect(page.getByText("Incompleto")).toBeVisible();
 });

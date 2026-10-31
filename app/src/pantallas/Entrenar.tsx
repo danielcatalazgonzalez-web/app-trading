@@ -129,6 +129,7 @@ export function Entrenar() {
           <h2 id="reglas-examen" className="text-sm font-bold">{T.examen.reglasTitulo}</h2>
           <p className="text-sm">{T.examen.reglas(TAMANO_EXAMEN, NIVEL_EXAMEN)}</p>
           <p className="text-sm text-gris">{T.examen.reglasRango}</p>
+          <p className="text-sm text-gris">{T.examen.reglasTerminar}</p>
         </section>
       ) : (
         <>

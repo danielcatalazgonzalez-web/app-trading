@@ -438,7 +438,9 @@ describe("ejercicio en modo examen", () => {
     expect(await screen.findByText("Examen · 2 / 2")).toBeInTheDocument();
     expect(screen.queryByText(/^Tocó el/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Terminar ahora" }));
-    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Terminar el examen" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(dialogo).toHaveTextContent("Los setups que no hayas respondido cuentan como fallados.");   // decidido el 2026-10-31
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Terminar el examen" }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/examenes/e1"));
     expect(terminarExamen).toHaveBeenCalledWith("e1");
   });

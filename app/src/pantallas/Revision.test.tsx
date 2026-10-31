@@ -61,6 +61,8 @@ describe("revisión del examen", () => {
     expect(await screen.findByText("Aún no hay datos suficientes")).toBeInTheDocument();
     expect(screen.getByText("Aparecerá cuando haya 50 exámenes comparables")).toBeInTheDocument();
     expect(screen.getByText("Dudaste en 4: 1 habría ganado y 3 habrían perdido.")).toBeInTheDocument();
+    // los que faltaban cuentan como fallados en el % y la puntuación (decidido el 2026-10-31)
+    expect(screen.getByText("Examen incompleto: respondiste 5 de 30; los 25 que faltaban cuentan como fallados.")).toBeInTheDocument();
     expect(screen.getByText(/No es asesoramiento financiero/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/eres rentable/i);
   });
