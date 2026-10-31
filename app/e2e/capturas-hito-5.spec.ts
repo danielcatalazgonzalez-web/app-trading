@@ -48,7 +48,7 @@ test("capturas de las pantallas del hito 5 @capturas", async ({ page, context },
   await foto("08-ejercicio-examen");
   for (let i = 1; i <= 5; i++) {
     await expect(page.getByText(`Examen · ${i} / 30`)).toBeVisible();
-    await page.getByRole("button", { name: i % 2 ? /^Entraría/ : /^Dudo/ }).click();
+    await page.getByRole("button", { name: i % 2 ? /^Comprar/ : /^No operar/ }).click();   // el examen es de nivel 2
   }
   await page.getByRole("button", { name: "Terminar ahora" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Terminar el examen" }).click();

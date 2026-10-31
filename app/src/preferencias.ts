@@ -5,7 +5,6 @@ import {
 export type ModoTema = "claro" | "oscuro" | "sistema";
 export type ModoAnimacion = "sistema" | "siempre";
 export type ModoSesion = "entrenamiento" | "examen";
-export type TamanoExamen = 30 | 60 | 100;   // «sistema»: sin animar si el móvil pide menos animaciones
 export interface ColoresAMano { sube?: string; baja?: string; fondo?: string; cuadricula?: string }
 export type TresGraficos = [Temporalidad, Temporalidad, Temporalidad];
 
@@ -33,7 +32,6 @@ export interface Preferencias {
   nivel: 1 | 2;
   tamano: TamanoSesion;
   modoSesion: ModoSesion;
-  tamanoExamen: TamanoExamen;
   filtros: FiltrosElegidos;
   indicadoresExtra: IndicadorGrafico[];   // añadidos con «+ Indicador»; se recuerdan entre setups
   riesgoReto: number;                     // el último riesgo del reto de fondeo, en % del saldo
@@ -57,7 +55,6 @@ export const PREFERENCIAS_INICIALES: Preferencias = {
   nivel: 1,
   tamano: 20,
   modoSesion: "entrenamiento",
-  tamanoExamen: 30,
   filtros: { activos: [], estilos: [], indicadores: [], dificultades: [], tendencias: [], volatilidades: [], sesiones: [] },
   indicadoresExtra: [],
   riesgoReto: 1,
@@ -126,7 +123,6 @@ export function leerPreferencias(almacen?: Pick<Storage, "getItem">): Preferenci
     nivel: g.nivel === 2 ? 2 : 1,
     tamano: (TAMANOS_SESION as readonly unknown[]).includes(g.tamano) ? g.tamano as TamanoSesion : 20,
     modoSesion: g.modoSesion === "examen" ? "examen" : "entrenamiento",
-    tamanoExamen: g.tamanoExamen === 60 || g.tamanoExamen === 100 ? g.tamanoExamen : 30,
     filtros: {
       activos: lista(f.activos, (x) => /^[a-z0-9]{3,12}$/.test(x)),
       estilos: lista(f.estilos, en(ESTILOS)),

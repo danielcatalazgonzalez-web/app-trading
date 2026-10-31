@@ -3,19 +3,23 @@ import { comoRegistrado, fallosGraves, vigilarCsp, vigilarExamen } from "./ayuda
 
 test.beforeEach(({ context }) => comoRegistrado(context));
 
+/** El examen es igual para todos (spec del 2026-10-29, §4.3): solo se ven sus reglas, y la petición no elige nada. */
 async function empezarExamen(page: Page) {
   await page.goto("/entrenar");
   await page.getByRole("radio", { name: /Examen/ }).click();
-  await page.getByRole("radio", { name: "30", exact: true }).click();
-  await page.getByRole("button", { name: /Empezar examen/ }).click();
+  await expect(page.getByText("30 setups difíciles de nivel 2, de cualquier activo. Los indicadores, a tu gusto.")).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(2);   // solo el modo: ni nivel ni tamaño
+  const peticion = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/sesiones");
+  await page.getByRole("button", { name: "Empezar examen de 30" }).click();
+  expect((await peticion).postDataJSON()).toEqual({ tipo: "examen" });
   await expect(page.getByText("Examen · 1 / 30")).toBeVisible();
 }
 
-/** Responde los setups del examen de `desde` a `hasta` (posiciones 1…30), sin ver nada del resultado. */
+/** Responde los setups del examen (de nivel 2) de `desde` a `hasta` (posiciones 1…30), sin ver nada del resultado. */
 async function responderExamen(page: Page, desde: number, hasta: number) {
   for (let i = desde; i <= hasta; i++) {
     await expect(page.getByText(`Examen · ${i} / 30`)).toBeVisible();
-    await page.getByRole("button", { name: i % 3 ? /^Dudo/ : /^Entraría/ }).click();
+    await page.getByRole("button", { name: i % 3 ? /^No operar/ : /^Comprar/ }).click();
     if (i < 30) await expect(page.getByText(`Examen · ${i + 1} / 30`)).toBeVisible();
   }
 }

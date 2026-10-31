@@ -35,7 +35,10 @@ function clienteFalso({ setups = 10 } = {}) {
     ...clienteQuieto,
     yo: async () => ({ id: "u", anonimo: false, respondidos: 0, mayorEdad: true }),
     alta: async () => {},
-    crearSesion: async (p) => ({ id: `s-${p.nivel}`, setups: Array.from({ length: Math.min(p.tamano, setups) }, (_, i) => `setup${i}`) }),
+    crearSesion: async (p) => {
+      if (p.tipo === "examen") throw new Error("Cada prueba de examen pone su crearSesion");
+      return { id: `s-${p.nivel}`, setups: Array.from({ length: Math.min(p.tamano, setups) }, (_, i) => `setup${i}`) };
+    },
     antes: async (_s, setup) => {
       llamadas.antes.push(setup);
       const e = erroresAntes.get(setup);
@@ -197,18 +200,18 @@ describe("motor de sesión", () => {
     expect(m.obtener().pendientes).toBe(0);
   });
 
-  it("examen: la respuesta no trae resultado y la sesión sigue", async () => {
+  it("examen: pide solo { tipo: \"examen\" }, lo guarda de 30 y de nivel 2, y la respuesta no trae resultado", async () => {
     const f = clienteFalso();
     const pedidas: unknown[] = [];
     const cliente = { ...f.cliente, crearSesion: async (p: unknown) => { pedidas.push(p); return { id: "e1", setups: ["a", "b"] }; },
                       responder: async () => ({ ok: true as const }) };
     const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
-    await m.empezar({ tipo: "examen", nivel: 1, tamano: 30, filtros: {} });
-    expect(pedidas[0]).toMatchObject({ tipo: "examen", tamano: 30 });
-    expect(m.obtener().sesion?.tipo).toBe("examen");
-    await m.responder("entraria");
+    await m.empezar({ tipo: "examen" });
+    expect(pedidas).toStrictEqual([{ tipo: "examen" }]);
+    expect(m.obtener().sesion).toMatchObject({ tipo: "examen", nivel: 2, tamano: 30, filtros: {}, ids: ["a", "b"] });
+    await m.responder("compra");
     await hasta(() => m.obtener().sesion?.respuestas.a?.estado === "enviada");
-    expect(m.obtener().sesion!.respuestas.a).toMatchObject({ decision: "entraria", estado: "enviada" });
+    expect(m.obtener().sesion!.respuestas.a).toMatchObject({ decision: "compra", estado: "enviada" });
     expect(m.obtener().sesion!.respuestas.a).not.toHaveProperty("resultado");
   });
 
@@ -223,7 +226,7 @@ describe("motor de sesión", () => {
       terminarExamen: async () => { orden.push("terminar"); return {} as never; },
     };
     const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
-    await m.empezar({ tipo: "examen", nivel: 1, tamano: 30, filtros: {} });
+    await m.empezar({ tipo: "examen" });
     await m.responder("dudo");
     const cerrando = m.terminarExamen();
     await pausa();
@@ -238,7 +241,7 @@ describe("motor de sesión", () => {
     f.fallarSiempre(new ErrorApi(0, "red", "No hay conexión con el servidor"));
     const cliente = { ...f.cliente, crearSesion: async () => ({ id: "e1", setups: ["a"] }) };
     const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
-    await m.empezar({ tipo: "examen", nivel: 1, tamano: 30, filtros: {} });
+    await m.empezar({ tipo: "examen" });
     await m.responder("dudo");
     await expect(m.terminarExamen()).rejects.toMatchObject({ codigo: "red" });
   });
@@ -266,7 +269,7 @@ describe("motor de sesión", () => {
     const f = clienteFalso();
     const cliente = { ...f.cliente, crearSesion: async () => ({ id: "e1", setups: ["a", "b"] }) };
     const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
-    await m.empezar({ tipo: "examen", nivel: 1, tamano: 30, filtros: {} });
+    await m.empezar({ tipo: "examen" });
     f.erroresResponder.push(new ErrorApi(409, "examen_cerrado", "Este examen ya está cerrado"));
     await m.responder("dudo");
     await hasta(() => m.obtener().examenCerrado);
@@ -427,7 +430,7 @@ describe("motor: varias sesiones a medias", () => {
     let n = 0;
     f.cliente.crearSesion = async (p) => {
       const letra = "ABCDEFGH"[n++];
-      return { id: `ses${letra}`, setups: Array.from({ length: p.tamano }, (_, i) => `${letra}${i}`) };
+      return { id: `ses${letra}`, setups: Array.from({ length: p.tipo === "examen" ? 30 : p.tamano }, (_, i) => `${letra}${i}`) };
     };
     return f;
   }

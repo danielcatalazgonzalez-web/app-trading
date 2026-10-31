@@ -170,16 +170,31 @@ describe("Entrenar para el invitado", () => {
 });
 
 describe("Entrenar en modo examen", () => {
-  it("elegir Examen cambia los tamaños a 30, 60 y 100 y crea un examen", async () => {
+  it("no se elige nivel, tamaño ni filtros: salen las reglas y «Empezar examen de 30» pide { tipo: \"examen\" } (spec del 2026-10-29, §4.3)", async () => {
+    // lo elegido para Entrenar no cuenta en el examen
+    localStorage.setItem("preferencias", JSON.stringify({ nivel: 1, tamano: 50, filtros: { activos: ["xauusd"], dificultades: ["facil"] } }));
     const crearSesion = vi.fn(async () => ({ id: "e1", setups: ["aaaaaaaaaaa2"] }));
-    renderizar("/entrenar", { cliente: { crearSesion } });
+    const { router } = renderizar("/entrenar", { cliente: { crearSesion } });
     await userEvent.click(await screen.findByRole("radio", { name: /Examen/ }));
-    expect(screen.getByRole("radio", { name: "60" })).toBeInTheDocument();
-    expect(screen.queryByRole("radio", { name: "50" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "60" }));
-    await userEvent.click(screen.getByRole("button", { name: /Empezar/ }));
-    expect(crearSesion).toHaveBeenCalledWith(expect.objectContaining({ tipo: "examen", tamano: 60 }));
-    expect(JSON.parse(localStorage.getItem("preferencias")!)).toMatchObject({ modoSesion: "examen", tamanoExamen: 60 });
+    expect(screen.getByText("30 setups difíciles de nivel 2, de cualquier activo. Los indicadores, a tu gusto.")).toBeInTheDocument();
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual([expect.stringMatching(/^Entrenamiento/), expect.stringMatching(/^Examen/)]);
+    for (const filtro of ["Añadir activo", /Estilo/, /Indicadores/, /Más filtros/]) expect(screen.queryByRole("button", { name: filtro })).not.toBeInTheDocument();
+    expect(screen.queryByText(/cumplen estos filtros/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Empezar examen de 30" }));
+    expect(crearSesion).toHaveBeenCalledWith({ tipo: "examen" });
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/sesion"));
+    expect(JSON.parse(localStorage.getItem("preferencias")!)).toMatchObject({ modoSesion: "examen" });
+  });
+
+  it("al volver a Entrenamiento siguen el nivel, el tamaño y los filtros", async () => {
+    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
+    renderizar("/entrenar");
+    expect(await screen.findByRole("button", { name: "Empezar examen de 30" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: /Entrenamiento/ }));
+    expect(screen.getByRole("radio", { name: /Dirección/ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "50" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Estilo/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Empezar · 20 setups" })).toBeInTheDocument();
   });
 
   it("para el invitado, Examen lleva candado", async () => {
@@ -187,10 +202,11 @@ describe("Entrenar en modo examen", () => {
     expect(await screen.findByRole("radio", { name: /Examen/ })).toHaveAccessibleDescription(/Regístrate gratis/);
   });
 
-  it("sin setups suficientes para el examen lo dice", async () => {
+  it("sin setups suficientes para el examen lo dice, sin hablar de filtros", async () => {
     renderizar("/entrenar", { cliente: { crearSesion: async () => { throw new ErrorApi(422, "sin_setups", "…"); } } });
     await userEvent.click(await screen.findByRole("radio", { name: /Examen/ }));
     await userEvent.click(screen.getByRole("button", { name: /Empezar/ }));
-    expect(await screen.findByText(/No hay suficientes setups que no hayas visto/)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^No quedan setups suficientes para un examen/);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/filtros/);
   });
 });

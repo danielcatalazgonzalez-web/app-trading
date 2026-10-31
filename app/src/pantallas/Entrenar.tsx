@@ -16,7 +16,7 @@ import { useCuenta } from "../cuenta/Cuenta";
 import { TAMANO_INVITADO, limitarFiltrosInvitado, quedanInvitado, unaOpcion } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { type FiltrosElegidos, OPCIONES_INDICADOR, TAMANOS_SESION, type TamanoSesion } from "../preferencias";
-import { MAX_SESIONES } from "../sesion/motor";
+import { MAX_SESIONES, NIVEL_EXAMEN, TAMANO_EXAMEN } from "../sesion/motor";
 import { sesionesAMedias } from "../sesion/nombre";
 import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
@@ -109,8 +109,8 @@ export function Entrenar() {
   }
 
   async function empezar() {
-    const tamanoSesion = modo === "examen" ? preferencias.tamanoExamen : tamano;
-    if (await motor.empezar({ tipo: modo, nivel, tamano: tamanoSesion, filtros: filtrosSesion })) navegar("/sesion");
+    const creada = modo === "examen" ? motor.empezar({ tipo: "examen" }) : motor.empezar({ tipo: "entrenamiento", nivel, tamano, filtros: filtrosSesion });
+    if (await creada) navegar("/sesion");
   }
 
   return (
@@ -123,69 +123,74 @@ export function Entrenar() {
         opciones={[{ valor: "entrenamiento", etiqueta: T.examen.entrenamiento, detalle: T.examen.entrenamientoDetalle },
           { valor: "examen", etiqueta: T.examen.examen, detalle: T.examen.examenDetalle, bloqueada: invitado ? T.candados.examen : undefined }]} />
 
-      <ControlSegmentado etiqueta={T.entrenar.nivel} id="nivel" valor={String(nivel) as "1" | "2"}
-        onCambiar={(v) => cambiar({ nivel: v === "2" ? 2 : 1 })}
-        opciones={[{ valor: "1", etiqueta: T.entrenar.nivel1, detalle: T.entrenar.nivel1Detalle },
-          { valor: "2", etiqueta: T.entrenar.nivel2, detalle: T.entrenar.nivel2Detalle, bloqueada: invitado ? T.candados.nivel2 : undefined }]} />
+      {/* El examen no elige nada: es igual para todos (spec del 2026-10-29, §4.3). */}
+      {modo === "examen" ? (
+        <section aria-labelledby="reglas-examen" className="flex flex-col gap-1 rounded-xl border border-linea bg-papel px-4 py-3">
+          <h2 id="reglas-examen" className="text-sm font-bold">{T.examen.reglasTitulo}</h2>
+          <p className="text-sm">{T.examen.reglas(TAMANO_EXAMEN, NIVEL_EXAMEN)}</p>
+          <p className="text-sm text-gris">{T.examen.reglasRango}</p>
+        </section>
+      ) : (
+        <>
+          <ControlSegmentado etiqueta={T.entrenar.nivel} id="nivel" valor={String(nivel) as "1" | "2"}
+            onCambiar={(v) => cambiar({ nivel: v === "2" ? 2 : 1 })}
+            opciones={[{ valor: "1", etiqueta: T.entrenar.nivel1, detalle: T.entrenar.nivel1Detalle },
+              { valor: "2", etiqueta: T.entrenar.nivel2, detalle: T.entrenar.nivel2Detalle, bloqueada: invitado ? T.candados.nivel2 : undefined }]} />
 
-      <div className="flex flex-col gap-2">
-        <p className="text-xs text-gris">{T.entrenar.tamano}</p>
-        {modo === "examen" ? (
-          <ControlSegmentado etiqueta={T.entrenar.tamano} id="tamano-examen" valor={String(preferencias.tamanoExamen) as "30" | "60" | "100"}
-            onCambiar={(v) => cambiar({ tamanoExamen: Number(v) as 30 | 60 | 100 })}
-            opciones={[{ valor: "30", etiqueta: "30" }, { valor: "60", etiqueta: "60" }, { valor: "100", etiqueta: "100" }]} />
-        ) : (
-          <ControlSegmentado etiqueta={T.entrenar.tamano} id="tamano" valor={String(tamanoElegido)}
-            onCambiar={(v) => cambiar({ tamano: Number(v) as TamanoSesion })}
-            opciones={TAMANOS_SESION.map((n) => ({ valor: String(n), etiqueta: String(n),
-              bloqueada: invitado && n > TAMANO_INVITADO ? T.candados.tamano : undefined }))} />
-        )}
-      </div>
-
-      <div className="divide-y divide-linea rounded-xl border border-linea bg-papel">
-        <div className="flex flex-col gap-2 px-4 py-3">
-          <p className="text-sm text-gris">{T.filtros.activos}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {f.activos.length === 0 && <span className="text-sm font-semibold">{T.filtros.todos}</span>}
-            {f.activos.map((id) => (
-              <Etiqueta key={id} onQuitar={() => cambiarFiltros({ activos: f.activos.filter((x) => x !== id) })} textoQuitar={T.filtros.quitar(nombres[id] ?? id)}>
-                {nombres[id] ?? id}
-              </Etiqueta>
-            ))}
-            {panel("activos", T.filtros.activos,
-              <button type="button" aria-label={T.filtros.anadirActivo} className="rounded-full border border-dashed border-acento px-2.5 py-0.5 text-sm font-bold text-acento-texto">+</button>,
-              <PanelActivos activos={resumen.activos} elegidos={f.activos} onCambiar={(activos) => cambiarFiltros({ activos: unaSiInvitado(activos, f.activos) })} />)}
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-gris">{T.entrenar.tamano}</p>
+            <ControlSegmentado etiqueta={T.entrenar.tamano} id="tamano" valor={String(tamanoElegido)}
+              onCambiar={(v) => cambiar({ tamano: Number(v) as TamanoSesion })}
+              opciones={TAMANOS_SESION.map((n) => ({ valor: String(n), etiqueta: String(n),
+                bloqueada: invitado && n > TAMANO_INVITADO ? T.candados.tamano : undefined }))} />
           </div>
-        </div>
-        {panel("estilo", T.filtros.estilo, <Fila titulo={T.filtros.estilo} resumen={resumirValores(f.estilos, T.filtros.estilos, T.filtros.todos)} />,
-          <Grupo valores={ESTILOS} elegidos={f.estilos} etiquetas={T.filtros.estilos} onCambiar={(estilos) => cambiarFiltros({ estilos: unaSiInvitado(estilos, f.estilos) })} />)}
-        {invitado
-          ? <Candado motivo={T.candados.indicadores}><Fila titulo={T.filtros.indicadores} resumen={T.filtros.todos} candado /></Candado>
-          : panel("indicadores", T.filtros.indicadores, <Fila titulo={T.filtros.indicadores} resumen={resumirValores(f.indicadores, T.filtros.opcionesIndicador, T.filtros.todos)} />,
-            <Grupo valores={OPCIONES_INDICADOR} elegidos={f.indicadores} etiquetas={T.filtros.opcionesIndicador} onCambiar={(indicadores) => cambiarFiltros({ indicadores })} />)}
-        {panel("mas", T.filtros.mas, <Fila titulo={T.filtros.mas} resumen={masElegidos ? T.filtros.elegidos(masElegidos) : T.filtros.ninguno} />,
-          invitado ? (
-            <div className="flex flex-col gap-4">
-              <Grupo titulo={T.filtros.dificultad} valores={DIFICULTADES} elegidos={f.dificultades} etiquetas={T.filtros.dificultades}
-                bloqueados={{ dificil: T.candados.dificil }} onCambiar={(dificultades) => cambiarFiltros({ dificultades: unaOpcion(dificultades, f.dificultades) })} />
-              <Candado motivo={T.candados.avanzados}>
-                <Fila titulo={T.candados.avanzadosTitulo} resumen={T.filtros.ninguno} candado />
-              </Candado>
+
+          <div className="divide-y divide-linea rounded-xl border border-linea bg-papel">
+            <div className="flex flex-col gap-2 px-4 py-3">
+              <p className="text-sm text-gris">{T.filtros.activos}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {f.activos.length === 0 && <span className="text-sm font-semibold">{T.filtros.todos}</span>}
+                {f.activos.map((id) => (
+                  <Etiqueta key={id} onQuitar={() => cambiarFiltros({ activos: f.activos.filter((x) => x !== id) })} textoQuitar={T.filtros.quitar(nombres[id] ?? id)}>
+                    {nombres[id] ?? id}
+                  </Etiqueta>
+                ))}
+                {panel("activos", T.filtros.activos,
+                  <button type="button" aria-label={T.filtros.anadirActivo} className="rounded-full border border-dashed border-acento px-2.5 py-0.5 text-sm font-bold text-acento-texto">+</button>,
+                  <PanelActivos activos={resumen.activos} elegidos={f.activos} onCambiar={(activos) => cambiarFiltros({ activos: unaSiInvitado(activos, f.activos) })} />)}
+              </div>
             </div>
-          ) : (
-          <div className="flex flex-col gap-4">
-            <Grupo titulo={T.filtros.dificultad} valores={DIFICULTADES} elegidos={f.dificultades} etiquetas={T.filtros.dificultades} onCambiar={(dificultades) => cambiarFiltros({ dificultades })} />
-            <Grupo titulo={T.filtros.tendencia} valores={TENDENCIAS} elegidos={f.tendencias} etiquetas={T.filtros.tendencias} onCambiar={(tendencias) => cambiarFiltros({ tendencias })} />
-            <Grupo titulo={T.filtros.volatilidad} valores={VOLATILIDADES} elegidos={f.volatilidades} etiquetas={T.filtros.volatilidades} onCambiar={(volatilidades) => cambiarFiltros({ volatilidades })} />
-            <Grupo titulo={T.filtros.sesion} valores={SESIONES} elegidos={f.sesiones} etiquetas={T.filtros.sesiones} onCambiar={(sesiones) => cambiarFiltros({ sesiones })} />
+            {panel("estilo", T.filtros.estilo, <Fila titulo={T.filtros.estilo} resumen={resumirValores(f.estilos, T.filtros.estilos, T.filtros.todos)} />,
+              <Grupo valores={ESTILOS} elegidos={f.estilos} etiquetas={T.filtros.estilos} onCambiar={(estilos) => cambiarFiltros({ estilos: unaSiInvitado(estilos, f.estilos) })} />)}
+            {invitado
+              ? <Candado motivo={T.candados.indicadores}><Fila titulo={T.filtros.indicadores} resumen={T.filtros.todos} candado /></Candado>
+              : panel("indicadores", T.filtros.indicadores, <Fila titulo={T.filtros.indicadores} resumen={resumirValores(f.indicadores, T.filtros.opcionesIndicador, T.filtros.todos)} />,
+                <Grupo valores={OPCIONES_INDICADOR} elegidos={f.indicadores} etiquetas={T.filtros.opcionesIndicador} onCambiar={(indicadores) => cambiarFiltros({ indicadores })} />)}
+            {panel("mas", T.filtros.mas, <Fila titulo={T.filtros.mas} resumen={masElegidos ? T.filtros.elegidos(masElegidos) : T.filtros.ninguno} />,
+              invitado ? (
+                <div className="flex flex-col gap-4">
+                  <Grupo titulo={T.filtros.dificultad} valores={DIFICULTADES} elegidos={f.dificultades} etiquetas={T.filtros.dificultades}
+                    bloqueados={{ dificil: T.candados.dificil }} onCambiar={(dificultades) => cambiarFiltros({ dificultades: unaOpcion(dificultades, f.dificultades) })} />
+                  <Candado motivo={T.candados.avanzados}>
+                    <Fila titulo={T.candados.avanzadosTitulo} resumen={T.filtros.ninguno} candado />
+                  </Candado>
+                </div>
+              ) : (
+              <div className="flex flex-col gap-4">
+                <Grupo titulo={T.filtros.dificultad} valores={DIFICULTADES} elegidos={f.dificultades} etiquetas={T.filtros.dificultades} onCambiar={(dificultades) => cambiarFiltros({ dificultades })} />
+                <Grupo titulo={T.filtros.tendencia} valores={TENDENCIAS} elegidos={f.tendencias} etiquetas={T.filtros.tendencias} onCambiar={(tendencias) => cambiarFiltros({ tendencias })} />
+                <Grupo titulo={T.filtros.volatilidad} valores={VOLATILIDADES} elegidos={f.volatilidades} etiquetas={T.filtros.volatilidades} onCambiar={(volatilidades) => cambiarFiltros({ volatilidades })} />
+                <Grupo titulo={T.filtros.sesion} valores={SESIONES} elegidos={f.sesiones} etiquetas={T.filtros.sesiones} onCambiar={(sesiones) => cambiarFiltros({ sesiones })} />
+              </div>
+              ))}
           </div>
-          ))}
-      </div>
 
-      <p aria-live="polite" className="text-center text-sm text-gris">
-        {n > 0 ? T.entrenar.contador(n) : T.entrenar.ninguno}
-        {sesionPuedeSalirCorta(n, totalElegidos, preferencias.tamano) && <span className="block">{T.entrenar.corta}</span>}
-      </p>
+          <p aria-live="polite" className="text-center text-sm text-gris">
+            {n > 0 ? T.entrenar.contador(n) : T.entrenar.ninguno}
+            {sesionPuedeSalirCorta(n, totalElegidos, preferencias.tamano) && <span className="block">{T.entrenar.corta}</span>}
+          </p>
+        </>
+      )}
 
       {error?.codigo === "sin_setups" && (modo === "examen"
         ? <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.examen.sinSetups}</p>
@@ -197,10 +202,10 @@ export function Entrenar() {
         <p className="text-xs text-gris">{abiertas >= MAX_SESIONES ? T.entrenar.demasiadas(abiertas) : T.entrenar.aMedias(abiertas)}</p>
       )}
 
-      {n > 0 && (
+      {(modo === "examen" || n > 0) && (
         <Boton variante="principal" onClick={empezar} aria-busy={estado.fase === "creando"}
           disabled={estado.fase === "creando" || (modo === "entrenamiento" && abiertas >= MAX_SESIONES)}>
-          {estado.fase === "creando" ? T.entrenar.creando : modo === "examen" ? T.examen.empezar(preferencias.tamanoExamen) : T.entrenar.empezar(tamano)}
+          {estado.fase === "creando" ? T.entrenar.creando : modo === "examen" ? T.examen.empezar(TAMANO_EXAMEN) : T.entrenar.empezar(tamano)}
         </Boton>
       )}
       <Descargo />

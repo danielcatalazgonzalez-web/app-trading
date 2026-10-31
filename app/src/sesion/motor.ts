@@ -9,6 +9,12 @@ export const MAX_DESCARGADOS = 5;
 export const ESPERAS_COLA = [1000, 2000, 4000, 8000, 16000, 30000];
 /** Sesiones de entrenamiento a medias a la vez (la activa más las aparcadas). */
 export const MAX_SESIONES = 5;
+/** El examen, igual para todos (spec del 2026-10-29, §4.3): 30 setups de nivel 2 que elige la API. */
+export const TAMANO_EXAMEN = 30;
+export const NIVEL_EXAMEN: Nivel = 2;
+
+/** Lo que pide «empezar»: Entrenar (con `tipo` o sin él) elige nivel, tamaño y filtros; el examen no elige nada. */
+export type PedirSesion = { tipo: "examen" } | { tipo?: "entrenamiento"; nivel: Nivel; tamano: number; filtros: FiltrosSesion };
 /** Errores con los que el servidor nunca aceptará esa respuesta: petición no válida o setup inexistente. */
 // Respuestas que no se pueden resolver nunca: se marcan como fallidas y no se reintentan.
 const ERRORES_DEFINITIVOS = ["peticion", "no_encontrado", "examen_cerrado", "limite_invitado"];
@@ -131,7 +137,7 @@ export class MotorSesion {
     void this.precargar();
   }
 
-  async empezar(p: { tipo?: SesionGuardada["tipo"]; nivel: Nivel; tamano: number; filtros: FiltrosSesion }): Promise<boolean> {
+  async empezar(p: PedirSesion): Promise<boolean> {
     const anterior = this.estado.sesion;
     const tipo = p.tipo ?? "entrenamiento";
     if (tipo === "entrenamiento" && this.estado.aparcadas.length + (aMedias(anterior) ? 1 : 0) >= MAX_SESIONES) {
@@ -140,10 +146,12 @@ export class MotorSesion {
     }
     this.emitir({ fase: "creando", errorCreacion: null });
     try {
-      const creada = await this.dep.cliente.crearSesion({ tipo, nivel: p.nivel, tamano: p.tamano, filtros: p.filtros });
+      const { nivel, tamano, filtros }: { nivel: Nivel; tamano: number; filtros: FiltrosSesion } =
+        p.tipo === "examen" ? { nivel: NIVEL_EXAMEN, tamano: TAMANO_EXAMEN, filtros: {} } : p;
+      const creada = await this.dep.cliente.crearSesion(tipo === "examen" ? { tipo } : { tipo, nivel, tamano, filtros });
       await this.apartar(this.estado.sesion);   // la vigente ahora (otro «empezar» pudo crear una entretanto)
       const sesion: SesionGuardada = {
-        id: creada.id, tipo, nivel: p.nivel, tamano: p.tamano, filtros: p.filtros, ids: creada.setups,
+        id: creada.id, tipo, nivel, tamano, filtros, ids: creada.setups,
         indice: 0, respuestas: {}, saltados: [], creada: new Date().toISOString(),
         numero: tipo === "entrenamiento" ? numeroLibre(this.estado.aparcadas.map((a) => a.numero)) : undefined,
       };

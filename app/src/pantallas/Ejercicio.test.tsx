@@ -422,7 +422,7 @@ describe("animación del resultado y «Quitar animaciones» del móvil", () => {
 
 describe("ejercicio en modo examen", () => {
   it("sin resultado entre setups; «Terminar ahora» confirma y lleva a la revisión", async () => {
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen", tamanoExamen: 30 }));
+    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
     const terminarExamen = vi.fn(async () => ({ id: "e1" }) as never);
     const { router } = renderizar("/entrenar", {
       cliente: {
@@ -434,7 +434,7 @@ describe("ejercicio en modo examen", () => {
     });
     await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
     expect(await screen.findByText("Examen · 1 / 2")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /^Entraría/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Comprar/ }));
     expect(await screen.findByText("Examen · 2 / 2")).toBeInTheDocument();
     expect(screen.queryByText(/^Tocó el/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Terminar ahora" }));
@@ -444,7 +444,7 @@ describe("ejercicio en modo examen", () => {
   });
 
   it("al responder el último, se cierra solo y lleva a la revisión", async () => {
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen", tamanoExamen: 30 }));
+    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
     const { router } = renderizar("/entrenar", {
       cliente: {
         crearSesion: async () => ({ id: "e1", setups: [IDS[0]] }),
@@ -454,7 +454,7 @@ describe("ejercicio en modo examen", () => {
       },
     });
     await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
-    await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^No operar/ }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/examenes/e1"));
   });
 });
@@ -463,13 +463,13 @@ describe("la barra de decisión en el examen", () => {
   it("entre setups no se anima: nunca hay dos barras a la vez (la del siguiente sale enseguida)", async () => {
     MotionGlobalConfig.skipAnimations = false;   // con las animaciones de verdad: una barra saliendo se vería junto a la nueva
     onTestFinished(() => { MotionGlobalConfig.skipAnimations = true; });
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen", tamanoExamen: 30 }));
+    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
     renderizar("/entrenar", {
       cliente: { crearSesion: async () => ({ id: "e1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder: async () => ({ ok: true as const }) },
     });
     await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
     await screen.findByText("Examen · 1 / 2");
-    await userEvent.click(screen.getByRole("button", { name: /^Dudo/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^No operar/ }));
     await screen.findByText("Examen · 2 / 2");
     expect(screen.getAllByRole("group", { name: "Tu decisión" })).toHaveLength(1);
   });

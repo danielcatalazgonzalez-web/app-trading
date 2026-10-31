@@ -39,12 +39,10 @@ export type Direccion = "compra" | "venta";
  */
 export type ResultadoSetup = SetupDespues & { direccion: Direccion; puntos?: number | null };
 
-export interface PeticionSesion {
-  tipo: "entrenamiento" | "examen";
-  nivel: Nivel;
-  tamano: number;
-  filtros: FiltrosSesion;
-}
+/** Entrenar elige nivel, tamaño y filtros; el examen no elige nada: es igual para todos (spec del 2026-10-29, §4.3). */
+export type PeticionSesion =
+  | { tipo: "entrenamiento"; nivel: Nivel; tamano: number; filtros: FiltrosSesion }
+  | { tipo: "examen" };
 
 export interface SesionCreada {
   id: string;
