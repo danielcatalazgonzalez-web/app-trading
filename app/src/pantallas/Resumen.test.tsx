@@ -72,6 +72,15 @@ describe("la tarjeta de la sesión en el resumen (spec del 2026-10-29, §4.6)", 
     expect(await screen.findByText("Tarjeta descargada")).toBeInTheDocument();
   });
 
+  it("la imagen ya está dibujada al llegar al resumen: compartir no espera a dibujar y sale dentro del toque (iOS)", async () => {
+    await jugar([/^Entraría/, /^No entraría/]);
+    await vi.waitFor(() => expect(tarjeta.dibujar).toHaveBeenCalled());   // antes de pulsar
+    const dibujadas = tarjeta.dibujar.mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "Compartir tarjeta" }));
+    expect(tarjeta.dibujar).toHaveBeenCalledTimes(dibujadas);
+    expect(tarjeta.compartir).toHaveBeenCalledWith(await tarjeta.dibujar.mock.results[dibujadas - 1].value, expect.any(String));
+  });
+
   it("si no se puede crear la imagen, lo dice", async () => {
     tarjeta.dibujar.mockRejectedValueOnce(new Error("Sin lienzo"));
     await jugar([/^Entraría/, /^Entraría/]);
@@ -83,5 +92,6 @@ describe("la tarjeta de la sesión en el resumen (spec del 2026-10-29, §4.6)", 
   it("sin ninguna decisión que cuente (todo «Dudo»), no hay tarjeta que compartir", async () => {
     await jugar([/^Dudo/, /^Dudo/]);
     expect(screen.queryByRole("button", { name: "Compartir tarjeta" })).not.toBeInTheDocument();
+    expect(tarjeta.dibujar).not.toHaveBeenCalled();
   });
 });

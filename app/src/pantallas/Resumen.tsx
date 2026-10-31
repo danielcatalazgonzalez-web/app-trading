@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
 import { compartirImagen } from "../compartir/compartirImagen";
@@ -26,19 +26,33 @@ export function Resumen() {
   const navegar = useNavigate();
   const catalogo = useResumenCatalogo();   // los nombres de los activos, para la tarjeta
   const [tarjeta, setTarjeta] = useState<"creando" | "descargada" | "error" | null>(null);
+  const sesion = estado.sesion;
+  const resumenCatalogo = catalogo.estado === "listo" ? catalogo.resumen : null;
+  const nombres = Object.fromEntries((resumenCatalogo?.activos ?? []).map((a) => [a.id, a.nombre]));
+  // La tarjeta de la sesión (spec del 2026-10-29, §4.6) se dibuja al llegar y cada vez que cambia la sesión: al pulsar,
+  // compartir no espera a dibujar y sale dentro del toque, que el móvil (iOS, sobre todo) exige para abrir su diálogo.
+  const dibujo = useRef<{ promesa: Promise<Blob>; imagen?: Blob } | null>(null);
+  useEffect(() => {
+    if (!sesion || catalogo.estado === "cargando") return;
+    const datos = datosTarjeta(sesion, new Date(), nombres);
+    if (datos.decisiones === 0) return;
+    const actual: { promesa: Promise<Blob>; imagen?: Blob } = { promesa: dibujarTarjeta(datos) };
+    actual.promesa.then((imagen) => { actual.imagen = imagen; }, () => undefined);   // un fallo se cuenta al pulsar
+    dibujo.current = actual;
+  }, [sesion, catalogo.estado, resumenCatalogo]);   // `nombres` sale de `resumenCatalogo`
   if (!estado.cargado) return <Cargando etiqueta={T.resumen.cargando} />;
-  const s = estado.sesion;
+  const s = sesion;
   if (!s) return <Navigate to="/entrenar" replace />;
   const e = estadisticas(s);
-  const hoy = new Date();
-  const nombres = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
-  const datos = datosTarjeta(s, hoy, nombres);
+  const decisiones = datosTarjeta(s, new Date(), nombres).decisiones;
 
-  /** La tarjeta de la sesión (spec del 2026-10-29, §4.6): se dibuja aquí y se comparte o se descarga; nunca se sube. */
+  /** Comparte o descarga la tarjeta ya dibujada (si aún no lo está, la espera); nunca se sube. */
   async function compartirTarjeta() {
+    const actual = dibujo.current;
+    if (!actual) return;
     setTarjeta("creando");
     try {
-      const resultado = await compartirImagen(await dibujarTarjeta(datos), `tarjeta-entrenar-${hoy.toISOString().slice(0, 10)}.png`);
+      const resultado = await compartirImagen(actual.imagen ?? await actual.promesa, `tarjeta-entrenar-${new Date().toISOString().slice(0, 10)}.png`);
       setTarjeta(resultado === "descargada" ? "descargada" : null);
     } catch {
       setTarjeta("error");
@@ -71,7 +85,7 @@ export function Resumen() {
       <p className="border-l-2 border-acento pl-3 text-sm text-tinta-2">{T.resumen.veredicto}</p>
       <div className="flex flex-wrap gap-2">
         <Boton variante="principal" onClick={otra} disabled={estado.fase === "creando"}>{T.resumen.otra}</Boton>
-        {datos.decisiones > 0 && (
+        {decisiones > 0 && (
           <Boton onClick={() => void compartirTarjeta()} disabled={tarjeta === "creando"} aria-busy={tarjeta === "creando"}>
             {tarjeta === "creando" ? T.tarjetaSesion.creando : tarjeta === "descargada" ? T.tarjetaSesion.descargada : T.tarjetaSesion.compartir}
           </Boton>
