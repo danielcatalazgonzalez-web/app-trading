@@ -1,8 +1,9 @@
 /**
  * Puntuar en la API (spec del hito 8, §4.1 a §4.3, §10 y §11, y spec del 2026-10-29, §4.2 y §4.3): cada respuesta de
- * examen revelada de un registrado es una partida de Glicko-2 contra el setup, si no lo vio en los 180 días anteriores,
- * y en el orden en que se dieron, `(creada, id)`; las de Entrenar, el fondeo y el reto diario se guardan como «no
- * puntúa». Un solo camino, `puntuarPendientes`, que llaman el entrenamiento y el fondeo al responder, el cierre del examen, la 5.ª del
+ * examen revelada de un registrado es una partida de Glicko-2 contra el setup, solo la primera de cada setup y en el
+ * orden en que se dieron, `(creada, id)`, también las «sin_respuesta» de un examen cerrado antes de tiempo (partidas
+ * perdidas); las de Entrenar, el fondeo y el reto diario se guardan como «no puntúa». Un solo
+ * camino, `puntuarPendientes`, que llaman el entrenamiento y el fondeo al responder, el cierre del examen, la 5.ª del
  * reto diario y «Tu rango»; así lo pendiente se resuelve en la primera de ellas. Cada llamada hace una lectura de las
  * pendientes, un lote de lecturas (el usuario, sus setups, cuáles ya no puntúan y su mes), juega en memoria y escribe en
  * un solo lote de pocas sentencias (decisión 3 del plan).
@@ -14,7 +15,7 @@ import {
 import { exigirRegistrado } from "./acceso";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
-import { COLUMNAS_DECISION, DIAS_REPETIR, type FilaDecision, aDecision } from "./examenes";
+import { COLUMNAS_DECISION, type FilaDecision, aDecision } from "./examenes";
 import { json } from "./http";
 import { esLeyenda } from "./rankings";
 
@@ -37,9 +38,8 @@ export interface SetupJugado { glicko: Glicko; partidas: number }
 /** El conteo del % de un mes y el instante en que cambió por última vez. */
 export interface MesAciertos { conteo: ConteoAciertos; alcanzado: number }
 /**
- * Lo de un usuario mientras se puntúa: el jugador, los setups que ya no puntúan (los puntuados y los que vio fuera del
- * examen en los últimos 180 días), su puntuación al acabar cada día UTC y su conteo de cada mes. `jugarPendiente` la
- * va cambiando.
+ * Lo de un usuario mientras se puntúa: el jugador, los setups que ya no puntúan (los ya puntuados y los que vio fuera del
+ * examen), su puntuación al acabar cada día UTC y su conteo de cada mes. `jugarPendiente` la va cambiando.
  */
 export interface Ficha { jugador: Jugador; puntuados: Set<string>; dias: Map<string, number>; meses: Map<string, MesAciertos> }
 /**
@@ -125,10 +125,9 @@ async function leer(db: D1Database, usuarioId: string, ahora: number): Promise<L
     db.prepare("SELECT puntuacion, margen, volatilidad, partidas, ultima FROM puntuaciones WHERE usuario = ?").bind(usuarioId),
     db.prepare(`SELECT setup, nivel, puntuacion, margen, volatilidad, partidas FROM puntuaciones_setups WHERE setup IN (${lista(ids.length)})`)
       .bind(...ids),
-    // también los que no puntuaron (0): los que llegaron en una fusión (spec §18) o se vieron fuera del examen; solo los de
-    // los últimos 180 días: un difícil que vuelve tras 6 meses juega otra partida (spec del 2026-10-29, §4.3)
-    db.prepare(`SELECT DISTINCT setup FROM respuestas WHERE usuario = ? AND puntua IS NOT NULL AND creada >= ? AND setup IN (${lista(ids.length)})`)
-      .bind(usuarioId, iso(ahora - DIAS_REPETIR * DIA_MS), ...ids),
+    // también los que no puntuaron (0): los que llegaron en una fusión (spec §18) o se vieron fuera del examen
+    db.prepare(`SELECT DISTINCT setup FROM respuestas WHERE usuario = ? AND puntua IS NOT NULL AND setup IN (${lista(ids.length)})`)
+      .bind(usuarioId, ...ids),
     db.prepare("SELECT buenas, decisiones, alcanzado FROM aciertos_mes WHERE usuario = ? AND mes = ?").bind(usuarioId, mes),
   ]);
   const filaUsuario = (usuario.results[0] as FilaPuntuacion | undefined) ?? null;

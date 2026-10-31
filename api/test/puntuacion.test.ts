@@ -1,6 +1,6 @@
 import {
-  type DecisionRevelada, type Glicko, MARGEN_INICIAL, PUNTUACION_INICIAL, VOLATILIDAD_INICIAL, envejecer, fechaUtc, jugarPartida, periodoDe,
-  rangoDe, setupInicial, sumarDias,
+  type DecisionRevelada, type Glicko, MARGEN_INICIAL, PUNTUACION_INICIAL, SIN_RESPUESTA, VOLATILIDAD_INICIAL, envejecer, fechaUtc, jugarPartida,
+  periodoDe, rangoDe, setupInicial, sumarDias,
 } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -189,7 +189,8 @@ describe("examen", () => {
     const r = await terminar(t, e.id);
     expect(r.status).toBe(200);
     const cuerpo = await r.json<{ puntos: Record<string, number>; puntuacion: Cambio; respondidas: number }>();
-    // cada una es su propia partida, en el orden en que se respondió: el orden cambia el resultado
+    // cada una es su propia partida, en el orden en que se respondió: el orden cambia el resultado; después, las 26 que
+    // faltaban, cada una una partida perdida contra su setup (decidido el 2026-10-31)
     let u = INICIAL;
     const esperados: Record<string, number> = {};
     for (const [i, d] of decisiones.entries()) {
@@ -197,10 +198,11 @@ describe("examen", () => {
       esperados[respondidos[i]] = Math.round(p.usuario.puntuacion) - Math.round(u.puntuacion);
       u = p.usuario;
     }
+    for (const x of e.setups.slice(decisiones.length)) u = jugarPartida(u, setupInicial(2, "dificil"), decision(x, SIN_RESPUESTA)).usuario;
     expect(cuerpo.respondidas).toBe(4);
-    expect(cuerpo.puntos).toEqual(esperados);
+    expect(cuerpo.puntos).toEqual(esperados);   // los puntos de cada setup, solo de los contestados
     expect(cuerpo.puntuacion).toMatchObject({ cambio: Math.round(u.puntuacion) - 1500, antes: { puntuacion: 1500, calibrando: 0 },
-                                              despues: { puntuacion: Math.round(u.puntuacion), calibrando: 4 } });
+                                              despues: { puntuacion: Math.round(u.puntuacion), calibrando: null } });
     expect((await puntuacionDe(id))!.puntuacion).toBeCloseTo(u.puntuacion, 6);
     for (const x of respondidos) expect(await respuesta(e.id, x)).toEqual({ puntua: 1, puntos: esperados[x] });
 
@@ -276,7 +278,7 @@ describe("examen", () => {
 
     const fin = await (await terminar(reg, e.id)).json<{ puntos: Record<string, number>; puntuacion: Cambio }>();
     expect(Object.keys(fin.puntos).sort()).toEqual([...delExamen].sort());
-    expect(fin.puntuacion).toMatchObject({ antes: { calibrando: 0 }, despues: { calibrando: 2 } });
+    expect(fin.puntuacion).toMatchObject({ antes: { calibrando: 0 }, despues: { calibrando: null } });   // y las 28 que faltaban, perdidas
     for (const x of delExamen) expect((await respuesta(e.id, x))!.puntua).toBe(1);
   });
 });
@@ -308,25 +310,72 @@ describe("una vez por setup", () => {
     expect(await puntuacionDe(id)).toBeNull();
   });
 
-  it("un difícil puntuado hace 200 días vuelve a puntuar en un examen; uno visto hace 100 días no (Review Focus 3)", async () => {
-    const [viejo, reciente] = await setups("pun36", 13_800, 2, DIFICIL);
+  it("un difícil ya puntuado no vuelve a puntuar aunque hayan pasado 200 días (sin repetidos: decidido el 2026-10-31)", async () => {
+    const [f] = await setups("pun36", 13_800, 1, DIFICIL);
     const id = decodificarSub(await token());
     const ahora = Date.now();
-    const antes = await aMano(id, "examen", [{ setup: viejo.id, decision: "compra" }], ahora - 200 * DIA_MS);
-    const entrenar = await aMano(id, "entrenamiento", [{ setup: reciente.id, decision: "compra" }], ahora - 100 * DIA_MS);
+    const antes = await aMano(id, "examen", [{ setup: f.id, decision: "compra" }], ahora - 200 * DIA_MS);
     await puntuarPendientes(env.DB, { id, anonimo: false }, ahora);
-    expect((await respuesta(antes, viejo.id))!.puntua).toBe(1);
-    expect((await respuesta(entrenar, reciente.id))!.puntua).toBe(0);
+    expect((await respuesta(antes, f.id))!.puntua).toBe(1);
+    const [usuario, setup, mes] = [await puntuacionDe(id), await setupDe(f.id), await aciertosDe(id)];
+    const e = await aMano(id, "examen", [{ setup: f.id, decision: "compra" }]);   // llegó a otro examen (una carrera)
+    expect((await puntuarPendientes(env.DB, { id, anonimo: false }, ahora)).cambio).toBeNull();
+    expect(await respuesta(e, f.id)).toEqual({ puntua: 0, puntos: null });
+    expect(await puntuacionDe(id)).toEqual(usuario);
+    expect(await setupDe(f.id)).toEqual(setup);
+    expect(await aciertosDe(id)).toEqual(mes);
+  });
+});
 
-    // los dos llegan a un examen (el reciente, en una carrera): solo el viejo juega otra partida y suma al %
-    const e = await aMano(id, "examen", [{ setup: viejo.id, decision: "compra" }, { setup: reciente.id, decision: "compra" }]);
-    const { porSetup } = await puntuarPendientes(env.DB, { id, anonimo: false }, ahora);
-    expect([...porSetup.keys()]).toEqual([viejo.id]);
-    expect(await respuesta(e, viejo.id)).toEqual({ puntua: 1, puntos: porSetup.get(viejo.id) });
-    expect(await respuesta(e, reciente.id)).toEqual({ puntua: 0, puntos: null });
-    expect((await puntuacionDe(id))!.partidas).toBe(2);
-    expect(await setupDe(viejo.id)).toMatchObject([{ nivel: 2, partidas: 2 }]);
-    expect(await aciertosDe(id)).toEqual([{ mes: periodoDe("mes", ahora).clave, buenas: 2, decisiones: 2, pct: 100 }]);
+describe("los setups sin contestar de un examen cerrado (decidido el 2026-10-31)", () => {
+  it("«Terminar ahora» con 5 respuestas: las 25 que faltan cuentan como falladas en el % y como partidas perdidas", async () => {
+    await setups("pun37", 13_900, 60, DIFICIL);   // 30 para este examen y 30 para el siguiente
+    const t = await token();
+    const id = decodificarSub(t);
+    const e = await nuevoExamen(t);
+    const contestados = e.setups.slice(0, 5);
+    for (const x of contestados) expect((await responder(t, e.id, x, "compra")).status).toBe(201);   // ganaba la compra: 5 aciertos
+    const r = await (await terminar(t, e.id)).json<{ respondidas: number; puntos: Record<string, number>; puntuacion: Cambio }>();
+    expect(r.respondidas).toBe(5);
+    expect(Object.keys(r.puntos).sort()).toEqual([...contestados].sort());   // los puntos de cada setup, solo de los contestados
+    expect(r.puntuacion.despues.calibrando).toBeNull();   // 30 partidas: también las 25 perdidas
+    expect((await puntuacionDe(id))!.partidas).toBe(30);
+    const mes = periodoDe("mes", Date.now()).clave;
+    expect(await aciertosDe(id)).toEqual([{ mes, buenas: 5, decisiones: 30, pct: 16.67 }]);
+
+    // no salen en el historial ni en Progreso, y no vuelven a salir en otro examen
+    const historial = await (await pedir("GET", "/api/examenes", { token: t })).json<{ id: string; respondidas: number }[]>();
+    expect(historial.find((x) => x.id === e.id)?.respondidas).toBe(5);
+    const progreso = await (await pedir("GET", "/api/progreso/decisiones?desde=0", { token: t })).json<{ decisiones: { setup: string }[] }>();
+    expect(progreso.decisiones.map((d) => d.setup).sort()).toEqual([...contestados].sort());
+    expect((await pedir("GET", `/api/sesiones/${e.id}/setups/${e.setups[10]}/resultado`, { token: t })).status).toBe(404);
+    const siguiente = await nuevoExamen(t);
+    expect(siguiente.setups.filter((x) => e.setups.includes(x))).toEqual([]);
+
+    // un «terminar» repetido no cuenta nada más
+    expect((await (await terminar(t, e.id)).json<{ puntuacion: Cambio | null }>()).puntuacion).toBeNull();
+    expect(await aciertosDe(id)).toEqual([{ mes, buenas: 5, decisiones: 30, pct: 16.67 }]);
+  });
+
+  it("no cuentan para el límite de respuestas por minuto: tras «Terminar ahora» se sigue entrenando", async () => {
+    await setups("pun38", 14_000, 31, DIFICIL);
+    const t = await token();
+    const e = await nuevoExamen(t);
+    expect((await responder(t, e.id, e.setups[0], "compra")).status).toBe(201);
+    expect((await terminar(t, e.id)).status).toBe(200);   // 29 sin contestar, ahora mismo
+    const s = await nuevaSesion(t, { nivel: 2, tamano: 10, filtros: { activos: ["pun38"] } });
+    expect((await responder(t, s.id, s.setups[0], "compra")).status).toBe(201);
+  });
+
+  it("un examen completo no añade nada: sus 30 decisiones son las contestadas", async () => {
+    await setups("pun39", 14_100, 30, DIFICIL);
+    const t = await token();
+    const id = decodificarSub(t);
+    const e = await nuevoExamen(t);
+    for (const [i, x] of e.setups.entries()) expect((await responder(t, e.id, x, i < 10 ? "compra" : "venta")).status).toBe(201);
+    expect((await terminar(t, e.id)).status).toBe(200);
+    expect(await aciertosDe(id)).toEqual([{ mes: periodoDe("mes", Date.now()).clave, buenas: 10, decisiones: 30, pct: 33.33 }]);
+    expect((await puntuacionDe(id))!.partidas).toBe(30);
   });
 });
 
@@ -451,7 +500,7 @@ describe("invitado", () => {
 });
 
 describe("% de aciertos del mes (spec del 2026-10-29, §4.4)", () => {
-  it("un examen de nivel 2 suma sus respuestas buenas y sus decisiones al mes en que se puntúa", async () => {
+  it("un examen de nivel 2 suma sus respuestas buenas y sus decisiones (las que faltaban, falladas) al mes en que se puntúa", async () => {
     await setups("pun13", 11_200, 30, DIFICIL);
     const t = await token();
     const id = decodificarSub(t);
@@ -460,13 +509,13 @@ describe("% de aciertos del mes (spec del 2026-10-29, §4.4)", () => {
     for (const [i, d] of ["compra", "venta", "no_operar", "compra"].entries()) expect((await responder(t, e.id, e.setups[i], d)).status).toBe(201);
     expect((await terminar(t, e.id)).status).toBe(200);
     const mes = periodoDe("mes", Date.now()).clave;
-    expect(await aciertosDe(id)).toEqual([{ mes, buenas: 2, decisiones: 4, pct: 50 }]);
+    expect(await aciertosDe(id)).toEqual([{ mes, buenas: 2, decisiones: 30, pct: 6.67 }]);   // 4 contestadas y 26 sin contestar
 
     // respondido hace 40 días y puntuado ahora (el «terminar» se perdió): cuenta en este mes
     const [g] = await setups("pun14", 11_300, 1);
     await aMano(id, "examen", [{ setup: g.id, decision: "compra" }], Date.now() - 40 * DIA_MS);
     await puntuarPendientes(env.DB, { id, anonimo: false }, Date.now());
-    expect(await aciertosDe(id)).toEqual([{ mes, buenas: 3, decisiones: 5, pct: 60 }]);
+    expect(await aciertosDe(id)).toEqual([{ mes, buenas: 3, decisiones: 31, pct: 9.68 }]);
     expect(await env.DB.prepare("SELECT gan_vistos, gan_cogidos, perd_vistos, perd_evitados FROM aciertos_mes WHERE usuario = ?").bind(id).first())
       .toEqual({ gan_vistos: 0, gan_cogidos: 0, perd_vistos: 0, perd_evitados: 0 });
   });

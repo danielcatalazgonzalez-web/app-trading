@@ -105,17 +105,17 @@ describe("examen", () => {
     expect(JSON.stringify(await antes.json())).not.toMatch(/"(compra|venta)":\{|"toca"/);
   });
 
-  it("si no llega a 30 ni con medios y difíciles de hace 180 días: 422 con disponibles y ningún examen abierto (Review Focus 2)", async () => {
-    const viejos = dificiles(200, 5);
-    const yaVistos = [...dificiles(210, 10), ...medios(220, 10)];   // difíciles de hace 100 días y medios de hace 200: no valen
-    await sembrarFilas([...dificiles(230, 10), ...medios(240, 5), ...viejos, ...yaVistos]);
+  it("si no llega a 30 ni con los medios sin ver: 422 con disponibles y ningún examen abierto (Review Focus 2)", async () => {
+    // los ya vistos no vuelven, ni los de hace 200 días (sin repetidos: decidido el 2026-10-31)
+    const yaVistos = [...dificiles(200, 5), ...dificiles(210, 10), ...medios(220, 10)];
+    await sembrarFilas([...dificiles(230, 10), ...medios(240, 5), ...yaVistos]);
     const t = await token();
     const usuario = decodificarSub(t);
-    await vistos(usuario, [...viejos, ...yaVistos.slice(10)], Date.now() - 200 * DIA_MS);
-    await vistos(usuario, yaVistos.slice(0, 10), Date.now() - 100 * DIA_MS);
+    await vistos(usuario, [...yaVistos.slice(0, 5), ...yaVistos.slice(15)], Date.now() - 200 * DIA_MS);
+    await vistos(usuario, yaVistos.slice(5, 15), Date.now() - 100 * DIA_MS);
     const r = await crear(t);
     expect(r.status).toBe(422);
-    expect(await r.json()).toMatchObject({ codigo: "sin_setups", disponibles: 20 });
+    expect(await r.json()).toMatchObject({ codigo: "sin_setups", disponibles: 15 });
     expect((await pedir("GET", "/api/sesiones/actual", { token: t })).status).toBe(204);
   });
 
@@ -186,31 +186,27 @@ describe("examen", () => {
   });
 });
 
-describe("elegirExamen (spec del 2026-10-29, §4.3)", () => {
+describe("elegirExamen (spec del 2026-10-29, §4.3; sin repetidos desde el 2026-10-31)", () => {
   beforeEach(retirarCatalogo);
 
-  it("con 20 difíciles sin ver, 15 medios sin ver y 10 difíciles vistos hace 200 días, mezcla las tres fuentes; nunca uno de hace 100 días", async () => {
+  it("con 20 difíciles sin ver y 15 medios sin ver: los 20 difíciles y 10 medios, y nunca uno ya visto, aunque sea de hace 200 días", async () => {
     const ahora = Date.now();
     const sinVer = dificiles(960_000, 20);
     const mediosSinVer = medios(960_100, 15);
-    const viejos = dificiles(960_200, 10);
+    const deHace200 = [...dificiles(960_200, 10), ...medios(960_400, 5)];
     const recientes = dificiles(960_300, 10);
-    const mediosVistos = medios(960_400, 5);
-    await sembrarFilas([...sinVer, ...mediosSinVer, ...viejos, ...recientes, ...mediosVistos]);
+    await sembrarFilas([...sinVer, ...mediosSinVer, ...deHace200, ...recientes]);
     const usuario = decodificarSub(await token());
-    await vistos(usuario, [...viejos, ...mediosVistos], ahora - 200 * DIA_MS);
+    await vistos(usuario, deHace200, ahora - 200 * DIA_MS);
     await vistos(usuario, recientes, ahora - 100 * DIA_MS);
 
-    const ids = await elegirExamen(env.DB, usuario, 123_456_789, ahora);
+    const ids = await elegirExamen(env.DB, usuario, 123_456_789);
     expect(ids).toHaveLength(30);
     expect(new Set(ids).size).toBe(30);
     const de = (filas: { id: string }[]) => ids.filter((id) => filas.some((f) => f.id === id));
     expect(de(sinVer)).toHaveLength(20);   // primero, todos los difíciles sin ver
-    expect(de(mediosSinVer).length + de(viejos).length).toBe(10);
-    expect(de(mediosSinVer).length).toBeGreaterThan(0);
-    expect(de(viejos).length).toBeGreaterThan(0);
-    expect(de(recientes)).toEqual([]);
-    expect(de(mediosVistos)).toEqual([]);
+    expect(de(mediosSinVer)).toHaveLength(10);
+    expect(de([...deHace200, ...recientes])).toEqual([]);
   });
 });
 

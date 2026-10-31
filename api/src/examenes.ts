@@ -1,9 +1,12 @@
 /**
- * Examen (spec del hito 5, §5 y §6, y spec del 2026-10-29, §4.3): igual para todos, 30 difíciles de nivel 2 que el usuario
- * no haya visto, sin resultados hasta cerrar, revisión con el núcleo y posición frente a los exámenes completos del mismo
- * tamaño y nivel.
+ * Examen (spec del hito 5, §5 y §6, y spec del 2026-10-29, §4.3 con el cambio del 2026-10-31): igual para todos, 30
+ * difíciles de nivel 2 que el usuario no haya visto (y, si se acaban, medios sin ver), sin resultados hasta cerrar; al
+ * cerrarlo, los que falten cuentan como fallados. Revisión con el núcleo y posición frente a los exámenes completos del
+ * mismo tamaño y nivel.
  */
-import { type DecisionRevelada, type RevisionExamen, type SetupDespues, construirRevision, percentil } from "@app/nucleo";
+import {
+  type DecisionRevelada, type RevisionExamen, SIN_RESPUESTA, type SetupDespues, construirRevision, percentil,
+} from "@app/nucleo";
 import { exigirRegistrado } from "./acceso";
 import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
@@ -23,9 +26,6 @@ export const MAX_TRAMOS_EXAMEN = 6;   // como mucho 6 × VENTANA filas del índi
 /** El examen, igual para todos (spec del 2026-10-29, §4.3): ni el tamaño ni el nivel se eligen. */
 export const TAMANO_EXAMEN = 30;
 export const NIVEL_EXAMEN = 2;
-/** Un difícil visto por última vez hace 180 días o más puede volver a salir en un examen, y vuelve a puntuar. */
-export const DIAS_REPETIR = 180;
-const DIA_MS = 86_400_000;
 
 interface FilaCandidato {
   id: string; azar: number; activo: string; estilo: string; estrategia: string;
@@ -91,35 +91,19 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
   return elegidos;
 }
 
-/** Hasta `cuantos` difíciles que el usuario vio por última vez hace DIAS_REPETIR días o más, fuera de lo que tiene abierto. */
-async function dificilesViejos(db: D1Database, usuarioId: string, cuantos: number, inicio: number, ahora: number): Promise<string[]> {
-  const { results } = await db.prepare(
-    `SELECT r.setup FROM respuestas r JOIN setups st ON st.id = r.setup
-     WHERE r.usuario = ?1 AND st.reserva = 0 AND st.dificultad = 'dificil'
-       AND r.setup NOT IN (SELECT ss.setup FROM sesiones s JOIN sesion_setups ss ON ss.sesion = s.id
-                           WHERE s.usuario = ?1 AND s.tipo IN ('examen', 'fondeo') AND s.estado = 'en_curso')
-     GROUP BY r.setup HAVING MAX(r.creada) < ?2
-     ORDER BY (st.azar - ?3 + ${2 ** 31}) % ${2 ** 31} LIMIT ?4`,
-  ).bind(usuarioId, new Date(ahora - DIAS_REPETIR * DIA_MS).toISOString(), inicio, cuantos).all<{ setup: string }>();
-  return results.map((f) => f.setup);
-}
-
 /**
- * Los setups de un examen (spec del 2026-10-29, §4.3): difíciles que el usuario no haya visto nunca y, si no llegan a 30,
- * medios sin ver y difíciles vistos por última vez hace 180 días o más, mezclados al azar. Puede devolver menos de 30.
+ * Los setups de un examen (spec del 2026-10-29, §4.3, con el cambio del 2026-10-31): difíciles que el usuario no haya visto
+ * nunca y, si no llegan a 30, medios sin ver. Nunca uno ya visto: su resultado se puede consultar en Progreso. Puede
+ * devolver menos de 30.
  */
-export async function elegirExamen(db: D1Database, usuarioId: string, inicio: number, ahora: number): Promise<string[]> {
+export async function elegirExamen(db: D1Database, usuarioId: string, inicio: number): Promise<string[]> {
   const dificiles = await elegirNoVistos(db, usuarioId, { dificultades: ["dificil"] }, TAMANO_EXAMEN, inicio);
   const falta = TAMANO_EXAMEN - dificiles.length;
   if (falta === 0) return dificiles;
-  const [medios, viejos] = await Promise.all([
-    elegirNoVistos(db, usuarioId, { dificultades: ["media"] }, falta, inicio),
-    dificilesViejos(db, usuarioId, falta, inicio, ahora),
-  ]);
-  // el azar del índice decide: de los dos, los más cercanos al punto de partida, y en ese orden todo el examen
+  const medios = await elegirNoVistos(db, usuarioId, { dificultades: ["media"] }, falta, inicio);
+  // todo el examen en el orden del azar del índice: así no se nota cuáles son medios
   const distancia = (id: string) => distanciaDesde(inicio)(azarDe(id));
-  const porDistancia = (a: string, b: string) => distancia(a) - distancia(b);
-  return [...dificiles, ...[...medios, ...viejos].sort(porDistancia).slice(0, falta)].sort(porDistancia);
+  return [...dificiles, ...medios].sort((a, b) => distancia(a) - distancia(b));
 }
 
 const examenAbierto = () => new ErrorHttp(409, "examen_abierto", "Ya tienes un examen a medias: termínalo antes de empezar otro");
@@ -131,7 +115,7 @@ export async function crearExamen(env: Env, usuario: Usuario): Promise<Response>
   if (abierto) throw examenAbierto();
   await comprobarLimiteSesiones(env.DB, usuario.id);
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
-  const ids = await elegirExamen(env.DB, usuario.id, inicio, Date.now());
+  const ids = await elegirExamen(env.DB, usuario.id, inicio);
   // Sin setups suficientes no se crea el examen (uno vacío bloquearía los siguientes), pero el intento se apunta
   // como una sesión de entrenamiento vacía y ya terminada: así cuenta para el tope y buscar no sale gratis.
   if (ids.length < TAMANO_EXAMEN) {
@@ -166,9 +150,11 @@ export const aDecision = (f: FilaDecision): DecisionRevelada => ({
 export const COLUMNAS_DECISION = `r.id, r.setup, r.nivel, r.decision, r.r_compra, r.r_venta, r.creada,
   st.direccion, st.activo, st.estrategia, st.tendencia, st.volatilidad, st.sesion, st.dificultad`;
 
+/** Las decisiones contestadas de una sesión, en orden (sin los «sin_respuesta» de un examen cerrado antes de tiempo). */
 export async function decisionesDeSesion(db: D1Database, sesionId: string): Promise<DecisionRevelada[]> {
   const { results } = await db.prepare(
-    `SELECT ${COLUMNAS_DECISION} FROM respuestas r JOIN setups st ON st.id = r.setup WHERE r.sesion = ? ORDER BY r.id`,
+    `SELECT ${COLUMNAS_DECISION} FROM respuestas r JOIN setups st ON st.id = r.setup
+     WHERE r.sesion = ? AND r.decision <> '${SIN_RESPUESTA}' ORDER BY r.id`,
   ).bind(sesionId).all<FilaDecision>();
   return results.map(aDecision);
 }
@@ -176,16 +162,25 @@ export async function decisionesDeSesion(db: D1Database, sesionId: string): Prom
 export interface SesionExamen { id: string; usuario: string; nivel: 1 | 2; tamano: number; estado: string; revision: string | null }
 
 /**
- * Cierra el examen con lo respondido, guarda la revisión y su ventaja, y sube la versión del progreso. Idempotente. No
- * puntúa: lo hace `terminarExamen`, que devuelve el cambio (si la app no llega a pedirlo, las respuestas del examen ya
- * cerrado están reveladas y puntúan en la siguiente llamada que puntúe).
+ * Cierra el examen con lo respondido, guarda la revisión y su ventaja, y sube la versión del progreso. Cada setup sin
+ * contestar se apunta como «sin_respuesta» (cambio del 2026-10-31): al puntuar cuenta como fallado en el % y como
+ * partida perdida, y no vuelve a salir. Idempotente. No puntúa: lo hace `terminarExamen`, que devuelve el cambio (si la
+ * app no llega a pedirlo, las respuestas del examen ya cerrado están reveladas y puntúan en la siguiente llamada que puntúe).
  */
 export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promise<RevisionExamen> {
   if (sesion.estado === "terminada" && sesion.revision) return JSON.parse(sesion.revision);
   const revision = construirRevision(await decisionesDeSesion(db, sesion.id), sesion.nivel, sesion.tamano);
-  const cierre = await db.prepare(
-    "UPDATE sesiones SET estado = 'terminada', terminada = ?, completa = ?, revision = ?, ventaja = ? WHERE id = ? AND estado = 'en_curso'",
-  ).bind(new Date().toISOString(), revision.completa ? 1 : 0, JSON.stringify(revision), revision.veredicto.ventaja, sesion.id).run();
+  const ahora = new Date().toISOString();
+  const [cierre] = await db.batch([
+    db.prepare("UPDATE sesiones SET estado = 'terminada', terminada = ?, completa = ?, revision = ?, ventaja = ? WHERE id = ? AND estado = 'en_curso'")
+      .bind(ahora, revision.completa ? 1 : 0, JSON.stringify(revision), revision.veredicto.ventaja, sesion.id),
+    // los que faltan, con el examen ya cerrado; si otra petición los apuntó antes, no queda ninguno que añadir
+    db.prepare(
+      `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
+       SELECT s.usuario, ss.sesion, ss.setup, s.nivel, '${SIN_RESPUESTA}', 0, 0, ? FROM sesion_setups ss JOIN sesiones s ON s.id = ss.sesion
+       WHERE ss.sesion = ? AND s.estado = 'terminada' AND NOT EXISTS (SELECT 1 FROM respuestas r WHERE r.sesion = ss.sesion AND r.setup = ss.setup)`,
+    ).bind(ahora, sesion.id),
+  ]);
   if (cierre.meta.changes === 1) {
     await db.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ?").bind(sesion.usuario).run();
   } else {   // otra petición lo cerró entretanto: vale lo que guardó ella
@@ -195,9 +190,9 @@ export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promis
   return revision;
 }
 
-/** Los puntos de cada setup del examen que puntuó. */
+/** Los puntos de cada setup contestado del examen que puntuó (lo perdido con los que faltaban va en el cambio total). */
 async function puntosDe(db: D1Database, sesionId: string): Promise<Record<string, number>> {
-  const { results } = await db.prepare("SELECT setup, puntos FROM respuestas WHERE sesion = ? AND puntua = 1")
+  const { results } = await db.prepare(`SELECT setup, puntos FROM respuestas WHERE sesion = ? AND puntua = 1 AND decision <> '${SIN_RESPUESTA}'`)
     .bind(sesionId).all<{ setup: string; puntos: number }>();
   return Object.fromEntries(results.map((f) => [f.setup, f.puntos]));
 }
@@ -259,8 +254,8 @@ export async function examenActual(env: Env, usuario: Usuario): Promise<Response
 /** Resultado de un setup para el repaso, con sus puntos: solo si lo respondió y, en un examen, con el examen ya cerrado. */
 export async function verResultado(env: Env, usuario: Usuario, sesion: string, setup: string): Promise<Response> {
   const datos = await datosDeSesion(env.DB, usuario, sesion, setup);
-  const respondido = await env.DB.prepare("SELECT puntos FROM respuestas WHERE sesion = ? AND setup = ?").bind(sesion, setup)
-    .first<{ puntos: number | null }>();
+  const respondido = await env.DB.prepare(`SELECT puntos FROM respuestas WHERE sesion = ? AND setup = ? AND decision <> '${SIN_RESPUESTA}'`)
+    .bind(sesion, setup).first<{ puntos: number | null }>();
   // en un examen y en el reto diario, nada del resultado hasta cerrarlos
   if (!respondido || ((datos.tipo === "examen" || datos.tipo === "diario") && datos.estado !== "terminada")) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   const { puntos } = respondido;
@@ -276,7 +271,8 @@ export const PAGINA_EXAMENES = 20;
 export async function historialExamenes(env: Env, usuario: Usuario, antes: string | null): Promise<Response> {
   exigirRegistrado(usuario);
   const { results } = await env.DB.prepare(
-    `SELECT id, creada, nivel, tamano, estado, completa, revision, (SELECT COUNT(*) FROM respuestas r WHERE r.sesion = s.id) AS respondidas
+    `SELECT id, creada, nivel, tamano, estado, completa, revision,
+            (SELECT COUNT(*) FROM respuestas r WHERE r.sesion = s.id AND r.decision <> '${SIN_RESPUESTA}') AS respondidas
      FROM sesiones s WHERE usuario = ? AND tipo = 'examen' AND (?2 IS NULL OR creada < ?2)
      ORDER BY creada DESC LIMIT ${PAGINA_EXAMENES}`,
   ).bind(usuario.id, antes).all<{ id: string; creada: string; nivel: number; tamano: number; estado: string; completa: number; revision: string | null; respondidas: number }>();
