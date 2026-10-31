@@ -17,6 +17,8 @@ Que la app pique y demuestre nivel desde el lanzamiento: una puntuación tipo aj
 
 ## 2. Decisiones del autor (2026-10-25)
 
+> **Cambiado por el spec del 2026-10-29** (`2026-10-29-examen-ranking-design.md`), que manda donde choque: la puntuación y el % de aciertos salen solo del examen, que es igual para todos; Entrenar, el fondeo y el reto diario no puntúan.
+
 | Decisión | Motivo |
 |---|---|
 | **Todo es solo para registrados.** El invitado no puntúa, y sus respuestas no mueven la dificultad de los setups. | Petición del autor. |
@@ -121,6 +123,8 @@ Como en §4.3 del documento de rangos: Principiante, Intermedio, Avanzado, Exper
 - **Caché:** la lista de los 100 primeros de cada ranking y periodo se guarda 5 minutos (caché del Worker). Tu fila se calcula en cada petición con una cuenta sobre un índice.
 
 ### 5.2 Los cuatro rankings
+
+> **Cambiado por el spec del 2026-10-29:** quedan tres rankings. El del reto diario se quita; el % de aciertos es el de nivel 2 en los exámenes (respuestas buenas ÷ decisiones, con 90 decisiones de examen en el mes), y la puntuación solo se mueve con el examen.
 
 | Ranking | Periodo | Cifra | Requisitos |
 |---|---|---|---|
