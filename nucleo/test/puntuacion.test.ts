@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Glicko, glicko2 } from "../src/glicko";
-import type { CategoriasSetup, DecisionRevelada } from "../src/progreso";
+import { type CategoriasSetup, type DecisionRevelada, SIN_RESPUESTA } from "../src/progreso";
 import {
   type ConteoAciertos, DESFASE_NIVEL_2, FRECUENCIAS, MIN_DECISIONES_ACIERTOS, PCT_AZAR_NIVEL2, claseDe, cumpleAciertos, jugarPartida,
   pctAciertos, pesoDe, resultadoDe, setupInicial, sumarAcierto,
@@ -108,6 +108,21 @@ describe("jugarPartida", () => {
   it("usa FRECUENCIAS cuando no se le pasan otras", () => {
     const igual = nuevo(1500, 350);
     expect(jugarPartida(igual, igual, d1("entraria", 1))).toEqual(jugarPartida(igual, igual, d1("entraria", 1), FRECUENCIAS));
+  });
+
+  it("un setup sin contestar de un examen cerrado es una partida perdida con el peso medio del catálogo, 1 (sin clase que lo pese)", () => {
+    const u = nuevo(1600, 90), s = nuevo(1700, 150);
+    const { usuario, setup } = jugarPartida(u, s, d2(SIN_RESPUESTA, 0, 0), FREC);
+    expect(usuario).toEqual(glicko2(u, [{ rival: s, resultado: 0, peso: 1 }]));
+    expect(setup).toEqual(glicko2(s, [{ rival: u, resultado: 1, peso: 1 }]));
+  });
+});
+
+describe("un setup sin contestar", () => {
+  it("es un fallo en los dos niveles y suma una decisión fallada al % del nivel 2", () => {
+    expect(resultadoDe(d1(SIN_RESPUESTA, -1))).toBe(0);   // aunque la estrategia perdiera: no hay «no entraría» que valga
+    expect(resultadoDe(d2(SIN_RESPUESTA, -1, -1))).toBe(0);   // ni «no operar»
+    expect(sumarAcierto({ buenas: 3, decisiones: 4 }, d2(SIN_RESPUESTA, -1, -1))).toEqual({ buenas: 3, decisiones: 5 });
   });
 });
 

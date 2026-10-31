@@ -78,7 +78,14 @@ export function ventajaDe(ds: DecisionRevelada[], nivel: 1 | 2): number | null {
   return media(ops.map((o) => (o.eleccion === "compra" ? o.rCompra : o.rVenta))) - media(ops.map((o) => (o.rCompra + o.rVenta) / 2));
 }
 
+/**
+ * La decisión que la API apunta a cada setup de un examen cerrado sin contestarlo (spec del 2026-10-29, cambio del
+ * 2026-10-31): cuenta como fallado en el % y en la puntuación, así saltarse los difíciles no compensa.
+ */
+export const SIN_RESPUESTA = "sin_respuesta";
+
 export function aciertoDe(d: DecisionRevelada): boolean | null {
+  if (d.decision === SIN_RESPUESTA) return false;
   if (d.nivel === 1) {
     if (d.decision === "dudo") return null;
     const r = rEstrategia(d);

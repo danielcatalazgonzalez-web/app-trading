@@ -4,7 +4,7 @@
  * del examen (nivel 2). Funciones puras.
  */
 import { type Glicko, MARGEN_INICIAL, VOLATILIDAD_INICIAL, glicko2 } from "./glicko";
-import { type DecisionRevelada, aciertoDe, rEstrategia } from "./progreso";
+import { type DecisionRevelada, SIN_RESPUESTA, aciertoDe, rEstrategia } from "./progreso";
 
 /** Setups puntuados que sirven para situar al usuario («Calibrando 7/20»). */
 export const CALIBRACION = 20;
@@ -69,7 +69,8 @@ export function setupInicial(nivel: 1 | 2, dificultad: Dificultad): Glicko {
 /** Una partida del usuario contra el setup, cada uno con su propio periodo; el setup recibe el resultado contrario y el mismo peso. */
 export function jugarPartida(u: Glicko, s: Glicko, d: DecisionRevelada, f: typeof FRECUENCIAS = FRECUENCIAS): { usuario: Glicko; setup: Glicko } {
   const resultado = resultadoDe(d);
-  const peso = pesoDe(d.nivel, claseDe(d), f);
+  // sin contestar no hay clase que lo pese: el peso medio del catálogo, que es 1 (cada clase suma 1/k del total)
+  const peso = d.decision === SIN_RESPUESTA ? 1 : pesoDe(d.nivel, claseDe(d), f);
   return {
     usuario: glicko2(u, [{ rival: s, resultado, peso }]),
     setup: glicko2(s, [{ rival: u, resultado: 1 - resultado, peso }]),
