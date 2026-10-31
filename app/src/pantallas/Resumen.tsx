@@ -1,4 +1,8 @@
+import { useState } from "react";
 import { Navigate, useNavigate } from "react-router";
+import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
+import { compartirImagen } from "../compartir/compartirImagen";
+import { datosTarjeta, dibujarTarjeta } from "../compartir/tarjetaSesion";
 import { Boton } from "../componentes/Boton";
 import { Descargo } from "../componentes/Descargo";
 import { Cargando } from "../componentes/Estados";
@@ -20,10 +24,26 @@ function Cifra({ titulo, valor, detalle }: { titulo: string; valor: string; deta
 export function Resumen() {
   const { motor, estado } = useMotor();
   const navegar = useNavigate();
+  const catalogo = useResumenCatalogo();   // los nombres de los activos, para la tarjeta
+  const [tarjeta, setTarjeta] = useState<"creando" | "descargada" | "error" | null>(null);
   if (!estado.cargado) return <Cargando etiqueta={T.resumen.cargando} />;
   const s = estado.sesion;
   if (!s) return <Navigate to="/entrenar" replace />;
   const e = estadisticas(s);
+  const hoy = new Date();
+  const nombres = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
+  const datos = datosTarjeta(s, hoy, nombres);
+
+  /** La tarjeta de la sesión (spec del 2026-10-29, §4.6): se dibuja aquí y se comparte o se descarga; nunca se sube. */
+  async function compartirTarjeta() {
+    setTarjeta("creando");
+    try {
+      const resultado = await compartirImagen(await dibujarTarjeta(datos), `tarjeta-entrenar-${hoy.toISOString().slice(0, 10)}.png`);
+      setTarjeta(resultado === "descargada" ? "descargada" : null);
+    } catch {
+      setTarjeta("error");
+    }
+  }
 
   async function otra() {
     const ok = await motor.empezar({ nivel: s!.nivel, tamano: s!.tamano, filtros: s!.filtros });
@@ -51,9 +71,15 @@ export function Resumen() {
       <p className="border-l-2 border-acento pl-3 text-sm text-tinta-2">{T.resumen.veredicto}</p>
       <div className="flex flex-wrap gap-2">
         <Boton variante="principal" onClick={otra} disabled={estado.fase === "creando"}>{T.resumen.otra}</Boton>
+        {datos.decisiones > 0 && (
+          <Boton onClick={() => void compartirTarjeta()} disabled={tarjeta === "creando"} aria-busy={tarjeta === "creando"}>
+            {tarjeta === "creando" ? T.tarjetaSesion.creando : tarjeta === "descargada" ? T.tarjetaSesion.descargada : T.tarjetaSesion.compartir}
+          </Boton>
+        )}
         <Boton onClick={() => salir("/entrenar")}>{T.resumen.cambiarFiltros}</Boton>
         <Boton variante="fantasma" onClick={() => salir("/")}>{T.resumen.inicio}</Boton>
       </div>
+      {tarjeta === "error" && <p role="alert" className="-mt-3 text-sm text-baja">{T.tarjetaSesion.error}</p>}
       <Descargo />
     </section>
   );

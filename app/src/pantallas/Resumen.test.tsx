@@ -1,0 +1,87 @@
+import { type EntradaCatalogo, type SetupAntes, construirResumen } from "@app/nucleo";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ResultadoSetup } from "../api/tipos";
+import { renderizar } from "../test/renderizar";
+
+// Sin lienzo en jsdom: ni los gráficos ni la imagen de la tarjeta se dibujan de verdad (la imagen, en el e2e).
+vi.mock("../graficos/PanelGraficos", async () => {
+  const { useEffect } = await import("react");
+  return {
+    PanelGraficos: ({ resultado, animar, alTerminarAnimacion }: { resultado: unknown; animar: boolean; alTerminarAnimacion?: () => void }) => {
+      useEffect(() => {
+        if (resultado && animar) alTerminarAnimacion?.();
+      }, [resultado, animar]);
+      return <div data-testid="graficos" />;
+    },
+  };
+});
+const tarjeta = vi.hoisted(() => ({
+  dibujar: vi.fn(async (_d: unknown) => new Blob(["png"], { type: "image/png" })),
+  compartir: vi.fn(async (_b: Blob, _nombre: string): Promise<"compartida" | "descargada" | "cancelada"> => "descargada"),
+}));
+vi.mock("../compartir/tarjetaSesion", async (original) => ({
+  ...(await original<typeof import("../compartir/tarjetaSesion")>()), dibujarTarjeta: tarjeta.dibujar,
+}));
+vi.mock("../compartir/compartirImagen", () => ({ compartirImagen: tarjeta.compartir }));
+
+const IDS = ["aaaaaaaaaaa2", "aaaaaaaaaaa3"];
+const antesFalso = (id: string) => ({
+  v: 1, id, activo: "xauusd", nombre: "Oro", familia: "metales", estilo: "intradia", estrategia: "rebote_rsi", direccion: "compra",
+  unidad: "$", decimales: 2, stop: 4.2, objetivo: 5.04, ratio: 1.2, dia_semana: 2, hora_utc: "14:45",
+  etiquetas: { tendencia: "alcista", volatilidad: "normal", sesion: "nueva_york", dificultad: "facil", puntos_dificultad: 0, indicadores: ["RSI"] },
+  velas: { M5: Array.from({ length: 60 }, (_, i) => [(i - 60) * 300, i, i + 1, i - 1, i, 0]) },
+}) as unknown as SetupAntes;
+// la estrategia compraba y ganó: «Entraría» acierta y «No entraría» falla
+const resultadoFalso = (id: string) => ({
+  v: 1, id, direccion: "compra", velas: {}, compra: { r: 1.17, toca: "objetivo", minutos: 47 }, venta: { r: -1.03, toca: "stop", minutos: 20 },
+}) as unknown as ResultadoSetup;
+const entrada = { id: "x", estrategia: "rebote_rsi", direccion: "compra", etiquetas: { tendencia: "alcista", volatilidad: "normal", sesion: "londres", dificultad: "facil", puntos_dificultad: 0, indicadores: [] } } as unknown as EntradaCatalogo;
+const resumen = construirResumen([{ activo: "xauusd", estilo: "intradia", setups: [entrada, entrada] }], [{ id: "xauusd", nombre: "Oro", familia: "metales", unidad: "$" }]);
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", async () => Response.json(resumen));
+  localStorage.setItem("preferencias", JSON.stringify({ filtros: { activos: ["xauusd"] } }));
+  tarjeta.dibujar.mockClear();
+  tarjeta.compartir.mockClear();
+});
+afterEach(() => vi.unstubAllGlobals());
+
+/** Juega una sesión de Entrenar de dos setups con esas decisiones y llega al resumen. */
+async function jugar(decisiones: RegExp[]) {
+  renderizar("/entrenar", {
+    cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder: async (_s, setup) => resultadoFalso(setup) },
+  });
+  await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+  for (const [i, decision] of decisiones.entries()) {
+    await userEvent.click(await screen.findByRole("button", { name: decision }));
+    await userEvent.click(await screen.findByRole("button", { name: i < decisiones.length - 1 ? "Siguiente →" : "Ver resumen →" }));
+  }
+  await screen.findByRole("heading", { name: "Sesión terminada" });
+}
+
+describe("la tarjeta de la sesión en el resumen (spec del 2026-10-29, §4.6)", () => {
+  it("«Compartir tarjeta» la dibuja con lo de la sesión y la comparte; si el navegador la descarga, lo dice", async () => {
+    await jugar([/^Entraría/, /^No entraría/]);
+    await userEvent.click(screen.getByRole("button", { name: "Compartir tarjeta" }));
+    expect(tarjeta.dibujar).toHaveBeenCalledWith(expect.objectContaining({
+      eleccion: "Oro · Nivel 1", aciertos: 1, decisiones: 2, pct: 50, pctAzar: 50, casillas: ["acierto", "fallo"], entradas: 1,
+    }));
+    expect(tarjeta.compartir).toHaveBeenCalledWith(await tarjeta.dibujar.mock.results[0].value, expect.stringMatching(/^tarjeta-entrenar-\d{4}-\d{2}-\d{2}\.png$/));
+    expect(await screen.findByText("Tarjeta descargada")).toBeInTheDocument();
+  });
+
+  it("si no se puede crear la imagen, lo dice", async () => {
+    tarjeta.dibujar.mockRejectedValueOnce(new Error("Sin lienzo"));
+    await jugar([/^Entraría/, /^Entraría/]);
+    await userEvent.click(screen.getByRole("button", { name: "Compartir tarjeta" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo crear la tarjeta.");
+    expect(tarjeta.compartir).not.toHaveBeenCalled();
+  });
+
+  it("sin ninguna decisión que cuente (todo «Dudo»), no hay tarjeta que compartir", async () => {
+    await jugar([/^Dudo/, /^Dudo/]);
+    expect(screen.queryByRole("button", { name: "Compartir tarjeta" })).not.toBeInTheDocument();
+  });
+});

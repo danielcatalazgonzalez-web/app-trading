@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { comoRegistrado, empezar, progreso, responderYSeguir, vigilarCsp, vigilarResultados } from "./ayudas";
 
@@ -18,6 +19,24 @@ test("sesión completa de 20 en el nivel 1 (teclado en el ordenador), sin fugas 
   await expect(page.getByRole("heading", { name: "Sesión terminada" })).toBeVisible();
   expect(fugas).toEqual([]);
   expect(bloqueos).toEqual([]);
+});
+
+test("al acabar, «Compartir tarjeta» sin Web Share de ficheros descarga la tarjeta: un PNG de 1080 × 1350", async ({ page, context }, info) => {
+  // como en el ordenador: sin compartir ficheros, se descarga (spec del 2026-10-29, §4.6)
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, "canShare", { value: undefined, configurable: true }));
+  await empezar(page, { nivel: 1, tamano: 10 });
+  const [, total] = await progreso(page);
+  for (let i = 0; i < total; i++) {
+    await responderYSeguir(page, { teclado: info.project.name === "ordenador", tecla: "s", boton: /^Entraría/ });
+  }
+  await expect(page.getByRole("heading", { name: "Sesión terminada" })).toBeVisible();
+  const descarga = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Compartir tarjeta" }).click();
+  expect((await descarga).suggestedFilename()).toMatch(/^tarjeta-entrenar-\d{4}-\d{2}-\d{2}\.png$/);
+  const png = await readFile(await (await descarga).path());
+  expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1350]);   // la cabecera IHDR: ancho y alto
+  await expect(page.getByText("Tarjeta descargada")).toBeVisible();
 });
 
 test("nivel 2: sin dirección ni sello; el resultado dice hacia dónde iba la estrategia", async ({ page }) => {
