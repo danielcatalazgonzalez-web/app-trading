@@ -67,9 +67,10 @@ Separar practicar de demostrar:
   - Los indicadores siguen libres, como ahora.
 - **Elección de setups.**
   - Primero, difíciles que el usuario no haya visto nunca, ni en uno de sus exámenes o retos abiertos.
-  - Si no llegan a 30 (difíciles agotados): se completa con medios que no haya visto y con difíciles que vio hace **6 meses o más**, mezclados al azar.
+  - Si no llegan a 30 (difíciles agotados): se completa con medios que no haya visto, mezclados al azar. *(Cambiado el 2026-10-31 tras la revisión final: ya no vuelven los difíciles vistos hace 6 meses o más, porque su resultado se puede consultar en Progreso.)*
   - Si aun así no llegan a 30: el 422 «sin_setups» de siempre.
-- **Repetidos:** un difícil que vuelve tras 6 meses o más juega otra partida de Glicko y suma al % de aciertos. Es la excepción a «cada setup solo puntúa la primera vez».
+- **Sin repetidos:** un setup visto nunca vuelve a salir en un examen, y cada setup solo puntúa la primera vez. *(Cambiado el 2026-10-31; antes, un difícil volvía tras 6 meses y puntuaba otra vez.)*
+- **Sin contestar = fallado** *(decidido el 2026-10-31 tras la revisión final)*: al cerrar un examen (con «Terminar ahora»), cada setup sin contestar cuenta como decisión fallada en el % de aciertos y como partida perdida, con el peso medio del catálogo; no sale en Progreso ni en el repaso, y no vuelve a salir. Así saltarse los setups con peor pinta no compensa.
 - **Sin cambios:** un solo examen abierto (índice `sesiones_examen_abierto`), resultados al cerrarlo, «Terminar ahora» y el repaso.
 
 ### 4.4 El % de aciertos (nivel 2)
@@ -107,8 +108,6 @@ Separar practicar de demostrar:
 
 - Cómo se dibuja la imagen (SVG a canvas, o canvas directo) y su tamaño. Que se lea bien en un móvil y en historias de Instagram. Fondo oscuro como en la maqueta, con las letras de la app.
 - Los textos nuevos: las reglas del examen en su pantalla, «Haz tu primer examen para tener rango» y la explicación del % frente al 33 %.
-- Cómo se guarda «visto hace 6 meses o más»: la fecha de la última respuesta del usuario a ese setup.
-- Si un difícil repetido es la primera partida de ese setup en nivel 2, el setup empieza con la puntuación inicial de su dificultad, como cualquier otro.
 - Actualizar la semilla local de rankings (`sembrar-rankings`) para que solo haya exámenes, y las pruebas que dan por hecho que Entrenar o el reto puntúan.
 - La posición del examen frente a los demás (el percentil) sigue comparando exámenes iguales; con todos de 30 y nivel 2 compara con todos.
 
@@ -117,5 +116,5 @@ Separar practicar de demostrar:
 Tres partes, cada una con sus commits, antes del hito 9:
 
 1. **Rankings solo del examen:** qué puntúa, el % de aciertos en nivel 2, el reto sin puntos ni ranking semanal y Entrenar sin puntos.
-2. **El examen igual para todos:** reglas fijas, la elección de setups y los difíciles repetidos tras 6 meses.
+2. **El examen igual para todos:** reglas fijas y la elección de setups (sin repetidos, y lo no contestado como fallado: 2026-10-31).
 3. **La tarjeta de Entrenar.**
