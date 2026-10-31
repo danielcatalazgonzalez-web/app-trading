@@ -108,7 +108,7 @@ export const T = {
     empezar: (n: number) => `Empezar examen de ${n}`,
     reglasTitulo: "Igual para todos",
     reglas: (n: number, nivel: number) => `${n} setups difíciles de nivel ${nivel}, de cualquier activo. Los indicadores, a tu gusto.`,
-    reglasRango: "Es lo único que cuenta para tu rango y los rankings.",
+    reglasRango: "Es lo único que mueve tu puntuación y tu % de aciertos.",
     sinSetups: "No quedan setups suficientes para un examen: has visto casi todos los difíciles. Los que viste hace 6 meses vuelven a salir.",
     abierto: "Ya tienes un examen a medias: síguelo desde Inicio antes de empezar otro.",
     cabecera: (posicion: number, total: number) => `Examen · ${posicion} / ${total}`,

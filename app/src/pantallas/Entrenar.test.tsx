@@ -177,6 +177,9 @@ describe("Entrenar en modo examen", () => {
     const { router } = renderizar("/entrenar", { cliente: { crearSesion } });
     await userEvent.click(await screen.findByRole("radio", { name: /Examen/ }));
     expect(screen.getByText("30 setups difíciles de nivel 2, de cualquier activo. Los indicadores, a tu gusto.")).toBeInTheDocument();
+    // lo que mueve el examen, sin prometer los rankings: el Competitivo sale del torneo de fondeo
+    expect(screen.getByText("Es lo único que mueve tu puntuación y tu % de aciertos.")).toBeInTheDocument();
+    expect(screen.queryByText(/los rankings/)).not.toBeInTheDocument();
     expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual([expect.stringMatching(/^Entrenamiento/), expect.stringMatching(/^Examen/)]);
     for (const filtro of ["Añadir activo", /Estilo/, /Indicadores/, /Más filtros/]) expect(screen.queryByRole("button", { name: filtro })).not.toBeInTheDocument();
     expect(screen.queryByText(/cumplen estos filtros/)).not.toBeInTheDocument();
