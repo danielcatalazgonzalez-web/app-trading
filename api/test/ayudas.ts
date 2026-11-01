@@ -5,7 +5,7 @@ import { SQL_ALTA } from "../src/auth";
 import { crearApp } from "../src/app";
 import type { Env } from "../src/env";
 import { type FilaSetup, SQL_INSERTAR_SETUP, azarDe, valoresFila } from "../src/catalogo";
-import type { SetupAntes, SetupDespues } from "@app/nucleo";
+import { type SetupAntes, type SetupDespues, normalizarApodo } from "@app/nucleo";
 
 const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
 const jwk = { ...(await exportJWK(publicKey)), kid: "clave-prueba", alg: "RS256", use: "sig" };
@@ -231,7 +231,20 @@ export async function sembrarReserva(activos: number, n: number, base = 50_000):
 }
 
 const TABLAS_RANGOS = ["apodos_retenidos", "puntuaciones", "puntuaciones_setups", "puntuaciones_dias", "aciertos_mes", "diario_semanas",
-                       "torneos_fondeo", "dias_torneo"];
+                       "torneos_fondeo", "dias_torneo", "temporadas_rango", "cierres", "semanales", "semanal_setups", "semanal_participantes",
+                       "duelos", "medallas"];
+
+let apodos = 0;
+
+/** Un usuario registrado con apodo (o sin él, u oculto) y su token. */
+export async function conApodo(o: { apodo?: string | null; oculto?: boolean } = {}): Promise<{ id: string; t: string; apodo: string | null }> {
+  const id = crypto.randomUUID();
+  const t = await token({ sub: id });
+  const apodo = o.apodo === undefined ? `jug${++apodos}x${Math.floor(Math.random() * 1e6)}` : o.apodo;
+  await env.DB.prepare("UPDATE usuarios SET apodo = ?2, apodo_normal = ?3, oculto = ?4 WHERE id = ?1")
+    .bind(id, apodo, apodo === null ? null : normalizarApodo(apodo), o.oculto ? 1 : 0).run();
+  return { id, t, apodo };
+}
 
 /** Vacía las tablas del hito 8 (puntuaciones, apodos retenidos, totales por periodo y torneo), para el «beforeEach» de sus pruebas. */
 export async function vaciarTablasRangos(): Promise<void> {

@@ -74,7 +74,7 @@ it("hito 6: la 0005 conserva sesiones, respuestas y retos de fondeo, y admite el
   const columnas = async (tabla: string) => (await env.DB.prepare(`PRAGMA table_info(${tabla})`).all<{ name: string }>()).results.map((c) => c.name);
   expect(await columnas("retos_diarios")).toEqual(["fecha", "numero", "intento", "creado"]);
   expect(await columnas("retos_diarios_setups")).toEqual(["fecha", "orden", "setup"]);
-  expect(await columnas("reserva_diario")).toEqual(["setup", "activo", "momento", "estado"]);
+  expect(await columnas("reserva_diario")).toEqual(["setup", "activo", "momento", "estado", "uso"]);
   expect(await columnas("diarios_jugados")).toEqual(["usuario", "fecha", "sesion", "completado", "fusionado"]);
   expect(await columnas("suscripciones_push")).toEqual(["endpoint", "usuario", "p256dh", "auth", "zona", "hora_aviso", "recordatorio",
     "proximo_aviso", "proximo_recordatorio", "envios_fecha", "envios", "creada"]);
@@ -187,7 +187,7 @@ it("hito 8: tablas, columnas e índices nuevos, y vaciarTablasRangos las deja va
   expect(await columnasDe("usuarios")).toEqual(expect.arrayContaining(["apodo", "apodo_normal", "apodo_cambiado", "oculto", "publica"]));
   expect(await columnasDe("respuestas")).toEqual(expect.arrayContaining(["puntua", "puntos"]));
   expect(await columnasDe("apodos_retenidos")).toEqual(["normal", "dueno", "hasta"]);
-  expect(await columnasDe("puntuaciones")).toEqual(["usuario", "puntuacion", "margen", "volatilidad", "partidas", "ultima", "alcanzado"]);
+  expect(await columnasDe("puntuaciones")).toEqual(["usuario", "puntuacion", "margen", "volatilidad", "partidas", "ultima", "alcanzado", "temporada", "maxima"]);   // las dos últimas, de la 0013
   expect(await columnasDe("puntuaciones_setups")).toEqual(["setup", "nivel", "puntuacion", "margen", "volatilidad", "partidas"]);
   expect(await columnasDe("puntuaciones_dias")).toEqual(["usuario", "fecha", "puntuacion"]);
   expect(await columnasDe("aciertos_mes")).toEqual(["id", "usuario", "mes", "gan_vistos", "gan_cogidos", "perd_vistos", "perd_evitados", "decisiones", "pct", "alcanzado",
@@ -240,4 +240,70 @@ it("rankings del examen: la 0012 añade «buenas» a aciertos_mes y vacía los t
   expect(await filasDe("aciertos_mes", "id")).toEqual([]);
   await env.DB.prepare("INSERT INTO aciertos_mes (usuario, mes, alcanzado) VALUES ('u1', '2026-10', ?)").bind(ahora).run();
   expect(await env.DB.prepare("SELECT buenas, decisiones, pct FROM aciertos_mes").first()).toEqual({ buenas: 0, decisiones: 0, pct: null });
+});
+
+it("hito 9: la 0013 conserva sesiones, sus setups, los retos de fondeo y lo jugado del reto diario, y admite los tipos semanal y duelo", async () => {
+  const { results: tablas } = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
+  ).all<{ name: string }>();
+  await env.DB.batch([env.DB.prepare("PRAGMA defer_foreign_keys = true"), ...tablas.map((t) => env.DB.prepare(`DROP TABLE "${t.name}"`))]);
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.filter((m) => m.name < "0013"));
+  const ahora = new Date().toISOString();
+  const [examen, fondeo, diario] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES ('u1', 0, ?)").bind(ahora),
+    env.DB.prepare(SQL_INSERTAR_SETUP).bind(...valoresFila(fila(1))),
+    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, 'u1', 'examen', 2, '{}', ?, 30)").bind(examen, ahora),
+    env.DB.prepare("INSERT INTO sesion_setups (sesion, setup, orden) VALUES (?, ?, 0)").bind(examen, idPrueba(1)),
+    env.DB.prepare("INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES ('u1', ?, ?, 2, 'compra', 1, -1, ?)")
+      .bind(examen, idPrueba(1), ahora),
+    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, 'u1', 'fondeo', 1, '{}', ?, 20)").bind(fondeo, ahora),
+    env.DB.prepare(`INSERT INTO retos_fondeo (sesion, usuario, capital, estilo, activos, saldo, saldo_dia, desde, hasta, ultima, modo)
+      VALUES (?, 'u1', 10000000, 'mixto', '[]', 10000000, 10000000, '2024-03-01T00:00:00Z', '2024-05-01T00:00:00Z', ?, 'torneo')`).bind(fondeo, ahora),
+    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, 'u1', 'diario', 1, ?, ?, 5)")
+      .bind(diario, JSON.stringify({ fecha: "2026-10-12" }), ahora),
+    env.DB.prepare("INSERT INTO diarios_jugados (usuario, fecha, sesion, fusionado) VALUES ('u1', '2026-10-12', ?, 1)").bind(diario),
+    env.DB.prepare(`INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado)
+      VALUES ('u1', 1700, 60, 0.06, 25, '2026-10-15T10:00:00Z', '2026-10-15T10:00:00Z')`),
+  ]);
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+
+  const cuenta = async (tabla: string) => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${tabla}`).first<{ n: number }>())!.n;
+  expect([await cuenta("sesiones"), await cuenta("sesion_setups"), await cuenta("respuestas"), await cuenta("retos_fondeo"),
+          await cuenta("diarios_jugados")]).toEqual([3, 1, 1, 1, 1]);
+  expect(await env.DB.prepare("SELECT modo FROM retos_fondeo").first()).toEqual({ modo: "torneo" });
+  expect(await env.DB.prepare("SELECT fusionado FROM diarios_jugados").first()).toEqual({ fusionado: 1 });
+  expect(await env.DB.prepare("SELECT temporada, maxima FROM puntuaciones").first()).toEqual({ temporada: "2026-T5", maxima: 1700 });
+
+  const sesion = (tipo: string) => env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, 'u1', ?, 2, '{}', ?, 10)")
+    .bind(crypto.randomUUID(), tipo, ahora).run();
+  await sesion("semanal");
+  await sesion("duelo");
+  await expect(sesion("liga")).rejects.toThrow(/CHECK/);
+
+  const columnas = async (tabla: string) => (await env.DB.prepare(`PRAGMA table_info(${tabla})`).all<{ name: string }>()).results.map((c) => c.name);
+  expect((await columnas("puntuaciones")).slice(-2)).toEqual(["temporada", "maxima"]);
+  expect((await columnas("reserva_diario")).at(-1)).toBe("uso");
+  expect(await columnas("temporadas_rango")).toEqual(["id", "usuario", "temporada", "puntuacion", "maxima", "partidas", "ultima", "alcanzado"]);
+  expect(await columnas("cierres")).toEqual(["clave", "hecho"]);
+  expect(await columnas("semanales")).toEqual(["semana", "intento", "creado", "azar", "cerrado"]);
+  expect(await columnas("semanal_setups")).toEqual(["semana", "orden", "setup", "r_compra", "r_venta", "compras", "ventas", "no_operar"]);
+  expect(await columnas("semanal_participantes")).toEqual(["id", "semana", "usuario", "sesion", "r_total", "contestados", "ultima", "puesto",
+    "puntuado", "avisado"]);
+  expect(await columnas("duelos")).toEqual(["codigo", "retador", "rival", "para", "sesion_retador", "sesion_rival", "setups", "anulados", "creado",
+    "caduca", "estado", "r_retador", "r_rival", "azar", "cerrado", "avisado"]);
+  expect(await columnas("medallas")).toEqual(["id", "usuario", "tipo", "periodo", "puesto", "cifra", "participantes", "creada"]);
+  const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all<{ name: string }>();
+  for (const i of ["sesiones_usuario_fecha", "sesiones_usuario_tipo_estado", "sesiones_posicion", "sesiones_examen_abierto", "retos_fondeo_abierto",
+                   "diarios_jugados_sesion", "puntuaciones_temporada", "temporadas_rango_usuario", "temporadas_rango_ranking", "reserva_diario_uso",
+                   "semanal_participantes_usuario", "semanal_participantes_puesto", "semanal_participantes_pendientes", "duelos_retador",
+                   "duelos_rival", "duelos_para", "duelos_caduca", "medallas_puesto", "medallas_usuario"]) {
+    expect(results.map((r) => r.name)).toContain(i);
+  }
+  // el reto abierto sigue siendo uno por usuario y modo
+  const otro = crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, 'u1', 'fondeo', 1, '{}', ?, 20)").bind(otro, ahora).run();
+  await expect(env.DB.prepare(`INSERT INTO retos_fondeo (sesion, usuario, capital, estilo, activos, saldo, saldo_dia, desde, hasta, ultima, modo)
+    VALUES (?, 'u1', 10000000, 'mixto', '[]', 10000000, 10000000, '2024-03-01T00:00:00Z', '2024-05-01T00:00:00Z', ?, 'torneo')`).bind(otro, ahora).run())
+    .rejects.toThrow(/UNIQUE/);
 });
