@@ -4,6 +4,7 @@
  * con su puntuación por nivel). A y B salen de los percentiles del azar. Pura y reproducible: misma semilla, mismo informe.
  */
 import { crearAleatorio } from "./aleatorio";
+import { reiniciar } from "./competir";
 import { type Glicko, MARGEN_INICIAL, PUNTUACION_INICIAL, VOLATILIDAD_INICIAL } from "./glicko";
 import type { CategoriasSetup, DecisionRevelada } from "./progreso";
 import { type ClaseSetup, type Dificultad, FRECUENCIAS, claseDe, jugarPartida, setupInicial } from "./puntuacion";
@@ -17,7 +18,8 @@ export interface SetupSimulado { id: string; dificultad: Dificultad; direccion: 
  */
 export type TipoJugador = { tipo: "azar" | "siempre_no" | "siempre_si"; nivel: 1 | 2 } | { tipo: "ventaja"; puntos: 5 | 10 | 20; nivel: 1 | 2 };
 /** Cada jugador juega `decisiones` setups distintos; su puntuación se apunta tras las de `puntosDeControl`. */
-export interface Poblacion { jugadores: TipoJugador[]; decisiones: number; puntosDeControl: number[] }
+/** `reinicioEn`: tras esa partida, el reinicio de temporada a todos (spec del hito 9, §5.2). */
+export interface Poblacion { jugadores: TipoJugador[]; decisiones: number; puntosDeControl: number[]; reinicioEn?: number }
 /** Puntuaciones por tipo (`claveTipo`) y punto de control, en el orden de los jugadores, y las frecuencias con que se jugó. */
 export interface InformeSimulacion { porTipo: Record<string, Record<number, number[]>>; frecuencias: typeof FRECUENCIAS }
 
@@ -119,6 +121,7 @@ export function simular(setups: SetupSimulado[], p: Poblacion, semilla: number, 
       puntuacionSetup[nivel][k] = setup;
     }
     if (p.puntosDeControl.includes(partida)) for (const j of jugadores) porTipo[j.clave][partida].push(j.glicko.puntuacion);
+    if (partida === p.reinicioEn) for (const j of jugadores) j.glicko = reiniciar(j.glicko);
   }
   return { porTipo, frecuencias: f };
 }

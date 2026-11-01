@@ -13,3 +13,4 @@ export * from "./rangos";
 export * from "./periodos";
 export * from "./apodos";
 export * from "./simulacion";
+export * from "./competir";

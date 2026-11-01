@@ -174,6 +174,21 @@ describe("simular", () => {
     expect(hastaIntermedio(informe.porTipo["azar n2"][1000])).toBeGreaterThanOrEqual(0.95);
   });
 
+  it("el reinicio lleva a cada jugador a mitad de camino de 1.500 justo después de la partida indicada", () => {
+    const p: Poblacion = { jugadores: veces(20, { tipo: "ventaja", puntos: 20, nivel: 1 }), decisiones: 301, puntosDeControl: [300, 301], reinicioEn: 300 };
+    const i = simular(setups, p, 7);
+    const mediana = (control: number) => percentilDe(i.porTipo["ventaja 20 n1"][control], 0.5);
+    // con margen 200 una partida mueve bastante, pero la mediana queda más cerca de la mitad del camino que de donde estaba
+    const mitad = 1500 + (mediana(300) - 1500) / 2;
+    expect(mediana(300)).toBeGreaterThan(1600);
+    expect(Math.abs(mediana(301) - mitad)).toBeLessThan(Math.abs(mediana(301) - mediana(300)));
+  });
+
+  it("con un reinicio a las 300 partidas, el azar del nivel 2 sigue en Intermedio o por debajo al menos el 95 % de las veces 100 partidas después", () => {
+    const conReinicio = simular(setups, { ...poblacion, decisiones: 400, puntosDeControl: [100, 300, 400], reinicioEn: 300 }, 20261101);
+    expect(hastaIntermedio(conReinicio.porTipo["azar n2"][400])).toBeGreaterThanOrEqual(0.95);
+  });
+
   it("la mediana de «ventaja 20» llega a Avanzado", () => {
     const mediana = percentilDe(informe.porTipo["ventaja 20 n1"][1000], 0.5);
     expect(["avanzado", "experto", "maestro"]).toContain(rangoDe(mediana, cortes).rango);
