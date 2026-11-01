@@ -42,7 +42,7 @@ function apodoDeRuta(segmento: string): string | null {
 
 async function datosPublicos(db: D1Database, usuarioId: string, ahora: number): Promise<Publico> {
   const [grafica, mes, fondeos, racha, diarios] = await Promise.all([
-    graficaDe(db, usuarioId),
+    graficaDe(db, usuarioId, new Date(periodoDe("temporada", ahora).inicio).toISOString().slice(0, 10)),   // la de «Tu rango»: la temporada
     db.prepare("SELECT pct FROM aciertos_mes WHERE usuario = ? AND mes = ?").bind(usuarioId, periodoDe("mes", ahora).clave)
       .first<{ pct: number | null }>(),
     db.prepare(

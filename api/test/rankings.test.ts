@@ -20,9 +20,12 @@ async function jugador(o: { apodo?: string | null; oculto?: boolean } = {}) {
   return { id, t, apodo };
 }
 
+/** La temporada en curso: el ranking de Puntuación es de la temporada (spec del hito 9, §5.4). */
+const TEMPORADA = periodoDe("temporada", Date.now()).clave;
+
 const puntuar = (id: string, puntuacion: number, o: { partidas?: number; ultima?: string; alcanzado?: string } = {}) =>
-  env.DB.prepare("INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado) VALUES (?, ?, 60, 0.06, ?, ?, ?)")
-    .bind(id, puntuacion, o.partidas ?? 50, o.ultima ?? hace(1), o.alcanzado ?? hace(1)).run();
+  env.DB.prepare("INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado, temporada) VALUES (?, ?, 60, 0.06, ?, ?, ?, ?)")
+    .bind(id, puntuacion, o.partidas ?? 50, o.ultima ?? hace(1), o.alcanzado ?? hace(1), TEMPORADA).run();
 
 const ranking = async (t: string, tipo: string, periodo = "actual", entorno?: Record<string, unknown>) => {
   const r = await pedir("GET", `/api/rankings/${tipo}?periodo=${periodo}`, { token: t, ...(entorno ? { entorno } : {}) });
@@ -37,7 +40,7 @@ it("ordena por la cifra y, en los empates, va delante quien llegó antes", async
   const { cuerpo } = await ranking(b.t, "puntuacion");
   expect(cuerpo!.filas.map((f) => [f.puesto, f.apodo, f.cifra])).toEqual([[1, a.apodo, 1700], [2, c.apodo, 1650], [3, b.apodo, 1650]]);
   expect(cuerpo!.tu).toEqual({ puesto: 3, total: 3, cifra: 1650, motivo: null });
-  expect([cuerpo!.periodo, cuerpo!.cierra]).toEqual([null, null]);
+  expect([cuerpo!.periodo, cuerpo!.cierra]).toEqual([TEMPORADA, new Date(periodoDeClave("temporada", TEMPORADA).fin).toISOString()]);
 });
 
 it("los ocultos y los que no tienen apodo no salen ni cuentan; ellos ven el puesto que tendrían", async () => {
@@ -143,10 +146,10 @@ it("los 100 primeros y tu fila, aunque estés más abajo", async () => {
     const id = crypto.randomUUID();
     const apodo = `masa${i}x${Math.floor(Math.random() * 1e6)}`;
     await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado, apodo, apodo_normal) VALUES (?, 0, ?, ?, ?)").bind(id, hace(1), apodo, apodo).run();
-    valores.push("(?, ?, 60, 0.06, 50, ?, ?)");
-    params.push(id, i < 119 ? 1900 - i : 1700 - i, hace(1), hace(1));
+    valores.push("(?, ?, 60, 0.06, 50, ?, ?, ?)");
+    params.push(id, i < 119 ? 1900 - i : 1700 - i, hace(1), hace(1), TEMPORADA);
     if (valores.length === 20 || i === 128) {
-      await env.DB.prepare(`INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado) VALUES ${valores.join(", ")}`)
+      await env.DB.prepare(`INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado, temporada) VALUES ${valores.join(", ")}`)
         .bind(...params).run();
       valores.length = 0;
       params.length = 0;
@@ -185,7 +188,7 @@ it("el invitado no ve rankings; tipo o periodo raros dan 400, y el reto diario y
   expect((await ranking(j.t, "diario")).estado).toBe(400);
   expect((await pedir("GET", "/api/rankings/diario/yo", { token: j.t })).status).toBe(400);
   expect((await ranking(j.t, "aciertos", "siempre")).estado).toBe(400);
-  expect((await ranking(j.t, "puntuacion", "anterior")).estado).toBe(400);
+  expect((await ranking(j.t, "puntuacion", "siempre")).estado).toBe(400);
 });
 
 it("el perfil público trae el puesto y la cifra de los rankings donde sale, y ya no el del reto diario", async () => {

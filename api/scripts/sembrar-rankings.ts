@@ -47,8 +47,8 @@ if (!process.argv.includes("--borrar")) {
     sentencias.push(
       `INSERT INTO usuarios (id, anonimo, creado, apodo, apodo_normal, apodo_cambiado, oculto, publica)
        VALUES (${q(id)}, 0, ${q(iso(ahora - 86_400_000))}, ${q(apodo)}, ${q(normalizarApodo(apodo))}, ${q(alcanzado)}, 0, ${i % 2})`,
-      `INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado)
-       VALUES (${q(id)}, ${2050 - i * 18}, 70, 0.06, ${60 + i}, ${q(alcanzado)}, ${q(alcanzado)})`,
+      `INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado, temporada, maxima)
+       VALUES (${q(id)}, ${2050 - i * 18}, 70, 0.06, ${60 + i}, ${q(alcanzado)}, ${q(alcanzado)}, ${q(temporada)}, ${2050 - i * 18})`,
       `INSERT INTO puntuaciones_dias (usuario, fecha, puntuacion) VALUES (${q(id)}, ${q(iso(ahora).slice(0, 10))}, ${2050 - i * 18})`,
       `INSERT INTO aciertos_mes (usuario, mes, buenas, decisiones, pct, alcanzado)
        VALUES (${q(id)}, ${q(mes)}, ${buenas}, ${decisiones}, ${pctAciertos({ buenas, decisiones })}, ${q(alcanzado)})`,

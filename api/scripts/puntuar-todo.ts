@@ -12,7 +12,7 @@
 import { execSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { pctAciertos } from "@app/nucleo";
+import { CALIBRACION, pctAciertos, periodoDe } from "@app/nucleo";
 import { COLUMNAS_DECISION, type FilaDecision, aDecision } from "../src/examenes.ts";
 import {
   type FilaPuntuacion, type FilaSetupPuntuado, type Ficha, type Jugador, type MesAciertos, type SetupJugado, type TipoSesion, claveSetup,
@@ -124,8 +124,10 @@ for (const [usuario, { ficha, antes, mesesAntes }] of fichas) {
   const u = texto(usuario);
   if (j !== antes) {
     const ultima = iso(Math.max(j.ultima!, antes.ultima ?? 0));
+    // la temporada, la de la última partida; sin reinicios entre temporadas (herramienta local)
     filasUsuarios.push(`(${u}, ${numero(j.glicko.puntuacion)}, ${numero(j.glicko.margen)}, ${numero(j.glicko.volatilidad)}, ${j.partidas}, `
-      + `${texto(ultima)}, ${texto(iso(j.ultima!))})`);
+      + `${texto(ultima)}, ${texto(iso(j.ultima!))}, ${texto(periodoDe("temporada", Date.parse(ultima)).clave)}, `
+      + `${j.partidas >= CALIBRACION ? numero(j.glicko.puntuacion) : "NULL"})`);
   }
   for (const [fecha, puntuacion] of ficha.dias) filasDias.push(`(${u}, ${texto(fecha)}, ${numero(puntuacion)})`);
   for (const [mes, m] of ficha.meses) {
@@ -134,9 +136,9 @@ for (const [usuario, { ficha, antes, mesesAntes }] of fichas) {
     filasMeses.push(`(${u}, ${texto(mes)}, ${c.buenas}, ${c.decisiones}, ${numero(pctAciertos(c))}, ${texto(iso(m.alcanzado))})`);
   }
 }
-insertar("INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado)", filasUsuarios,
+insertar("INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado, temporada, maxima)", filasUsuarios,
   `ON CONFLICT (usuario) DO UPDATE SET puntuacion = excluded.puntuacion, margen = excluded.margen, volatilidad = excluded.volatilidad,
-  partidas = excluded.partidas, ultima = excluded.ultima, alcanzado = excluded.alcanzado`);
+  partidas = excluded.partidas, ultima = excluded.ultima, alcanzado = excluded.alcanzado, temporada = excluded.temporada, maxima = excluded.maxima`);
 insertar("INSERT INTO puntuaciones_dias (usuario, fecha, puntuacion)", filasDias,
   "ON CONFLICT (usuario, fecha) DO UPDATE SET puntuacion = excluded.puntuacion");
 insertar("INSERT INTO aciertos_mes (usuario, mes, buenas, decisiones, pct, alcanzado)", filasMeses,

@@ -10,7 +10,8 @@
  */
 import {
   CALIBRACION, type ConteoAciertos, type DecisionRevelada, type Dificultad, type Division, type Glicko, MARGEN_INICIAL, PUNTUACION_INICIAL,
-  type Rango, VOLATILIDAD_INICIAL, envejecer, fechaUtc, jugarPartida, pctAciertos, periodoDe, rangoDe, setupInicial, sumarAcierto,
+  type Rango, VOLATILIDAD_INICIAL, envejecer, fechaUtc, insigniaDe, jugarPartida, pctAciertos, periodoDe, rangoDe, reiniciar,
+  setupInicial, sumarAcierto,
 } from "@app/nucleo";
 import { exigirRegistrado } from "./acceso";
 import type { Usuario } from "./auth";
@@ -18,6 +19,7 @@ import type { Env } from "./env";
 import { COLUMNAS_DECISION, type FilaDecision, aDecision } from "./examenes";
 import { json } from "./http";
 import { esLeyenda } from "./rankings";
+import { insigniasDe, sentenciasCerrarTemporada } from "./temporadas";
 
 /** `calibrando`: las partidas jugadas mientras sean menos de 20, si no null. `leyenda`: false hasta la tarea 9. */
 export interface VistaRango { puntuacion: number; rango: Rango; division: Division; calibrando: number | null; leyenda: boolean }
@@ -41,7 +43,10 @@ export interface MesAciertos { conteo: ConteoAciertos; alcanzado: number }
  * Lo de un usuario mientras se puntúa: el jugador, los setups que ya no puntúan (los ya puntuados y los que vio fuera del
  * examen), su puntuación al acabar cada día UTC y su conteo de cada mes. `jugarPendiente` la va cambiando.
  */
-export interface Ficha { jugador: Jugador; puntuados: Set<string>; dias: Map<string, number>; meses: Map<string, MesAciertos> }
+export interface Ficha {
+  jugador: Jugador; puntuados: Set<string>; dias: Map<string, number>; meses: Map<string, MesAciertos>;
+  maxima?: number | null;   // la puntuación más alta de la temporada con la calibración hecha (la insignia, spec del hito 9, §5.3)
+}
 /**
  * Lo que pasó con una respuesta: puntúa (1, con `puntos`) o no (0: no es de examen, o ese setup ya no puntuaba). Si
  * puntúa, `usuario` es el jugador con el que jugó la partida (ya envejecido), para repetir la del setup si choca al
@@ -75,6 +80,7 @@ export function jugarPendiente(f: Ficha, setups: Map<string, SetupJugado>, p: Pe
   const usuario = j.ultima === null ? j.glicko : envejecer(j.glicko, diasUtc(j.ultima, instante));
   const partida = jugarPartida(usuario, s.glicko, d);
   f.jugador = { glicko: partida.usuario, partidas: j.partidas + 1, ultima: instante };
+  if (f.jugador.partidas >= CALIBRACION) f.maxima = Math.max(f.maxima ?? -Infinity, partida.usuario.puntuacion);
   setups.set(clave, { glicko: partida.setup, partidas: s.partidas + 1 });
   f.puntuados.add(d.setup);
   f.dias.set(fechaUtc(instante), partida.usuario.puntuacion);
@@ -91,7 +97,9 @@ export function vistaDe(j: Jugador): VistaRango {
   return { puntuacion, rango, division, calibrando: j.partidas < CALIBRACION ? j.partidas : null, leyenda: false };
 }
 
-export interface FilaPuntuacion { puntuacion: number; margen: number; volatilidad: number; partidas: number; ultima: string }
+export interface FilaPuntuacion {
+  puntuacion: number; margen: number; volatilidad: number; partidas: number; ultima: string; temporada?: string | null; maxima?: number | null;
+}
 export interface FilaSetupPuntuado { setup: string; nivel: number; puntuacion: number; margen: number; volatilidad: number; partidas: number }
 interface FilaMes { buenas: number; decisiones: number; alcanzado: string }
 
@@ -107,7 +115,9 @@ const MAX_PARAMETROS = 100;
 
 /** Lo que hace falta para puntuar las pendientes de un usuario, leído en dos viajes a D1. */
 interface Leido { pendientes: Pendiente[]; jugador: Jugador; setups: Map<string, SetupJugado>; puntuados: Set<string>; mes: string;
-  delMes: MesAciertos | undefined }
+  delMes: MesAciertos | undefined;
+  temporada: { clave: string; inicio: string; vieja: boolean };   // vieja: la fila es de una temporada anterior y se reinicia antes de jugar
+  maxima: number | null }
 
 async function leer(db: D1Database, usuarioId: string, ahora: number): Promise<Leido | null> {
   // las reveladas: entrenamiento y fondeo al responder; examen y reto diario, con la sesión ya terminada. Por el índice
@@ -122,7 +132,7 @@ async function leer(db: D1Database, usuarioId: string, ahora: number): Promise<L
   const ids = [...new Set(results.map((f) => f.setup))];
   const mes = periodoDe("mes", ahora).clave;
   const [usuario, setups, puntuados, delMes] = await db.batch([
-    db.prepare("SELECT puntuacion, margen, volatilidad, partidas, ultima FROM puntuaciones WHERE usuario = ?").bind(usuarioId),
+    db.prepare("SELECT puntuacion, margen, volatilidad, partidas, ultima, temporada, maxima FROM puntuaciones WHERE usuario = ?").bind(usuarioId),
     db.prepare(`SELECT setup, nivel, puntuacion, margen, volatilidad, partidas FROM puntuaciones_setups WHERE setup IN (${lista(ids.length)})`)
       .bind(...ids),
     // también los que no puntuaron (0): los que llegaron en una fusión (spec §18) o se vieron fuera del examen
@@ -132,9 +142,15 @@ async function leer(db: D1Database, usuarioId: string, ahora: number): Promise<L
   ]);
   const filaUsuario = (usuario.results[0] as FilaPuntuacion | undefined) ?? null;
   const filaMes = delMes.results[0] as FilaMes | undefined;
+  const actual = periodoDe("temporada", ahora);
+  // de una temporada anterior: se guarda y se reinicia en el mismo lote que juega (si la tarea programada no lo hizo ya)
+  const vieja = !!filaUsuario?.temporada && filaUsuario.temporada < actual.clave;
+  const jugador = jugadorDe(filaUsuario);
   return {
     pendientes: results.map((f) => ({ tipo: f.tipo, d: aDecision(f) })),
-    jugador: jugadorDe(filaUsuario),
+    jugador: vieja ? { ...jugador, glicko: reiniciar(jugador.glicko) } : jugador,
+    temporada: { clave: actual.clave, inicio: iso(actual.inicio), vieja },
+    maxima: vieja ? null : filaUsuario?.maxima ?? null,
     setups: new Map((setups.results as FilaSetupPuntuado[]).map((f) => [claveSetup(f.setup, f.nivel), setupDeFila(f)])),
     puntuados: new Set((puntuados.results as { setup: string }[]).map((f) => f.setup)),
     mes,
@@ -172,7 +188,8 @@ type Resultado = { porSetup: Map<string, number>; cambio: CambioPuntuacion | nul
  * - Los setups van con su propia comprobación; uno que chocó se relee y se repite una vez (decisión 3 del plan).
  */
 async function escribir(db: D1Database, usuarioId: string, l: Leido, ahora: number): Promise<Resultado | null> {
-  const ficha: Ficha = { jugador: l.jugador, puntuados: l.puntuados, dias: new Map(), meses: new Map(l.delMes ? [[l.mes, l.delMes]] : []) };
+  const ficha: Ficha = { jugador: l.jugador, puntuados: l.puntuados, dias: new Map(), meses: new Map(l.delMes ? [[l.mes, l.delMes]] : []),
+                         maxima: l.maxima };
   const setups = new Map(l.setups);
   const jugadas = l.pendientes.map((p) => jugarPendiente(ficha, setups, p, ahora));
   const partidas = jugadas.filter((j) => j.puntua === 1);
@@ -183,15 +200,18 @@ async function escribir(db: D1Database, usuarioId: string, l: Leido, ahora: numb
         valores: [usuarioId, nuevo.partidas, nuevo.glicko.puntuacion, cuando] }
     : SIN_GUARDA;   // sin partidas solo hay «no puntúa», que sale del tipo y de lo ya puntuado: no depende de este lote
 
-  const sentencias: D1PreparedStatement[] = [];
+  // la temporada vieja se guarda y se reinicia antes de nada (idempotente: si la tarea se adelantó, no cambia nada)
+  const sentencias: D1PreparedStatement[] = l.temporada.vieja
+    ? sentenciasCerrarTemporada(db, l.temporada.clave, l.temporada.inicio, usuarioId) : [];
+  const filaUsuario = sentencias.length;
   if (partidas.length) {
     sentencias.push(db.prepare(
-      `INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado, temporada, maxima) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (usuario) DO UPDATE SET puntuacion = excluded.puntuacion, margen = excluded.margen, volatilidad = excluded.volatilidad,
-         partidas = excluded.partidas, ultima = excluded.ultima, alcanzado = excluded.alcanzado
+         partidas = excluded.partidas, ultima = excluded.ultima, alcanzado = excluded.alcanzado, temporada = excluded.temporada, maxima = excluded.maxima
        WHERE puntuaciones.partidas = ?`,
-    ).bind(usuarioId, nuevo.glicko.puntuacion, nuevo.glicko.margen, nuevo.glicko.volatilidad, nuevo.partidas, cuando, cuando,
-           l.jugador.partidas));   // 0 si no tenía fila: si otra la crea entretanto, choca
+    ).bind(usuarioId, nuevo.glicko.puntuacion, nuevo.glicko.margen, nuevo.glicko.volatilidad, nuevo.partidas, cuando, cuando, l.temporada.clave,
+           ficha.maxima ?? null, l.jugador.partidas));   // 0 si no tenía fila: si otra la crea entretanto, choca
   }
   const inicioPuntuadas = sentencias.length;
   for (const t of trozos(partidas, Math.floor((MAX_PARAMETROS - g.valores.length) / 3))) {
@@ -221,7 +241,7 @@ async function escribir(db: D1Database, usuarioId: string, l: Leido, ahora: numb
   if (delMes && delMes !== l.delMes) sentencias.push(sentenciaMes(db, usuarioId, l.mes, delMes, g));
 
   const resultados = await db.batch(sentencias);
-  if (partidas.length && resultados[0].meta.changes === 0) return null;   // otra petición del mismo usuario se adelantó
+  if (partidas.length && resultados[filaUsuario].meta.changes === 0) return null;   // otra petición del mismo usuario se adelantó
 
   const devueltos = <T>(desde: number, hasta: number) => resultados.slice(desde, hasta).flatMap((r) => r.results as T[]);
   const marcadas = new Set(devueltos<{ id: number }>(inicioPuntuadas, finPuntuadas).map((f) => f.id));
@@ -292,22 +312,33 @@ export async function vistaRango(db: D1Database, usuarioId: string): Promise<Vis
   return vistaDe(jugadorDe(fila));
 }
 
-/** La gráfica de la puntuación, un punto por día UTC (la de «Tu rango» y la del perfil público). */
-export async function graficaDe(db: D1Database, usuarioId: string): Promise<{ fecha: string; puntuacion: number }[]> {
-  const { results } = await db.prepare("SELECT fecha, puntuacion FROM puntuaciones_dias WHERE usuario = ? ORDER BY fecha").bind(usuarioId)
-    .all<{ fecha: string; puntuacion: number }>();
+/** La gráfica de la puntuación, un punto por día UTC (la de «Tu rango», desde el inicio de la temporada, y la del perfil público). */
+export async function graficaDe(db: D1Database, usuarioId: string, desde?: string): Promise<{ fecha: string; puntuacion: number }[]> {
+  const { results } = await db.prepare(`SELECT fecha, puntuacion FROM puntuaciones_dias WHERE usuario = ?${desde ? " AND fecha >= ?" : ""} ORDER BY fecha`)
+    .bind(usuarioId, ...(desde ? [desde] : [])).all<{ fecha: string; puntuacion: number }>();
   return results.map((d) => ({ fecha: d.fecha, puntuacion: Math.round(d.puntuacion) }));
 }
 
 /**
- * GET /api/yo/rango: la vista, la puntuación en que empieza el tramo de arriba (null en Maestro I) y la gráfica, un punto
- * por día UTC. Antes puntúa lo pendiente (lo del invitado recién registrado).
+ * GET /api/yo/rango: la vista, la puntuación en que empieza el tramo de arriba (null en Maestro I), la gráfica de la
+ * temporada (un punto por día UTC), la temporada, el mejor rango de la temporada y las insignias de las anteriores (spec
+ * del hito 9, §5.6). Antes puntúa lo pendiente (lo del invitado recién registrado, o un torneo ya cerrado).
  */
 export async function verRango(env: Env, usuario: Usuario): Promise<Response> {
   exigirRegistrado(usuario);
-  await puntuarPendientes(env.DB, usuario, Date.now());
-  const [vista, grafica] = await Promise.all([vistaRango(env.DB, usuario.id), graficaDe(env.DB, usuario.id)]);
+  const ahora = Date.now();
+  await puntuarPendientes(env.DB, usuario, ahora);
+  const temporada = periodoDe("temporada", ahora);
+  const [fila, grafica, insignias] = await Promise.all([
+    env.DB.prepare("SELECT puntuacion, margen, volatilidad, partidas, ultima, temporada, maxima FROM puntuaciones WHERE usuario = ?").bind(usuario.id)
+      .first<FilaPuntuacion>(),
+    graficaDe(env.DB, usuario.id, iso(temporada.inicio).slice(0, 10)),
+    insigniasDe(env.DB, usuario.id),
+  ]);
+  const vista = vistaDe(jugadorDe(fila));
   const { siguiente } = rangoDe(vista.puntuacion);
   const leyenda = vista.calibrando === null && await esLeyenda(env.DB, usuario.id, vista.puntuacion);
-  return json({ ...vista, leyenda, siguiente: siguiente === null ? null : Math.ceil(siguiente), grafica });
+  const mejor = fila?.temporada === temporada.clave && fila.maxima != null ? insigniaDe(fila.maxima) : null;
+  return json({ ...vista, leyenda, siguiente: siguiente === null ? null : Math.ceil(siguiente), grafica,
+                temporada: { clave: temporada.clave, cierra: iso(temporada.fin) }, mejor, insignias });
 }

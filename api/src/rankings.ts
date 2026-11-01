@@ -37,7 +37,7 @@ const DIA_MS = 86_400_000;
 /** Cómo se lee cada ranking: su tabla (alias `x`), la columna del periodo, la cifra que ordena y los requisitos. */
 interface Definicion {
   periodo: TipoPeriodo | null;
-  desde: string;                 // FROM … x LEFT JOIN usuarios u
+  desde: (cerrado: boolean) => string;   // FROM … x LEFT JOIN usuarios u
   columnaPeriodo: string | null;
   orden: string;                 // la cifra guardada (de mayor a menor)
   requisito: (cerrado: boolean) => string;
@@ -46,18 +46,21 @@ interface Definicion {
 }
 
 const DEFINICIONES: Record<TipoRanking, Definicion> = {
+  // por temporada (spec del hito 9, §5.4): la actual, en vivo; una cerrada, tal como acabó (lo guardado al cerrarla)
   puntuacion: {
-    periodo: null, desde: "puntuaciones x JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: null, orden: "x.puntuacion",
-    requisito: () => `x.partidas >= ${CALIBRACION} AND x.ultima >= ?hace`, extra: "x.partidas, x.ultima", cifra: Math.round,
+    periodo: "temporada",
+    desde: (cerrado) => (cerrado ? "temporadas_rango x LEFT JOIN usuarios u ON u.id = x.usuario" : "puntuaciones x JOIN usuarios u ON u.id = x.usuario"),
+    columnaPeriodo: "x.temporada", orden: "x.puntuacion",
+    requisito: (cerrado) => `x.partidas >= ${CALIBRACION}${cerrado ? "" : " AND x.ultima >= ?hace"}`, extra: "x.partidas, x.ultima", cifra: Math.round,
   },
   // mientras dura la temporada sale todo el que sigue en pie; al cerrar, solo quien llegó a 50 setups en 10 días
   torneo: {
-    periodo: "temporada", desde: "torneos_fondeo x LEFT JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: "x.temporada", orden: "x.puntos",
+    periodo: "temporada", desde: () => "torneos_fondeo x LEFT JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: "x.temporada", orden: "x.puntos",
     requisito: (cerrado) => `x.estado IN ('en_curso', 'terminada')${cerrado ? ` AND x.dias >= ${DIAS_MINIMOS_TORNEO} AND x.setups >= ${SETUPS_MINIMOS_TORNEO}` : ""}`,
     extra: "x.dias, x.estado, x.setups, x.saldo, x.caida", cifra: (v) => v,
   },
   aciertos: {
-    periodo: "mes", desde: "aciertos_mes x LEFT JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: "x.mes", orden: "x.pct",
+    periodo: "mes", desde: () => "aciertos_mes x LEFT JOIN usuarios u ON u.id = x.usuario", columnaPeriodo: "x.mes", orden: "x.pct",
     // las decisiones de examen del mes (spec del 2026-10-29, §4.4)
     requisito: () => `x.pct IS NOT NULL AND x.decisiones >= ${MIN_DECISIONES_ACIERTOS}`, extra: "x.decisiones", cifra: (v) => v,
   },
@@ -121,9 +124,9 @@ async function lista(env: Env, tipo: TipoRanking, periodo: string | null, cerrad
   const d = DEFINICIONES[tipo];
   const { donde, valores } = consulta(d, periodo, cerrado, ahora);
   const [filas, cuenta] = await env.DB.batch<FilaLeida | { n: number }>([
-    env.DB.prepare(`SELECT x.usuario, u.apodo, u.oculto, ${d.orden} AS valor, x.alcanzado, ${d.extra} FROM ${d.desde}
+    env.DB.prepare(`SELECT x.usuario, u.apodo, u.oculto, ${d.orden} AS valor, x.alcanzado, ${d.extra} FROM ${d.desde(cerrado)}
                     WHERE ${donde} AND ${visible(cerrado)} ORDER BY ${d.orden} DESC, x.alcanzado ASC LIMIT ${LISTA}`).bind(...valores),
-    env.DB.prepare(`SELECT COUNT(*) AS n FROM ${d.desde} WHERE ${donde} AND ${visible(cerrado)}`).bind(...valores),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM ${d.desde(cerrado)} WHERE ${donde} AND ${visible(cerrado)}`).bind(...valores),
   ]);
   const resultado = {
     filas: (filas.results as FilaLeida[]).map((f, i) => aFila(tipo, d, f, i + 1)),
@@ -141,7 +144,7 @@ function loQueFalta(tipo: TipoRanking, f: FilaLeida, cerrado: boolean, ahora: nu
   switch (tipo) {
     case "puntuacion":
       if ((f.partidas ?? 0) < CALIBRACION) return { motivo: "calibrando", falta: CALIBRACION - (f.partidas ?? 0) };
-      if (Date.parse(f.ultima ?? "") < ahora - DIAS_ACTIVO * DIA_MS) return { motivo: "inactivo" };
+      if (!cerrado && Date.parse(f.ultima ?? "") < ahora - DIAS_ACTIVO * DIA_MS) return { motivo: "inactivo" };
       return null;
     case "torneo":
       if (f.estado === "perdida") return { motivo: "perdida" };
@@ -154,11 +157,11 @@ function loQueFalta(tipo: TipoRanking, f: FilaLeida, cerrado: boolean, ahora: nu
   }
 }
 
-const SIN_FILA: Record<TipoRanking, Pick<TuFila, "motivo" | "falta">> = {
-  puntuacion: { motivo: "calibrando", falta: CALIBRACION },
-  torneo: { motivo: "sin_participar" },
-  aciertos: { motivo: "faltan_decisiones", falta: MIN_DECISIONES_ACIERTOS },
-};
+/** Tu fila cuando no tienes ninguna: en una temporada de Puntuación ya cerrada, es que no jugaste en ella. */
+function sinFila(tipo: TipoRanking, cerrado: boolean): Pick<TuFila, "motivo" | "falta"> {
+  if (tipo === "puntuacion") return cerrado ? { motivo: "sin_participar" } : { motivo: "calibrando", falta: CALIBRACION };
+  return tipo === "torneo" ? { motivo: "sin_participar" } : { motivo: "faltan_decisiones", falta: MIN_DECISIONES_ACIERTOS };
+}
 
 /**
  * Tu fila: el puesto es 1 + los visibles que van delante (cifra mayor, o igual y alcanzada antes); el total, los visibles
@@ -168,17 +171,17 @@ async function tuFila(db: D1Database, tipo: TipoRanking, periodo: string | null,
                       ahora: number): Promise<TuFila> {
   const d = DEFINICIONES[tipo];
   const propia = await db.prepare(
-    `SELECT x.usuario, u.apodo, u.oculto, ${d.orden} AS valor, x.alcanzado, ${d.extra} FROM ${d.desde}
+    `SELECT x.usuario, u.apodo, u.oculto, ${d.orden} AS valor, x.alcanzado, ${d.extra} FROM ${d.desde(cerrado)}
      WHERE x.usuario = ?${d.columnaPeriodo ? ` AND ${d.columnaPeriodo} = ?` : ""}`,
   ).bind(usuarioId, ...(d.columnaPeriodo ? [periodo] : [])).first<FilaLeida>();
-  if (!propia) return { puesto: null, total, cifra: null, ...SIN_FILA[tipo] };
+  if (!propia) return { puesto: null, total, cifra: null, ...sinFila(tipo, cerrado) };
   const cifra = d.cifra(propia.valor);
   const detalle = tipo === "torneo" ? detalleTorneo(propia) : {};
   const falta = loQueFalta(tipo, propia, cerrado, ahora);
   if (falta) return { puesto: null, total, cifra, ...falta, ...detalle };
   const { donde, valores } = consulta(d, periodo, cerrado, ahora);
   const delante = await db.prepare(
-    `SELECT COUNT(*) AS n FROM ${d.desde} WHERE ${donde} AND ${visible(cerrado)}
+    `SELECT COUNT(*) AS n FROM ${d.desde(cerrado)} WHERE ${donde} AND ${visible(cerrado)}
        AND (${d.orden} > ? OR (${d.orden} = ? AND x.alcanzado < ?)) AND (x.usuario IS NULL OR x.usuario != ?)`,
   ).bind(...valores, propia.valor, propia.valor, propia.alcanzado, usuarioId).first<{ n: number }>();
   const motivo: TuFila["motivo"] = propia.apodo === null ? "sin_apodo" : propia.oculto === 1 ? "oculto" : null;
@@ -192,14 +195,14 @@ export async function posicionEn(db: D1Database, tipo: TipoRanking, periodo: str
   const d = DEFINICIONES[tipo];
   const cerrado = d.periodo !== null && periodo !== periodoDe(d.periodo, ahora).clave;
   const { donde, valores } = consulta(d, periodo, cerrado, ahora);
-  const cuenta = await db.prepare(`SELECT COUNT(*) AS n FROM ${d.desde} WHERE ${donde} AND ${visible(cerrado)}`).bind(...valores).first<{ n: number }>();
+  const cuenta = await db.prepare(`SELECT COUNT(*) AS n FROM ${d.desde(cerrado)} WHERE ${donde} AND ${visible(cerrado)}`).bind(...valores).first<{ n: number }>();
   return tuFila(db, tipo, periodo, cerrado, cuenta?.n ?? 0, usuarioId, ahora);
 }
 
 /** Si una puntuación es Leyenda: de los 10 primeros visibles del ranking de puntuación, y al menos Experto. */
 export async function esLeyenda(db: D1Database, usuarioId: string, puntuacion: number): Promise<boolean> {
   if (!esLeyendable(rangoDe(puntuacion).rango)) return false;
-  const tu = await posicionEn(db, "puntuacion", null, usuarioId);
+  const tu = await posicionEn(db, "puntuacion", periodoActual("puntuacion"), usuarioId);
   return tu.motivo === null && tu.puesto !== null && tu.puesto <= LEYENDAS;
 }
 

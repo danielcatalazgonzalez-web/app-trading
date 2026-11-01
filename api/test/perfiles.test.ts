@@ -68,15 +68,17 @@ describe("perfil de una cuenta pública", () => {
     expect(cuerpo.publico).toEqual({ grafica: [], aciertosMes: null, fondeos: [], racha: { actual: 0, maxima: 0 }, diarios: [] });
   });
 
-  it("la gráfica es la de «Tu rango», redondeada, un punto por día", async () => {
+  it("la gráfica es la de «Tu rango», la de la temporada, redondeada y con un punto por día", async () => {
     const p = await jugador("Pepe_Trader", { publica: true });
-    await env.DB.batch([["2026-10-01", 1500.4], ["2026-10-02", 1512.5], ["2026-10-04", 1498.6]].map(([f, x]) =>
+    const inicio = periodoDe("temporada", Date.now()).inicio;
+    const dia = (n: number) => new Date(inicio + n * 86_400_000).toISOString().slice(0, 10);
+    await env.DB.batch([[dia(-1), 1490], [dia(0), 1500.4], [dia(1), 1512.5], [dia(3), 1498.6]].map(([f, x]) =>
       env.DB.prepare("INSERT INTO puntuaciones_dias (usuario, fecha, puntuacion) VALUES (?, ?, ?)").bind(p.id, f, x)));
     const { publico } = await (await perfil(await token(), "Pepe_Trader")).json<{ publico: { grafica: unknown[] } }>();
     const suya = await (await pedir("GET", "/api/yo/rango", { token: p.t })).json<{ grafica: unknown[] }>();
     expect(publico.grafica).toEqual(suya.grafica);
     expect(publico.grafica).toEqual([
-      { fecha: "2026-10-01", puntuacion: 1500 }, { fecha: "2026-10-02", puntuacion: 1513 }, { fecha: "2026-10-04", puntuacion: 1499 },
+      { fecha: dia(0), puntuacion: 1500 }, { fecha: dia(1), puntuacion: 1513 }, { fecha: dia(3), puntuacion: 1499 },
     ]);
   });
 

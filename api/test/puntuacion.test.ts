@@ -555,8 +555,8 @@ describe("GET /api/yo/rango", () => {
 
   it("sin partidas: 1500, calibrando 0 y la gráfica vacía", async () => {
     const r = await rango(await token());
-    expect(await r.json()).toEqual({ puntuacion: 1500, rango: "intermedio", division: 2, calibrando: 0, leyenda: false,
-                                     siguiente: Math.ceil(rangoDe(1500).siguiente!), grafica: [] });
+    expect(await r.json()).toMatchObject({ puntuacion: 1500, rango: "intermedio", division: 2, calibrando: 0, leyenda: false,
+                                           siguiente: Math.ceil(rangoDe(1500).siguiente!), grafica: [], mejor: null, insignias: [] });
   });
 
   it("da la vista, lo que falta al siguiente corte y la gráfica con un punto por día", async () => {
@@ -571,8 +571,10 @@ describe("GET /api/yo/rango", () => {
     expect(r.status).toBe(200);
     const p = Math.round((await puntuacionDe(id))!.puntuacion);
     const { siguiente, ...delRango } = rangoDe(p);
-    expect(await r.json()).toEqual({ puntuacion: p, ...delRango, calibrando: 2, leyenda: false, siguiente: Math.ceil(siguiente!),
-                                     grafica: [{ fecha: ayer, puntuacion: 1490 }, { fecha: hoy, puntuacion: p }] });
+    // la gráfica es la de la temporada: el primer día de una, «ayer» ya es de la anterior
+    const desde = new Date(periodoDe("temporada", Date.now()).inicio).toISOString().slice(0, 10);
+    expect(await r.json()).toMatchObject({ puntuacion: p, ...delRango, calibrando: 2, leyenda: false, siguiente: Math.ceil(siguiente!),
+                                           grafica: [{ fecha: ayer, puntuacion: 1490 }, { fecha: hoy, puntuacion: p }].filter((d) => d.fecha >= desde) });
   });
 });
 

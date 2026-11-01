@@ -87,6 +87,7 @@ export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number)
     `UPDATE diario_semanas SET usuario = NULL WHERE usuario ${en} AND semana < '${semana}'`,
     `DELETE FROM diario_semanas WHERE usuario ${en}`,
     `UPDATE torneos_fondeo SET usuario = NULL, sesion = NULL WHERE usuario ${en} AND temporada < '${temporada}'`,
+    `UPDATE temporadas_rango SET usuario = NULL WHERE usuario ${en}`,   // todas son de temporadas cerradas
     `DELETE FROM torneos_fondeo WHERE usuario ${en}`,
     `DELETE FROM retos_fondeo WHERE usuario ${en}`,   // antes que sus sesiones (clave ajena)
     `DELETE FROM diarios_jugados WHERE usuario ${en}`,
