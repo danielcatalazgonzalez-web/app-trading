@@ -24,7 +24,7 @@ const ahora = Date.now();
 const iso = (ms: number) => new Date(ms).toISOString();
 const borrar = [
   `DELETE FROM dias_torneo WHERE usuario LIKE '${PREFIJO}%'`,
-  ...["aciertos_mes", "diario_semanas", "torneos_fondeo", "puntuaciones_dias", "puntuaciones"].map((t) => `DELETE FROM ${t} WHERE usuario LIKE '${PREFIJO}%'`),
+  ...["aciertos_mes", "diario_semanas", "torneos_fondeo", "puntuaciones_dias", "puntuaciones", "medallas", "temporadas_rango"].map((t) => `DELETE FROM ${t} WHERE usuario LIKE '${PREFIJO}%'`),
   `DELETE FROM usuarios WHERE id LIKE '${PREFIJO}%'`,
 ];
 
