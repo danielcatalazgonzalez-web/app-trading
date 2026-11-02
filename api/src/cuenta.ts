@@ -67,7 +67,7 @@ export function sentenciasBorrarUsuario(env: Env, usuarioId: string, ahora: numb
 }
 
 /**
- * Lo mismo para varios usuarios a la vez (como mucho 100, el tope de parámetros de D1): 25 sentencias en total. Los
+ * Lo mismo para varios usuarios a la vez (como mucho 100, el tope de parámetros de D1): 23 sentencias en total. Los
  * totales por periodo (spec del hito 8, §7.3): los del periodo en curso en `ahora` (o posterior: el reto diario de
  * mañana ya suma a su semana) se borran; los de periodos cerrados se quedan sin dueño, «Cuenta borrada». La clave de
  * cada periodo va en el texto, no como parámetro, para no pasar de 100: sale de `periodoDe`, nunca de la petición.
@@ -96,10 +96,11 @@ export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number)
      WHERE usuario ${en} AND semana IN (SELECT semana FROM semanales WHERE cerrado IS NOT NULL)`,
     `DELETE FROM semanal_participantes WHERE usuario ${en}`,
     `DELETE FROM medallas WHERE usuario ${en}`,
-    // en sus duelos, «Cuenta borrada» (el otro sigue viendo el suyo)
-    `UPDATE duelos SET retador = NULL WHERE retador ${en}`,
-    `UPDATE duelos SET rival = NULL WHERE rival ${en}`,
-    `UPDATE duelos SET para = NULL WHERE para ${en}`,
+    // en sus duelos, «Cuenta borrada» (el otro sigue viendo el suyo), los tres papeles en una sentencia
+    `WITH x(id) AS (VALUES ${ids.map(() => "(?)").join(", ")})
+     UPDATE duelos SET retador = CASE WHEN retador IN (SELECT id FROM x) THEN NULL ELSE retador END,
+       rival = CASE WHEN rival IN (SELECT id FROM x) THEN NULL ELSE rival END, para = CASE WHEN para IN (SELECT id FROM x) THEN NULL ELSE para END
+     WHERE retador IN (SELECT id FROM x) OR rival IN (SELECT id FROM x) OR para IN (SELECT id FROM x)`,
     `DELETE FROM torneos_fondeo WHERE usuario ${en}`,
     `DELETE FROM retos_fondeo WHERE usuario ${en}`,   // antes que sus sesiones (clave ajena)
     `DELETE FROM diarios_jugados WHERE usuario ${en}`,

@@ -24,11 +24,12 @@ export async function medallasDe(db: D1Database, usuarioId: string): Promise<Med
 export async function medallasCompetitivo(db: D1Database, ahora: number): Promise<boolean> {
   const temporada = periodoAnterior("temporada", periodoDe("temporada", ahora).clave);
   const marca = `competitivo:${temporada}`;
-  const [hecho, abiertas] = await db.batch([
-    db.prepare("SELECT 1 FROM cierres WHERE clave = ?").bind(marca),
-    db.prepare("SELECT 1 FROM torneos_fondeo WHERE temporada = ? AND estado = 'en_curso' LIMIT 1").bind(temporada),
-  ]);
-  if (hecho.results.length || abiertas.results.length) return false;
+  // una consulta: la tarea lo mira en casi todas las pasadas
+  const toca = await db.prepare(
+    `SELECT NOT EXISTS (SELECT 1 FROM cierres WHERE clave = ?)
+       AND NOT EXISTS (SELECT 1 FROM torneos_fondeo WHERE temporada = ? AND estado = 'en_curso') AS toca`,
+  ).bind(marca, temporada).first<{ toca: number }>();
+  if (!toca?.toca) return false;
   const cuando = new Date(ahora).toISOString();
   await db.batch([
     db.prepare(

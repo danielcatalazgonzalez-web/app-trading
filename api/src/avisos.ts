@@ -234,7 +234,8 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
     // lo último: cada uno puntúa también al entrar en la app, y la tarea recoge a los que no vuelven
     ["puntuar el torneo semanal", () => puntuarSemanal(env.DB, ahora)],
   ];
-  for (const [nombre, hacer] of mantenimiento) if (await paso(nombre, hacer, 0)) break;
+  // preparar retos ya es lo pesado de la pasada (8 días de golpe al desplegar): el mantenimiento espera a la siguiente
+  if (preparados === 0) for (const [nombre, hacer] of mantenimiento) if (await paso(nombre, hacer, 0)) break;
   return { preparados, avisos: avisos.enviados, recordatorios: recordatorios.enviados, borradas: avisos.borradas + recordatorios.borradas, invitadosBorrados };
 }
 

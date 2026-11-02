@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { claveAvisos, tareaProgramada } from "../src/avisos";
 import type { Env } from "../src/env";
-import { TOPE_CONSULTAS, contarConsultas, decodificarSub, pedir, sembrarReserva, token } from "./ayudas";
+import { TOPE_CONSULTAS, contarConsultas, decodificarSub, pedir, sembrarReserva, sinTemporadasPorCerrar, token } from "./ayudas";
 import { deB64u, descifrar, suscripcionDePrueba } from "./push-ayudas";
 
 type Envio = { url: string; cabeceras: Record<string, string>; cuerpo: Uint8Array };
@@ -203,6 +203,18 @@ describe("la tarea programada aguanta y no gasta de más", () => {
     expect(aviso).toHaveBeenCalledTimes(1);
     await tareaProgramada(env, ahora, servicioPush().hacerFetch);   // ya está todo preparado: no vuelve a contar
     expect(aviso).toHaveBeenCalledTimes(1);
+  });
+
+  it("en una pasada que prepara retos, el mantenimiento espera a la siguiente: juntos podrían pasar del tope de D1 (revisión final)", async () => {
+    await sembrarReserva(8, 20, 76_000);
+    const ahora = Date.now();
+    await sinTemporadasPorCerrar(ahora);
+    const invitado = crypto.randomUUID();   // 40 días sin nada
+    await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES (?, 1, ?)").bind(invitado, new Date(ahora - 40 * 86_400_000).toISOString()).run();
+    const primera = await tareaProgramada(env, ahora, servicioPush().hacerFetch);
+    expect(primera.preparados).toBeGreaterThan(0);
+    expect(primera.invitadosBorrados).toBe(0);
+    expect(await tareaProgramada(env, ahora, servicioPush().hacerFetch)).toMatchObject({ preparados: 0, invitadosBorrados: 1 });
   });
 });
 
