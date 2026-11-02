@@ -22,3 +22,10 @@ app/playwright-report/
 api/.env.publicar
 .env*.local
 .dev.vars
+
+# Herramientas locales de Claude: skills, configuración, registros de trabajo y mapa del código
+.agents/
+skills-lock.json
+.claude/
+.superpowers/
+graphify-out/
