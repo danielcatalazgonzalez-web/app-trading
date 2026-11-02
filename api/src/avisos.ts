@@ -196,7 +196,7 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
 
   if (preparados > 0) {
     await paso("contar la reserva", async () => {
-      const libres = (await env.DB.prepare("SELECT COUNT(*) AS n FROM reserva_diario WHERE estado = 'libre'").first<{ n: number }>())?.n ?? 0;
+      const libres = (await env.DB.prepare("SELECT COUNT(*) AS n FROM reserva_diario WHERE estado = 'libre' AND uso = 'diario'").first<{ n: number }>())?.n ?? 0;
       if (libres < AVISO_RESERVA) console.warn(`Reserva del reto diario: quedan ${libres} setups libres (unos ${Math.floor(libres / 5)} días)`);
     }, undefined);
   }

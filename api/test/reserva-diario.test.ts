@@ -1,8 +1,9 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { FilaSetup } from "../src/catalogo";
-import { sentenciasReservaDiario } from "../src/reserva-diario";
-import { fila, pedir, retirarCatalogo, sembrarFilas, sembrarMes, token } from "./ayudas";
+import { despuesDeDiario, prepararHasta } from "../src/diario";
+import { marcarReservaDiario, sentenciasReservaDiario, sentenciasReservaSemanal } from "../src/reserva-diario";
+import { fila, pedir, retirarCatalogo, sembrarFilas, sembrarMes, sembrarReserva, token } from "./ayudas";
 
 const DIA_MS = 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -90,5 +91,62 @@ describe("la reserva del reto diario", () => {
     const fondeo = await pedir("POST", "/api/fondeo", { token: t, cuerpo: { capital: 10_000, estilo: "intradia", activos: ["rd05"] } });
     expect(fondeo.status).toBe(422);
     expect(await fondeo.json()).toMatchObject({ codigo: "sin_meses" });
+  });
+});
+
+describe("la reserva del torneo semanal (spec del hito 9, §7.4)", () => {
+  const aplicarSemanal = (porActivo?: number) => env.DB.batch(sentenciasReservaSemanal(porActivo).map((s) => env.DB.prepare(s)));
+  const momentos = async (activo: string, uso: string) => (await env.DB.prepare(
+    "SELECT momento FROM reserva_diario WHERE activo = ? AND uso = ? ORDER BY momento",
+  ).bind(activo, uso).all<{ momento: string }>()).results.map((r) => r.momento);
+
+  it("el torneo se queda con los 60 libres más recientes de cada activo, todos posteriores a los del reto diario", async () => {
+    await sembrarFilas(serie("rs01", 20_000, 300));
+    await aplicar();
+    await aplicarSemanal();
+    const delTorneo = await momentos("rs01", "semanal");
+    const delReto = await momentos("rs01", "diario");
+    expect(delTorneo).toHaveLength(60);
+    expect(delReto).toHaveLength(160);
+    expect(delTorneo[0] > delReto.at(-1)!).toBe(true);
+  });
+
+  it("es idempotente: con el activo ya repartido no mueve nada más", async () => {
+    await sembrarFilas(serie("rs02", 21_000, 300));
+    await aplicar();
+    await aplicarSemanal();
+    await env.DB.prepare("UPDATE reserva_diario SET estado = 'usado' WHERE setup = (SELECT setup FROM reserva_diario WHERE activo = 'rs02' AND uso = 'semanal' ORDER BY momento LIMIT 1)").run();
+    await aplicarSemanal();
+    await aplicarSemanal();
+    expect(await momentos("rs02", "semanal")).toHaveLength(60);
+  });
+
+  it("marcar la reserva reparte también la del torneo y la cuenta aparte", async () => {
+    await sembrarFilas(serie("rs03", 22_000, 300));
+    const filas = await marcarReservaDiario(env.DB);
+    expect(filas.find((f) => f.activo === "rs03")).toMatchObject({ semanal: 60, libre: 160 - (filas.find((f) => f.activo === "rs03")!.quemado) });
+  });
+
+  it("el reto diario ya no saca setups del torneo", async () => {
+    await env.DB.prepare("DELETE FROM reserva_diario").run();
+    await sembrarReserva(8, 20, 23_000);
+    await aplicarSemanal(19);   // al reto le queda uno por activo: el segundo día no le llega sin tocar los del torneo
+    await prepararHasta(env.DB, "2024-01-08", "2024-01-01", Date.parse("2024-01-08T00:00:00Z"));
+    const servidos = await env.DB.prepare(
+      "SELECT COUNT(*) AS n, SUM(r.uso = 'semanal') AS delTorneo FROM retos_diarios_setups s JOIN reserva_diario r ON r.setup = s.setup",
+    ).first<{ n: number; delTorneo: number }>();
+    expect(servidos!.n).toBeGreaterThan(0);
+    expect(servidos!.delTorneo).toBe(0);
+  });
+
+  it("el «después» del último del reto diario se recorta en el primero del torneo de su activo", async () => {
+    await env.DB.prepare("DELETE FROM reserva_diario").run();
+    await sembrarReserva(1, 10, 24_000);   // uno cada 12 h; el «después» dura 24 h
+    await aplicarSemanal(4);
+    const { results } = await env.DB.prepare("SELECT setup, momento, uso FROM reserva_diario ORDER BY momento").all<{ setup: string; momento: string; uso: string }>();
+    const ultimoDelReto = results.filter((r) => r.uso === "diario").at(-1)!;
+    const despues = await despuesDeDiario(env, ultimoDelReto.setup, "compra");
+    const ultimaVela = Math.max(...Object.values(despues.velas).flatMap((v) => v!.map((x) => x[0])));
+    expect(ultimaVela + 300).toBeLessThanOrEqual(12 * 3600);   // no pasa del momento del primero del torneo (12 h después)
   });
 });

@@ -33,13 +33,36 @@ export function sentenciasReservaDiario(porActivo = POR_ACTIVO_DIARIO): string[]
   ];
 }
 
-export interface EstadoReservaActivo { activo: string; libre: number; usado: number; quemado: number }
+/**
+ * El bloque del torneo semanal (spec del hito 9, §7.4): de cada activo, sus libres más recientes de la cola, que el reto
+ * diario sirve del más antiguo al más reciente. Así ningún gráfico del reto, de Entrenar, del examen, del fondeo ni de un
+ * duelo llega al tramo del torneo, y el «después» del reto se recorta en el primero del torneo (la cola es la misma). Más
+ * de un año de torneos a uno por activo y semana.
+ */
+export const POR_ACTIVO_SEMANAL = 60;
 
-/** Aplica las sentencias en un lote y devuelve cómo queda la cola de cada activo (para los scripts de carga). */
-export async function marcarReservaDiario(db: D1Database, porActivo = POR_ACTIVO_DIARIO): Promise<EstadoReservaActivo[]> {
-  await db.batch(sentenciasReservaDiario(porActivo).map((s) => db.prepare(s)));
+/** Pasa a uso «semanal» los `porActivo` libres más recientes de cada activo que aún no tenga ninguno. Idempotente. */
+export function sentenciasReservaSemanal(porActivo = POR_ACTIVO_SEMANAL): string[] {
+  if (!Number.isInteger(porActivo) || porActivo <= 0) throw new Error(`porActivo no válido: ${porActivo}`);
+  return [
+    `UPDATE reserva_diario SET uso = 'semanal' WHERE setup IN (
+       SELECT setup FROM (
+         SELECT setup, ROW_NUMBER() OVER (PARTITION BY activo ORDER BY momento DESC, setup DESC) AS n
+         FROM reserva_diario WHERE estado = 'libre' AND activo NOT IN (SELECT DISTINCT activo FROM reserva_diario WHERE uso = 'semanal')
+       ) WHERE n <= ${porActivo})`,
+  ];
+}
+
+/** Cómo queda la cola de un activo: `libre`, los libres del reto diario; `semanal`, los libres del torneo. */
+export interface EstadoReservaActivo { activo: string; libre: number; usado: number; quemado: number; semanal: number }
+
+/** Aplica las sentencias del reto y luego las del torneo en un lote y devuelve cómo queda la cola de cada activo (para los scripts de carga). */
+export async function marcarReservaDiario(db: D1Database, porActivo = POR_ACTIVO_DIARIO, porActivoSemanal = POR_ACTIVO_SEMANAL):
+    Promise<EstadoReservaActivo[]> {
+  await db.batch([...sentenciasReservaDiario(porActivo), ...sentenciasReservaSemanal(porActivoSemanal)].map((s) => db.prepare(s)));
   const { results } = await db.prepare(
-    `SELECT activo, SUM(estado = 'libre') AS libre, SUM(estado = 'usado') AS usado, SUM(estado = 'quemado') AS quemado
+    `SELECT activo, SUM(estado = 'libre' AND uso = 'diario') AS libre, SUM(estado = 'usado') AS usado, SUM(estado = 'quemado') AS quemado,
+            SUM(estado = 'libre' AND uso = 'semanal') AS semanal
      FROM reserva_diario GROUP BY activo ORDER BY activo`,
   ).all<EstadoReservaActivo>();
   return results;

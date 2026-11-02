@@ -47,7 +47,7 @@ async function crearReto(db: D1Database, fecha: string, inicio: string): Promise
   const { results } = await db.prepare(
     `SELECT r.setup, r.activo, r.momento, s.dificultad FROM (
        SELECT setup, activo, momento, ROW_NUMBER() OVER (PARTITION BY activo ORDER BY momento, setup) AS n
-       FROM reserva_diario WHERE estado = 'libre'
+       FROM reserva_diario WHERE estado = 'libre' AND uso = 'diario'   -- los del torneo semanal no (spec del hito 9, §7.4)
      ) r JOIN setups s ON s.id = r.setup
      WHERE r.n <= ${PROFUNDIDAD_DIARIO} ORDER BY r.activo, r.momento, r.setup`,
   ).all<CandidatoDiario>();
