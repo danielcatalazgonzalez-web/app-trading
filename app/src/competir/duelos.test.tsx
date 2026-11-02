@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ErrorApi } from "../api/cliente";
 import type { FilaDuelo, VistaDuelo } from "../api/tipos";
 import { setupDeEjemplo } from "../graficos/ejemplo";
 import { destinoVolver } from "../navegacion";
@@ -67,6 +68,24 @@ describe("la página del enlace", () => {
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/duelo\/zzzzzzzzzzzzzzzz$/));
   });
 
+  it("sin rival, el título dice quién no jugó: nadie lo aceptó, tu rival no jugó o no jugaste tú (revisión final)", async () => {
+    const comun = { azar: 0.47, ganador: null, anulados: [] as string[] };
+    const setups = (tu: string | null, otro: string | null) => SETUPS.map((setup) => ({ setup, tu, otro, rCompra: 1.17, rVenta: -1.03 }));
+    const ana = { apodo: "ana_fx", invitado: false };
+    const casos: [Partial<VistaDuelo>, string][] = [
+      [{ rival: null, resultado: { ...comun, tu: 11.7, otro: null, setups: setups("compra", null) } }, "Sin rival: nadie lo aceptó a tiempo"],
+      [{ rival: ana, resultado: { ...comun, tu: 11.7, otro: null, setups: setups("compra", null) } }, "Tu rival no jugó a tiempo"],
+      [{ rival: ana, resultado: { ...comun, tu: 0, otro: 11.7, setups: setups(null, "compra") } }, "No jugaste a tiempo"],
+    ];
+    for (const [o, titulo] of casos) {
+      const { unmount } = renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => vista({ estado: "sin_rival", rol: "retador", puedesAceptar: false, ...o }) } });
+      expect(await screen.findByRole("heading", { level: 1, name: titulo })).toBeInTheDocument();
+      // sin jugar, tu fila no sale con un 0 que no hiciste
+      if (titulo === "No jugaste a tiempo") expect(within(screen.getByRole("list", { name: "Resultado del duelo" })).queryByText("pepetrader")).toBeNull();
+      unmount();
+    }
+  });
+
   it("el invitado, al acabar, ve la invitación a registrarse", async () => {
     renderizar("/duelo/abcdefghijkmnpqr", { acceso: accesoInvitado, cliente: { ...invitado,
       duelo: async () => vista({ rol: "rival", puedesAceptar: false, rival: { apodo: null, invitado: true },
@@ -121,6 +140,17 @@ describe("retar y la tarjeta de duelos", () => {
     await userEvent.click(within(tarjeta).getByRole("button", { name: "Retar a alguien" }));
     expect(crearDuelo).toHaveBeenCalled();
     expect(router.state.location.pathname).toBe("/duelo/nuevoduelonuevo2");
+  });
+
+  it("«Retar a alguien» dice por qué no se pudo: sin apodo, con 10 abiertos o sin setups (revisión final)", async () => {
+    const crearDuelo = vi.fn(async () => { throw new ErrorApi(403, "sin_apodo", "Elige un apodo para retar a alguien"); });
+    renderizar("/competir", { cliente: {
+      semanal: async () => { throw new Error("sin red"); }, rango: async () => { throw new Error("sin red"); }, miFila: async () => { throw new Error("sin red"); },
+      misDuelos: async () => ({ duelos: [], balance: { ganados: 0, empatados: 0, perdidos: 0 } }), crearDuelo,
+    } });
+    const tarjeta = (await screen.findByRole("heading", { name: "Duelos" })).closest("section")!;
+    await userEvent.click(within(tarjeta).getByRole("button", { name: "Retar a alguien" }));
+    expect(await screen.findByText("Elige un apodo para retar a alguien")).toBeInTheDocument();
   });
 
   it("en Inicio, la tarjeta de duelos solo sale con pendientes", async () => {

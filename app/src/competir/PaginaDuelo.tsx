@@ -135,9 +135,12 @@ function ResultadoDuelo({ v, codigo }: { v: VistaDuelo; codigo: string }) {
   const otro = v.rol === "retador" ? v.rival : v.retador;
   const miNombre = yo?.apodo ?? T.duelo.tu;
   const suNombre = nombreJugador(otro);
-  const titulo = r.ganador === "tu" ? T.duelo.ganado : r.ganador === "otro" ? T.duelo.perdido : r.ganador === "empate" ? T.duelo.empate : T.duelo.sinRival;
+  // sin rival, solo jugó uno: tú (nadie aceptó, o tu rival no jugó) o el otro (no jugaste tú)
+  const jugaste = r.setups.some((s) => s.tu !== null);
+  const titulo = r.ganador === "tu" ? T.duelo.ganado : r.ganador === "otro" ? T.duelo.perdido : r.ganador === "empate" ? T.duelo.empate
+    : !jugaste ? T.duelo.noJugaste : otro ? T.duelo.rivalNoJugo : T.duelo.sinRival;
   const filas: FilaConAzar[] = [
-    { puesto: null, nombre: miNombre, perfil: yo?.apodo ?? null, cifra: r.tu, tu: true },
+    ...(jugaste ? [{ puesto: null, nombre: miNombre, perfil: yo?.apodo ?? null, cifra: r.tu, tu: true }] : []),
     ...(r.otro !== null ? [{ puesto: null, nombre: suNombre, perfil: otro?.apodo ?? null, cifra: r.otro, apagado: !otro }] : []),
   ].sort((a, b) => b.cifra - a.cifra).map((f, i) => ({ ...f, puesto: i + 1 }));
   const leGanan = [r.tu > r.azar, r.otro !== null && r.otro > r.azar];

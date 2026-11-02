@@ -53,6 +53,7 @@ export interface ClasificacionSemanal {
   tu: { sesion: string; puesto: number | null; cifra: number; contestados: number; buenas: number; puntos: number | null;
         medalla: PuestoMedalla | null; decisiones: DecisionSemanal[] } | null;
   setups: { setup: string; orden: number; compras: number; ventas: number; noOperar: number }[];
+  anterior: string | null;   // la semana anterior que tuvo torneo cerrado
 }
 /** Lo propio de una fila del competitivo: la cifra son los puntos, y aquí va de dónde salen (spec del hito 8, §17). */
 export interface DetalleTorneo { pct: number; caida: number; dias: number; setups: number }

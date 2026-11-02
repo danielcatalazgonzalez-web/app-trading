@@ -110,6 +110,7 @@ describe("el resultado del torneo", () => {
       ...Array.from({ length: 18 }, (_, i) => ({ setup: `c${i}`, decision: null, r: 0, acierto: false })),
     ] },
     setups: [{ setup: "aaaa", orden: 0, compras: 2, ventas: 1, noOperar: 1 }, { setup: "bbbb", orden: 1, compras: 0, ventas: 0, noOperar: 0 }],
+    anterior: "2026-10-26",
     ...o,
   });
 
@@ -144,5 +145,18 @@ describe("el resultado del torneo", () => {
     const { ErrorApi } = await import("../api/cliente");
     renderizar("/competir/semanal/2026-11-02", { cliente: { clasificacionSemanal: async () => { throw new ErrorApi(404, "no_encontrado", "No encontrado"); } } });
     expect(await screen.findByText("Este torneo aún no ha cerrado: los resultados salen el lunes.")).toBeInTheDocument();
+  });
+
+  it("«Semana anterior» lleva a la última que tuvo torneo y, si no la hay, no sale; una semana sin torneo lo dice (revisión final)", async () => {
+    const { unmount } = renderizar("/competir/semanal/2026-11-02", { cliente: { clasificacionSemanal: async () => clasificacion({ anterior: "2026-10-12" }) } });
+    expect(await screen.findByRole("link", { name: "Semana anterior" })).toHaveAttribute("href", "/competir/semanal/2026-10-12");
+    unmount();
+    const sinAnterior = renderizar("/competir/semanal/2026-11-02", { cliente: { clasificacionSemanal: async () => clasificacion({ anterior: null }) } });
+    expect(await screen.findByText("4.º de 37")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Semana anterior" })).toBeNull();
+    sinAnterior.unmount();
+    const { ErrorApi } = await import("../api/cliente");
+    renderizar("/competir/semanal/2026-10-19", { cliente: { clasificacionSemanal: async () => { throw new ErrorApi(404, "sin_semanal", "Esa semana no hubo torneo"); } } });
+    expect(await screen.findByText("Esa semana no hubo torneo.")).toBeInTheDocument();
   });
 });

@@ -1,4 +1,3 @@
-import { periodoAnterior } from "@app/nucleo";
 import { CalendarClock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
@@ -22,7 +21,7 @@ export function ResultadoSemanal() {
   const { semana = "" } = useParams();
   const cliente = useCliente();
   const { estado: cuenta } = useCuenta();
-  const [datos, setDatos] = useState<ClasificacionSemanal | "cargando" | "abierto" | "error">("cargando");
+  const [datos, setDatos] = useState<ClasificacionSemanal | "cargando" | "abierto" | "sin_torneo" | "error">("cargando");
   const [intento, setIntento] = useState(0);
 
   useEffect(() => {
@@ -30,7 +29,7 @@ export function ResultadoSemanal() {
     let vivo = true;
     setDatos("cargando");
     cliente.clasificacionSemanal(semana).then((d) => vivo && setDatos(d))
-      .catch((e) => vivo && setDatos(e instanceof ErrorApi && e.estado === 404 ? "abierto" : "error"));
+      .catch((e) => vivo && setDatos(e instanceof ErrorApi && e.estado === 404 ? (e.codigo === "sin_semanal" ? "sin_torneo" : "abierto") : "error"));
     return () => {
       vivo = false;
     };
@@ -41,6 +40,7 @@ export function ResultadoSemanal() {
   if (datos === "cargando") return <Cargando etiqueta={T.semanal.cargando} />;
   if (datos === "error") return <ErrorVista mensaje={T.semanal.error} onReintentar={() => setIntento((i) => i + 1)} />;
   if (datos === "abierto") return <Vacio icono={CalendarClock} titulo={T.semanal.titulo} texto={T.semanal.sinCerrar} />;
+  if (datos === "sin_torneo") return <Vacio icono={CalendarClock} titulo={T.semanal.titulo} texto={T.semanal.sinSemana} />;
 
   const { tu, azar, total } = datos;
   const filas: FilaConAzar[] = datos.filas.map((f) => ({
@@ -101,7 +101,7 @@ export function ResultadoSemanal() {
           </ol>
         </section>
       )}
-      <BotonEnlace to={`/competir/semanal/${periodoAnterior("semana", semana)}`} variante="secundario" className="self-start">{T.semanal.anterior}</BotonEnlace>
+      {datos.anterior && <BotonEnlace to={`/competir/semanal/${datos.anterior}`} variante="secundario" className="self-start">{T.semanal.anterior}</BotonEnlace>}
     </section>
   );
 }

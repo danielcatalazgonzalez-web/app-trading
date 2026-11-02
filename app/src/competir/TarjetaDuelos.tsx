@@ -1,6 +1,7 @@
 import { Swords } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { ErrorApi } from "../api/cliente";
 import type { FilaDuelo } from "../api/tipos";
 import { Boton } from "../componentes/Boton";
 import { useAvisar } from "../componentes/Avisos";
@@ -9,6 +10,9 @@ import { T } from "../textos";
 import { compartirEnlace } from "./compartirEnlace";
 import { formatearHoras } from "./formato";
 import { nombreJugador } from "./PaginaDuelo";
+
+/** Lo que impide crear un duelo y la API explica (sin apodo, con 10 abiertos, sin setups): se enseña tal cual. */
+const MOTIVOS_CREAR = ["sin_apodo", "demasiados_duelos", "sin_setups"];
 
 /** Te toca a ti: abierto y aún sin acabar tus 10 (también una revancha por aceptar). */
 const teToca = (d: FilaDuelo) => d.estado === "abierto" && !d.tuTerminado;
@@ -41,8 +45,9 @@ export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boo
       const v = await cliente.crearDuelo();
       await compartirEnlace(`${location.origin}/duelo/${v.codigo}`, T.duelo.textoCompartir, avisar);
       navegar(`/duelo/${v.codigo}`);
-    } catch {
-      avisar(T.duelo.errorCrear, "aviso");
+    } catch (e) {
+      // sin apodo, con 10 abiertos o sin setups, la API dice por qué y qué hacer
+      avisar(e instanceof ErrorApi && MOTIVOS_CREAR.includes(e.codigo) ? e.message : T.duelo.errorCrear, "aviso");
     } finally {
       setCreando(false);
     }
