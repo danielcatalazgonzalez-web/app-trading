@@ -19,7 +19,7 @@ import { fechaCierre, formatearPuntuacion } from "./formato";
 const OFRECIDO = "apodo-ofrecido";
 
 const TIPOS: TipoRanking[] = ["puntuacion", "torneo", "aciertos"];
-const PERIODO: Record<Exclude<TipoRanking, "puntuacion">, keyof typeof T.rankings.periodos> = { torneo: "temporada", aciertos: "mes" };
+const PERIODO: Record<TipoRanking, keyof typeof T.rankings.periodos> = { puntuacion: "temporada", torneo: "temporada", aciertos: "mes" };
 
 /** La cifra de cada ranking: la puntuación, los puntos del competitivo (con signo) y el % de aciertos. */
 export function formatearCifra(tipo: TipoRanking, cifra: number): string {
@@ -60,7 +60,7 @@ export function Rankings() {
     if (cuenta.anonimo) return;
     let vivo = true;
     setDatos("cargando");
-    cliente.ranking(tipo, tipo === "puntuacion" ? "actual" : periodo).then((r) => vivo && setDatos(r)).catch(() => vivo && setDatos("error"));
+    cliente.ranking(tipo, periodo).then((r) => vivo && setDatos(r)).catch(() => vivo && setDatos("error"));
     return () => {
       vivo = false;
     };
@@ -95,10 +95,8 @@ export function Rankings() {
       {titulo}
       <ControlSegmentado etiqueta={T.rankings.titulo} id="tipo-ranking" valor={tipo} onCambiar={setTipo}
         opciones={TIPOS.map((t) => ({ valor: t, etiqueta: T.rankings.pestanas[t] }))} />
-      {tipo !== "puntuacion" && (
-        <ControlSegmentado etiqueta={T.rankings.periodo} id="periodo-ranking" valor={periodo} onCambiar={setPeriodo}
-          opciones={[{ valor: "actual", etiqueta: T.rankings.periodos[PERIODO[tipo]][0] }, { valor: "anterior", etiqueta: T.rankings.periodos[PERIODO[tipo]][1] }]} />
-      )}
+      <ControlSegmentado etiqueta={T.rankings.periodo} id="periodo-ranking" valor={periodo} onCambiar={setPeriodo}
+        opciones={[{ valor: "actual", etiqueta: T.rankings.periodos[PERIODO[tipo]][0] }, { valor: "anterior", etiqueta: T.rankings.periodos[PERIODO[tipo]][1] }]} />
       {(tipo === "aciertos" || tipo === "torneo") && (
         <details className="text-sm text-tinta-2">
           <summary className="cursor-pointer font-bold text-tinta">{T.rankings.queEs}</summary>

@@ -2,8 +2,10 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import type { RangoYo } from "../api/tipos";
+import { useAvisar } from "../componentes/Avisos";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { T } from "../textos";
+import { avisarNuevaTemporada } from "./avisoTemporada";
 import { formatearPuntuacion, nombreRango } from "./formato";
 
 /**
@@ -13,16 +15,21 @@ import { formatearPuntuacion, nombreRango } from "./formato";
 export function TarjetaRango() {
   const { estado: cuenta } = useCuenta();
   const cliente = useCliente();
+  const avisar = useAvisar();
   const [rango, setRango] = useState<RangoYo | null>(null);
 
   useEffect(() => {
     if (cuenta.anonimo) return;
     let vivo = true;
-    cliente.rango().then((r) => vivo && setRango(r)).catch(() => {});   // sin red, Inicio sigue sin la tarjeta
+    cliente.rango().then((r) => {
+      if (!vivo) return;
+      setRango(r);
+      avisarNuevaTemporada(r, avisar);   // la primera visita tras el reinicio (spec del hito 9, §5.6)
+    }).catch(() => {});   // sin red, Inicio sigue sin la tarjeta
     return () => {
       vivo = false;
     };
-  }, [cliente, cuenta.anonimo]);
+  }, [cliente, cuenta.anonimo, avisar]);
 
   if (cuenta.anonimo || !rango) return null;
   return (

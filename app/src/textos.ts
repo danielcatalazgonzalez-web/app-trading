@@ -532,6 +532,12 @@ export const T = {
     cargando: "Cargando tu rango",
     error: "No se pudo cargar tu rango.",
     totalExamen: "Puntos de este examen",
+    temporada: (nombre: string, dias: number) => `Temporada ${nombre} · ${dias <= 0 ? "acaba hoy" : `acaba en ${cuenta(dias, "día", "días")}`}`,
+    mejor: (nombre: string) => `Mejor de la temporada: ${nombre}`,
+    insignias: "Tus temporadas",
+    insignia: (temporada: string) => `Temporada ${temporada}`,
+    nuevaTemporada: (rango: string) => `Nueva temporada: empiezas en ${rango}`,
+    nuevaInsignia: (temporada: string, nombre: string) => ` · Tu insignia de ${temporada}: ${nombre}`,
   },
   rankings: {
     titulo: "Rankings",

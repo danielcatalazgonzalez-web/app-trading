@@ -10,9 +10,11 @@ import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 import { GraficaPuntuacion } from "./GraficaPuntuacion";
-import { formatearPuntuacion, nombreDivision, nombreRango } from "./formato";
+import { Insignias } from "./Insignias";
+import { formatearPuntuacion, nombreDivision, nombreRango, nombreTemporada } from "./formato";
 
 const W = CORTES.a - CORTES.b;
+const DIA_MS = 86_400_000;
 /** La escalera: dónde empieza cada rango (Principiante, por debajo de Intermedio). */
 const ESCALERA = [
   { nombre: T.rangos.leyenda, desde: null },
@@ -51,10 +53,12 @@ export function TuRango() {
   if (rango === "error") return <ErrorVista mensaje={T.rangos.error} onReintentar={() => setIntento((i) => i + 1)} />;
 
   const siguiente = rango.siguiente === null ? null : rangoDe(rango.siguiente);
+  const quedan = Math.ceil((Date.parse(rango.temporada.cierra) - Date.now()) / DIA_MS);
   return (
     <section className="pagina flex flex-col gap-6 py-6">
       {titulo}
       <div className="flex flex-col gap-1">
+        <p className="etiqueta">{T.rangos.temporada(nombreTemporada(rango.temporada.clave), quedan)}</p>
         <p className="font-titular text-5xl leading-none">{nombreRango(rango)}</p>
         {rango.calibrando === null ? (
           <>
@@ -72,6 +76,7 @@ export function TuRango() {
           </div>
         ) : <p className="text-sm text-tinta-2">{T.rangos.calibrandoNota}</p>}
       </div>
+      {rango.mejor && <p className="text-sm text-tinta-2">{T.rangos.mejor(nombreDivision(rango.mejor.rango, rango.mejor.division))}</p>}
       <GraficaPuntuacion puntos={rango.grafica} />
       <section aria-labelledby="escalera" className="flex flex-col gap-2">
         <h2 id="escalera" className="etiqueta">{T.rangos.escalera}</h2>
@@ -88,6 +93,7 @@ export function TuRango() {
           })}
         </ol>
       </section>
+      <Insignias insignias={rango.insignias} />
       <p className="border-l-2 border-acento pl-3 text-sm text-tinta-2">{T.rangos.frase}</p>
     </section>
   );

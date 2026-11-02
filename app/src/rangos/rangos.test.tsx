@@ -2,15 +2,20 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { CambioPuntuacion, RangoYo, Ranking, VistaRango } from "../api/tipos";
+import { avisarNuevaTemporada } from "./avisoTemporada";
 import { renderizar } from "../test/renderizar";
 import { CambioPuntos } from "./CambioPuntos";
 import { avisarCambioRango } from "./avisoRango";
-import { formatearPuntos, nombreRango, nombreTemporada } from "./formato";
+import { formatearPuntos, nombreDivision, nombreRango, nombreTemporada } from "./formato";
 
 const invitado = { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) };
 const accesoInvitado = { datos: () => ({ anonimo: true, email: null, nombre: null }) };
 const vista = (o: Partial<VistaRango> = {}): VistaRango => ({ puntuacion: 1684, rango: "avanzado", division: 2, calibrando: null, leyenda: false, ...o });
-const rangoYo = (o: Partial<RangoYo> = {}): RangoYo => ({ ...vista(), siguiente: 1718, grafica: [{ fecha: "2026-10-20", puntuacion: 1600 }, { fecha: "2026-10-21", puntuacion: 1684 }], ...o });
+const rangoYo = (o: Partial<RangoYo> = {}): RangoYo => ({
+  ...vista(), siguiente: 1718, grafica: [{ fecha: "2026-10-20", puntuacion: 1600 }, { fecha: "2026-10-21", puntuacion: 1684 }],
+  temporada: { clave: "2026-T6", cierra: "2027-01-01T00:00:00.000Z" }, mejor: null, insignias: [], ...o,
+});
+const DIA_MS = 86_400_000;
 
 describe("formato y cambio de puntos", () => {
   it("«+12» verde, «−8» rojo con el signo menos de verdad y «±0» gris, con su nombre accesible", () => {
@@ -111,8 +116,8 @@ describe("Rankings", () => {
     expect(within(filas[1]).queryByRole("link")).toBeNull();
     expect(filas[1]).toHaveTextContent("Cuenta borrada");
     expect(screen.getByRole("status", { name: "Tu fila" })).toHaveTextContent("Eres el 347.º de 2130");
-    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual(["Puntuación", "Competitivo", "Aciertos"]);   // la puntuación no tiene periodos
-    expect(screen.queryByRole("radio", { name: "El anterior" })).toBeNull();   // la puntuación no tiene periodo anterior
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual(["Puntuación", "Competitivo", "Aciertos", "Esta temporada", "La anterior"]);
+    expect(ranking).toHaveBeenLastCalledWith("puntuacion", "actual");
     await userEvent.click(screen.getByRole("radio", { name: "Aciertos" }));
     expect(ranking).toHaveBeenLastCalledWith("aciertos", "actual");
     await userEvent.click(screen.getByRole("radio", { name: "El anterior" }));
@@ -165,7 +170,7 @@ describe("Rankings", () => {
   it("en el competitivo, los puntos y de dónde salen; vacío, su texto; y si falla, el error con reintento", async () => {
     const ranking = vi.fn()
       .mockResolvedValueOnce(datos())
-      .mockResolvedValueOnce(datos({ tipo: "torneo", periodo: "2026-T5", cierra: "2026-11-01T00:00:00.000Z",
+      .mockResolvedValueOnce(datos({ tipo: "torneo", periodo: "2026-T6", cierra: new Date(Date.now() + 30 * DIA_MS).toISOString(),   // aún abierta
         filas: [{ puesto: 1, apodo: "Pepe_Trader", cifra: 11, pct: 12, caida: 2, dias: 12, setups: 8, estado: "en_curso" }],
         tu: { puesto: 2, total: 2, cifra: 3.4, motivo: null, pct: 4.2, caida: 1.6, dias: 4, setups: 60 } }))
       .mockRejectedValueOnce(new Error("sin red"))
@@ -192,5 +197,61 @@ describe("Rankings", () => {
     expect(ranking).not.toHaveBeenCalled();
     const nav = screen.getByRole("navigation", { name: "Principal" });
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Inicio", "Entrenar", "Rankings", "Perfil"]);
+  });
+});
+
+describe("temporadas (spec del hito 9, §5.6)", () => {
+  it("«Tu rango» enseña la temporada, cuánto le queda, el mejor rango y las insignias de las anteriores", async () => {
+    const cierra = new Date(Date.now() + 23 * DIA_MS - 3_600_000).toISOString();
+    renderizar("/rango", { cliente: { rango: async () => rangoYo({
+      temporada: { clave: "2026-T6", cierra }, mejor: { rango: "avanzado", division: 2 },
+      insignias: [{ temporada: "2026-T5", rango: "experto", division: 2, leyenda: false }, { temporada: "2026-T4", rango: "maestro", division: 1, leyenda: true }],
+    }) } });
+    expect(await screen.findByText(`Temporada ${nombreTemporada("2026-T6")} · acaba en 23 días`)).toBeInTheDocument();
+    expect(screen.getByText(/^Mejor de la temporada: Avanzado\sII$/)).toBeInTheDocument();
+    const insignias = within(screen.getByRole("list", { name: "Tus temporadas" })).getAllByRole("listitem");
+    expect(insignias.map((l) => l.textContent)).toEqual([
+      `Temporada ${nombreTemporada("2026-T5")}${nombreDivision("experto", 2)}`, `Temporada ${nombreTemporada("2026-T4")}Leyenda`,
+    ]);
+  });
+  it("sin temporadas anteriores ni mejor rango, «Tu rango» no enseña esas líneas", async () => {
+    renderizar("/rango", { cliente: { rango: async () => rangoYo() } });
+    expect(await screen.findByText(/^Temporada .* · acaba/)).toBeInTheDocument();
+    expect(screen.queryByText(/Mejor de la temporada/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Tus temporadas" })).toBeNull();
+  });
+  it("Rankings › Puntuación tiene la temporada actual y la anterior", async () => {
+    const ranking = vi.fn(async (_tipo: string, periodo: string) => ({
+      tipo: "puntuacion" as const, periodo: periodo === "actual" ? "2026-T6" : "2026-T5", cierra: "2027-01-01T00:00:00.000Z",
+      filas: [], tu: { puesto: null, total: 0, cifra: null, motivo: "sin_participar" as const },
+    }));
+    renderizar("/rankings", { cliente: { ranking } });
+    await userEvent.click(await screen.findByRole("radio", { name: "La anterior" }));
+    expect(ranking).toHaveBeenLastCalledWith("puntuacion", "anterior");
+  });
+  it("el aviso de nueva temporada sale una sola vez, con el rango de partida y la insignia ganada; la primera vez que se abre no sale", () => {
+    const guardado = new Map<string, string>();
+    const almacen = { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => void guardado.set(k, v) };
+    const avisar = vi.fn();
+    const enT5 = rangoYo({ temporada: { clave: "2026-T5", cierra: "2026-11-01T00:00:00.000Z" } });
+    avisarNuevaTemporada(enT5, avisar, almacen);   // la primera vez: solo se apunta
+    expect(avisar).not.toHaveBeenCalled();
+    const enT6 = rangoYo({ rango: "avanzado", division: 1, insignias: [{ temporada: "2026-T5", rango: "experto", division: 2, leyenda: false }] });
+    avisarNuevaTemporada(enT6, avisar, almacen);
+    expect(avisar).toHaveBeenCalledWith(
+      `Nueva temporada: empiezas en ${nombreDivision("avanzado", 1)} · Tu insignia de ${nombreTemporada("2026-T5")}: ${nombreDivision("experto", 2)}`, "neutro");
+    avisarNuevaTemporada(enT6, avisar, almacen);
+    expect(avisar).toHaveBeenCalledTimes(1);
+  });
+  it("sin insignia de la temporada anterior, el aviso solo dice el rango de partida; calibrando, no hay aviso", () => {
+    const guardado = new Map([["temporada-vista", "2026-T5"]]);
+    const almacen = { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => void guardado.set(k, v) };
+    const avisar = vi.fn();
+    avisarNuevaTemporada(rangoYo({ rango: "intermedio", division: 1 }), avisar, almacen);
+    expect(avisar).toHaveBeenCalledWith(`Nueva temporada: empiezas en ${nombreDivision("intermedio", 1)}`, "neutro");
+    guardado.set("temporada-vista", "2026-T5");
+    avisar.mockClear();
+    avisarNuevaTemporada(rangoYo({ calibrando: 7 }), avisar, almacen);
+    expect(avisar).not.toHaveBeenCalled();
   });
 });

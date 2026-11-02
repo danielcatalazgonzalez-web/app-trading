@@ -8,7 +8,12 @@ export type { Casilla, Division, ModoReto, MotivoFinal, Rango, RevisionFondeo };
 /** La puntuación tipo ajedrez (spec del hito 8, §4): `calibrando` = partidas mientras son menos de 20. */
 export interface VistaRango { puntuacion: number; rango: Rango; division: Division; calibrando: number | null; leyenda: boolean }
 export interface CambioPuntuacion { cambio: number; antes: VistaRango; despues: VistaRango }
-export type RangoYo = VistaRango & { siguiente: number | null; grafica: { fecha: string; puntuacion: number }[] };
+/** El rango más alto de una temporada pasada, o Leyenda (spec del hito 9, §5.3). */
+export interface Insignia { temporada: string; rango: Rango; division: Division; leyenda: boolean }
+export type RangoYo = VistaRango & {
+  siguiente: number | null; grafica: { fecha: string; puntuacion: number }[];
+  temporada: { clave: string; cierra: string }; mejor: { rango: Rango; division: Division } | null; insignias: Insignia[];
+};
 export type TipoRanking = "puntuacion" | "torneo" | "aciertos";
 /** Lo propio de una fila del competitivo: la cifra son los puntos, y aquí va de dónde salen (spec del hito 8, §17). */
 export interface DetalleTorneo { pct: number; caida: number; dias: number; setups: number }
