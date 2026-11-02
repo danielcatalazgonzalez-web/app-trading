@@ -28,7 +28,7 @@ const PeticionRespuesta = z.strictObject({
 });
 
 /** Guarda la respuesta (definitiva) y solo entonces devuelve el «después» con los resultados. */
-export async function responder(request: Request, env: Env, usuario: Usuario): Promise<Response> {
+export async function responder(request: Request, env: Env, usuario: Usuario, hacerFetch: typeof fetch = (r, i) => fetch(r, i)): Promise<Response> {
   const datos = PeticionRespuesta.safeParse(await leerJson(request));
   if (!datos.success) throw new ErrorHttp(400, "peticion", "Petición no válida");
   const { sesion, setup, decision, riesgo } = datos.data;
@@ -37,7 +37,7 @@ export async function responder(request: Request, env: Env, usuario: Usuario): P
   if (riesgo !== undefined) throw new ErrorHttp(400, "peticion", "El riesgo solo vale en el reto de fondeo");
   if (datosSesion.tipo === "diario") return responderDiario(env, usuario, datosSesion, setup, decision);
   if (datosSesion.tipo === "semanal") return responderSemanal(env, usuario, datosSesion, setup, decision);
-  if (datosSesion.tipo === "duelo") return responderDuelo(env, usuario, datosSesion, setup, decision);
+  if (datosSesion.tipo === "duelo") return responderDuelo(env, usuario, datosSesion, setup, decision, hacerFetch);
   const { nivel, direccion } = datosSesion;
   if (!DECISIONES[nivel].includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para este nivel");
   const examen = datosSesion.tipo === "examen";

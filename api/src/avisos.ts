@@ -17,7 +17,7 @@ import { cerrarTemporadaRango } from "./temporadas";
 import { cerrarSemanal, prepararSemanal, puntuarSemanal, semanaDe, semanasPorCerrar } from "./semanal";
 import { caducarDuelos } from "./duelos";
 import { medallasCompetitivo } from "./medallas";
-import { type Aviso, deB64u, endpointValido, enviarAviso } from "./push";
+import { type Aviso, avisarUsuarios, deB64u, endpointValido, enviarAviso, horaLocal } from "./push";
 
 export const LOTE_AVISOS = 50;
 export const MAX_SUSCRIPCIONES = 5;
@@ -173,8 +173,9 @@ async function paso<T>(nombre: string, hacer: () => Promise<T>, siFalla: T): Pro
 
 /**
  * La tarea programada (cron cada 15 minutos; en las pruebas, a mano). Cada paso va aparte: si uno falla, los demás
- * siguen. La reserva se cuenta solo cuando acaba de preparar retos. Los invitados inactivos se borran en cada pasada,
- * 50 como mucho (auditoría del 2026-10-28, §3.3): se buscan por un índice de solo invitados, sin recorrer los usuarios.
+ * siguen. La reserva se cuenta solo cuando acaba de preparar retos. Del mantenimiento de las competiciones, solo el
+ * primero que tiene trabajo (spec del hito 9, §4). Los invitados inactivos se borran en cada pasada, 50 como mucho
+ * (auditoría del 2026-10-28, §3.3): se buscan por un índice de solo invitados, sin recorrer los usuarios.
  */
 export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeof fetch):
     Promise<{ preparados: number; avisos: number; recordatorios: number; borradas: number; invitadosBorrados: number }> {
@@ -203,20 +204,70 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
       if (libres < AVISO_RESERVA) console.warn(`Reserva del reto diario: quedan ${libres} setups libres (unos ${Math.floor(libres / 5)} días)`);
     }, undefined);
   }
-  // el torneo semanal (spec del hito 9, §7): el de esta semana listo, los acabados cerrados y sus participantes puntuados por tandas
-  await paso("preparar el torneo semanal", () => prepararSemanal(env.DB, semanaDe(ahora).clave), false);
-  await paso("cerrar el torneo semanal", async () => {
-    for (const semana of await semanasPorCerrar(env.DB, ahora)) await cerrarSemanal(env, semana, ahora);
-  }, undefined);
-  await paso("puntuar el torneo semanal", () => puntuarSemanal(env.DB, ahora), 0);
-  // los duelos que caducaron sin terminar (spec del hito 9, §8)
-  await paso("caducar los duelos", () => caducarDuelos(env, ahora), 0);
-  // la temporada de rango: guardar y reiniciar una vez por temporada (spec del hito 9, §5.5)
-  await paso("cerrar la temporada de rango", () => cerrarTemporadaRango(env.DB, ahora), false);
-  // las cuentas del torneo de temporadas ya acabadas (una consulta que no encuentra nada salvo tras el cierre)
-  await paso("cerrar la temporada del torneo", () => cerrarTemporada(env.DB, ahora), 0);
-  // y, con todas sus cuentas ya cerradas, las medallas de esa temporada del Competitivo (una vez)
-  await paso("medallas del Competitivo", () => medallasCompetitivo(env.DB, ahora), false);
+  // El mantenimiento de las competiciones, de uno en uno (spec del hito 9, §4): en cada pasada, solo el primero que tiene
+  // trabajo. Todo junto (el lunes, o al cambiar de temporada) pasaría de las ~50 consultas que D1 admite por ejecución; así
+  // cada pasada cabe y lo demás sale en las siguientes, cada 15 minutos. Lo que no tiene trabajo cuesta una o dos consultas.
+  const mantenimiento: [string, () => Promise<number | boolean>][] = [
+    // la temporada de rango: guardar y reiniciar, una vez por temporada (§5.5)
+    ["cerrar la temporada de rango", () => cerrarTemporadaRango(env.DB, ahora)],
+    // las cuentas del Competitivo de temporadas ya acabadas y, con todas cerradas, sus medallas (una vez)
+    ["cerrar la temporada del torneo", () => cerrarTemporada(env.DB, ahora)],
+    ["medallas del Competitivo", () => medallasCompetitivo(env.DB, ahora)],
+    // el torneo semanal (§7): el de esta semana listo; los acabados, cerrados de uno en uno; sus participantes, puntuados y avisados
+    ["preparar el torneo semanal", async () => {
+      const semana = semanaDe(ahora).clave;
+      if (await env.DB.prepare("SELECT 1 FROM semanales WHERE semana = ?").bind(semana).first()) return false;
+      return prepararSemanal(env.DB, semana);
+    }],
+    ["cerrar el torneo semanal", async () => {
+      // uno que falle no frena a los siguientes
+      for (const semana of await semanasPorCerrar(env.DB, ahora)) {
+        if (await paso(`cerrar el torneo semanal ${semana}`, () => cerrarSemanal(env, semana, ahora), false)) return true;
+      }
+      return false;
+    }],
+    ["puntuar el torneo semanal", () => puntuarSemanal(env.DB, ahora)],
+    ["avisar del torneo semanal", () => avisarSemanal(env, ahora, hacerFetch)],
+    // los duelos que caducaron sin terminar (§8)
+    ["caducar los duelos", () => caducarDuelos(env, ahora)],
+  ];
+  for (const [nombre, hacer] of mantenimiento) if (await paso(nombre, hacer, 0)) break;
   const invitadosBorrados = await paso("borrar invitados inactivos", () => borrarInvitadosInactivos(env, ahora), 0);
   return { preparados, avisos: avisos.enviados, recordatorios: recordatorios.enviados, borradas: avisos.borradas + recordatorios.borradas, invitadosBorrados };
+}
+
+/** De día en la zona de la suscripción (de 9 a 22): los avisos del torneo no salen de madrugada. */
+const DE_DIA = { desde: 9, hasta: 22 };
+
+/**
+ * Los avisos de los resultados del torneo (spec del hito 9, §12): a quien contestó algo de un torneo ya cerrado, 10 por
+ * pasada, cuando en alguna de sus suscripciones es de día; quien no tiene ninguna queda avisado sin más. Cada uno, una
+ * sola vez, haya salido el aviso o no (manda el máximo de 2 al día). Devuelve cuántos ha dado por avisados.
+ */
+export async function avisarSemanal(env: Env, ahora: number, hacerFetch: typeof fetch, lote = 10): Promise<number> {
+  // se miran 50: los que esperan a que sea de día en su zona no tapan a los demás
+  const { results } = await env.DB.prepare(
+    `SELECT p.id, p.usuario, p.semana FROM semanal_participantes p JOIN semanales w ON w.semana = p.semana
+     WHERE p.avisado = 0 AND w.cerrado IS NOT NULL AND p.contestados > 0 AND p.usuario IS NOT NULL ORDER BY p.id LIMIT 50`,
+  ).all<{ id: number; usuario: string; semana: string }>();
+  if (results.length === 0) return 0;
+  const { results: zonas } = await env.DB.prepare(
+    `SELECT usuario, zona FROM suscripciones_push WHERE usuario IN (${results.map(() => "?").join(", ")})`,
+  ).bind(...results.map((p) => p.usuario)).all<{ usuario: string; zona: string }>();
+  const deDia = (zona: string) => {
+    const hora = horaLocal(zona, ahora);
+    return hora >= DE_DIA.desde && hora < DE_DIA.hasta;
+  };
+  const listos = results.filter((p) => {
+    const suyas = zonas.filter((z) => z.usuario === p.usuario);
+    return suyas.length === 0 || suyas.some((z) => deDia(z.zona));
+  }).slice(0, lote);
+  if (listos.length === 0) return 0;
+  for (const semana of new Set(listos.map((p) => p.semana))) {
+    await avisarUsuarios(env, listos.filter((p) => p.semana === semana).map((p) => p.usuario),
+      { titulo: "Ya están los resultados del torneo", cuerpo: "Mira tu puesto y tus puntos.", url: `/competir/semanal/${semana}` }, ahora, hacerFetch);
+  }
+  await env.DB.prepare(`UPDATE semanal_participantes SET avisado = 1 WHERE id IN (${listos.map(() => "?").join(", ")})`)
+    .bind(...listos.map((p) => p.id)).run();
+  return listos.length;
 }

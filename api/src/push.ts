@@ -4,6 +4,7 @@
  * librerías: WebCrypto y `jose`, que ya es dependencia.
  */
 import { SignJWT, importJWK } from "jose";
+import { MAX_AVISOS_DIA, fechaLocal } from "@app/nucleo";
 import type { Env } from "./env";
 
 /** Los servicios push de los navegadores; a cualquier otro sitio no se manda nada (decisión 2 del plan). */
@@ -105,4 +106,48 @@ export async function enviarAviso(env: Env, s: { endpoint: string; p256dh: strin
   } catch {
     return "fallo";
   }
+}
+
+interface SuscripcionAviso { endpoint: string; usuario: string; p256dh: string; auth: string; zona: string; envios_fecha: string | null; envios: number }
+
+/** La hora (0-23) en una zona en ese instante. */
+export function horaLocal(zona: string, instante: number): number {
+  return Number(new Intl.DateTimeFormat("en-GB", { timeZone: zona, hour: "2-digit", hourCycle: "h23" }).format(instante));
+}
+
+const FILAS_POR_UPDATE = 33;   // 3 parámetros por fila: 99 (D1 admite 100 por consulta)
+
+/**
+ * Un aviso suelto (spec del hito 9, §12) a las suscripciones de esos usuarios que hoy, en su día local, lleven menos de 2
+ * (como el reto diario, hito 6). Suma el envío del día sin tocar cuándo les toca el aviso del reto, y borra las caducadas.
+ * Devuelve cuántos mandó.
+ */
+export async function avisarUsuarios(env: Env, usuarios: string[], aviso: Aviso, ahora: number, hacerFetch: typeof fetch): Promise<number> {
+  if (usuarios.length === 0) return 0;
+  const { results } = await env.DB.prepare(
+    `SELECT endpoint, usuario, p256dh, auth, zona, envios_fecha, envios FROM suscripciones_push WHERE usuario IN (${usuarios.map(() => "?").join(", ")})`,
+  ).bind(...usuarios).all<SuscripcionAviso>();
+  const caducadas: string[] = [];
+  const enviadas: { endpoint: string; envios: number; hoy: string }[] = [];
+  for (const s of results) {
+    const hoy = fechaLocal(s.zona, ahora);
+    const enviosHoy = s.envios_fecha === hoy ? s.envios : 0;
+    if (enviosHoy >= MAX_AVISOS_DIA) continue;
+    const resultado = await enviarAviso(env, s, aviso, hacerFetch, ahora);
+    if (resultado === "caducada") caducadas.push(s.endpoint);
+    if (resultado === "enviado") enviadas.push({ endpoint: s.endpoint, envios: enviosHoy + 1, hoy });
+  }
+  const sentencias: D1PreparedStatement[] = [];
+  if (caducadas.length) {
+    sentencias.push(env.DB.prepare(`DELETE FROM suscripciones_push WHERE endpoint IN (${caducadas.map(() => "?").join(", ")})`).bind(...caducadas));
+  }
+  for (let i = 0; i < enviadas.length; i += FILAS_POR_UPDATE) {
+    const trozo = enviadas.slice(i, i + FILAS_POR_UPDATE);
+    sentencias.push(env.DB.prepare(
+      `UPDATE suscripciones_push SET envios = v.column2, envios_fecha = v.column3
+       FROM (VALUES ${trozo.map(() => "(?, ?, ?)").join(", ")}) AS v WHERE suscripciones_push.endpoint = v.column1`,
+    ).bind(...trozo.flatMap((e) => [e.endpoint, e.envios, e.hoy])));
+  }
+  if (sentencias.length) await env.DB.batch(sentencias);
+  return enviadas.length;
 }

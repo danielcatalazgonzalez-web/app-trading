@@ -175,8 +175,11 @@ export async function responderSemanal(env: Env, usuario: Usuario, datos: DatosS
   return json({ ok: true }, 201);
 }
 
-/** Participantes que la tarea programada puntúa en cada pasada (spec §7.3): el resto, en la siguiente o en su propia petición. */
-export const LOTE_PUNTUAR_SEMANAL = 2;
+/**
+ * Participantes que la tarea programada puntúa en cada pasada (spec §7.3): uno, que puede costar unas 20 consultas (una
+ * por cada día con partidas); el resto, en las siguientes o en su propia petición.
+ */
+export const LOTE_PUNTUAR_SEMANAL = 1;
 const CACHE_SEGUNDOS = 300;
 const LISTA = 100;
 
@@ -209,9 +212,12 @@ export async function cerrarSemanal(env: Env, semana: string, ahora: number): Pr
   const azar = cifraAzar(rs);
   const abierto = "EXISTS (SELECT 1 FROM semanales WHERE semana = ? AND cerrado IS NULL)";
   const db = env.DB;
+  const leidos = rs.filter((r) => r.leido);   // 20 como mucho: en una sola sentencia (61 parámetros)
   const lote = await db.batch([
-    ...rs.filter((r) => r.leido).map((r) => db.prepare("UPDATE semanal_setups SET r_compra = ?, r_venta = ? WHERE semana = ? AND setup = ?")
-      .bind(r.rCompra, r.rVenta, semana, r.setup)),
+    ...(leidos.length ? [db.prepare(
+      `UPDATE semanal_setups SET r_compra = v.column2, r_venta = v.column3 FROM (VALUES ${leidos.map(() => "(?, ?, ?)").join(", ")}) AS v
+       WHERE semanal_setups.semana = ? AND semanal_setups.setup = v.column1`,
+    ).bind(...leidos.flatMap((r) => [r.setup, r.rCompra, r.rVenta]), semana)] : []),
     db.prepare(
       `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
        SELECT p.usuario, p.sesion, ss.setup, 2, '${SIN_RESPUESTA}', 0, 0, ?

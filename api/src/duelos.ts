@@ -12,6 +12,7 @@ import type { Env } from "./env";
 import { elegirNoVistos } from "./examenes";
 import { ErrorHttp, json } from "./http";
 import { comprobarLimites } from "./limites";
+import { avisarUsuarios } from "./push";
 import { sentenciasSesionSetups } from "./sesiones";
 import type { DatosSetupSesion } from "./setups";
 
@@ -141,10 +142,10 @@ async function dueloDeSesion(db: D1Database, sesion: string): Promise<FilaBd | n
 
 /**
  * Una respuesta del duelo: definitiva y sin nada del resultado (como en el examen). No gasta los setups de prueba del
- * invitado. Con la última de los dos, el duelo se cierra; `avisar` es entonces el que terminó antes (tarea de avisos).
+ * invitado. Con la última de los dos, el duelo se cierra y al que terminó antes le llega un aviso al móvil (spec §12).
  */
-export async function responderDuelo(env: Env, usuario: Usuario, datos: DatosSetupSesion, setup: string, decision: string):
-    Promise<Response> {
+export async function responderDuelo(env: Env, usuario: Usuario, datos: DatosSetupSesion, setup: string, decision: string,
+                                     hacerFetch: typeof fetch = (r, i) => fetch(r, i)): Promise<Response> {
   if (!DECISIONES_NIVEL_2.includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para este nivel");
   const f = await dueloDeSesion(env.DB, datos.id);
   if (!f) throw noEncontrado();
@@ -163,7 +164,15 @@ export async function responderDuelo(env: Env, usuario: Usuario, datos: DatosSet
     const hechas = await env.DB.prepare(
       "SELECT COUNT(*) FILTER (WHERE sesion = ?) AS retador, COUNT(*) FILTER (WHERE sesion = ?) AS rival FROM respuestas WHERE sesion IN (?, ?)",
     ).bind(f.sesion_retador, f.sesion_rival, f.sesion_retador, f.sesion_rival).first<{ retador: number; rival: number }>();
-    if (hechas && hechas.retador >= SETUPS_DUELO && hechas.rival >= SETUPS_DUELO) await cerrarDuelo(env, f.codigo, Date.now());
+    if (hechas && hechas.retador >= SETUPS_DUELO && hechas.rival >= SETUPS_DUELO && (await cerrarDuelo(env, f.codigo, Date.now())).cerrado) {
+      const otro = f.retador === usuario.id ? f.rival : f.retador;
+      if (otro) {
+        // si el aviso falla, la respuesta sigue valiendo
+        await avisarUsuarios(env, [otro], { titulo: "Tu rival ha terminado el duelo", cuerpo: "Mira quién ha ganado.", url: `/duelo/${f.codigo}` },
+          Date.now(), hacerFetch).catch(() => 0);
+        await env.DB.prepare("UPDATE duelos SET avisado = 1 WHERE codigo = ?").bind(f.codigo).run();
+      }
+    }
   }
   return json({ ok: true }, 201);
 }
@@ -218,8 +227,8 @@ export async function cerrarDuelo(env: Env, codigo: string, ahora: number): Prom
   return { cerrado: cierre.meta.changes === 1 };
 }
 
-/** Paso de la tarea programada: cierra los duelos ya caducados, unos pocos por pasada. */
-export async function caducarDuelos(env: Env, ahora: number, lote = 5): Promise<number> {
+/** Paso de la tarea programada: cierra los duelos ya caducados, 3 por pasada (cada uno cuesta unas 5 consultas). */
+export async function caducarDuelos(env: Env, ahora: number, lote = 3): Promise<number> {
   const { results } = await env.DB.prepare("SELECT codigo FROM duelos WHERE estado = 'abierto' AND caduca <= ? ORDER BY caduca LIMIT ?")
     .bind(iso(ahora), lote).all<{ codigo: string }>();
   for (const { codigo } of results) await cerrarDuelo(env, codigo, ahora);

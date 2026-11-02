@@ -29,7 +29,7 @@ import { aceptarDuelo, crearDuelo, misDuelos, revancha, verDuelo } from "./duelo
 export interface Dependencias {
   claves: JWTVerifyGetKey;
   verificarTurnstile: VerificarTurnstile;
-  fetchExterno?: typeof fetch;   // para el reenvío de /__/auth; las pruebas lo sustituyen
+  fetchExterno?: typeof fetch;   // para el reenvío de /__/auth y los avisos push; las pruebas lo sustituyen
 }
 
 export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
@@ -140,7 +140,7 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
     case "GET /sesiones/:sesion/setups/:setup/antes":
       return entregarAntes(env, await autenticar(request, env, dependencias.claves), antes![1], antes![2]);
     case "POST /respuestas":
-      return responder(request, env, await autenticar(request, env, dependencias.claves));
+      return responder(request, env, await autenticar(request, env, dependencias.claves), dependencias.fetchExterno ?? ((r, i) => fetch(r, i)));
     case "GET /sesiones/actual":
       return examenActual(env, await autenticar(request, env, dependencias.claves));
     case "POST /sesiones/:sesion/terminar":
