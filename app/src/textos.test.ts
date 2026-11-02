@@ -46,6 +46,12 @@ describe("al partir la línea, lo que va junto no se separa (espacio que no se p
     expect(T.revision.rMedia("−1,09\u00a0R")).toBe("R\u00a0media:\u00a0−1,09\u00a0R");
   });
 
+  it("en la revisión del torneo y en las medallas, cada cifra va con lo suyo: «no operó 0 %», «1.º de 30»", () => {
+    expect(T.semanal.gente("100\u00a0%", "0\u00a0%", "0\u00a0%")).toBe("Compró\u00a0100\u00a0% · vendió\u00a00\u00a0% · no\u00a0operó\u00a00\u00a0%");
+    expect(T.competir.deSemanal("semana del 26 oct", 1, 30)).toBe("Torneo semanal · semana del 26 oct · 1.º\u00a0de\u00a030");
+    expect(T.competir.deCompetitivo("sept-oct 2026", 3, 41)).toBe("Competitivo · temporada sept-oct 2026 · 3.º\u00a0de\u00a041");
+  });
+
   it("los porcentajes fijos del reto y del veredicto", () => {
     expect(T.veredicto.menosDeUno).toBe("menos del 1\u00a0%");
     expect(T.fondeo.motivos.limite_diario).toBe("Tocaste el límite diario (−5\u00a0%).");

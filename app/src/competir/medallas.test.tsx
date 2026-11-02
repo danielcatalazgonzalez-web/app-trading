@@ -21,8 +21,8 @@ describe("medallas e insignias", () => {
     renderizar("/perfil", { cliente: { rango: async () => rango() } });
     const lista = within(await screen.findByRole("list", { name: "Tus medallas" })).getAllByRole("listitem");
     expect(lista.map((l) => l.textContent)).toEqual([
-      "OroTorneo semanal · semana del 26 oct · 1.º de 37", `BronceCompetitivo · temporada ${nombreTemporada("2026-T5")} · 3.º de 41`,
-      "BronceTorneo semanal · semana del 19 oct · 3.º de 12",
+      "OroTorneo semanal · semana del 26 oct · 1.º\u00a0de\u00a037", `BronceCompetitivo · temporada ${nombreTemporada("2026-T5")} · 3.º\u00a0de\u00a041`,
+      "BronceTorneo semanal · semana del 19 oct · 3.º\u00a0de\u00a012",
     ]);
     expect(within(screen.getByRole("list", { name: "Tus temporadas" })).getByRole("listitem").textContent)
       .toBe(`Temporada ${nombreTemporada("2026-T5")}${nombreDivision("experto", 2)}`);
