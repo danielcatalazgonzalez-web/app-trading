@@ -24,6 +24,7 @@ import { apodoLibre, elegirApodo, guardarPrivacidad, verPrivacidad } from "./apo
 import { verPerfil } from "./perfiles";
 import { verMiFila, verRanking } from "./rankings";
 import { empezarSemanal, verClasificacion, verSemanal } from "./semanal";
+import { aceptarDuelo, crearDuelo, misDuelos, revancha, verDuelo } from "./duelos";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -69,6 +70,8 @@ const RUTA_PERFIL = /^\/perfiles\/([^/]+)$/;
 const RUTA_RANKING = /^\/rankings\/([^/]+)$/;
 const RUTA_MI_FILA = /^\/rankings\/([^/]+)\/yo$/;
 const RUTA_SEMANAL = /^\/semanal\/([^/]+)$/;
+const RUTA_DUELO = /^\/duelos\/([^/]+)$/;
+const RUTA_DUELO_ACCION = /^\/duelos\/([^/]+)\/(aceptar|revancha)$/;
 
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -85,6 +88,8 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
   const ranking = RUTA_RANKING.exec(ruta);
   const miFila = RUTA_MI_FILA.exec(ruta);
   const semanal = RUTA_SEMANAL.exec(ruta);
+  const duelo = RUTA_DUELO.exec(ruta);
+  const accionDuelo = RUTA_DUELO_ACCION.exec(ruta);
   const clave = antes ? "/sesiones/:sesion/setups/:setup/antes"
     : resultado ? "/sesiones/:sesion/setups/:setup/resultado"
     : deSesion ? `/sesiones/:sesion/${deSesion[2]}`
@@ -94,7 +99,9 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
     : perfil ? "/perfiles/:apodo"
     : ranking ? "/rankings/:tipo"
     : miFila ? "/rankings/:tipo/yo"
-    : semanal ? "/semanal/:semana" : ruta;
+    : semanal ? "/semanal/:semana"
+    : duelo ? "/duelos/:codigo"
+    : accionDuelo ? `/duelos/:codigo/${accionDuelo[2]}` : ruta;
   const parametros = new URL(request.url).searchParams;
   switch (`${request.method} ${clave}`) {
     case "POST /alta":
@@ -174,6 +181,16 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return empezarSemanal(env, await autenticar(request, env, dependencias.claves));
     case "GET /semanal/:semana":
       return verClasificacion(env, await autenticar(request, env, dependencias.claves), semanal![1]);
+    case "POST /duelos":
+      return crearDuelo(env, await autenticar(request, env, dependencias.claves), null);
+    case "GET /duelos":
+      return misDuelos(env, await autenticar(request, env, dependencias.claves));
+    case "GET /duelos/:codigo":
+      return verDuelo(env, await autenticar(request, env, dependencias.claves), duelo![1]);
+    case "POST /duelos/:codigo/aceptar":
+      return aceptarDuelo(env, await autenticar(request, env, dependencias.claves), accionDuelo![1]);
+    case "POST /duelos/:codigo/revancha":
+      return revancha(env, await autenticar(request, env, dependencias.claves), accionDuelo![1]);
     case "GET /progreso/decisiones":
       return decisionesReveladas(env, await autenticar(request, env, dependencias.claves), Math.max(0, Number(parametros.get("desde")) || 0));
     default:

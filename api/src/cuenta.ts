@@ -42,6 +42,9 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
       .bind(invitado.id, usuario.id),
     env.DB.prepare("DELETE FROM diarios_jugados WHERE usuario = ?").bind(invitado.id),
     env.DB.prepare("UPDATE suscripciones_push SET usuario = ?2 WHERE usuario = ?1").bind(invitado.id, usuario.id),
+    // los duelos que aceptó como invitado pasan a la cuenta, con sus sesiones (hito 9, §8)
+    env.DB.prepare("UPDATE duelos SET rival = ?2 WHERE rival = ?1").bind(invitado.id, usuario.id),
+    env.DB.prepare("UPDATE duelos SET para = ?2 WHERE para = ?1").bind(invitado.id, usuario.id),
     env.DB.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ?").bind(usuario.id),
     env.DB.prepare("DELETE FROM usuarios WHERE id = ?").bind(invitado.id),
   ]);
@@ -93,6 +96,10 @@ export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number)
      WHERE usuario ${en} AND semana IN (SELECT semana FROM semanales WHERE cerrado IS NOT NULL)`,
     `DELETE FROM semanal_participantes WHERE usuario ${en}`,
     `DELETE FROM medallas WHERE usuario ${en}`,
+    // en sus duelos, «Cuenta borrada» (el otro sigue viendo el suyo)
+    `UPDATE duelos SET retador = NULL WHERE retador ${en}`,
+    `UPDATE duelos SET rival = NULL WHERE rival ${en}`,
+    `UPDATE duelos SET para = NULL WHERE para ${en}`,
     `DELETE FROM torneos_fondeo WHERE usuario ${en}`,
     `DELETE FROM retos_fondeo WHERE usuario ${en}`,   // antes que sus sesiones (clave ajena)
     `DELETE FROM diarios_jugados WHERE usuario ${en}`,

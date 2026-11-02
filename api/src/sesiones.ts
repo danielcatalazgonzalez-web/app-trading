@@ -146,7 +146,7 @@ async function candidatosPorActivo(db: D1Database, filtros: Filtros, limite: num
 export async function setupsAbiertos(db: D1Database, usuarioId: string): Promise<Set<string>> {
   const { results } = await db.prepare(
     `SELECT ss.setup FROM sesiones s JOIN sesion_setups ss ON ss.sesion = s.id
-     WHERE s.usuario = ? AND s.tipo IN ('examen', 'fondeo') AND s.estado = 'en_curso'`,
+     WHERE s.usuario = ? AND s.tipo IN ('examen', 'fondeo', 'duelo') AND s.estado = 'en_curso'`,   // un duelo abierto, tampoco (hito 9, §8)
   ).bind(usuarioId).all<{ setup: string }>();
   return new Set(results.map((r) => r.setup));
 }

@@ -15,6 +15,7 @@ import { borrarInvitadosInactivos } from "./limpieza";
 import { cerrarTemporada } from "./torneo";
 import { cerrarTemporadaRango } from "./temporadas";
 import { cerrarSemanal, prepararSemanal, puntuarSemanal, semanaDe, semanasPorCerrar } from "./semanal";
+import { caducarDuelos } from "./duelos";
 import { type Aviso, deB64u, endpointValido, enviarAviso } from "./push";
 
 export const LOTE_AVISOS = 50;
@@ -207,6 +208,8 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
     for (const semana of await semanasPorCerrar(env.DB, ahora)) await cerrarSemanal(env, semana, ahora);
   }, undefined);
   await paso("puntuar el torneo semanal", () => puntuarSemanal(env.DB, ahora), 0);
+  // los duelos que caducaron sin terminar (spec del hito 9, §8)
+  await paso("caducar los duelos", () => caducarDuelos(env, ahora), 0);
   // la temporada de rango: guardar y reiniciar una vez por temporada (spec del hito 9, §5.5)
   await paso("cerrar la temporada de rango", () => cerrarTemporadaRango(env.DB, ahora), false);
   // las cuentas del torneo de temporadas ya acabadas (una consulta que no encuentra nada salvo tras el cierre)
