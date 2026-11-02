@@ -14,6 +14,8 @@ Separar practicar de demostrar:
 
 ## 2. Objetivos, no objetivos y lo que lo estropearía
 
+**Nota (02-11-2026, hito 9, §6):** el torneo semanal también puntúa y cuenta para el % de aciertos, como el examen.
+
 **Objetivos**
 
 - La puntuación (Glicko, rango y Leyenda) y el % de aciertos salen solo de las respuestas de examen.
@@ -58,6 +60,7 @@ Separar practicar de demostrar:
 - **El competitivo sigue con su propio ranking** (puntos = rentabilidad − ½ peor caída). No depende de Glicko.
 - **Calibración:** las 20 primeras partidas son, ahora, los 20 primeros setups de examen. Un examen de 30 ya calibra.
 - **Ranking de puntuación:** el mismo requisito de siempre (calibración terminada y haber jugado en los últimos 30 días); «jugar» es responder un examen.
+- **Nota (02-11-2026, hito 9, §6):** las respuestas del torneo semanal también juegan partida y cuentan para el % de aciertos; se puntúan al cerrar la semana.
 - **Leyenda:** sin cambios.
 
 ### 4.3 El examen

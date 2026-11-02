@@ -76,6 +76,7 @@ Que la app pique y demuestre nivel desde el lanzamiento: una puntuación tipo aj
 
 - Los 20 primeros setups puntuados sirven para situarte: la app muestra «Calibrando 7/20» en lugar del rango.
 - Al terminar aparece el rango con su aviso.
+- **Nota (02-11-2026, hito 9, §5 y §6):** calibran las 20 primeras partidas de examen o del torneo semanal. Al empezar una temporada no se vuelve a calibrar: la puntuación se acerca a la mitad a 1500 y el margen sube a 200 como mínimo.
 
 ### 4.4 Rangos y divisiones
 
@@ -99,6 +100,8 @@ Como en §4.3 del documento de rangos: Principiante, Intermedio, Avanzado, Exper
 - Se repite con datos reales en la beta (hito 12).
 
 ## 5. Rankings
+
+**Nota (02-11-2026, hito 9, §5):** el ranking de Puntuación va por temporadas de 2 meses; las cerradas se pueden consultar.
 
 ### 5.1 Reglas comunes
 

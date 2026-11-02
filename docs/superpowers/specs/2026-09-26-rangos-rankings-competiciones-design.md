@@ -4,6 +4,7 @@
 - **Estado:** borrador para revisión del autor
 - **Parte de:** `docs/superpowers/specs/2026-09-21-fase-1-app-entrenamiento-design.md`. Añade dos hitos nuevos, el 8 y el 9, después del reto de fondeo (hito 7). Donde este documento y los anteriores difieran, manda este.
 - **Nota (25-10-2026):** el hito 8 se concreta en `2026-10-25-hito-8-puntuacion-rangos-rankings-design.md`, que manda sobre este en lo que difieran. El fondeo competitivo mensual (§6.4) deja de existir: lo sustituye el torneo de fondeo ranked de 2 meses del hito 8.
+- **Nota (02-11-2026):** el hito 9 se concreta en `2026-11-01-hito-9-competiciones-design.md`, que manda sobre este en lo que difieran. Las ligas no se hacen: el rango por temporadas de 2 meses hace ese papel. El torneo semanal, los duelos y las medallas cambian como dice allí.
 
 ## 1. Objetivo
 

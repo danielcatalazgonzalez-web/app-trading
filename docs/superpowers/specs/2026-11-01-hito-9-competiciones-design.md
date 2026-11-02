@@ -297,3 +297,44 @@ Cuatro partes, cada una con sus commits:
 4. **Medallas del Competitivo, perfiles, avisos del torneo y los cinco pendientes.**
 
 Al final, las pruebas y el e2e completos, las capturas, un solo revisor de toda la rama y la pregunta de la fusión.
+
+## 21. Resultado (2026-11-02)
+
+- **Hecho en la rama `hito-9`:** las 14 tareas del plan, en la sesión principal y sin un agente por tarea (petición del autor), con un solo revisor al final.
+- **Pruebas:**
+  - núcleo 286;
+  - servidor 421;
+  - app 591;
+  - navegador: en la pasada entera, 135 pasaron, 3 fallaron y 6 se saltaron a propósito. Los dos del reto diario eran un localizador que ahora también encontraba el enlace del torneo en Inicio: se arregló (e26780e) y pasan. «Recargar a mitad de sesión» falló una vez en ordenador y sola pasa (intermitente; el hito 9 no toca Entrenar). Tras la revisión final se repitieron el torneo, el duelo, el reto diario y la accesibilidad de Competir: pasan;
+  - tipos limpios en los tres paquetes.
+- **Margen de temporada:** `MARGEN_TEMPORADA` se queda en 200. En la simulación, el reinicio lleva a cada jugador a mitad de camino de 1500 y el azar sigue en Intermedio.
+- **Reserva del torneo:** 60 setups por activo, apartados de la cola del reto diario. En local quedan 1.260 libres para el torneo (63 semanas de 20) y 2.380 para el reto diario (476 días).
+- **Lo que cambió al construirlo:**
+  - **Tarea programada:** en cada pasada hace solo el primer mantenimiento que tiene trabajo, por orden de urgencia: temporada de rango, cuentas y medallas del Competitivo, preparar, cerrar y avisar del torneo, caducar duelos, borrar invitados y, lo último, puntuar el torneo. Si la pasada acaba de preparar retos, el mantenimiento espera a la siguiente. Todo junto, el lunes pasaba de las ~50 consultas que D1 admite por ejecución. Ahora, con todo pendiente, ninguna pasada del torneo pasa de 26 consultas, y la que borra invitados llega a 37.
+  - **Puntuación del torneo:** la tarea marca de una vez a quien ya puntuó al entrar en la app y puntúa a uno por pasada (96 al día). El aviso del lunes no espera a que acabe.
+  - **Cierre del torneo:** cuenta desde las respuestas lo que suma cada participante y lo que eligió la gente, aunque se hubiera perdido una suma.
+  - **Aviso del torneo:** sale de 9 a 22 en la zona de cada uno y una sola vez. Si ese día ya van 2 avisos, se queda sin mandar (§12).
+  - **Duelo de un invitado:** ve el resultado con la invitación a crear cuenta, no con «Revancha», porque retar pide cuenta.
+  - **Examen:** cada tramo del índice trae ya si el setup está visto. Con casi todo visto, crear un examen bajó de 67 consultas a menos de 40 (pendiente 4).
+- **En local:**
+  - la migración 0013 está aplicada;
+  - `npm run sembrar-competir -w @app/api`, después de `sembrar-rankings`, deja en blanco el torneo de esta semana y siembra la semana pasada cerrada, las insignias de dos temporadas y medallas. No siembra duelos, porque solo los ven sus dos jugadores;
+  - para cerrar a mano el torneo o una temporada, la tarea programada se lanza con la hora que se quiera (`api/README.md`).
+- **Capturas:** `docs/capturas/hito-9/`, en móvil y ordenador, claro y oscuro:
+  - Competir;
+  - el torneo: aviso, juego, terminado y resultado;
+  - el duelo: creado, invitación, juego, espera y resultado;
+  - «Tu rango»;
+  - un perfil con medallas e insignias;
+  - Inicio.
+- **Revisión final** (un revisor, Opus 5.5, de toda la rama): ningún fallo crítico. Se arreglaron tres importantes, cada uno con su prueba en rojo y luego en verde (0f11c39 y c77cdfd):
+  - la tarea retrasaba días el aviso del lunes y la caducidad de los duelos en cuanto había unas decenas de participantes;
+  - una pasada con duelos caducados e invitados llegaba a 53 consultas;
+  - si fallaba la suma tras guardar una respuesta del torneo, el participante la perdía para siempre.
+
+  Y cinco menores (0f11c39 y 2010033): el balance de duelos solo contaba los 40 últimos; el título «Sin rival» decía «nadie lo aceptó» aunque el rival no jugara; «Retar a alguien» no decía por qué no se podía (sin apodo, por ejemplo); «Tu rango» no reiniciaba la temporada al leer antes de la tarea; y «Semana anterior» salía siempre. Además, un duelo que ya terminaron los dos se cierra al verlo.
+- **Lo aplazado:**
+  - en los duelos, «ya visto» solo cuenta lo contestado antes de aceptar: no se anula un setup que esté a medias en una sesión de Entrenar abierta, ni lo que contestó un invitado si se fusiona a mitad de duelo. Los duelos no cuentan para el rango; el arreglo sería calcular los anulados al cerrar;
+  - si una semana no hay torneo (la reserva se acabó), la tarjeta de Competir pierde el enlace al resultado de la anterior;
+  - §7.3 decía que la primera lectura cierra el torneo si la tarea aún no ha pasado. Se quedó en un 404 hasta que la tarea lo cierra, unos 15 a 30 minutos, algo más un lunes con cambio de temporada;
+  - durante la semana, «juegan · han terminado» puede quedarse corto si falla una suma; el cierre lo recalcula todo.

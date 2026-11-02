@@ -17,6 +17,7 @@ Cloudflare Worker con D1 (base de datos) y R2 (ficheros de setups). Verifica tok
     npm run simular-rangos -w api               # simula 2.000 jugadores sobre el catálogo y da los cortes de los rangos (hito 8)
     npm run puntuar-todo -w api                 # puntúa en el D1 local las respuestas guardadas antes del hito 8 (idempotente)
     npm run sembrar-rankings -w api             # 40 jugadores de prueba en los rankings locales («-- --borrar» los quita)
+    npm run sembrar-competir -w api             # torneo de esta semana en blanco; la semana pasada cerrada, insignias y medallas (hito 9)
     npm run dev -w api                          # arranca la API en http://localhost:8787
 
 El estado local vive en `api/.wrangler/` (ignorado por git). El cargador compara el `lote` de cada activo de la salida con lo que ya cargó (apuntado en `.wrangler/state/catalogo-cargado.json`):
@@ -55,6 +56,25 @@ La app y la API comparten dirección: todo lo de la API va bajo `/api/`. Los err
 | `DELETE /api/push/suscripcion` `{endpoint}` | Borra la del dispositivo |
 
 **Tarea programada** (cada 15 minutos, `triggers.crons`): prepara los retos diarios hasta 7 días vista, manda los avisos («El reto #N está listo») y los recordatorios de las 20:00 (solo con racha de 2 o más y sin haber jugado hoy), como mucho 2 al día por suscripción y de 50 en 50 por tipo; borra las suscripciones caducadas (404/410), avisa en el registro si quedan menos de 150 setups libres en la reserva y borra a los invitados sin actividad en 30 días. Web Push sin librerías (RFC 8291 y 8292, `src/push.ts`). En local: `npm run claves-push -w api` escribe un par VAPID en `api/.dev.vars` (ignorado por git) y `dev:local` arranca con `--test-scheduled` para lanzarla a mano.
+
+Desde el hito 9, cada pasada hace además el primero de estos mantenimientos que tenga trabajo, para no pasar de las consultas que D1 admite por ejecución:
+
+1. Cerrar la temporada de rango.
+2. Cerrar las cuentas del Competitivo de la temporada acabada y repartir sus medallas.
+3. Preparar el torneo de la semana.
+4. Cerrar el de la semana acabada.
+5. Avisar de los resultados, de 9 a 22 en la zona de cada uno.
+6. Caducar los duelos.
+7. Borrar los invitados inactivos, de 50 en 50.
+8. Puntuar el torneo: marca de una vez a quien ya puntuó al entrar en la app y puntúa a uno.
+
+Si la pasada acaba de preparar retos, el mantenimiento espera a la siguiente.
+
+**Cerrar a mano en local** (el torneo o una temporada, sin esperar): con la API arrancada con `dev:local`, se lanza la tarea con la hora que se quiera, en milisegundos. Hay que lanzarla varias veces, porque cada pasada hace un solo mantenimiento:
+
+    curl "http://localhost:8787/cdn-cgi/handler/scheduled?cron=*/15+*+*+*+*&time=<ms>"
+
+Con el lunes siguiente a las 00:01 UTC se cierra el torneo de esta semana. Para volver a jugarlo, `npm run sembrar-competir -w api` lo deja en blanco.
 
 **Secretos:** en producción, `TURNSTILE_SECRETO` (se guarda con `wrangler secret put TURNSTILE_SECRETO`, nunca en el código).
 
