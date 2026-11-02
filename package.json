@@ -1,5 +1,5 @@
 {
-  "name": "app-entrenamiento-trading",
+  "name": "app-trading",
   "private": true,
   "workspaces": ["nucleo", "api", "app"],
   "scripts": {
