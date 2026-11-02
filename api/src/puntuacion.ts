@@ -330,9 +330,15 @@ export async function verRango(env: Env, usuario: Usuario): Promise<Response> {
   const ahora = Date.now();
   await puntuarPendientes(env.DB, usuario, ahora);
   const temporada = periodoDe("temporada", ahora);
-  const [fila, grafica, insignias, medallas] = await Promise.all([
-    env.DB.prepare("SELECT puntuacion, margen, volatilidad, partidas, ultima, temporada, maxima FROM puntuaciones WHERE usuario = ?").bind(usuario.id)
-      .first<FilaPuntuacion>(),
+  const leerFila = () => env.DB.prepare("SELECT puntuacion, margen, volatilidad, partidas, ultima, temporada, maxima FROM puntuaciones WHERE usuario = ?")
+    .bind(usuario.id).first<FilaPuntuacion>();
+  let fila = await leerFila();
+  // la temporada nueva también al leer (spec §5.5): si la tarea aún no ha pasado, se guarda la vieja y se reinicia aquí
+  if (fila?.temporada && fila.temporada < temporada.clave) {
+    await env.DB.batch(sentenciasCerrarTemporada(env.DB, temporada.clave, iso(temporada.inicio), usuario.id));
+    fila = await leerFila();
+  }
+  const [grafica, insignias, medallas] = await Promise.all([
     graficaDe(env.DB, usuario.id, iso(temporada.inicio).slice(0, 10)),
     insigniasDe(env.DB, usuario.id),
     medallasDe(env.DB, usuario.id),

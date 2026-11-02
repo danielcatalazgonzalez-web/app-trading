@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { tareaProgramada } from "../src/avisos";
 import { borrarInvitadosInactivos } from "../src/limpieza";
-import { idPrueba } from "./ayudas";
+import { idPrueba, sinTemporadasPorCerrar } from "./ayudas";
 
 const DIA_MS = 86_400_000;
 const AHORA = Date.parse("2026-10-20T03:00:00Z");
@@ -62,16 +62,18 @@ describe("los invitados sin actividad en 30 días se borran solos", () => {
     expect(await borrarInvitadosInactivos(env, AHORA)).toBe(10);
   });
 
-  it("la tarea programada borra un lote en cada pasada, a cualquier hora: 60 vencidos se van en dos (auditoría del 2026-10-28, §3.3)", async () => {
+  it("la tarea programada borra un lote en cada pasada sin otro mantenimiento, a cualquier hora: 60 vencidos se van en dos (auditoría del 2026-10-28, §3.3)", async () => {
     for (let i = 0; i < 60; i++) await usuario({ creado: 31 + i });
     const sinFetch = (() => { throw new Error("no debería enviar nada"); }) as unknown as typeof fetch;
     const tarde = AHORA + 12 * 3_600_000;   // 15:00 UTC
+    await sinTemporadasPorCerrar(tarde);
     expect(await tareaProgramada(env, tarde, sinFetch)).toMatchObject({ invitadosBorrados: 50 });
     expect(await tareaProgramada(env, tarde + 15 * 60_000, sinFetch)).toMatchObject({ invitadosBorrados: 10 });
   });
 
   it("lo hace la tarea programada", async () => {
     await usuario({ creado: 31, actividad: 31 });
+    await sinTemporadasPorCerrar(AHORA);
     const sinFetch = (() => { throw new Error("no debería enviar nada"); }) as unknown as typeof fetch;
     expect(await tareaProgramada(env, AHORA, sinFetch)).toMatchObject({ invitadosBorrados: 1 });
   });

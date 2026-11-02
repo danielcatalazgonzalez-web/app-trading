@@ -42,6 +42,36 @@ it("al cerrar, cada setup sin contestar cuenta como fallado y las sesiones termi
   expect(await env.DB.prepare("SELECT puesto, puntuado FROM semanal_participantes WHERE sesion = ?").bind(b.sesion).first()).toEqual({ puesto: null, puntuado: 1 });
 });
 
+it("si una respuesta se guardó pero no llegó a sumarse, el cierre cuenta desde las respuestas (revisión final)", async () => {
+  await preparar();
+  const a = await juega(["compra", "compra"]);   // 2,4 R: por encima del azar
+  await juega(["compra"]);                         // 1,2 R
+  // como si, tras guardar sus respuestas, hubiera fallado el lote que suma al participante y al setup
+  await env.DB.prepare("UPDATE semanal_participantes SET contestados = 0, r_total = 0, ultima = NULL WHERE sesion = ?").bind(a.sesion).run();
+  await env.DB.prepare("UPDATE semanal_setups SET compras = 0 WHERE semana = ?").bind(SEMANA).run();
+  expect(await cerrar()).toBe(true);
+  expect(await env.DB.prepare("SELECT puesto, contestados, ROUND(r_total, 2) AS r FROM semanal_participantes WHERE sesion = ?").bind(a.sesion).first())
+    .toEqual({ puesto: 1, contestados: 2, r: 2.4 });
+  expect(await cuenta("SELECT COUNT(*) AS n FROM respuestas WHERE sesion = ? AND decision = 'sin_respuesta'", a.sesion)).toBe(SETUPS_SEMANAL - 2);
+  expect(await env.DB.prepare("SELECT usuario, puesto FROM medallas WHERE periodo = ?").bind(SEMANA).all().then((r) => r.results))
+    .toEqual([{ usuario: a.id, puesto: 1 }]);
+  expect(await cuenta("SELECT compras AS n FROM semanal_setups WHERE semana = ? AND setup = ?", SEMANA, a.setups[0])).toBe(2);
+});
+
+it("la clasificación lleva a la semana anterior que tuvo torneo, y una semana sin torneo lo dice (revisión final)", async () => {
+  await preparar();
+  const a = await juega(["compra"]);
+  const vieja = periodoAnterior("semana", periodoAnterior("semana", SEMANA));   // hace dos semanas, cerrada; la pasada, sin torneo
+  await env.DB.prepare("INSERT INTO semanales (semana, intento, creado, azar, cerrado) VALUES (?, 'x', ?, 0.5, ?)")
+    .bind(vieja, new Date().toISOString(), new Date().toISOString()).run();
+  await cerrar();
+  expect((await (await clasificacion(a.t)).json<ClasificacionSemanal>()).anterior).toBe(vieja);
+  expect((await (await clasificacion(a.t, vieja)).json<ClasificacionSemanal>()).anterior).toBeNull();
+  const sinTorneo = await clasificacion(a.t, periodoAnterior("semana", SEMANA));
+  expect(sinTorneo.status).toBe(404);
+  expect(await sinTorneo.json()).toMatchObject({ codigo: "sin_semanal" });
+});
+
 it("la clasificación ordena por R y, si empatan, va delante quien terminó antes; el azar va aparte, con su cifra", async () => {
   await preparar();
   const a = await juega(["compra", "compra", "compra"]);   // 3,6 R

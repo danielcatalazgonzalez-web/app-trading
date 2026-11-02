@@ -84,11 +84,23 @@ export async function crearDuelo(env: Env, usuario: Usuario, para: string | null
   return json(await vista(env, usuario.id, (await leerDuelo(env.DB, codigo))!), 201);
 }
 
-/** Si ya caducó y sigue abierto, se cierra ahora (también lo hace la tarea programada). Devuelve la fila al día. */
+/**
+ * Si sigue abierto pero ya caducó (también lo cierra la tarea programada) o los dos ya contestaron los 10 (la última
+ * respuesta se guardó y no llegó a cerrarlo), se cierra ahora. Devuelve la fila al día.
+ */
 async function alDia(env: Env, f: FilaBd): Promise<FilaBd> {
-  if (f.estado !== "abierto" || Date.parse(f.caduca) > Date.now()) return f;
+  if (f.estado !== "abierto" || (Date.parse(f.caduca) > Date.now() && !(await ambosTerminaron(env.DB, f)))) return f;
   await cerrarDuelo(env, f.codigo, Date.now());
   return (await leerDuelo(env.DB, f.codigo))!;
+}
+
+/** Si los dos jugadores ya contestaron los 10 de su sesión. */
+async function ambosTerminaron(db: D1Database, f: FilaBd): Promise<boolean> {
+  if (!f.sesion_retador || !f.sesion_rival) return false;
+  const hechas = await db.prepare(
+    "SELECT COUNT(*) FILTER (WHERE sesion = ?) AS retador, COUNT(*) FILTER (WHERE sesion = ?) AS rival FROM respuestas WHERE sesion IN (?, ?)",
+  ).bind(f.sesion_retador, f.sesion_rival, f.sesion_retador, f.sesion_rival).first<{ retador: number; rival: number }>();
+  return !!hechas && hechas.retador >= SETUPS_DUELO && hechas.rival >= SETUPS_DUELO;
 }
 
 /** GET /api/duelos/:codigo: cualquiera con sesión, también un invitado (es lo que abre el enlace). Uno vacío ya no existe. */
@@ -160,18 +172,13 @@ export async function responderDuelo(env: Env, usuario: Usuario, datos: DatosSet
      VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (sesion, setup) DO NOTHING`,
   ).bind(usuario.id, datos.id, setup, datos.nivel, decision, despues.compra.r, despues.venta.r, iso(Date.now())).run();
   if (guardada.meta.changes === 0) return json({ error: "Este setup ya está respondido", codigo: "respondido" }, 409);
-  if (f.sesion_retador && f.sesion_rival) {
-    const hechas = await env.DB.prepare(
-      "SELECT COUNT(*) FILTER (WHERE sesion = ?) AS retador, COUNT(*) FILTER (WHERE sesion = ?) AS rival FROM respuestas WHERE sesion IN (?, ?)",
-    ).bind(f.sesion_retador, f.sesion_rival, f.sesion_retador, f.sesion_rival).first<{ retador: number; rival: number }>();
-    if (hechas && hechas.retador >= SETUPS_DUELO && hechas.rival >= SETUPS_DUELO && (await cerrarDuelo(env, f.codigo, Date.now())).cerrado) {
-      const otro = f.retador === usuario.id ? f.rival : f.retador;
-      if (otro) {
-        // si el aviso falla, la respuesta sigue valiendo
-        await avisarUsuarios(env, [otro], { titulo: "Tu rival ha terminado el duelo", cuerpo: "Mira quién ha ganado.", url: `/duelo/${f.codigo}` },
-          Date.now(), hacerFetch).catch(() => 0);
-        await env.DB.prepare("UPDATE duelos SET avisado = 1 WHERE codigo = ?").bind(f.codigo).run();
-      }
+  if (await ambosTerminaron(env.DB, f) && (await cerrarDuelo(env, f.codigo, Date.now())).cerrado) {
+    const otro = f.retador === usuario.id ? f.rival : f.retador;
+    if (otro) {
+      // si el aviso falla, la respuesta sigue valiendo
+      await avisarUsuarios(env, [otro], { titulo: "Tu rival ha terminado el duelo", cuerpo: "Mira quién ha ganado.", url: `/duelo/${f.codigo}` },
+        Date.now(), hacerFetch).catch(() => 0);
+      await env.DB.prepare("UPDATE duelos SET avisado = 1 WHERE codigo = ?").bind(f.codigo).run();
     }
   }
   return json({ ok: true }, 201);
@@ -296,15 +303,18 @@ export async function misDuelos(env: Env, usuario: Usuario): Promise<Response> {
     codigo: string; retador: string | null; rival: string | null; para: string | null; estado: EstadoDuelo; caduca: string; r_retador: number | null;
     r_rival: number | null; otro_apodo: string | null; otro_anonimo: number | null; hechas_retador: number; hechas_rival: number;
   }>();
-  const balance = { ganados: 0, empatados: 0, perdidos: 0 };
+  // el balance, de todos tus duelos cerrados: la lista solo trae los últimos
+  const balance = (await env.DB.prepare(
+    `SELECT COUNT(CASE WHEN mia > suya THEN 1 END) AS ganados, COUNT(CASE WHEN mia = suya THEN 1 END) AS empatados,
+            COUNT(CASE WHEN mia < suya THEN 1 END) AS perdidos
+     FROM (SELECT CASE WHEN retador = ?1 THEN r_retador ELSE r_rival END AS mia, CASE WHEN retador = ?1 THEN r_rival ELSE r_retador END AS suya
+           FROM duelos WHERE estado = 'cerrado' AND (retador = ?1 OR rival = ?1))`,
+  ).bind(usuario.id).first<{ ganados: number; empatados: number; perdidos: number }>())!;
   const duelos: FilaDuelo[] = [];
   let cerrados = 0;
   for (const d of results) {
     const soyRetador = d.retador === usuario.id;
     const ganador = d.estado === "cerrado" ? ganadorDe(soyRetador ? d.r_retador : d.r_rival, soyRetador ? d.r_rival : d.r_retador) : null;
-    if (ganador === "tu") balance.ganados++;
-    else if (ganador === "empate") balance.empatados++;
-    else if (ganador === "otro") balance.perdidos++;
     if (d.estado !== "abierto" && ++cerrados > 20) continue;
     duelos.push({
       codigo: d.codigo, rol: soyRetador ? "retador" : "rival", estado: d.estado, caduca: d.caduca, ganador,

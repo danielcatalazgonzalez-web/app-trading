@@ -173,9 +173,9 @@ async function paso<T>(nombre: string, hacer: () => Promise<T>, siFalla: T): Pro
 
 /**
  * La tarea programada (cron cada 15 minutos; en las pruebas, a mano). Cada paso va aparte: si uno falla, los demás
- * siguen. La reserva se cuenta solo cuando acaba de preparar retos. Del mantenimiento de las competiciones, solo el
- * primero que tiene trabajo (spec del hito 9, §4). Los invitados inactivos se borran en cada pasada, 50 como mucho
- * (auditoría del 2026-10-28, §3.3): se buscan por un índice de solo invitados, sin recorrer los usuarios.
+ * siguen. La reserva se cuenta solo cuando acaba de preparar retos. Del mantenimiento (las competiciones y los invitados
+ * inactivos), solo el primero que tiene trabajo (spec del hito 9, §4). Los invitados se borran de 50 en 50 (auditoría del
+ * 2026-10-28, §3.3), buscados por un índice de solo invitados, sin recorrer los usuarios.
  */
 export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeof fetch):
     Promise<{ preparados: number; avisos: number; recordatorios: number; borradas: number; invitadosBorrados: number }> {
@@ -204,9 +204,10 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
       if (libres < AVISO_RESERVA) console.warn(`Reserva del reto diario: quedan ${libres} setups libres (unos ${Math.floor(libres / 5)} días)`);
     }, undefined);
   }
-  // El mantenimiento de las competiciones, de uno en uno (spec del hito 9, §4): en cada pasada, solo el primero que tiene
-  // trabajo. Todo junto (el lunes, o al cambiar de temporada) pasaría de las ~50 consultas que D1 admite por ejecución; así
+  // El mantenimiento, de uno en uno (spec del hito 9, §4): en cada pasada, solo el primero que tiene trabajo, por orden de
+  // urgencia. Todo junto (el lunes, o al cambiar de temporada) pasaría de las ~50 consultas que D1 admite por ejecución; así
   // cada pasada cabe y lo demás sale en las siguientes, cada 15 minutos. Lo que no tiene trabajo cuesta una o dos consultas.
+  let invitadosBorrados = 0;
   const mantenimiento: [string, () => Promise<number | boolean>][] = [
     // la temporada de rango: guardar y reiniciar, una vez por temporada (§5.5)
     ["cerrar la temporada de rango", () => cerrarTemporadaRango(env.DB, ahora)],
@@ -226,13 +227,14 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
       }
       return false;
     }],
-    ["puntuar el torneo semanal", () => puntuarSemanal(env.DB, ahora)],
     ["avisar del torneo semanal", () => avisarSemanal(env, ahora, hacerFetch)],
     // los duelos que caducaron sin terminar (§8)
     ["caducar los duelos", () => caducarDuelos(env, ahora)],
+    ["borrar invitados inactivos", async () => (invitadosBorrados = await borrarInvitadosInactivos(env, ahora))],
+    // lo último: cada uno puntúa también al entrar en la app, y la tarea recoge a los que no vuelven
+    ["puntuar el torneo semanal", () => puntuarSemanal(env.DB, ahora)],
   ];
   for (const [nombre, hacer] of mantenimiento) if (await paso(nombre, hacer, 0)) break;
-  const invitadosBorrados = await paso("borrar invitados inactivos", () => borrarInvitadosInactivos(env, ahora), 0);
   return { preparados, avisos: avisos.enviados, recordatorios: recordatorios.enviados, borradas: avisos.borradas + recordatorios.borradas, invitadosBorrados };
 }
 

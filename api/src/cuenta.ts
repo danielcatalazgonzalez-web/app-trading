@@ -67,7 +67,7 @@ export function sentenciasBorrarUsuario(env: Env, usuarioId: string, ahora: numb
 }
 
 /**
- * Lo mismo para varios usuarios a la vez (como mucho 100, el tope de parámetros de D1): 18 sentencias en total. Los
+ * Lo mismo para varios usuarios a la vez (como mucho 100, el tope de parámetros de D1): 25 sentencias en total. Los
  * totales por periodo (spec del hito 8, §7.3): los del periodo en curso en `ahora` (o posterior: el reto diario de
  * mañana ya suma a su semana) se borran; los de periodos cerrados se quedan sin dueño, «Cuenta borrada». La clave de
  * cada periodo va en el texto, no como parámetro, para no pasar de 100: sale de `periodoDe`, nunca de la petición.

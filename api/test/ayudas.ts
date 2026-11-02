@@ -5,7 +5,7 @@ import { SQL_ALTA } from "../src/auth";
 import { crearApp } from "../src/app";
 import type { Env } from "../src/env";
 import { type FilaSetup, SQL_INSERTAR_SETUP, azarDe, valoresFila } from "../src/catalogo";
-import { type SetupAntes, type SetupDespues, normalizarApodo } from "@app/nucleo";
+import { type SetupAntes, type SetupDespues, normalizarApodo, periodoAnterior, periodoDe } from "@app/nucleo";
 
 const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
 const jwk = { ...(await exportJWK(publicKey)), kid: "clave-prueba", alg: "RS256", use: "sig" };
@@ -261,6 +261,13 @@ export async function conApodo(o: { apodo?: string | null; oculto?: boolean } = 
 }
 
 /** Vacía las tablas del hito 8 (puntuaciones, apodos retenidos, totales por periodo y torneo), para el «beforeEach» de sus pruebas. */
+/** La temporada de `instante` ya cerrada por la tarea (el rango y las medallas del Competitivo): ese mantenimiento no tiene trabajo. */
+export async function sinTemporadasPorCerrar(instante: number): Promise<void> {
+  const temporada = periodoDe("temporada", instante).clave;
+  await env.DB.batch([`rango:${temporada}`, `competitivo:${periodoAnterior("temporada", temporada)}`]
+    .map((clave) => env.DB.prepare("INSERT OR IGNORE INTO cierres (clave, hecho) VALUES (?, ?)").bind(clave, new Date(instante).toISOString())));
+}
+
 export async function vaciarTablasRangos(): Promise<void> {
   await env.DB.batch(TABLAS_RANGOS.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 }

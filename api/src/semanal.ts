@@ -214,6 +214,25 @@ export async function cerrarSemanal(env: Env, semana: string, ahora: number): Pr
   const db = env.DB;
   const leidos = rs.filter((r) => r.leido);   // 20 como mucho: en una sola sentencia (61 parámetros)
   const lote = await db.batch([
+    // lo que suma cada participante y lo que eligió la gente, desde las respuestas: si una se guardó y no llegó a sumarse,
+    // cuenta igual (revisión final)
+    db.prepare(
+      `UPDATE semanal_participantes SET contestados = x.n, r_total = x.r, ultima = x.ultima FROM (
+         SELECT p.id, COUNT(r.id) AS n, MAX(r.creada) AS ultima,
+                COALESCE(SUM(CASE r.decision WHEN 'compra' THEN r.r_compra WHEN 'venta' THEN r.r_venta ELSE 0 END), 0) AS r
+         FROM semanal_participantes p LEFT JOIN respuestas r ON r.sesion = p.sesion
+         WHERE p.semana = ? AND p.sesion IS NOT NULL GROUP BY p.id
+       ) AS x WHERE semanal_participantes.id = x.id AND ${abierto}`,
+    ).bind(semana, semana),
+    db.prepare(
+      `UPDATE semanal_setups SET compras = x.compras, ventas = x.ventas, no_operar = x.nada FROM (
+         SELECT ss.setup, COUNT(CASE r.decision WHEN 'compra' THEN 1 END) AS compras, COUNT(CASE r.decision WHEN 'venta' THEN 1 END) AS ventas,
+                COUNT(CASE r.decision WHEN 'no_operar' THEN 1 END) AS nada
+         FROM semanal_setups ss LEFT JOIN semanal_participantes p ON p.semana = ss.semana
+           LEFT JOIN respuestas r ON r.sesion = p.sesion AND r.setup = ss.setup
+         WHERE ss.semana = ? GROUP BY ss.setup
+       ) AS x WHERE semanal_setups.semana = ? AND semanal_setups.setup = x.setup AND ${abierto}`,
+    ).bind(semana, semana, semana),
     ...(leidos.length ? [db.prepare(
       `UPDATE semanal_setups SET r_compra = v.column2, r_venta = v.column3 FROM (VALUES ${leidos.map(() => "(?, ?, ?)").join(", ")}) AS v
        WHERE semanal_setups.semana = ? AND semanal_setups.setup = v.column1`,
@@ -250,11 +269,17 @@ export async function cerrarSemanal(env: Env, semana: string, ahora: number): Pr
 }
 
 /**
- * La puntuación de los torneos cerrados, por tandas (spec §7.3): cada participante sin puntuar puntúa lo suyo con
- * `puntuarPendientes`, como un examen cerrado, y queda marcado cuando ya no le queda nada pendiente en su sesión.
- * Devuelve cuántos ha mirado.
+ * La puntuación de los torneos cerrados, por tandas (spec §7.3): primero marca de una vez a quien ya no tiene nada
+ * pendiente en su sesión (puntuó al entrar en la app); luego, cada participante sin puntuar puntúa lo suyo con
+ * `puntuarPendientes`, como un examen cerrado, y queda marcado cuando ya no le queda nada. Devuelve cuántos ha marcado
+ * o mirado.
  */
 export async function puntuarSemanal(db: D1Database, ahora: number, lote = LOTE_PUNTUAR_SEMANAL): Promise<number> {
+  const marcados = await db.prepare(
+    `UPDATE semanal_participantes SET puntuado = 1 WHERE puntuado = 0 AND usuario IS NOT NULL
+       AND semana IN (SELECT semana FROM semanales WHERE cerrado IS NOT NULL)
+       AND NOT EXISTS (SELECT 1 FROM respuestas r WHERE r.sesion = semanal_participantes.sesion AND r.puntua IS NULL)`,
+  ).run();
   const { results } = await db.prepare(
     `SELECT p.id, p.usuario, p.sesion FROM semanal_participantes p JOIN semanales w ON w.semana = p.semana
      WHERE p.puntuado = 0 AND w.cerrado IS NOT NULL AND p.usuario IS NOT NULL ORDER BY p.id LIMIT ?`,
@@ -264,7 +289,7 @@ export async function puntuarSemanal(db: D1Database, ahora: number, lote = LOTE_
     await db.prepare("UPDATE semanal_participantes SET puntuado = 1 WHERE id = ? AND NOT EXISTS (SELECT 1 FROM respuestas WHERE sesion = ? AND puntua IS NULL)")
       .bind(p.id, p.sesion).run();
   }
-  return results.length;
+  return marcados.meta.changes + results.length;
 }
 
 export interface FilaSemanal { puesto: number; apodo: string | null; cifra: number; medalla: PuestoMedalla | null }
@@ -276,6 +301,7 @@ export interface ClasificacionSemanal {
   tu: { sesion: string; puesto: number | null; cifra: number; contestados: number; buenas: number; puntos: number | null;
         medalla: PuestoMedalla | null; decisiones: DecisionSemanal[] } | null;
   setups: { setup: string; orden: number; compras: number; ventas: number; noOperar: number }[];
+  anterior: string | null;   // la semana anterior que tuvo torneo cerrado
 }
 
 /** La lista de una semana cerrada: los puestos se fijaron al cerrar; quien se ocultó después no sale y deja su número. */
@@ -316,9 +342,10 @@ export async function verClasificacion(env: Env, usuario: Usuario, semana: strin
     throw new ErrorHttp(400, "peticion", "Petición no válida");
   }
   const torneo = await env.DB.prepare("SELECT azar, cerrado FROM semanales WHERE semana = ?").bind(semana).first<{ azar: number; cerrado: string | null }>();
-  if (!torneo?.cerrado) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  if (!torneo) throw new ErrorHttp(404, "sin_semanal", "Esa semana no hubo torneo");
+  if (!torneo.cerrado) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   await puntuarPendientes(env.DB, usuario, Date.now());
-  const [lista, propia, setups] = await Promise.all([
+  const [lista, propia, setups, anterior] = await Promise.all([
     listaSemanal(env, semana, torneo.azar),
     env.DB.prepare(
       `SELECT p.sesion, p.puesto, ROUND(p.r_total, 2) AS cifra, p.contestados, m.puesto AS medalla,
@@ -330,6 +357,8 @@ export async function verClasificacion(env: Env, usuario: Usuario, semana: strin
                                       puntos: number | null; pendientes: number }>(),
     env.DB.prepare("SELECT setup, orden, compras, ventas, no_operar AS noOperar FROM semanal_setups WHERE semana = ? ORDER BY orden")
       .bind(semana).all<ClasificacionSemanal["setups"][number]>(),
+    // la semana anterior que tuvo torneo (puede no ser la de justo antes)
+    env.DB.prepare("SELECT MAX(semana) AS semana FROM semanales WHERE cerrado IS NOT NULL AND semana < ?").bind(semana).first<{ semana: string | null }>(),
   ]);
   let tu: ClasificacionSemanal["tu"] = null;
   if (propia) {
@@ -342,6 +371,6 @@ export async function verClasificacion(env: Env, usuario: Usuario, semana: strin
     tu = { sesion: propia.sesion, puesto: propia.puesto, cifra: propia.cifra, contestados: propia.contestados, medalla: propia.medalla,
            buenas: decisiones.filter((d) => d.acierto === true).length, puntos: propia.pendientes > 0 ? null : propia.puntos ?? 0, decisiones };
   }
-  const clasificacion: ClasificacionSemanal = { semana, ...lista, tu, setups: setups.results };
+  const clasificacion: ClasificacionSemanal = { semana, ...lista, tu, setups: setups.results, anterior: anterior?.semana ?? null };
   return json(clasificacion);
 }

@@ -116,6 +116,15 @@ it("GET /api/yo/rango trae la temporada, el mejor rango de la temporada y las in
   expect(r.grafica).toEqual([{ fecha: new Date(inicio).toISOString().slice(0, 10), puntuacion: 1800 }]);
 });
 
+it("al leer «Tu rango» antes de que pase la tarea, la temporada nueva ya sale reiniciada, con la insignia de la anterior (revisión final)", async () => {
+  const a = await conApodo();
+  await puntuacion(a.id, { puntuacion: 2200, maxima: 2250, temporada: ANTERIOR, ultima: hace(2) });
+  const r = await (await pedir("GET", "/api/yo/rango", { token: a.t })).json<Record<string, unknown>>();
+  expect(r.puntuacion).toBe(Math.round(reiniciar({ puntuacion: 2200, margen: 60, volatilidad: 0.06 }).puntuacion));
+  expect(r.insignias).toEqual([{ temporada: ANTERIOR, ...insigniaDe(2250), leyenda: expect.any(Boolean) }]);
+  expect(await env.DB.prepare("SELECT temporada FROM puntuaciones WHERE usuario = ?").bind(a.id).first()).toEqual({ temporada: ACTUAL });
+});
+
 it("borrar la cuenta deja sus temporadas como «Cuenta borrada»", async () => {
   const [a, b] = [await conApodo(), await conApodo()];
   await guardada(a.id, ANTERIOR, 1900, 1950);

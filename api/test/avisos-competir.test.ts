@@ -6,8 +6,8 @@ import { avisarSemanal, tareaProgramada } from "../src/avisos";
 import type { VistaDuelo } from "../src/duelos";
 import type { Env } from "../src/env";
 import {
-  TOPE_CONSULTAS, clavesPrueba, conApodo, contarConsultas, fila, pedir, retirarCatalogo, sembrarCompletos, sembrarSemanal, turnstilePrueba,
-  vaciarTablasRangos,
+  TOPE_CONSULTAS, clavesPrueba, conApodo, contarConsultas, fila, pedir, retirarCatalogo, sembrarCompletos, sembrarSemanal, sinTemporadasPorCerrar,
+  turnstilePrueba, vaciarTablasRangos,
 } from "./ayudas";
 import { descifrar, suscripcionDePrueba } from "./push-ayudas";
 
@@ -102,7 +102,7 @@ it("con todo por hacer, cada pasada de la tarea programada cabe en el tope de co
   await env.DB.prepare("INSERT INTO semanales (semana, intento, creado) VALUES (?, 'x', ?)").bind(pasada, new Date(ahora).toISOString()).run();
   const { results } = await env.DB.prepare("SELECT setup FROM reserva_diario WHERE uso = 'semanal' LIMIT 20").all<{ setup: string }>();
   await env.DB.batch(results.map((r, i) => env.DB.prepare("INSERT INTO semanal_setups (semana, orden, setup) VALUES (?, ?, ?)").bind(pasada, i, r.setup)));
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 10; i++) {
     const j = await conApodo();
     const sesion = crypto.randomUUID();
     await env.DB.batch([
@@ -117,23 +117,54 @@ it("con todo por hacer, cada pasada de la tarea programada cabe en el tope de co
   // una temporada de rango por cerrar y duelos caducados
   await env.DB.prepare(`INSERT INTO puntuaciones (usuario, puntuacion, margen, volatilidad, partidas, ultima, alcanzado, temporada, maxima)
                         VALUES (?, 1800, 60, 0.06, 40, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', '2000-T1', 1800)`).bind((await conApodo()).id).run();
+  await duelosCaducados(ahora);
+  const porPasada: number[] = [];
+  const todos = async (columna: "avisado" | "puntuado") =>
+    (await env.DB.prepare(`SELECT COUNT(*) AS n FROM semanal_participantes WHERE semana = ? AND ${columna} = 0`).bind(pasada).first<{ n: number }>())!.n === 0;
+  let avisadosEn = -1;
+  let puntuadosEn = -1;
+  for (let k = 0; k < 22; k++) {   // una cada 15 minutos, como el cron
+    const { db, consultas } = contarConsultas();
+    await tareaProgramada({ ...env, DB: db } as unknown as Env, ahora + k * 15 * 60_000, servicioPush().hacerFetch);
+    porPasada.push(consultas());
+    if (avisadosEn < 0 && await todos("avisado")) avisadosEn = k;
+    if (puntuadosEn < 0 && await todos("puntuado")) puntuadosEn = k;
+  }
+  expect(Math.max(...porPasada)).toBeLessThanOrEqual(TOPE_CONSULTAS);
+  // el aviso del lunes no espera a que la tarea los puntúe a todos: cada uno puntúa también al entrar (revisión final)
+  expect(avisadosEn).toBeGreaterThanOrEqual(0);
+  expect(avisadosEn).toBeLessThan(puntuadosEn);
+  expect(await env.DB.prepare("SELECT cerrado IS NOT NULL AS cerrado FROM semanales WHERE semana = ?").bind(pasada).first()).toEqual({ cerrado: 1 });
+  expect(await env.DB.prepare("SELECT 1 AS hay FROM semanales WHERE semana = ?").bind(actual).first()).toEqual({ hay: 1 });
+  expect((await env.DB.prepare("SELECT puntuado, avisado FROM semanal_participantes WHERE semana = ?").bind(pasada).all()).results)
+    .toEqual(Array(10).fill({ puntuado: 1, avisado: 1 }));
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM duelos WHERE estado = 'abierto'").first()).toEqual({ n: 0 });
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM puntuaciones WHERE temporada = '2000-T1'").first()).toEqual({ n: 0 });
+});
+
+it("una pasada no junta los duelos caducados con el borrado de invitados: cada una cabe en el tope (revisión final, 54 consultas)", async () => {
+  const ahora = Date.now();
+  await sinTemporadasPorCerrar(ahora);
+  await duelosCaducados(ahora);
+  const invitado = crypto.randomUUID();   // 40 días sin nada
+  await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES (?, 1, ?)").bind(invitado, new Date(ahora - 40 * 86_400_000).toISOString()).run();
+  const porPasada: number[] = [];
+  for (let k = 0; k < 2; k++) {
+    const { db, consultas } = contarConsultas();
+    await tareaProgramada({ ...env, DB: db } as unknown as Env, ahora + k * 15 * 60_000, servicioPush().hacerFetch);
+    porPasada.push(consultas());
+  }
+  expect(Math.max(...porPasada)).toBeLessThanOrEqual(TOPE_CONSULTAS);
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM duelos WHERE estado = 'abierto'").first()).toEqual({ n: 0 });
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE id = ?").bind(invitado).first()).toEqual({ n: 0 });
+});
+
+/** Tres duelos abiertos de un retador, caducados hace una hora. */
+async function duelosCaducados(ahora: number) {
   const retador = await conApodo();
   for (let i = 0; i < 3; i++) {
     await env.DB.prepare(`INSERT INTO duelos (codigo, retador, setups, creado, caduca) VALUES (?, ?, '[]', ?, ?)`)
       .bind(`caducado${"abc"[i]}aaaaaaa`, retador.id, new Date(ahora - (HORAS_DUELO + 2) * 3_600_000).toISOString(),
             new Date(ahora - 3_600_000).toISOString()).run();
   }
-  const porPasada: number[] = [];
-  for (let k = 0; k < 12; k++) {   // una cada 15 minutos, como el cron
-    const { db, consultas } = contarConsultas();
-    await tareaProgramada({ ...env, DB: db } as unknown as Env, ahora + k * 15 * 60_000, servicioPush().hacerFetch);
-    porPasada.push(consultas());
-  }
-  expect(Math.max(...porPasada)).toBeLessThanOrEqual(TOPE_CONSULTAS);
-  expect(await env.DB.prepare("SELECT cerrado IS NOT NULL AS cerrado FROM semanales WHERE semana = ?").bind(pasada).first()).toEqual({ cerrado: 1 });
-  expect(await env.DB.prepare("SELECT 1 AS hay FROM semanales WHERE semana = ?").bind(actual).first()).toEqual({ hay: 1 });
-  expect((await env.DB.prepare("SELECT puntuado, avisado FROM semanal_participantes WHERE semana = ?").bind(pasada).all()).results)
-    .toEqual(Array(4).fill({ puntuado: 1, avisado: 1 }));
-  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM duelos WHERE estado = 'abierto'").first()).toEqual({ n: 0 });
-  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM puntuaciones WHERE temporada = '2000-T1'").first()).toEqual({ n: 0 });
-});
+}

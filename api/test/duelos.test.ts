@@ -32,6 +32,33 @@ async function duelo(a: { t: string }, b: { t: string }) {
 }
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
+it("el balance cuenta todos tus duelos cerrados, también los que ya no salen en la lista (revisión final)", async () => {
+  const [a, b] = [await conApodo(), await conApodo()];
+  const ahora = Date.now();
+  await env.DB.batch(Array.from({ length: 45 }, (_, i) => env.DB.prepare(
+    `INSERT INTO duelos (codigo, retador, rival, setups, creado, caduca, estado, r_retador, r_rival, azar, cerrado)
+     VALUES (?, ?, ?, '[]', ?, ?, 'cerrado', ?, 1, 0, ?)`,
+  ).bind(`balance${String(i).padStart(9, "0")}`, a.id, b.id, new Date(ahora - (i + 1) * 60_000).toISOString(), new Date(ahora).toISOString(),
+         i < 40 ? 2 : 0, new Date(ahora).toISOString())));
+  const lista = await (await pedir("GET", "/api/duelos", { token: a.t })).json<{ duelos: FilaDuelo[]; balance: Record<string, number> }>();
+  expect(lista.duelos).toHaveLength(20);
+  expect(lista.balance).toEqual({ ganados: 40, empatados: 0, perdidos: 5 });
+});
+
+it("si la última respuesta se guardó pero el duelo no llegó a cerrarse, se cierra al verlo (revisión final)", async () => {
+  await catalogo();
+  const [a, b] = [await conApodo(), await conApodo()];
+  const { codigo, va, vb } = await duelo(a, b);
+  await jugar(a.t, va, "compra");
+  await jugar(b.t, vb, "venta", SETUPS_DUELO - 1);
+  // la última de b, guardada sin pasar por el cierre: como si la petición se hubiera cortado justo después
+  await env.DB.prepare("INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, ?, ?, 2, 'venta', 1.17, -1.03, ?)")
+    .bind(b.id, vb.tuSesion!.sesion, vb.tuSesion!.setups[SETUPS_DUELO - 1], new Date().toISOString()).run();
+  const v = await ver(a.t, codigo);
+  expect(v.estado).toBe("cerrado");
+  expect(v.resultado).toMatchObject({ ganador: "tu" });
+});
+
 it("un registrado con apodo crea un duelo: 10 setups de nivel 2 que no ha visto, un código de 16 caracteres y 48 horas", async () => {
   const filas = await catalogo(11);
   const a = await conApodo();
