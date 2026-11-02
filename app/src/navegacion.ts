@@ -12,6 +12,9 @@ export function destinoVolver(ruta: string, hayHistoria: boolean): string | -1 |
   // el torneo semanal: jugar y su resultado vuelven a Competir; el repaso de un setup, a su resultado
   const semanal = /^\/competir\/semanal(?:\/([^/]+)(\/[^/]+)?)?$/.exec(r);
   if (semanal) return semanal[2] ? `/competir/semanal/${semanal[1]}` : "/competir";
+  // un duelo: su página vuelve atrás (o a Competir, si llegó por el enlace); jugarlo y el repaso, a su página
+  const duelo = /^\/duelo\/([^/]+)(\/[^/]+)?$/.exec(r);
+  if (duelo) return duelo[2] ? `/duelo/${duelo[1]}` : hayHistoria ? -1 : "/competir";
   if (["/ajustes", "/legal", "/progreso", "/examenes", "/fondeos", "/diarios"].includes(r)) return hayHistoria ? -1 : "/perfil";
   const examen = /^\/examenes\/([^/]+)(\/[^/]+)?$/.exec(r);
   if (examen) return examen[2] ? `/examenes/${examen[1]}` : "/examenes";

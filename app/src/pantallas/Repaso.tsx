@@ -1,4 +1,4 @@
-import { ESTRATEGIAS, type IdEstrategia, type RevisionExamen, type SetupAntes } from "@app/nucleo";
+import { ESTRATEGIAS, type IdEstrategia, type RevisionExamen, type SetupAntes, rDe } from "@app/nucleo";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import type { Decision, Nivel, ResultadoSetup } from "../api/tipos";
@@ -27,7 +27,7 @@ interface Datos { nivel: Nivel; setups: Fila[]; antes: SetupAntes; resultado: Re
  * entrar, en R), con el «después» recortado y solo con el lado de la estrategia (nivel 1). El reto diario, como el
  * ejercicio en euros con 1 lote; su «después», recortado como el del fondeo (`id` es la fecha del reto).
  */
-export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" | "diario" | "semanal" }) {
+export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" | "diario" | "semanal" | "duelo" }) {
   const { id = "", setup = "" } = useParams();
   const cliente = useCliente();
   const { estado: cuenta } = useCuenta();
@@ -49,6 +49,14 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" | "diario" 
           if (!c.tu) throw new Error("No jugaste este torneo");
           const [antes, resultado] = await Promise.all([cliente.antes(c.tu.sesion, setup), cliente.resultado(c.tu.sesion, setup)]);
           const setups = c.tu.decisiones.filter((d) => d.decision !== null).map((d) => ({ setup: d.setup, decision: d.decision!, r: d.r, acierto: d.acierto }));
+          return { nivel: 2, setups, antes, resultado };
+        })
+      : de === "duelo"   // `id` es el código del duelo: tu sesión y tus decisiones salen de su resultado
+      ? cliente.duelo(id).then(async (v): Promise<Datos> => {
+          if (!v.tuSesion || !v.resultado) throw new Error("El duelo aún no ha terminado");
+          const [antes, resultado] = await Promise.all([cliente.antes(v.tuSesion.sesion, setup), cliente.resultado(v.tuSesion.sesion, setup)]);
+          const setups = v.resultado.setups.filter((s) => s.tu !== null)
+            .map((s) => ({ setup: s.setup, decision: s.tu!, r: rDe(s.tu!, s.rCompra, s.rVenta), acierto: null }));
           return { nivel: 2, setups, antes, resultado };
         })
       : de === "diario"
@@ -79,7 +87,8 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" | "diario" 
   const dolares = !euros && fila?.riesgo != null && fila.r ? dolaresPorR(fila.cambio ?? 0, fila.r) : null;
   const dineroPorR = euros ? eurosDeDistancia(antes.activo, antes.stop) : fila?.riesgo != null ? dolares ?? 0 : null;
   const vista = vistaResultado(nivel, decision, resultado, dineroPorR, costeSpreadR(antes, resultado));
-  const base = de === "examen" ? `/examenes/${id}` : de === "fondeo" ? `/fondeo/${id}` : de === "semanal" ? `/competir/semanal/${id}` : `/diario/${id}`;
+  const base = de === "examen" ? `/examenes/${id}` : de === "fondeo" ? `/fondeo/${id}` : de === "semanal" ? `/competir/semanal/${id}`
+    : de === "duelo" ? `/duelo/${id}` : `/diario/${id}`;
   const anterior = indice > 0 ? setups[indice - 1] : null;
   const siguiente = indice >= 0 && indice < setups.length - 1 ? setups[indice + 1] : null;
   return (

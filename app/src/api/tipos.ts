@@ -24,6 +24,24 @@ export interface EstadoSemanal {
   bloqueo: null | "sin_apodo" | "oculto";
 }
 export interface SesionSemanal { sesion: string; setups: string[]; respondidos: string[] }
+/** Los duelos (spec del hito 9, §8). Un jugador null: nadie aún, o una cuenta borrada. */
+export type EstadoDuelo = "abierto" | "cerrado" | "sin_rival" | "vacio";
+export type GanadorDuelo = "tu" | "otro" | "empate" | null;
+export interface JugadorDuelo { apodo: string | null; invitado: boolean }
+export interface VistaDuelo {
+  codigo: string; retador: JugadorDuelo | null; rival: JugadorDuelo | null; caduca: string; estado: EstadoDuelo;
+  rol: "retador" | "rival" | null; puedesAceptar: boolean;
+  tuSesion: { sesion: string; setups: string[]; respondidos: string[] } | null;
+  otroTerminado: boolean;
+  resultado: null | {
+    tu: number; otro: number | null; azar: number; ganador: GanadorDuelo; anulados: string[];
+    setups: { setup: string; tu: string | null; otro: string | null; rCompra: number; rVenta: number }[];
+  };
+}
+export interface FilaDuelo {
+  codigo: string; otro: JugadorDuelo | null; rol: "retador" | "rival"; estado: EstadoDuelo; caduca: string;
+  tuTerminado: boolean; otroTerminado: boolean; ganador: GanadorDuelo;
+}
 /** Tu revisión del torneo, setup a setup: lo no contestado va sin decisión, con 0 R y fallado. */
 export interface DecisionSemanal { setup: string; decision: string | null; r: number; acierto: boolean | null }
 export interface ClasificacionSemanal {

@@ -1,0 +1,82 @@
+import { Swords } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import type { FilaDuelo } from "../api/tipos";
+import { Boton } from "../componentes/Boton";
+import { useAvisar } from "../componentes/Avisos";
+import { useCliente, useCuenta } from "../cuenta/Cuenta";
+import { T } from "../textos";
+import { compartirEnlace } from "./compartirEnlace";
+import { formatearHoras } from "./formato";
+import { nombreJugador } from "./PaginaDuelo";
+
+/** Te toca a ti: abierto y aún sin acabar tus 10 (también una revancha por aceptar). */
+const teToca = (d: FilaDuelo) => d.estado === "abierto" && !d.tuTerminado;
+
+/**
+ * Los duelos (spec del hito 9, §11): los abiertos («Te toca: ana_fx», «Esperando a ana_fx» o «Esperando rival»), tu
+ * balance y «Retar a alguien», que crea el duelo, comparte su enlace y lleva a su página. En Inicio, `soloPendientes`:
+ * solo sale si te toca alguno. Solo registrados; mientras carga o si falla, no ocupa sitio.
+ */
+export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boolean }) {
+  const { estado: cuenta } = useCuenta();
+  const cliente = useCliente();
+  const avisar = useAvisar();
+  const navegar = useNavigate();
+  const [datos, setDatos] = useState<{ duelos: FilaDuelo[]; balance: { ganados: number; empatados: number; perdidos: number } } | null>(null);
+  const [creando, setCreando] = useState(false);
+
+  useEffect(() => {
+    if (cuenta.anonimo) return;
+    let vivo = true;
+    cliente.misDuelos().then((d) => vivo && setDatos(d)).catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [cliente, cuenta.anonimo]);
+
+  async function retar() {
+    setCreando(true);
+    try {
+      const v = await cliente.crearDuelo();
+      await compartirEnlace(`${location.origin}/duelo/${v.codigo}`, T.duelo.textoCompartir, avisar);
+      navegar(`/duelo/${v.codigo}`);
+    } catch {
+      avisar(T.duelo.errorCrear, "aviso");
+    } finally {
+      setCreando(false);
+    }
+  }
+
+  if (cuenta.anonimo || !datos) return null;
+  const abiertos = datos.duelos.filter((d) => d.estado === "abierto");
+  if (soloPendientes && !abiertos.some(teToca)) return null;
+  const { ganados, empatados, perdidos } = datos.balance;
+  return (
+    <section aria-labelledby="tarjeta-duelos" className="flex gap-4 rounded-2xl border border-linea bg-papel p-5">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
+        <Swords aria-hidden strokeWidth={1.5} className="size-5 text-tinta" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+        <h2 id="tarjeta-duelos" className="font-titular text-2xl leading-none">{T.duelo.titulo}</h2>
+        {abiertos.length > 0 && (
+          <ul className="flex w-full flex-col gap-1">
+            {(soloPendientes ? abiertos.filter(teToca) : abiertos).map((d) => (
+              <li key={d.codigo}>
+                <Link to={`/duelo/${d.codigo}`} className="flex justify-between gap-3 rounded-lg py-1 text-sm hover:underline">
+                  <span className={teToca(d) ? "font-bold" : "text-tinta-2"}>
+                    {teToca(d) ? (d.otro ? T.duelo.teToca(nombreJugador(d.otro)) : T.duelo.teTocaSinRival)
+                      : d.otro ? T.duelo.esperandoA(nombreJugador(d.otro)) : T.duelo.esperandoRival}
+                  </span>
+                  <span className="shrink-0 text-gris">{T.duelo.quedan(formatearHoras(d.caduca))}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!soloPendientes && ganados + empatados + perdidos > 0 && <p className="text-sm text-tinta-2">{T.duelo.balance(ganados, empatados, perdidos)}</p>}
+        {!soloPendientes && <Boton variante="principal" disabled={creando} onClick={() => void retar()}>{creando ? T.duelo.creando : T.duelo.retar}</Boton>}
+      </div>
+    </section>
+  );
+}

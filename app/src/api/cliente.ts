@@ -2,7 +2,7 @@ import type { SetupAntes } from "@app/nucleo";
 import type {
   Decision, EstadoDiario, EstadoReto, ExamenActual, FilaExamen, FilaHistorialDiario, FilaHistorialReto, FinalCorto, FinalReto,
   ClasificacionSemanal, EstadoSemanal, MiFila, ModoReto, PaginaDecisiones, PerfilPublico, PeticionSesion, Privacidad, RangoYo, Ranking, RespuestaApi,
-  RespuestaReto, ResultadoDiario, SesionSemanal,
+  RespuestaReto, ResultadoDiario, SesionSemanal, FilaDuelo, VistaDuelo,
   ResultadoReto, ResultadoSetup, RevisionConPosicion, SesionCreada, Suscripcion, TipoRanking, Yo,
 } from "./tipos";
 
@@ -75,6 +75,12 @@ export interface Cliente {
   empezarSemanal(): Promise<SesionSemanal>;
   /** La clasificación de una semana cerrada; 404 si aún no ha cerrado. */
   clasificacionSemanal(semana: string): Promise<ClasificacionSemanal>;
+  crearDuelo(): Promise<VistaDuelo>;
+  /** 404 si no existe o caducó sin nadie. */
+  duelo(codigo: string): Promise<VistaDuelo>;
+  aceptarDuelo(codigo: string): Promise<VistaDuelo>;
+  misDuelos(): Promise<{ duelos: FilaDuelo[]; balance: { ganados: number; empatados: number; perdidos: number } }>;
+  revancha(codigo: string): Promise<VistaDuelo>;
 }
 
 export interface OpcionesCliente {
@@ -234,5 +240,10 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     semanal: () => leer<EstadoSemanal>("/api/semanal"),
     empezarSemanal: async () => (await pedir<SesionSemanal>("POST", "/api/semanal", undefined, 1)).datos,
     clasificacionSemanal: (semana) => leer<ClasificacionSemanal>(`/api/semanal/${encodeURIComponent(semana)}`),
+    crearDuelo: async () => (await pedir<VistaDuelo>("POST", "/api/duelos", undefined, 1)).datos,
+    duelo: (codigo) => leer<VistaDuelo>(`/api/duelos/${encodeURIComponent(codigo)}`),
+    aceptarDuelo: async (codigo) => (await pedir<VistaDuelo>("POST", `/api/duelos/${encodeURIComponent(codigo)}/aceptar`, undefined, 1)).datos,
+    misDuelos: () => leer<{ duelos: FilaDuelo[]; balance: { ganados: number; empatados: number; perdidos: number } }>("/api/duelos"),
+    revancha: async (codigo) => (await pedir<VistaDuelo>("POST", `/api/duelos/${encodeURIComponent(codigo)}/revancha`, undefined, 1)).datos,
   };
 }

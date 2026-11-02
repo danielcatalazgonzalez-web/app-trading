@@ -33,6 +33,8 @@ import { PerfilPublico } from "./rangos/PerfilPublico";
 import { Competir } from "./competir/Competir";
 import { JugarSemanal } from "./competir/JugarSemanal";
 import { ResultadoSemanal } from "./competir/ResultadoSemanal";
+import { PaginaDuelo } from "./competir/PaginaDuelo";
+import { JugarDuelo } from "./competir/JugarDuelo";
 
 export const RUTAS: RouteObject[] = [
   {
@@ -66,6 +68,9 @@ export const RUTAS: RouteObject[] = [
       { path: "competir/semanal", element: <JugarSemanal /> },
       { path: "competir/semanal/:semana", element: <ResultadoSemanal /> },
       { path: "competir/semanal/:id/:setup", element: <Repaso de="semanal" /> },
+      { path: "duelo/:codigo", element: <PaginaDuelo /> },
+      { path: "duelo/:codigo/jugar", element: <JugarDuelo /> },
+      { path: "duelo/:id/:setup", element: <Repaso de="duelo" /> },
       { path: "rankings", element: <Rankings /> },
       { path: "rango", element: <TuRango /> },
       { path: "jugador/:apodo", element: <PerfilPublico /> },

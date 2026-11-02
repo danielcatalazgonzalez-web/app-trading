@@ -1,0 +1,141 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { FilaDuelo, VistaDuelo } from "../api/tipos";
+import { setupDeEjemplo } from "../graficos/ejemplo";
+import { destinoVolver } from "../navegacion";
+import { renderizar } from "../test/renderizar";
+import { compartirEnlace } from "./compartirEnlace";
+
+const HORA = 3_600_000;
+const SETUPS = Array.from({ length: 10 }, (_, i) => `duelo${String(i).padStart(7, "0")}`);
+const vista = (o: Partial<VistaDuelo> = {}): VistaDuelo => ({
+  codigo: "abcdefghijkmnpqr", retador: { apodo: "pepetrader", invitado: false }, rival: null, caduca: new Date(Date.now() + 31 * HORA + 60_000).toISOString(),
+  estado: "abierto", rol: null, puedesAceptar: true, tuSesion: null, otroTerminado: false, resultado: null, ...o,
+});
+const invitado = { yo: async () => ({ id: "u", anonimo: true, respondidos: 20, mayorEdad: false }) };
+const accesoInvitado = { datos: () => ({ anonimo: true, email: null, nombre: null }) };
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("la página del enlace", () => {
+  it("«pepetrader te reta a 10 setups. ¿Le ganas?» y «Jugar»; un invitado la ve sin pasar por la bienvenida", async () => {
+    const aceptarDuelo = vi.fn(async () => vista({ rol: "rival", puedesAceptar: false, tuSesion: { sesion: "s1", setups: SETUPS, respondidos: [] } }));
+    const { router } = renderizar("/duelo/abcdefghijkmnpqr", { bienvenida: true, acceso: accesoInvitado, cliente: {
+      ...invitado, duelo: async () => vista(), aceptarDuelo, antes: async () => setupDeEjemplo(),
+    } });
+    expect(await screen.findByRole("heading", { name: "pepetrader te reta a 10 setups. ¿Le ganas?" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Jugar" }));
+    expect(aceptarDuelo).toHaveBeenCalledWith("abcdefghijkmnpqr");
+    expect(router.state.location.pathname).toBe("/duelo/abcdefghijkmnpqr/jugar");
+  });
+
+  it("jugar el duelo: «Duelo · Setup 4 de 10» sin resultados y, al acabar, la espera con lo que queda", async () => {
+    const responder = vi.fn(async () => ({ ok: true as const }));
+    let terminado = false;
+    const duelo = vi.fn(async () => terminado
+      ? vista({ rol: "rival", puedesAceptar: false, rival: { apodo: null, invitado: true }, tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS } })
+      : vista({ rol: "rival", puedesAceptar: false, rival: { apodo: null, invitado: true }, tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS.slice(0, 9) } }));
+    renderizar("/duelo/abcdefghijkmnpqr/jugar", { cliente: { duelo, responder, antes: async () => setupDeEjemplo() } });
+    expect(await screen.findByText("Duelo · Setup 10 de 10")).toBeInTheDocument();
+    terminado = true;
+    await userEvent.click(screen.getByRole("button", { name: /^Comprar/ }));
+    expect(await screen.findByText("Esperando a pepetrader · quedan 31 h")).toBeInTheDocument();
+    expect(responder).toHaveBeenCalledWith("s1", SETUPS[9], "compra");
+  });
+
+  it("el resultado: quién ganó, la tabla con los dos y el azar, la revisión y «Revancha»", async () => {
+    const resultado = {
+      tu: 11.7, otro: -10.3, azar: 0.47, ganador: "tu" as const, anulados: [],
+      setups: SETUPS.map((setup) => ({ setup, tu: "compra", otro: "venta", rCompra: 1.17, rVenta: -1.03 })),
+    };
+    const revancha = vi.fn(async () => vista({ codigo: "zzzzzzzzzzzzzzzz", rol: "retador", puedesAceptar: false }));
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const { router } = renderizar("/duelo/abcdefghijkmnpqr", { cliente: {
+      duelo: async () => vista({ estado: "cerrado", rol: "retador", puedesAceptar: false, rival: { apodo: "ana_fx", invitado: false }, resultado,
+        tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS } }), revancha,
+    } });
+    expect(await screen.findByRole("heading", { name: "Has ganado" })).toBeInTheDocument();
+    const filas = within(screen.getByRole("list", { name: "Resultado del duelo" })).getAllByRole("listitem");
+    expect(filas.map((f) => f.textContent?.replace(/\s+/g, " "))).toEqual(["1pepetrader+11,7 R", "El azar+0,5 R", "2ana_fx−10,3 R"]);
+    expect(within(screen.getByRole("list", { name: "Los 10 setups" })).getAllByRole("listitem")[0]).toHaveTextContent(/Tú: Comprar.*ana_fx: Vender/);
+    await userEvent.click(screen.getByRole("button", { name: "Revancha" }));
+    expect(revancha).toHaveBeenCalledWith("abcdefghijkmnpqr");
+    expect(router.state.location.pathname).toBe("/duelo/zzzzzzzzzzzzzzzz");
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/duelo\/zzzzzzzzzzzzzzzz$/));
+  });
+
+  it("el invitado, al acabar, ve la invitación a registrarse", async () => {
+    renderizar("/duelo/abcdefghijkmnpqr", { acceso: accesoInvitado, cliente: { ...invitado,
+      duelo: async () => vista({ rol: "rival", puedesAceptar: false, rival: { apodo: null, invitado: true },
+        tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS } }) } });
+    expect(await screen.findByText("Esperando a pepetrader · quedan 31 h")).toBeInTheDocument();
+    expect(screen.getByText("Crea tu cuenta gratis para conservar tu rango y retar a tus amigos.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Revancha" })).toBeNull();
+  });
+
+  it("un duelo que no existe o ya caducó sin nadie lo dice", async () => {
+    const { ErrorApi } = await import("../api/cliente");
+    renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => { throw new ErrorApi(404, "no_encontrado", "No encontrado"); } } });
+    expect(await screen.findByText("Este duelo no existe o ya caducó.")).toBeInTheDocument();
+  });
+});
+
+describe("retar y la tarjeta de duelos", () => {
+  const fila = (o: Partial<FilaDuelo> = {}): FilaDuelo => ({
+    codigo: "abcdefghijkmnpqr", otro: { apodo: "ana_fx", invitado: false }, rol: "rival", estado: "abierto",
+    caduca: new Date(Date.now() + 5 * HORA + 60_000).toISOString(), tuTerminado: false, otroTerminado: true, ganador: null, ...o,
+  });
+
+  it("compartirEnlace: en el móvil, el botón de compartir del sistema; en el ordenador, lo copia", async () => {
+    const avisar = vi.fn();
+    const share = vi.fn(async () => {});
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    vi.stubGlobal("navigator", { ...navigator, share });
+    expect(await compartirEnlace("https://app/duelo/x", "Te reto", avisar)).toBe("compartido");
+    expect(share).toHaveBeenCalledWith({ title: "¿Le ganas al azar?", text: "Te reto", url: "https://app/duelo/x" });
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal("navigator", { ...navigator, share, clipboard: { writeText } });
+    expect(await compartirEnlace("https://app/duelo/x", "Te reto", avisar)).toBe("copiado");
+    expect(writeText).toHaveBeenCalledWith("https://app/duelo/x");
+    expect(avisar).toHaveBeenCalledWith("Enlace copiado: pégalo donde quieras", "exito");
+  });
+
+  it("en Competir, los duelos pendientes, tu balance y «Retar a alguien», que crea el duelo y lleva a su página", async () => {
+    const crearDuelo = vi.fn(async () => vista({ codigo: "nuevoduelonuevo2", rol: "retador", puedesAceptar: false,
+      tuSesion: { sesion: "s2", setups: SETUPS, respondidos: [] } }));
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: vi.fn(async () => {}) } });
+    const { router } = renderizar("/competir", { cliente: {
+      semanal: async () => { throw new Error("sin red"); }, rango: async () => { throw new Error("sin red"); }, miFila: async () => { throw new Error("sin red"); },
+      misDuelos: async () => ({ duelos: [fila(), fila({ codigo: "otroduelootroduel", otro: null, rol: "retador", otroTerminado: false, tuTerminado: true })],
+        balance: { ganados: 5, empatados: 1, perdidos: 2 } }), crearDuelo,
+    } });
+    const tarjeta = (await screen.findByRole("heading", { name: "Duelos" })).closest("section")!;
+    expect(within(tarjeta).getByRole("link", { name: /Te toca: ana_fx/ })).toHaveAttribute("href", "/duelo/abcdefghijkmnpqr");
+    expect(within(tarjeta).getByRole("link", { name: /Esperando rival/ })).toHaveAttribute("href", "/duelo/otroduelootroduel");
+    expect(tarjeta).toHaveTextContent("5 ganados · 1 empatado · 2 perdidos");
+    await userEvent.click(within(tarjeta).getByRole("button", { name: "Retar a alguien" }));
+    expect(crearDuelo).toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe("/duelo/nuevoduelonuevo2");
+  });
+
+  it("en Inicio, la tarjeta de duelos solo sale con pendientes", async () => {
+    const { unmount } = renderizar("/", { cliente: { misDuelos: async () => ({ duelos: [], balance: { ganados: 0, empatados: 0, perdidos: 0 } }) } });
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("heading", { name: "Duelos" })).toBeNull();
+    unmount();
+    renderizar("/", { cliente: { misDuelos: async () => ({ duelos: [fila()], balance: { ganados: 0, empatados: 0, perdidos: 0 } }) } });
+    expect(await screen.findByRole("heading", { name: "Duelos" })).toBeInTheDocument();
+  });
+
+  it("la flecha de volver: el duelo, atrás o a Competir; jugar y el repaso, al duelo", () => {
+    expect(destinoVolver("/duelo/abcdefghijkmnpqr", false)).toBe("/competir");
+    expect(destinoVolver("/duelo/abcdefghijkmnpqr", true)).toBe(-1);
+    expect(destinoVolver("/duelo/abcdefghijkmnpqr/jugar", true)).toBe("/duelo/abcdefghijkmnpqr");
+    expect(destinoVolver("/duelo/abcdefghijkmnpqr/duelo0000001", true)).toBe("/duelo/abcdefghijkmnpqr");
+  });
+});

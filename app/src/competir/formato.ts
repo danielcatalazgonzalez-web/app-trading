@@ -15,6 +15,12 @@ export function formatearQueda(hasta: string, ahora = Date.now()): string {
   return d > 0 ? `${d} d ${h} h` : h > 0 ? `${h} h ${m} min` : `${m} min`;
 }
 
+/** Lo que queda en horas, para plazos cortos como el de un duelo: «31 h» o «12 min». */
+export function formatearHoras(hasta: string, ahora = Date.now()): string {
+  const minutos = Math.max(0, Math.floor((Date.parse(hasta) - ahora) / 60_000));
+  return minutos >= 60 ? `${Math.floor(minutos / 60)} h` : `${minutos} min`;
+}
+
 /** «2026-11-02» → «semana del 2 nov». */
 export const nombreSemana = (semana: string) =>
   `semana del ${new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${semana}T00:00:00Z`)).replace(".", "")}`;

@@ -10,6 +10,7 @@ import { Descargo } from "../componentes/Descargo";
 import { usePreferencias } from "../contexto/Preferencias";
 import { bienvenidaVista } from "../cuenta/bienvenida";
 import { TarjetaSemanal } from "../competir/TarjetaSemanal";
+import { TarjetaDuelos } from "../competir/TarjetaDuelos";
 import { TarjetaDiario } from "../diario/TarjetaDiario";
 import { TarjetaRango } from "../rangos/TarjetaRango";
 import { TarjetaCompetitivo } from "../fondeo/TarjetaCompetitivo";
@@ -118,6 +119,7 @@ export function Inicio() {
       <TarjetaRango />
       <TarjetaDiario />
       <TarjetaSemanal />
+      <TarjetaDuelos soloPendientes />
       {abiertas.length > 0 && (
         <section aria-labelledby="a-medias" className="flex flex-col gap-3">
           <h2 id="a-medias" className="etiqueta">{T.inicio.sesionesAMedias}</h2>

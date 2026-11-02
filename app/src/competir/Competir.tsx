@@ -3,11 +3,12 @@ import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { TarjetaCompetitivo } from "../fondeo/TarjetaCompetitivo";
 import { TarjetaRango } from "../rangos/TarjetaRango";
 import { T } from "../textos";
+import { TarjetaDuelos } from "./TarjetaDuelos";
 import { TarjetaSemanal } from "./TarjetaSemanal";
 
 /**
- * La pestaña Competir (spec del hito 9, §11): una tarjeta por cosa, cada una con lo suyo (el torneo semanal, tu rango y
- * el Competitivo). El invitado ve el candado de siempre.
+ * La pestaña Competir (spec del hito 9, §11): una tarjeta por cosa, cada una con lo suyo (el torneo semanal, tu rango,
+ * el Competitivo y los duelos). El invitado ve el candado de siempre (a un duelo llega por su enlace).
  */
 export function Competir() {
   const { estado: cuenta } = useCuenta();
@@ -21,6 +22,7 @@ export function Competir() {
       <TarjetaSemanal />
       <TarjetaRango />
       <TarjetaCompetitivo />
+      <TarjetaDuelos />
     </section>
   );
 }
