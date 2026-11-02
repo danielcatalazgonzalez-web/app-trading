@@ -250,10 +250,11 @@ export async function historialDiarios(env: Env, usuario: Usuario, antes: string
 }
 
 /**
- * El «después» de un setup del reto, solo con el lado de la estrategia y recortado en el siguiente setup del mismo
- * activo en la reserva (sea cual sea su estado): así no enseña el principio de un reto futuro (spec §5.5).
+ * El «después» entero de un setup de la reserva, con las velas recortadas en el siguiente setup del mismo activo de la
+ * cola (sea cual sea su estado o su uso, reto o torneo semanal): así no enseña el principio de uno que aún no ha salido
+ * (spec del hito 6, §5.5, y del hito 9, §7.4).
  */
-export async function despuesDeDiario(env: Env, setup: string, direccion: "compra" | "venta"): Promise<ResultadoReto> {
+export async function despuesDeReserva(env: Env, setup: string): Promise<SetupDespues> {
   const propio = await env.DB.prepare("SELECT activo, momento FROM reserva_diario WHERE setup = ?").bind(setup).first<{ activo: string; momento: string }>();
   const siguiente = propio
     ? await env.DB.prepare("SELECT momento FROM reserva_diario WHERE activo = ? AND momento > ? ORDER BY momento LIMIT 1")
@@ -261,5 +262,11 @@ export async function despuesDeDiario(env: Env, setup: string, direccion: "compr
     : null;
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
   const limite = propio ? recorteDespues(propio, siguiente ?? null) : null;
-  return { v: 1, id: setup, velas: recortarVelas(despues.velas, limite), direccion, resultado: despues[direccion] };
+  return { ...despues, velas: recortarVelas(despues.velas, limite) };
+}
+
+/** El «después» de un setup del reto, solo con el lado de la estrategia y recortado como el de la reserva. */
+export async function despuesDeDiario(env: Env, setup: string, direccion: "compra" | "venta"): Promise<ResultadoReto> {
+  const despues = await despuesDeReserva(env, setup);
+  return { v: 1, id: setup, velas: despues.velas, direccion, resultado: despues[direccion] };
 }

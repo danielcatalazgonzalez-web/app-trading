@@ -16,7 +16,7 @@ import { ErrorHttp, ID_SESION, json } from "./http";
 import {
   type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, distanciaDesde, porActivo, sentenciasSesionSetups, setupsAbiertos,
 } from "./sesiones";
-import { despuesDeDiario } from "./diario";
+import { despuesDeDiario, despuesDeReserva } from "./diario";
 import { despuesDeReto } from "./fondeo-jugar";
 import { listaDeReto } from "./fondeo";
 import { puntuarPendientes } from "./puntuacion";
@@ -256,10 +256,12 @@ export async function verResultado(env: Env, usuario: Usuario, sesion: string, s
   const datos = await datosDeSesion(env.DB, usuario, sesion, setup);
   const respondido = await env.DB.prepare(`SELECT puntos FROM respuestas WHERE sesion = ? AND setup = ? AND decision <> '${SIN_RESPUESTA}'`)
     .bind(sesion, setup).first<{ puntos: number | null }>();
-  // en un examen y en el reto diario, nada del resultado hasta cerrarlos
-  if (!respondido || ((datos.tipo === "examen" || datos.tipo === "diario") && datos.estado !== "terminada")) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  // en un examen, el reto diario, el torneo semanal y un duelo, nada del resultado hasta cerrarlos
+  const oculto = datos.tipo === "examen" || datos.tipo === "diario" || datos.tipo === "semanal" || datos.tipo === "duelo";
+  if (!respondido || (oculto && datos.estado !== "terminada")) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   const { puntos } = respondido;
   if (datos.tipo === "diario") return json({ ...await despuesDeDiario(env, setup, datos.direccion), puntos });
+  if (datos.tipo === "semanal") return json({ ...await despuesDeReserva(env, setup), direccion: datos.direccion, puntos });
   if (datos.tipo === "fondeo") return json({ ...await despuesDeReto(env, await listaDeReto(env.DB, sesion), setup, datos.direccion), puntos });
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
   return json({ ...despues, direccion: datos.direccion, puntos });

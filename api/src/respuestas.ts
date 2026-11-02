@@ -8,6 +8,7 @@ import { ErrorHttp, ID_SETUP, json, leerJson } from "./http";
 import { cerrarExamen } from "./examenes";
 import { responderDiario } from "./diario";
 import { responderReto } from "./fondeo-jugar";
+import { responderSemanal } from "./semanal";
 import { comprobarLimites } from "./limites";
 import { puntuarPendientes } from "./puntuacion";
 import { datosDeSesion } from "./setups";
@@ -34,6 +35,7 @@ export async function responder(request: Request, env: Env, usuario: Usuario): P
   if (datosSesion.tipo === "fondeo") return responderReto(env, usuario, datosSesion, setup, decision, riesgo);
   if (riesgo !== undefined) throw new ErrorHttp(400, "peticion", "El riesgo solo vale en el reto de fondeo");
   if (datosSesion.tipo === "diario") return responderDiario(env, usuario, datosSesion, setup, decision);
+  if (datosSesion.tipo === "semanal") return responderSemanal(env, usuario, datosSesion, setup, decision);
   const { nivel, direccion } = datosSesion;
   if (!DECISIONES[nivel].includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para este nivel");
   const examen = datosSesion.tipo === "examen";

@@ -23,6 +23,7 @@ import { verRango } from "./puntuacion";
 import { apodoLibre, elegirApodo, guardarPrivacidad, verPrivacidad } from "./apodos";
 import { verPerfil } from "./perfiles";
 import { verMiFila, verRanking } from "./rankings";
+import { empezarSemanal, verSemanal } from "./semanal";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -164,6 +165,10 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return guardarSuscripcion(request, env, await autenticar(request, env, dependencias.claves));
     case "DELETE /push/suscripcion":
       return borrarSuscripcion(request, env, await autenticar(request, env, dependencias.claves));
+    case "GET /semanal":
+      return verSemanal(env, await autenticar(request, env, dependencias.claves));
+    case "POST /semanal":
+      return empezarSemanal(env, await autenticar(request, env, dependencias.claves));
     case "GET /progreso/decisiones":
       return decisionesReveladas(env, await autenticar(request, env, dependencias.claves), Math.max(0, Number(parametros.get("desde")) || 0));
     default:

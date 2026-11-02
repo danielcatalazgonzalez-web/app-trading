@@ -230,6 +230,20 @@ export async function sembrarReserva(activos: number, n: number, base = 50_000):
   return filas;
 }
 
+/**
+ * La reserva del torneo semanal sembrada a mano (spec del hito 9, §7.4): `activos` activos con `porActivo` setups cada uno
+ * (como `sembrarReserva`), todos de uso «semanal». Por defecto, 22 activos: un torneo de 20 tiene de sobra.
+ */
+export async function sembrarSemanal({ activos = 22, porActivo = 3, base = 70_000 }: { activos?: number; porActivo?: number; base?: number } = {}):
+    Promise<FilaSetup[]> {
+  const filas = await sembrarReserva(activos, porActivo, base);
+  for (let i = 0; i < filas.length; i += 90) {
+    const trozo = filas.slice(i, i + 90).map((f) => f.id);
+    await env.DB.prepare(`UPDATE reserva_diario SET uso = 'semanal' WHERE setup IN (${trozo.map(() => "?").join(", ")})`).bind(...trozo).run();
+  }
+  return filas;
+}
+
 const TABLAS_RANGOS = ["apodos_retenidos", "puntuaciones", "puntuaciones_setups", "puntuaciones_dias", "aciertos_mes", "diario_semanas",
                        "torneos_fondeo", "dias_torneo", "temporadas_rango", "cierres", "semanales", "semanal_setups", "semanal_participantes",
                        "duelos", "medallas"];

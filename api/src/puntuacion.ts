@@ -30,7 +30,7 @@ export interface CambioPuntuacion { cambio: number; antes: VistaRango; despues: 
 export const MAX_PENDIENTES = 60;
 const DIA_MS = 86_400_000;
 
-export type TipoSesion = "entrenamiento" | "examen" | "fondeo" | "diario";
+export type TipoSesion = "entrenamiento" | "examen" | "fondeo" | "diario" | "semanal" | "duelo";
 /** Una respuesta pendiente y ya revelada, con el tipo de su sesión. */
 export interface Pendiente { tipo: TipoSesion; d: DecisionRevelada }
 /** El usuario: su Glicko, las partidas jugadas y el instante de la última (ms), o null si no ha jugado ninguna. */
