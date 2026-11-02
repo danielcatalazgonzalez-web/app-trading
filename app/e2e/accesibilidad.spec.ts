@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { comoRegistrado, empezar, empezarReto, fallosGraves, fijarModo, jugarDiario } from "./ayudas";
+import { comoRegistrado, empezar, empezarReto, fallosGraves, fijarModo, jugarDiario, sembrarCompetir, semanaTorneo } from "./ayudas";
+
+// el resultado de la semana pasada, sembrado (los jugadores de sembrar-rankings y los del torneo); el torneo y los duelos,
+// jugando, se miran en competir.spec.ts
+test.beforeAll(sembrarCompetir);
 
 for (const modo of ["oscuro", "claro"] as const) {
   test.describe(`modo ${modo}`, () => {
@@ -9,7 +13,7 @@ for (const modo of ["oscuro", "claro"] as const) {
     });
 
     for (const ruta of ["/", "/entrenar", "/ajustes", "/legal", "/bienvenida", "/perfil", "/progreso", "/examenes", "/fondeo", "/fondeos",
-      "/rankings", "/rango", "/jugador/Oso_Toro1"]) {
+      "/rankings", "/rango", "/jugador/Oso_Toro1", "/competir", `/competir/semanal/${semanaTorneo().anterior}`, "/jugador/Toro_Toro0"]) {
       test(`sin fallos graves de accesibilidad en ${ruta}`, async ({ page }) => {
         await page.goto(ruta);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

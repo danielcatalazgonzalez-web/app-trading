@@ -1,5 +1,7 @@
+import { execSync } from "node:child_process";
+import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { type BrowserContext, type Page, expect } from "@playwright/test";
+import { type APIRequestContext, type Browser, type BrowserContext, type Page, type TestInfo, devices, expect } from "@playwright/test";
 
 /**
  * Entra como un usuario registrado (cuenta local con «Google» y un email único) sin pasar por la bienvenida:
@@ -178,4 +180,63 @@ export async function jugarDiario(page: Page, { ir = true }: { ir?: boolean } = 
   }
   await expect(page).toHaveURL(/\/diario\/\d{4}-\d{2}-\d{2}$/);
   await expect(page.getByRole("img", { name: /^Tus 5 setups: / })).toBeVisible();
+}
+
+/**
+ * Deja en blanco el torneo de esta semana y siembra la pasada ya cerrada (npm run sembrar-competir -w @app/api; antes,
+ * sembrar-rankings). Las pruebas que cierran el torneo con la tarea programada la llaman antes y después.
+ */
+export const sembrarCompetir = () =>
+  execSync("npm run sembrar-competir -w @app/api", { cwd: path.resolve(import.meta.dirname, "../.."), stdio: "ignore" });
+
+/** La semana del torneo (de lunes a domingo, en UTC): su clave, su fin y la clave de la anterior. */
+export function semanaTorneo(instante = Date.now()) {
+  const dia = 86_400_000;
+  const hoy = new Date(instante);
+  const lunes = Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), hoy.getUTCDate() - ((hoy.getUTCDay() + 6) % 7));
+  const clave = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  return { clave: clave(lunes), fin: lunes + 7 * dia, anterior: clave(lunes - 7 * dia) };
+}
+
+/** Elige un apodo nuevo en Ajustes (el torneo y los duelos lo piden) y lo devuelve. */
+export async function elegirApodo(page: Page): Promise<string> {
+  const apodo = `e2e_${Math.random().toString(36).slice(2, 10)}`;
+  await page.goto("/ajustes");
+  await page.getByLabel("Apodo").fill(apodo);
+  await expect(page.getByText("Disponible")).toBeVisible();
+  await page.getByRole("button", { name: "Guardar apodo" }).click();
+  await expect(page.getByText(/^Podrás cambiarlo el /)).toBeVisible();
+  return apodo;
+}
+
+/** Contesta seguidos los setups ocultos del torneo o del duelo, siempre «Comprar». */
+export async function jugarOcultos(page: Page, n: number) {
+  for (let i = 1; i <= n; i++) {
+    await expect(page.getByText(new RegExp(`Setup ${i} de ${n}$`))).toBeVisible();
+    // la barra del setup anterior sale con una animación: hasta que se va, hay dos
+    const barra = page.getByRole("group", { name: "Tu decisión" });
+    await expect(barra).toHaveCount(1);
+    await expect(barra.getByRole("button", { name: /^Comprar/ })).toBeEnabled();
+    await barra.getByRole("button", { name: /^Comprar/ }).click();
+  }
+}
+
+/**
+ * Cierra el torneo de esta semana como el lunes a las 00:01 UTC: la tarea programada (wrangler dev con --test-scheduled),
+ * pasada a pasada porque hace un mantenimiento en cada una, hasta que su resultado sale con tu puesto.
+ */
+export async function cerrarTorneo(page: Page, request: APIRequestContext) {
+  const { clave, fin } = semanaTorneo();
+  await expect(async () => {
+    expect((await request.get(`/cdn-cgi/handler/scheduled?cron=${encodeURIComponent("*/15 * * * *")}&time=${fin + 60_000}`)).ok()).toBe(true);
+    await page.goto(`/competir/semanal/${clave}`);
+    await expect(page.getByRole("heading", { level: 1, name: /^\d+\.º de \d+$/ })).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 90_000 });
+}
+
+/** Otro navegador (otra persona) con el mismo dispositivo y el mismo tema que el proyecto. */
+export async function otroNavegador(browser: Browser, info: TestInfo): Promise<BrowserContext> {
+  const { defaultBrowserType: _, ...dispositivo } = info.project.name.startsWith("movil")
+    ? devices["iPhone 14"] : { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } };
+  return browser.newContext({ ...dispositivo, colorScheme: info.project.use.colorScheme, baseURL: "http://localhost:8787", serviceWorkers: "block" });
 }
