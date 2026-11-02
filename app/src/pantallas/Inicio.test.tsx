@@ -1,18 +1,14 @@
-import { screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { renderizar } from "../test/renderizar";
 
 describe("inicio", () => {
-  it("enseña lo que llega pronto como tarjetas sin activar", async () => {
+  it("ya no enseña «Próximamente»: lo último que faltaba, las competiciones, llegó en el hito 9", async () => {
     renderizar("/");
-    const seccion = (await screen.findByRole("heading", { name: "Próximamente" })).closest("section")!;
-    const tarjetas = within(seccion).getAllByRole("listitem");
-    expect(tarjetas.map((t) => within(t).getByRole("heading").textContent))
-      .toEqual(["Competiciones"]);   // el reto diario (hito 6) y los rankings (hito 8) ya llegaron
-    for (const t of tarjetas) expect(t).toHaveTextContent("Llega pronto");
-    expect(within(seccion).queryAllByRole("link")).toHaveLength(0);     // nada que pulsar todavía
-    expect(within(seccion).queryAllByRole("button")).toHaveLength(0);
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("heading", { name: "Próximamente" })).toBeNull();
+    expect(screen.queryByText("Llega pronto")).toBeNull();
   });
 });
 

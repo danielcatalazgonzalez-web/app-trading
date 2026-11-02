@@ -33,6 +33,7 @@ export const clienteQuieto: Cliente = {
   resultadoReto: nunca, diario: nunca, empezarDiario: nunca, responderDiario: nunca, resultadoDiario: nunca, diarios: async () => [],
   claveAvisos: nunca, guardarSuscripcion: async () => {}, borrarSuscripcion: async () => {},
   rango: nunca, ranking: nunca, miFila: nunca, apodoLibre: nunca, cambiarApodo: nunca, privacidad: nunca, cambiarPrivacidad: nunca, perfil: nunca,
+  semanal: nunca, empezarSemanal: nunca, clasificacionSemanal: nunca,
 };
 
 /** Pinta la app en una ruta, con un router en memoria y una cuenta de prueba (la cuenta se prepara al momento). */

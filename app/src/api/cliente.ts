@@ -1,7 +1,8 @@
 import type { SetupAntes } from "@app/nucleo";
 import type {
   Decision, EstadoDiario, EstadoReto, ExamenActual, FilaExamen, FilaHistorialDiario, FilaHistorialReto, FinalCorto, FinalReto,
-  MiFila, ModoReto, PaginaDecisiones, PerfilPublico, PeticionSesion, Privacidad, RangoYo, Ranking, RespuestaApi, RespuestaReto, ResultadoDiario,
+  ClasificacionSemanal, EstadoSemanal, MiFila, ModoReto, PaginaDecisiones, PerfilPublico, PeticionSesion, Privacidad, RangoYo, Ranking, RespuestaApi,
+  RespuestaReto, ResultadoDiario, SesionSemanal,
   ResultadoReto, ResultadoSetup, RevisionConPosicion, SesionCreada, Suscripcion, TipoRanking, Yo,
 } from "./tipos";
 
@@ -69,6 +70,11 @@ export interface Cliente {
   cambiarPrivacidad(p: Partial<Pick<Privacidad, "oculto" | "publica">>): Promise<Privacidad>;
   /** 404 → ErrorApi «perfil_no_disponible». */
   perfil(apodo: string): Promise<PerfilPublico>;
+  /** El torneo semanal de esta semana; 503 «sin_semanal» si la reserva no llega. */
+  semanal(): Promise<EstadoSemanal>;
+  empezarSemanal(): Promise<SesionSemanal>;
+  /** La clasificación de una semana cerrada; 404 si aún no ha cerrado. */
+  clasificacionSemanal(semana: string): Promise<ClasificacionSemanal>;
 }
 
 export interface OpcionesCliente {
@@ -225,5 +231,8 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     privacidad: () => leer<Privacidad>("/api/yo/privacidad"),
     cambiarPrivacidad: async (p) => (await pedir<Privacidad>("PUT", "/api/yo/privacidad", p, 1)).datos,
     perfil: (apodo) => leer<PerfilPublico>(`/api/perfiles/${encodeURIComponent(apodo)}`),
+    semanal: () => leer<EstadoSemanal>("/api/semanal"),
+    empezarSemanal: async () => (await pedir<SesionSemanal>("POST", "/api/semanal", undefined, 1)).datos,
+    clasificacionSemanal: (semana) => leer<ClasificacionSemanal>(`/api/semanal/${encodeURIComponent(semana)}`),
   };
 }

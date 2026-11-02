@@ -8,7 +8,10 @@
  */
 export function destinoVolver(ruta: string, hayHistoria: boolean): string | -1 | null {
   const r = ruta.replace(/\/+$/, "") || "/";
-  if (["/", "/entrenar", "/perfil", "/bienvenida", "/sesion/resumen"].includes(r)) return null;
+  if (["/", "/entrenar", "/competir", "/perfil", "/bienvenida", "/sesion/resumen"].includes(r)) return null;
+  // el torneo semanal: jugar y su resultado vuelven a Competir; el repaso de un setup, a su resultado
+  const semanal = /^\/competir\/semanal(?:\/([^/]+)(\/[^/]+)?)?$/.exec(r);
+  if (semanal) return semanal[2] ? `/competir/semanal/${semanal[1]}` : "/competir";
   if (["/ajustes", "/legal", "/progreso", "/examenes", "/fondeos", "/diarios"].includes(r)) return hayHistoria ? -1 : "/perfil";
   const examen = /^\/examenes\/([^/]+)(\/[^/]+)?$/.exec(r);
   if (examen) return examen[2] ? `/examenes/${examen[1]}` : "/examenes";

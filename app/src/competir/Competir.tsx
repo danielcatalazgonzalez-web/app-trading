@@ -1,0 +1,26 @@
+import { useCuenta } from "../cuenta/Cuenta";
+import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
+import { TarjetaCompetitivo } from "../fondeo/TarjetaCompetitivo";
+import { TarjetaRango } from "../rangos/TarjetaRango";
+import { T } from "../textos";
+import { TarjetaSemanal } from "./TarjetaSemanal";
+
+/**
+ * La pestaña Competir (spec del hito 9, §11): una tarjeta por cosa, cada una con lo suyo (el torneo semanal, tu rango y
+ * el Competitivo). El invitado ve el candado de siempre.
+ */
+export function Competir() {
+  const { estado: cuenta } = useCuenta();
+  const titulo = <h1 className="font-titular text-4xl">{T.competir.titulo}</h1>;
+  if (cuenta.anonimo) {
+    return <section className="pagina flex flex-col gap-6 py-6">{titulo}<BloqueoInvitado motivo={T.candados.competir} texto={T.candados.competir} /></section>;
+  }
+  return (
+    <section className="pagina flex flex-col gap-4 py-6">
+      {titulo}
+      <TarjetaSemanal />
+      <TarjetaRango />
+      <TarjetaCompetitivo />
+    </section>
+  );
+}

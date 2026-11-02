@@ -152,6 +152,12 @@ it("GET /api/semanal/:semana da los 100 primeros, tu fila con aciertos y puntos,
   const r = await (await clasificacion(a.t)).json<ClasificacionSemanal>();
   expect(r.tu).toMatchObject({ sesion: a.sesion, puesto: 1, cifra: 1.4, contestados: 3, buenas: 2, medalla: 1 });
   expect(typeof r.tu!.puntos).toBe("number");   // la propia petición lo puntuó
+  // tu revisión, setup a setup en el orden del torneo: lo no contestado, sin decisión y fallado
+  expect(r.tu!.decisiones).toHaveLength(SETUPS_SEMANAL);
+  expect(r.tu!.decisiones.slice(0, 4)).toEqual([
+    { setup: a.setups[0], decision: "compra", r: 1.2, acierto: true }, { setup: a.setups[1], decision: "compra", r: 1.2, acierto: true },
+    { setup: a.setups[2], decision: "venta", r: -1, acierto: false }, { setup: a.setups[3], decision: null, r: 0, acierto: false },
+  ]);
   expect(r.setups).toHaveLength(SETUPS_SEMANAL);
   expect(r.setups[0]).toMatchObject({ setup: a.setups[0], orden: 0, compras: 1, ventas: 0, noOperar: 1 });
   expect(r.setups[2]).toMatchObject({ compras: 0, ventas: 1, noOperar: 0 });

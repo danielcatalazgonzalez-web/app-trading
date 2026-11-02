@@ -196,7 +196,7 @@ describe("Rankings", () => {
     expect(await screen.findByText("Regístrate gratis para desbloquear")).toBeInTheDocument();
     expect(ranking).not.toHaveBeenCalled();
     const nav = screen.getByRole("navigation", { name: "Principal" });
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Inicio", "Entrenar", "Rankings", "Perfil"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Inicio", "Entrenar", "Competir", "Rankings", "Perfil"]);
   });
 });
 

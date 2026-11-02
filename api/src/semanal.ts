@@ -262,11 +262,13 @@ export async function puntuarSemanal(db: D1Database, ahora: number, lote = LOTE_
 }
 
 export interface FilaSemanal { puesto: number; apodo: string | null; cifra: number; medalla: PuestoMedalla | null }
+/** Tu revisión, setup a setup en el orden del torneo: lo no contestado va sin decisión, con 0 R y fallado. */
+export interface DecisionSemanal { setup: string; decision: string | null; r: number; acierto: boolean | null }
 export interface ClasificacionSemanal {
   semana: string; azar: number; total: number;
   filas: FilaSemanal[];   // los 100 primeros visibles; apodo null = «Cuenta borrada»
   tu: { sesion: string; puesto: number | null; cifra: number; contestados: number; buenas: number; puntos: number | null;
-        medalla: PuestoMedalla | null } | null;
+        medalla: PuestoMedalla | null; decisiones: DecisionSemanal[] } | null;
   setups: { setup: string; orden: number; compras: number; ventas: number; noOperar: number }[];
 }
 
@@ -325,9 +327,14 @@ export async function verClasificacion(env: Env, usuario: Usuario, semana: strin
   ]);
   let tu: ClasificacionSemanal["tu"] = null;
   if (propia) {
-    const buenas = (await decisionesDeSesion(env.DB, propia.sesion)).filter((d) => aciertoDe(d) === true).length;
-    tu = { sesion: propia.sesion, puesto: propia.puesto, cifra: propia.cifra, contestados: propia.contestados, buenas, medalla: propia.medalla,
-           puntos: propia.pendientes > 0 ? null : propia.puntos ?? 0 };
+    const suyas = new Map((await decisionesDeSesion(env.DB, propia.sesion)).map((d) => [d.setup, d]));
+    const decisiones: DecisionSemanal[] = setups.results.map(({ setup }) => {
+      const d = suyas.get(setup);
+      return d ? { setup, decision: d.decision, r: rDe(d.decision, d.rCompra, d.rVenta), acierto: aciertoDe(d) }
+        : { setup, decision: null, r: 0, acierto: false };
+    });
+    tu = { sesion: propia.sesion, puesto: propia.puesto, cifra: propia.cifra, contestados: propia.contestados, medalla: propia.medalla,
+           buenas: decisiones.filter((d) => d.acierto === true).length, puntos: propia.pendientes > 0 ? null : propia.puntos ?? 0, decisiones };
   }
   const clasificacion: ClasificacionSemanal = { semana, ...lista, tu, setups: setups.results };
   return json(clasificacion);

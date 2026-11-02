@@ -15,6 +15,24 @@ export type RangoYo = VistaRango & {
   temporada: { clave: string; cierra: string }; mejor: { rango: Rango; division: Division } | null; insignias: Insignia[];
 };
 export type TipoRanking = "puntuacion" | "torneo" | "aciertos";
+export type PuestoMedalla = 1 | 2 | 3;
+/** El torneo semanal de esta semana (spec del hito 9, §7): cuánta gente juega y lo tuyo; nada de resultados hasta el cierre. */
+export interface EstadoSemanal {
+  semana: string; cierra: string; participantes: number; terminados: number;
+  tuyo: { sesion: string; contestados: number } | null;
+  anterior: { semana: string; puesto: number | null; total: number } | null;
+  bloqueo: null | "sin_apodo" | "oculto";
+}
+export interface SesionSemanal { sesion: string; setups: string[]; respondidos: string[] }
+/** Tu revisión del torneo, setup a setup: lo no contestado va sin decisión, con 0 R y fallado. */
+export interface DecisionSemanal { setup: string; decision: string | null; r: number; acierto: boolean | null }
+export interface ClasificacionSemanal {
+  semana: string; azar: number; total: number;
+  filas: { puesto: number; apodo: string | null; cifra: number; medalla: PuestoMedalla | null }[];
+  tu: { sesion: string; puesto: number | null; cifra: number; contestados: number; buenas: number; puntos: number | null;
+        medalla: PuestoMedalla | null; decisiones: DecisionSemanal[] } | null;
+  setups: { setup: string; orden: number; compras: number; ventas: number; noOperar: number }[];
+}
 /** Lo propio de una fila del competitivo: la cifra son los puntos, y aquí va de dónde salen (spec del hito 8, §17). */
 export interface DetalleTorneo { pct: number; caida: number; dias: number; setups: number }
 export interface FilaRanking extends Partial<DetalleTorneo> { puesto: number; apodo: string | null; cifra: number; leyenda?: boolean; estado?: EstadoTorneo }

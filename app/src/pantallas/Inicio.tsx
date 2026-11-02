@@ -1,4 +1,4 @@
-import { ClipboardCheck, type LucideIcon, Swords, Trash2, Wallet } from "lucide-react";
+import { ClipboardCheck, Trash2, Wallet } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
@@ -9,6 +9,7 @@ import { Candado, IconoCandado } from "../componentes/Candado";
 import { Descargo } from "../componentes/Descargo";
 import { usePreferencias } from "../contexto/Preferencias";
 import { bienvenidaVista } from "../cuenta/bienvenida";
+import { TarjetaSemanal } from "../competir/TarjetaSemanal";
 import { TarjetaDiario } from "../diario/TarjetaDiario";
 import { TarjetaRango } from "../rangos/TarjetaRango";
 import { TarjetaCompetitivo } from "../fondeo/TarjetaCompetitivo";
@@ -19,10 +20,6 @@ import { useMotor } from "../sesion/ProveedorMotor";
 import type { SesionGuardada } from "../sesion/tipos";
 import { T } from "../textos";
 
-/** Lo que llega en los próximos hitos; cada tarjeta se convierte en un acceso de verdad cuando llega el suyo. */
-const PROXIMAMENTE: { icono: LucideIcon; clave: keyof typeof T.inicio.novedades }[] = [
-  { icono: Swords, clave: "competiciones" },   // los rankings ya llegaron (hito 8)
-];
 
 export function Inicio() {
   const { motor, estado } = useMotor();
@@ -120,6 +117,7 @@ export function Inicio() {
       </div>
       <TarjetaRango />
       <TarjetaDiario />
+      <TarjetaSemanal />
       {abiertas.length > 0 && (
         <section aria-labelledby="a-medias" className="flex flex-col gap-3">
           <h2 id="a-medias" className="etiqueta">{T.inicio.sesionesAMedias}</h2>
@@ -162,23 +160,6 @@ export function Inicio() {
       {cuenta.anonimo ? <Candado motivo={T.candados.examen}>{tarjetaExamen}</Candado> : tarjetaExamen}
       {cuenta.anonimo ? <Candado motivo={T.candados.fondeo}>{tarjetaReto}</Candado> : tarjetaReto}
       <TarjetaCompetitivo />
-      <section aria-labelledby="proximamente" className="flex flex-col gap-3">
-        <h2 id="proximamente" className="etiqueta">{T.inicio.proximamente}</h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {PROXIMAMENTE.map(({ icono: Icono, clave }) => (
-            <li key={clave} className="flex gap-4 rounded-2xl border border-linea bg-papel p-5">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
-                <Icono aria-hidden strokeWidth={1.5} className="size-5 text-tinta" />
-              </span>
-              <div className="flex flex-col gap-1">
-                <h3 className="font-titular text-2xl leading-none">{T.inicio.novedades[clave].titulo}</h3>
-                <p className="text-sm text-tinta-2">{T.inicio.novedades[clave].texto}</p>
-                <p className="etiqueta mt-1">{T.inicio.llegaPronto}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
       <Descargo />
     </section>
   );

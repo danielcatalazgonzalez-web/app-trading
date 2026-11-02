@@ -30,10 +30,10 @@ describe("flecha «Volver» de la cabecera", () => {
 });
 
 describe("barra de navegación", () => {
-  it("Inicio, Entrenar, Rankings y Perfil; marca la actual", async () => {
+  it("Inicio, Entrenar, Competir, Rankings y Perfil; marca la actual", async () => {
     renderizar("/entrenar");
     const barra = await screen.findByRole("navigation", { name: "Principal" });
-    expect(within(barra).getAllByRole("link").map((l) => l.textContent)).toEqual(["Inicio", "Entrenar", "Rankings", "Perfil"]);
+    expect(within(barra).getAllByRole("link").map((l) => l.textContent)).toEqual(["Inicio", "Entrenar", "Competir", "Rankings", "Perfil"]);
     expect(within(barra).getByRole("link", { name: "Entrenar" })).toHaveAttribute("aria-current", "page");
     expect(within(barra).getByRole("link", { name: "Inicio" })).not.toHaveAttribute("aria-current");
   });

@@ -30,6 +30,9 @@ import { ResultadoDiario } from "./diario/ResultadoDiario";
 import { Rankings } from "./rangos/Rankings";
 import { TuRango } from "./rangos/TuRango";
 import { PerfilPublico } from "./rangos/PerfilPublico";
+import { Competir } from "./competir/Competir";
+import { JugarSemanal } from "./competir/JugarSemanal";
+import { ResultadoSemanal } from "./competir/ResultadoSemanal";
 
 export const RUTAS: RouteObject[] = [
   {
@@ -59,6 +62,10 @@ export const RUTAS: RouteObject[] = [
       { path: "diario/:fecha", element: <ResultadoDiario /> },
       { path: "diario/:id/:setup", element: <Repaso de="diario" /> },
       { path: "diarios", element: <HistorialDiario /> },
+      { path: "competir", element: <Competir /> },
+      { path: "competir/semanal", element: <JugarSemanal /> },
+      { path: "competir/semanal/:semana", element: <ResultadoSemanal /> },
+      { path: "competir/semanal/:id/:setup", element: <Repaso de="semanal" /> },
       { path: "rankings", element: <Rankings /> },
       { path: "rango", element: <TuRango /> },
       { path: "jugador/:apodo", element: <PerfilPublico /> },
