@@ -7,7 +7,7 @@ test("un registrado juega el reto de hoy con el teclado, sin que se revele nada,
   const fugas = vigilarDiario(page);
   await page.goto("/");
   await expect(page.getByText(/^Reto #\d+ · 5 setups$/)).toBeVisible();
-  await page.getByRole("link", { name: "Jugar" }).click();
+  await page.getByRole("link", { name: "Jugar", exact: true }).click();   // no «Elige un apodo para jugar el torneo»
   await jugarDiario(page, { ir: false });
   await expect(page.getByRole("img", { name: /^El \d+\s% entró$/ }).first()).toBeVisible();
   await expect(page.getByText("1 día", { exact: true })).toBeVisible();
