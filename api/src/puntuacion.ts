@@ -20,6 +20,7 @@ import { COLUMNAS_DECISION, type FilaDecision, aDecision } from "./examenes";
 import { json } from "./http";
 import { esLeyenda } from "./rankings";
 import { insigniasDe, sentenciasCerrarTemporada } from "./temporadas";
+import { medallasDe } from "./medallas";
 
 /** `calibrando`: las partidas jugadas mientras sean menos de 20, si no null. `leyenda`: false hasta la tarea 9. */
 export interface VistaRango { puntuacion: number; rango: Rango; division: Division; calibrando: number | null; leyenda: boolean }
@@ -329,16 +330,17 @@ export async function verRango(env: Env, usuario: Usuario): Promise<Response> {
   const ahora = Date.now();
   await puntuarPendientes(env.DB, usuario, ahora);
   const temporada = periodoDe("temporada", ahora);
-  const [fila, grafica, insignias] = await Promise.all([
+  const [fila, grafica, insignias, medallas] = await Promise.all([
     env.DB.prepare("SELECT puntuacion, margen, volatilidad, partidas, ultima, temporada, maxima FROM puntuaciones WHERE usuario = ?").bind(usuario.id)
       .first<FilaPuntuacion>(),
     graficaDe(env.DB, usuario.id, iso(temporada.inicio).slice(0, 10)),
     insigniasDe(env.DB, usuario.id),
+    medallasDe(env.DB, usuario.id),
   ]);
   const vista = vistaDe(jugadorDe(fila));
   const { siguiente } = rangoDe(vista.puntuacion);
   const leyenda = vista.calibrando === null && await esLeyenda(env.DB, usuario.id, vista.puntuacion);
   const mejor = fila?.temporada === temporada.clave && fila.maxima != null ? insigniaDe(fila.maxima) : null;
   return json({ ...vista, leyenda, siguiente: siguiente === null ? null : Math.ceil(siguiente), grafica,
-                temporada: { clave: temporada.clave, cierra: iso(temporada.fin) }, mejor, insignias });
+                temporada: { clave: temporada.clave, cierra: iso(temporada.fin) }, mejor, insignias, medallas });
 }

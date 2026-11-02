@@ -10,6 +10,7 @@ import { quedanInvitado } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { ApodoPerfil } from "../rangos/ApodoPerfil";
 import { TarjetaRango } from "../rangos/TarjetaRango";
+import { MisMedallas } from "../competir/Medallas";
 import { T } from "../textos";
 
 function Fila({ a, children, candado }: { a: string; children: ReactNode; candado?: string }) {
@@ -55,6 +56,7 @@ export function Perfil() {
         )}
       </div>
       <TarjetaRango />
+      <MisMedallas />
       <ul className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
         <Fila a="/progreso" candado={invitado ? T.perfil.motivoProgreso : undefined}>{T.perfil.progreso}</Fila>
         <Fila a="/examenes" candado={invitado ? T.perfil.motivoHistorial : undefined}>{T.perfil.historial}</Fila>

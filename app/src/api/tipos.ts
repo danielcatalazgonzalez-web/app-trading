@@ -8,11 +8,14 @@ export type { Casilla, Division, ModoReto, MotivoFinal, Rango, RevisionFondeo };
 /** La puntuación tipo ajedrez (spec del hito 8, §4): `calibrando` = partidas mientras son menos de 20. */
 export interface VistaRango { puntuacion: number; rango: Rango; division: Division; calibrando: number | null; leyenda: boolean }
 export interface CambioPuntuacion { cambio: number; antes: VistaRango; despues: VistaRango }
+/** Una medalla (spec del hito 9, §10): del torneo semanal (periodo = la semana) o del Competitivo (la temporada). */
+export interface MedallaVista { tipo: "semanal" | "competitivo"; periodo: string; puesto: 1 | 2 | 3; cifra: number; participantes: number }
 /** El rango más alto de una temporada pasada, o Leyenda (spec del hito 9, §5.3). */
 export interface Insignia { temporada: string; rango: Rango; division: Division; leyenda: boolean }
 export type RangoYo = VistaRango & {
   siguiente: number | null; grafica: { fecha: string; puntuacion: number }[];
   temporada: { clave: string; cierra: string }; mejor: { rango: Rango; division: Division } | null; insignias: Insignia[];
+  medallas: MedallaVista[];
 };
 export type TipoRanking = "puntuacion" | "torneo" | "aciertos";
 export type PuestoMedalla = 1 | 2 | 3;
@@ -177,9 +180,10 @@ export interface Privacidad { apodo: string | null; proximoCambio: string | null
 export interface PerfilPublico {
   apodo: string; rango: VistaRango;
   rankings: { tipo: TipoRanking; puesto: number; total: number; cifra: number }[];
+  medallas: MedallaVista[]; insignias: Insignia[];
   publico?: {
     grafica: { fecha: string; puntuacion: number }[];
-    aciertosMes: number | null;
+    aciertosMes: { pct: number | null; decisiones: number };   // el %, solo con las 90 decisiones del ranking
     fondeos: { modo: ModoReto; capital: number; saldo: number; pct: number | null; motivo: MotivoFinal | null; terminada: string | null }[];
     racha: { actual: number; maxima: number };
     diarios: { fecha: string; numero: number; rTotal: number }[];

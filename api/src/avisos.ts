@@ -16,6 +16,7 @@ import { cerrarTemporada } from "./torneo";
 import { cerrarTemporadaRango } from "./temporadas";
 import { cerrarSemanal, prepararSemanal, puntuarSemanal, semanaDe, semanasPorCerrar } from "./semanal";
 import { caducarDuelos } from "./duelos";
+import { medallasCompetitivo } from "./medallas";
 import { type Aviso, deB64u, endpointValido, enviarAviso } from "./push";
 
 export const LOTE_AVISOS = 50;
@@ -214,6 +215,8 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
   await paso("cerrar la temporada de rango", () => cerrarTemporadaRango(env.DB, ahora), false);
   // las cuentas del torneo de temporadas ya acabadas (una consulta que no encuentra nada salvo tras el cierre)
   await paso("cerrar la temporada del torneo", () => cerrarTemporada(env.DB, ahora), 0);
+  // y, con todas sus cuentas ya cerradas, las medallas de esa temporada del Competitivo (una vez)
+  await paso("medallas del Competitivo", () => medallasCompetitivo(env.DB, ahora), false);
   const invitadosBorrados = await paso("borrar invitados inactivos", () => borrarInvitadosInactivos(env, ahora), 0);
   return { preparados, avisos: avisos.enviados, recordatorios: recordatorios.enviados, borradas: avisos.borradas + recordatorios.borradas, invitadosBorrados };
 }

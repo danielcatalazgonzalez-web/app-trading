@@ -69,7 +69,7 @@ describe("el apodo en Ajustes", () => {
 describe("el perfil público", () => {
   const perfil = (o: Partial<PerfilPublico> = {}): PerfilPublico => ({
     apodo: "Pepe_Trader", rango: { puntuacion: 1684, rango: "avanzado", division: 2, calibrando: null, leyenda: false },
-    rankings: [{ tipo: "puntuacion", puesto: 3, total: 41, cifra: 1684 }], ...o,
+    rankings: [{ tipo: "puntuacion", puesto: 3, total: 41, cifra: 1684 }], medallas: [], insignias: [], ...o,
   });
 
   it("privado: apodo, rango y las cifras de los rankings", async () => {
@@ -84,7 +84,7 @@ describe("el perfil público", () => {
 
   it("público: además la gráfica, los aciertos del mes, los fondeos y el reto diario", async () => {
     renderizar("/jugador/Pepe_Trader", { cliente: { perfil: async () => perfil({ publico: {
-      grafica: [{ fecha: "2026-10-20", puntuacion: 1600 }], aciertosMes: 61.2,
+      grafica: [{ fecha: "2026-10-20", puntuacion: 1600 }], aciertosMes: { pct: 61.2, decisiones: 120 },
       fondeos: [{ modo: "torneo", capital: 10_000_000, saldo: 10_640_000, pct: 6.4, motivo: "fin_temporada", terminada: "2026-11-01T00:00:00Z" }],
       racha: { actual: 3, maxima: 7 }, diarios: [{ fecha: "2026-10-24", numero: 13, rTotal: 1.4 }],
     } }) } });

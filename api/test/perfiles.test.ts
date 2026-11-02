@@ -29,7 +29,7 @@ describe("perfil de una cuenta privada", () => {
     expect(r.status).toBe(200);
     const cuerpo = await r.json<Record<string, unknown>>();
     expect(cuerpo).toEqual({
-      apodo: "Pepe_Trader", rankings: [],
+      apodo: "Pepe_Trader", rankings: [], medallas: [], insignias: [],
       rango: { puntuacion: 1500, rango: "intermedio", division: 2, calibrando: 0, leyenda: false },
     });
     expect("publico" in cuerpo).toBe(false);
@@ -65,7 +65,7 @@ describe("perfil de una cuenta pública", () => {
   it("sin nada jugado, el «publico» sale vacío", async () => {
     await jugador("Pepe_Trader", { publica: true });
     const cuerpo = await (await perfil(await token(), "Pepe_Trader")).json<{ publico: unknown }>();
-    expect(cuerpo.publico).toEqual({ grafica: [], aciertosMes: null, fondeos: [], racha: { actual: 0, maxima: 0 }, diarios: [] });
+    expect(cuerpo.publico).toEqual({ grafica: [], aciertosMes: { pct: null, decisiones: 0 }, fondeos: [], racha: { actual: 0, maxima: 0 }, diarios: [] });
   });
 
   it("la gráfica es la de «Tu rango», la de la temporada, redondeada y con un punto por día", async () => {
@@ -82,7 +82,7 @@ describe("perfil de una cuenta pública", () => {
     ]);
   });
 
-  it("el % de aciertos es el del mes en curso, o null", async () => {
+  it("el % de aciertos es el del mes en curso (con sus decisiones), o null", async () => {
     const lector = await token();
     const [con, sin] = [await jugador("Con_Aciertos", { publica: true }), await jugador("Sin_Aciertos", { publica: true })];
     const mes = periodoDe("mes", Date.now()).clave;
@@ -92,10 +92,10 @@ describe("perfil de una cuenta pública", () => {
       env.DB.prepare("INSERT INTO aciertos_mes (usuario, mes, decisiones, pct, alcanzado) VALUES (?, ?, 120, 41, ?)").bind(con.id, periodoAnterior("mes", mes), ahora),
       env.DB.prepare("INSERT INTO aciertos_mes (usuario, mes, decisiones, pct, alcanzado) VALUES (?, ?, 120, 41, ?)").bind(sin.id, periodoAnterior("mes", mes), ahora),
     ]);
-    const mio = await (await perfil(lector, "Con_Aciertos")).json<{ publico: { aciertosMes: number | null } }>();
-    const otro = await (await perfil(lector, "Sin_Aciertos")).json<{ publico: { aciertosMes: number | null } }>();
-    expect(mio.publico.aciertosMes).toBe(62.5);
-    expect(otro.publico.aciertosMes).toBeNull();   // solo tiene el mes pasado
+    const mio = await (await perfil(lector, "Con_Aciertos")).json<{ publico: { aciertosMes: unknown } }>();
+    const otro = await (await perfil(lector, "Sin_Aciertos")).json<{ publico: { aciertosMes: unknown } }>();
+    expect(mio.publico.aciertosMes).toEqual({ pct: 62.5, decisiones: 120 });
+    expect(otro.publico.aciertosMes).toEqual({ pct: null, decisiones: 0 });   // solo tiene el mes pasado
   });
 
   it("los retos de fondeo: abiertos y cerrados, del más reciente al más antiguo, 20 como mucho, sin ids", async () => {
@@ -181,7 +181,7 @@ describe("perfil de una cuenta pública", () => {
     ]);
     const r = await perfil(lector, "Pepe_Trader");
     const texto = await r.text();
-    expect(Object.keys(JSON.parse(texto)).sort()).toEqual(["apodo", "publico", "rango", "rankings"]);
+    expect(Object.keys(JSON.parse(texto)).sort()).toEqual(["apodo", "insignias", "medallas", "publico", "rango", "rankings"]);
     expect(Object.keys(JSON.parse(texto).publico).sort()).toEqual(["aciertosMes", "diarios", "fondeos", "grafica", "racha"]);
     for (const prohibido of [p.id, sesion, "ajuste-privado", "@", "email", "preferencias"]) expect(texto).not.toContain(prohibido);
   });

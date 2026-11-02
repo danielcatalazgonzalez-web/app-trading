@@ -10,7 +10,10 @@ import { formatearDolares } from "../fondeo/formato";
 import { UNIDAD, formatearNumero, formatearR } from "../graficos/formato";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
+import { MIN_DECISIONES_ACIERTOS } from "@app/nucleo";
+import { Medallas } from "../competir/Medallas";
 import { GraficaPuntuacion } from "./GraficaPuntuacion";
+import { Insignias } from "./Insignias";
 import { formatearCifra } from "./Rankings";
 import { formatearPuntuacion, nombreRango } from "./formato";
 
@@ -62,12 +65,15 @@ export function PerfilPublico() {
           </ul>
         )}
       </section>
+      <Medallas medallas={perfil.medallas} etiqueta={T.perfilPublico.medallas} />
+      <Insignias insignias={perfil.insignias} etiqueta={T.perfilPublico.insignias} />
       {publico && (
         <>
           <GraficaPuntuacion puntos={publico.grafica} titulo={T.perfilPublico.grafica} />
-          {publico.aciertosMes !== null && (
+          {(publico.aciertosMes.pct !== null || publico.aciertosMes.decisiones > 0) && (
             <p className="text-sm"><span className="font-bold">{T.perfilPublico.aciertosMes}:</span>{" "}
-              <span className="cifras">{formatearCifra("aciertos", publico.aciertosMes)}</span></p>
+              {publico.aciertosMes.pct !== null ? <span className="cifras">{formatearCifra("aciertos", publico.aciertosMes.pct)}</span>
+                : <span className="text-tinta-2">{T.perfilPublico.decisiones(publico.aciertosMes.decisiones, MIN_DECISIONES_ACIERTOS)}</span>}</p>
           )}
           <section aria-labelledby="sus-fondeos" className="flex flex-col gap-2">
             <h2 id="sus-fondeos" className="etiqueta">{T.perfilPublico.fondeos}</h2>

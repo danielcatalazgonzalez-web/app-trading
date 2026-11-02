@@ -4,12 +4,13 @@ import { T } from "../textos";
 import { nombreDivision, nombreTemporada } from "./formato";
 
 /** Las insignias de las temporadas pasadas (spec del hito 9, §5.3): el rango más alto de cada una, o Leyenda. Sin ninguna, nada. */
-export function Insignias({ insignias }: { insignias: Insignia[] }) {
+export function Insignias({ insignias, etiqueta = T.rangos.insignias }: { insignias: Insignia[]; etiqueta?: string }) {
   if (insignias.length === 0) return null;
+  const id = `insignias-${etiqueta.replace(/\s+/g, "-")}`;
   return (
-    <section aria-labelledby="insignias" className="flex flex-col gap-2">
-      <h2 id="insignias" className="etiqueta">{T.rangos.insignias}</h2>
-      <ol aria-labelledby="insignias" className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h2 id={id} className="etiqueta">{etiqueta}</h2>
+      <ol aria-labelledby={id} className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
         {insignias.map((i) => (
           <li key={i.temporada} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
             <span className="flex items-center gap-2 text-tinta-2">

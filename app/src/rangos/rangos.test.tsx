@@ -13,7 +13,7 @@ const accesoInvitado = { datos: () => ({ anonimo: true, email: null, nombre: nul
 const vista = (o: Partial<VistaRango> = {}): VistaRango => ({ puntuacion: 1684, rango: "avanzado", division: 2, calibrando: null, leyenda: false, ...o });
 const rangoYo = (o: Partial<RangoYo> = {}): RangoYo => ({
   ...vista(), siguiente: 1718, grafica: [{ fecha: "2026-10-20", puntuacion: 1600 }, { fecha: "2026-10-21", puntuacion: 1684 }],
-  temporada: { clave: "2026-T6", cierra: "2027-01-01T00:00:00.000Z" }, mejor: null, insignias: [], ...o,
+  temporada: { clave: "2026-T6", cierra: "2027-01-01T00:00:00.000Z" }, mejor: null, insignias: [], medallas: [], ...o,
 });
 const DIA_MS = 86_400_000;
 

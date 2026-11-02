@@ -3,6 +3,7 @@ import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { TarjetaCompetitivo } from "../fondeo/TarjetaCompetitivo";
 import { TarjetaRango } from "../rangos/TarjetaRango";
 import { T } from "../textos";
+import { TarjetaMedallas } from "./Medallas";
 import { TarjetaDuelos } from "./TarjetaDuelos";
 import { TarjetaSemanal } from "./TarjetaSemanal";
 
@@ -23,6 +24,7 @@ export function Competir() {
       <TarjetaRango />
       <TarjetaCompetitivo />
       <TarjetaDuelos />
+      <TarjetaMedallas />
     </section>
   );
 }
