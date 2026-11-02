@@ -77,10 +77,10 @@ export function jugarPartida(u: Glicko, s: Glicko, d: DecisionRevelada, f: typeo
   };
 }
 
-/** Del mes, en los exámenes (spec del 2026-10-29, §4.4): respuestas buenas y decisiones contadas. */
+/** Del mes, en los exámenes y el torneo semanal (spec del 2026-10-29, §4.4, y del hito 9, §6): respuestas buenas y decisiones contadas. */
 export interface ConteoAciertos { buenas: number; decisiones: number }
 
-/** 90 decisiones de examen en el mes: tres exámenes de 30. */
+/** 90 decisiones de examen o del torneo en el mes: tres exámenes de 30. */
 export const MIN_DECISIONES_ACIERTOS = 90;
 /** Lo que se acierta al azar con tres respuestas posibles. */
 export const PCT_AZAR_NIVEL2 = 33.33;

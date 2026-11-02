@@ -1,5 +1,15 @@
+import { MIN_DECISIONES_ACIERTOS, PCT_AZAR_NIVEL2 } from "@app/nucleo";
 import { describe, expect, it } from "vitest";
 import { T } from "./textos";
+
+describe("el examen y la ayuda del % (pendientes del hito 9)", () => {
+  it("los textos del examen ya no prometen repetidos ni tamaños, y la ayuda del % usa las constantes del núcleo", () => {
+    expect(T.examen.sinSetups).toBe("No quedan setups suficientes para un examen: has visto casi todos los difíciles y los medios.");
+    expect(T.inicio.examenTexto).toBe("30 setups difíciles de nivel 2 que nunca has visto y, al final, tu veredicto frente al azar.");
+    expect(T.rankings.ayudaAciertos).toContain(`un ${Math.round(PCT_AZAR_NIVEL2)}\u00a0%`);
+    expect(T.rankings.ayudaAciertos).toContain(`${MIN_DECISIONES_ACIERTOS} decisiones de examen o del torneo`);
+  });
+});
 
 describe("textos con número: singular con 1, plural con el resto (también con 0)", () => {
   it("decisiones y operaciones (revisión, progreso y final del reto)", () => {

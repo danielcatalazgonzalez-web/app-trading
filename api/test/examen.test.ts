@@ -73,6 +73,30 @@ describe("examen", () => {
     expect(await (await pedir("GET", "/api/sesiones/actual", { token: t })).json()).toMatchObject({ id, setups });   // en su orden
   });
 
+  it("con los difíciles agotados y casi todos los medios vistos, crearlo tampoco pasa del tope de consultas (pendiente del hito 9)", async () => {
+    await sembrarFilas(catalogo24(60_000));
+    // un tercio difíciles y un tercio medios, repartidos por todo el índice
+    await env.DB.prepare("UPDATE setups SET dificultad = CASE azar % 3 WHEN 0 THEN 'dificil' WHEN 1 THEN 'media' ELSE 'facil' END").run();
+    const t = await token();
+    const usuario = decodificarSub(t);
+    const sesion = crypto.randomUUID();
+    const cuando = new Date().toISOString();
+    await env.DB.batch([   // vistos todos los difíciles y todos los medios menos 10
+      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano, estado) VALUES (?, ?, 'entrenamiento', 2, '{}', ?, 1, 'terminada')")
+        .bind(sesion, usuario, cuando),
+      env.DB.prepare(
+        `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada, puntua)
+         SELECT ?, ?, id, 2, 'compra', 1, -1, ?, 0 FROM setups
+         WHERE dificultad = 'dificil' OR (dificultad = 'media' AND id NOT IN (SELECT id FROM setups WHERE dificultad = 'media' ORDER BY id LIMIT 10))`,
+      ).bind(usuario, sesion, cuando),
+    ]);
+    const { db, consultas } = contarConsultas();
+    const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "examen" }, entorno: { DB: db } });
+    expect(r.status).toBe(422);
+    expect(await r.json()).toMatchObject({ codigo: "sin_setups" });
+    expect(consultas()).toBeLessThanOrEqual(TOPE_CONSULTAS);
+  });
+
   it("dos peticiones a la vez no abren dos exámenes: una da 409 (auditoría del 2026-10-28, §3.5)", async () => {
     await sembrarFilas(dificiles(920_000, 60));
     const t = await token();
@@ -242,7 +266,7 @@ describe("elegirNoVistos", () => {
     });
     const ids = await elegirNoVistos(db, "lector7", { activos: ["act07"] }, 200, 123_456_789);
     expect(ids).toHaveLength(200);
-    expect(consultas.filter((q) => q.includes("FROM respuestas")).length).toBeGreaterThan(1);   // varios trozos
+    expect(consultas.filter((q) => q.includes("setup IN"))).toEqual([]);   // lo visto viene con la ventana del índice
     expect(consultas.filter((q) => q.includes("sesion_setups"))).toHaveLength(1);
   });
 });

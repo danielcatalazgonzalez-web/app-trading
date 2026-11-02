@@ -1,3 +1,5 @@
+import { MIN_DECISIONES_ACIERTOS, PCT_AZAR_NIVEL2 } from "@app/nucleo";
+
 /** «1 decisión», «0 decisiones», «30 decisiones»: singular solo con 1. */
 const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 /** «1 habría ganado», «3 habrían ganado». */
@@ -111,7 +113,7 @@ export const T = {
     reglas: (n: number, nivel: number) => `${n} setups difíciles de nivel ${nivel}, de cualquier activo. Los indicadores, a tu gusto.`,
     reglasRango: "Es lo único que mueve tu puntuación y tu % de aciertos.",
     reglasTerminar: "Si lo terminas antes, los que falten cuentan como fallados.",
-    sinSetups: "No quedan setups suficientes para un examen: has visto casi todos los difíciles. Los que viste hace 6 meses vuelven a salir.",
+    sinSetups: "No quedan setups suficientes para un examen: has visto casi todos los difíciles y los medios.",
     abierto: "Ya tienes un examen a medias: síguelo desde Inicio antes de empezar otro.",
     cabecera: (posicion: number, total: number) => `Examen · ${posicion} / ${total}`,
     terminarAhora: "Terminar ahora",
@@ -186,7 +188,7 @@ export const T = {
     cancelar: "Cancelar",
     continuarExamen: (posicion: number, total: number) => `Continuar examen (${posicion} / ${total})`,
     examenTitulo: "Haz un examen",
-    examenTexto: "30, 60 o 100 setups que nunca has visto y, al final, tu veredicto frente al azar.",
+    examenTexto: "30 setups difíciles de nivel 2 que nunca has visto y, al final, tu veredicto frente al azar.",
   },
   diario: {
     titulo: "Reto diario",
@@ -661,7 +663,7 @@ export const T = {
     perdida: "Perdida",
     caida: (pct: string) => `caída ${pct}`,
     ayudaTorneo: "Puntos: tu rentabilidad menos la mitad de tu peor caída (lo máximo que bajó tu saldo desde el más alto). Al cerrar la temporada solo cuentan quienes jugaron 50 setups en 10 días distintos.",
-    ayudaAciertos: "Tus respuestas buenas en los exámenes del mes: comprar si ganaba la compra, vender si ganaba la venta y no operar si no ganaba ninguna. Al azar se acierta un 33 %, así que un 50 % es muy bueno. Hacen falta 90 decisiones de examen en el mes (3 exámenes).",
+    ayudaAciertos: `Tus respuestas buenas en los exámenes y el torneo del mes: comprar si ganaba la compra, vender si ganaba la venta y no operar si no ganaba ninguna. Al azar se acierta un ${Math.round(PCT_AZAR_NIVEL2)} %, así que un 50 % es muy bueno. Hacen falta ${MIN_DECISIONES_ACIERTOS} decisiones de examen o del torneo en el mes.`,
     queEs: "¿Qué es?",
     cargando: "Cargando el ranking",
     error: "No se pudo cargar el ranking.",

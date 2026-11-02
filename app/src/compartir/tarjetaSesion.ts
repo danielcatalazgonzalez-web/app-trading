@@ -3,7 +3,7 @@
  * sesión guardada en el dispositivo, y su imagen, un PNG de 1080 × 1350 dibujado en el navegador. Nunca sale del
  * dispositivo salvo que el usuario la comparta.
  */
-import { type DecisionRevelada, aciertoDe, rEstrategia } from "@app/nucleo";
+import { type DecisionRevelada, PCT_AZAR_NIVEL2, aciertoDe, rEstrategia } from "@app/nucleo";
 import { resumirValores } from "../catalogo/filtros";
 import { estadisticas } from "../estadisticas";
 import type { SesionGuardada } from "../sesion/tipos";
@@ -17,7 +17,7 @@ export interface DatosTarjeta {
   aciertos: number;
   decisiones: number;                               // las que cuentan para el %: reveladas y sin «Dudo»
   pct: number | null;                               // aciertos ÷ decisiones, redondeado; null sin decisiones
-  pctAzar: 50 | 33;
+  pctAzar: number;                                  // lo que se acierta al azar: 50 en el nivel 1 y 33 en el 2
   rTotal: number;
   entradas: number;
   desglose: { etiqueta: string; valor: string }[];
@@ -73,7 +73,7 @@ export function datosTarjeta(s: SesionGuardada, hoy: Date, nombres: Record<strin
   const e = estadisticas(s);
   return {
     fecha: FECHA.format(hoy), eleccion: eleccionDe(s, nombres), aciertos, decisiones,
-    pct: decisiones ? Math.round((aciertos / decisiones) * 100) : null, pctAzar: s.nivel === 1 ? 50 : 33,
+    pct: decisiones ? Math.round((aciertos / decisiones) * 100) : null, pctAzar: s.nivel === 1 ? 50 : Math.round(PCT_AZAR_NIVEL2),
     rTotal: e.rTotal, entradas: e.operaciones, desglose, casillas, mejorRacha,
   };
 }

@@ -14,7 +14,7 @@ import { azarDe } from "./catalogo";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SESION, json } from "./http";
 import {
-  type Filtros, MAX_CANDIDATOS, comprobarLimiteSesiones, distanciaDesde, porActivo, sentenciasSesionSetups, setupsAbiertos,
+  type Filtros, comprobarLimiteSesiones, distanciaDesde, porActivo, sentenciasSesionSetups, setupsAbiertos,
 } from "./sesiones";
 import { despuesDeDiario, despuesDeReserva } from "./diario";
 import { despuesDeReto } from "./fondeo-jugar";
@@ -45,7 +45,8 @@ const cumple = (filtros: Filtros) => (f: FilaCandidato) =>
  * Hasta `tamano` setups que cumplan los filtros y que el usuario no haya respondido nunca, recorriendo el índice
  * desde un punto al azar, tramo a tramo, y dando la vuelta al llegar al final. Con filtro de activos, cada activo
  * elegido avanza por su parte del índice (reserva, activo, azar) y el tramo reparte VENTANA filas entre ellos
- * (spec del hito 10, §8 bis); sin él, un solo recorrido del índice (reserva, azar).
+ * (spec del hito 10, §8 bis); sin él, un solo recorrido del índice (reserva, azar). Cada fila trae si el usuario ya la
+ * vio (por el índice de respuestas por usuario y setup): un tramo es una sola consulta, aunque lo haya visto casi todo.
  */
 export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros: Filtros, tamano: number,
                                      inicio: number): Promise<string[]> {
@@ -57,24 +58,18 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
   for (let tramo = 0; tramo < MAX_TRAMOS_EXAMEN && elegidos.length < tamano; tramo++) {
     const vivos = cursores.filter((c) => !c.fin);
     if (vivos.length === 0) break;
-    const respuestas = await db.batch<FilaCandidato>(vivos.map((c) => db.prepare(
-      `SELECT id, azar, activo, estilo, estrategia, tendencia, volatilidad, sesion, dificultad
-       FROM setups INDEXED BY ${c.activo ? "setups_activo_azar" : "setups_azar"}
-       WHERE reserva = 0${c.activo ? " AND activo = ?" : ""} AND azar >= ?${c.vuelta ? " AND azar < ?" : ""}
-       ORDER BY azar LIMIT ${cada}`,
-    ).bind(...(c.activo ? [c.activo] : []), c.desde, ...(c.vuelta ? [inicio] : []))));
+    const respuestas = await db.batch<FilaCandidato & { visto: number }>(vivos.map((c) => db.prepare(
+      `SELECT c.id, c.azar, c.activo, c.estilo, c.estrategia, c.tendencia, c.volatilidad, c.sesion, c.dificultad,
+         EXISTS (SELECT 1 FROM respuestas r WHERE r.usuario = ? AND r.setup = c.id) AS visto
+       FROM setups c INDEXED BY ${c.activo ? "setups_activo_azar" : "setups_azar"}
+       WHERE c.reserva = 0${c.activo ? " AND c.activo = ?" : ""} AND c.azar >= ?${c.vuelta ? " AND c.azar < ?" : ""}
+       ORDER BY c.azar LIMIT ${cada}`,
+    ).bind(usuarioId, ...(c.activo ? [c.activo] : []), c.desde, ...(c.vuelta ? [inicio] : []))));
     // los de todos los activos, por distancia desde el punto de partida: así el examen los mezcla
     const distancia = distanciaDesde(inicio);
-    const candidatos = respuestas.flatMap((r) => r.results).filter(cumple(filtros))
+    const candidatos = respuestas.flatMap((r) => r.results).filter((f) => !f.visto && !abiertos.has(f.id)).filter(cumple(filtros))
       .sort((a, b) => distancia(a.azar) - distancia(b.azar)).map((f) => f.id);
-    for (let i = 0; i < candidatos.length && elegidos.length < tamano; i += MAX_CANDIDATOS) {
-      const trozo = candidatos.slice(i, i + MAX_CANDIDATOS);
-      const vistos = await db.prepare(
-        `SELECT setup FROM respuestas WHERE usuario = ? AND setup IN (${trozo.map(() => "?").join(", ")})`,
-      ).bind(usuarioId, ...trozo).all<{ setup: string }>();
-      const yaVistos = new Set(vistos.results.map((v) => v.setup));
-      for (const id of trozo) if (!yaVistos.has(id) && !abiertos.has(id) && elegidos.length < tamano) elegidos.push(id);
-    }
+    elegidos.push(...candidatos.slice(0, tamano - elegidos.length));
     vivos.forEach((c, i) => {
       const filas = respuestas[i].results;
       if (filas.length < cada) {   // se acabó su parte del índice: da la vuelta o, si ya la dio, termina
