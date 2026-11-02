@@ -3,13 +3,18 @@
  * activo, de la reserva del torneo. Contestar no enseña nada hasta el cierre; gana quien suma más R. Por dentro se llama
  * «semanal»: «torneo» ya es el Competitivo.
  */
-import { SETUPS_SEMANAL, type SetupDespues, crearAleatorio, periodoAnterior, periodoDe, periodoDeClave, rDe } from "@app/nucleo";
+import {
+  PUESTOS_MEDALLA, type PuestoMedalla, SETUPS_SEMANAL, SIN_RESPUESTA, type SetupDespues, aciertoDe, cifraAzar, crearAleatorio, periodoAnterior, periodoDe,
+  periodoDeClave, rDe,
+} from "@app/nucleo";
 import { exigirRegistrado } from "./acceso";
 import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, json } from "./http";
+import { decisionesDeSesion } from "./examenes";
 import { comprobarLimites } from "./limites";
+import { puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
 
 export interface EstadoSemanal {
@@ -168,4 +173,162 @@ export async function responderSemanal(env: Env, usuario: Usuario, datos: DatosS
       .bind(despues.compra.r, despues.venta.r, torneo.semana, setup),
   ]);
   return json({ ok: true }, 201);
+}
+
+/** Participantes que la tarea programada puntúa en cada pasada (spec §7.3): el resto, en la siguiente o en su propia petición. */
+export const LOTE_PUNTUAR_SEMANAL = 2;
+const CACHE_SEGUNDOS = 300;
+const LISTA = 100;
+
+/** Las semanas con torneo ya acabadas y sin cerrar (la actual nunca). */
+export async function semanasPorCerrar(db: D1Database, ahora: number): Promise<string[]> {
+  const { results } = await db.prepare("SELECT semana FROM semanales WHERE cerrado IS NULL AND semana < ? ORDER BY semana")
+    .bind(semanaDe(ahora).clave).all<{ semana: string }>();
+  return results.map((r) => r.semana);
+}
+
+/**
+ * El cierre de una semana (spec §7.3), una vez acabada. Lee las R de los setups que nadie contestó (para el azar y la
+ * revisión) y, en un lote: una «sin_respuesta» por cada setup que le falte a quien contestó alguno (partida perdida y
+ * decisión fallada, como en el examen); sus sesiones, terminadas (así sus respuestas se revelan y puntúan); los puestos
+ * entre los visibles (R redondeadas, y si empatan, quien contestó antes su último); las medallas de los 3 primeros que
+ * superan al azar; y, lo último, la cifra del azar y `cerrado`. Todo con la guarda de «aún abierto»: idempotente.
+ */
+export async function cerrarSemanal(env: Env, semana: string, ahora: number): Promise<boolean> {
+  const fin = periodoDeClave("semana", semana).fin;
+  if (ahora < fin) return false;
+  const torneo = await env.DB.prepare("SELECT cerrado FROM semanales WHERE semana = ?").bind(semana).first<{ cerrado: string | null }>();
+  if (!torneo || torneo.cerrado) return false;
+  const { results } = await env.DB.prepare("SELECT setup, r_compra, r_venta FROM semanal_setups WHERE semana = ? ORDER BY orden")
+    .bind(semana).all<{ setup: string; r_compra: number | null; r_venta: number | null }>();
+  const rs = await Promise.all(results.map(async (s) => {
+    if (s.r_compra !== null && s.r_venta !== null) return { setup: s.setup, rCompra: s.r_compra, rVenta: s.r_venta, leido: false };
+    const d = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${s.setup}.json.gz`);
+    return { setup: s.setup, rCompra: d.compra.r, rVenta: d.venta.r, leido: true };
+  }));
+  const azar = cifraAzar(rs);
+  const abierto = "EXISTS (SELECT 1 FROM semanales WHERE semana = ? AND cerrado IS NULL)";
+  const db = env.DB;
+  const lote = await db.batch([
+    ...rs.filter((r) => r.leido).map((r) => db.prepare("UPDATE semanal_setups SET r_compra = ?, r_venta = ? WHERE semana = ? AND setup = ?")
+      .bind(r.rCompra, r.rVenta, semana, r.setup)),
+    db.prepare(
+      `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
+       SELECT p.usuario, p.sesion, ss.setup, 2, '${SIN_RESPUESTA}', 0, 0, ?
+       FROM semanal_participantes p JOIN semanal_setups ss ON ss.semana = p.semana
+       WHERE p.semana = ? AND p.contestados > 0 AND p.usuario IS NOT NULL AND ${abierto}
+         AND NOT EXISTS (SELECT 1 FROM respuestas r WHERE r.sesion = p.sesion AND r.setup = ss.setup)`,
+    ).bind(iso(fin), semana, semana),
+    db.prepare(`UPDATE sesiones SET estado = 'terminada', terminada = ?
+                WHERE estado = 'en_curso' AND id IN (SELECT sesion FROM semanal_participantes WHERE semana = ?) AND ${abierto}`)
+      .bind(iso(fin), semana, semana),
+    db.prepare(
+      `UPDATE semanal_participantes SET puesto = x.n FROM (
+         SELECT p.id, ROW_NUMBER() OVER (ORDER BY ROUND(p.r_total, 2) DESC, p.ultima ASC, p.id ASC) AS n
+         FROM semanal_participantes p JOIN usuarios u ON u.id = p.usuario
+         WHERE p.semana = ? AND p.contestados > 0 AND u.apodo IS NOT NULL AND u.oculto = 0
+       ) AS x WHERE semanal_participantes.id = x.id AND ${abierto}`,
+    ).bind(semana, semana),
+    db.prepare(
+      `INSERT OR IGNORE INTO medallas (usuario, tipo, periodo, puesto, cifra, participantes, creada)
+       SELECT p.usuario, 'semanal', p.semana, p.puesto, ROUND(p.r_total, 2),
+              (SELECT COUNT(*) FROM semanal_participantes q WHERE q.semana = p.semana AND q.puesto IS NOT NULL), ?
+       FROM semanal_participantes p WHERE p.semana = ? AND p.puesto <= ${PUESTOS_MEDALLA} AND ROUND(p.r_total, 2) > ? AND ${abierto}`,
+    ).bind(iso(ahora), semana, azar, semana),
+    db.prepare("UPDATE semanal_participantes SET puntuado = 1 WHERE semana = ? AND contestados = 0").bind(semana),
+    db.prepare(`UPDATE usuarios SET progreso_version = progreso_version + 1
+                WHERE id IN (SELECT usuario FROM semanal_participantes WHERE semana = ? AND contestados > 0) AND ${abierto}`).bind(semana, semana),
+    db.prepare("UPDATE semanales SET azar = ?, cerrado = ? WHERE semana = ? AND cerrado IS NULL").bind(azar, iso(ahora), semana),
+  ]);
+  return lote.at(-1)!.meta.changes === 1;
+}
+
+/**
+ * La puntuación de los torneos cerrados, por tandas (spec §7.3): cada participante sin puntuar puntúa lo suyo con
+ * `puntuarPendientes`, como un examen cerrado, y queda marcado cuando ya no le queda nada pendiente en su sesión.
+ * Devuelve cuántos ha mirado.
+ */
+export async function puntuarSemanal(db: D1Database, ahora: number, lote = LOTE_PUNTUAR_SEMANAL): Promise<number> {
+  const { results } = await db.prepare(
+    `SELECT p.id, p.usuario, p.sesion FROM semanal_participantes p JOIN semanales w ON w.semana = p.semana
+     WHERE p.puntuado = 0 AND w.cerrado IS NOT NULL AND p.usuario IS NOT NULL ORDER BY p.id LIMIT ?`,
+  ).bind(lote).all<{ id: number; usuario: string; sesion: string }>();
+  for (const p of results) {
+    await puntuarPendientes(db, { id: p.usuario, anonimo: false }, ahora);
+    await db.prepare("UPDATE semanal_participantes SET puntuado = 1 WHERE id = ? AND NOT EXISTS (SELECT 1 FROM respuestas WHERE sesion = ? AND puntua IS NULL)")
+      .bind(p.id, p.sesion).run();
+  }
+  return results.length;
+}
+
+export interface FilaSemanal { puesto: number; apodo: string | null; cifra: number; medalla: PuestoMedalla | null }
+export interface ClasificacionSemanal {
+  semana: string; azar: number; total: number;
+  filas: FilaSemanal[];   // los 100 primeros visibles; apodo null = «Cuenta borrada»
+  tu: { sesion: string; puesto: number | null; cifra: number; contestados: number; buenas: number; puntos: number | null;
+        medalla: PuestoMedalla | null } | null;
+  setups: { setup: string; orden: number; compras: number; ventas: number; noOperar: number }[];
+}
+
+/** La lista de una semana cerrada: los puestos se fijaron al cerrar; quien se ocultó después no sale y deja su número. */
+async function listaSemanal(env: Env, semana: string, azar: number): Promise<Pick<ClasificacionSemanal, "filas" | "total" | "azar">> {
+  const clave = new Request(`https://semanal.interno/${semana}`);
+  const conCache = env.SIN_CACHE_RANKINGS !== "1";
+  if (conCache) {
+    const guardada = await caches.default.match(clave);
+    if (guardada) return guardada.json();
+  }
+  const [filas, total] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT p.puesto, CASE WHEN p.usuario IS NULL THEN NULL ELSE u.apodo END AS apodo, ROUND(p.r_total, 2) AS cifra, m.puesto AS medalla
+       FROM semanal_participantes p LEFT JOIN usuarios u ON u.id = p.usuario
+         LEFT JOIN medallas m ON m.tipo = 'semanal' AND m.periodo = p.semana AND m.usuario = p.usuario
+       WHERE p.semana = ? AND p.puesto IS NOT NULL AND ((u.apodo IS NOT NULL AND u.oculto = 0) OR p.usuario IS NULL)
+       ORDER BY p.puesto LIMIT ${LISTA}`,
+    ).bind(semana),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM semanal_participantes WHERE semana = ? AND puesto IS NOT NULL").bind(semana),
+  ]);
+  const resultado = { azar, filas: filas.results as unknown as FilaSemanal[], total: (total.results[0] as { n: number }).n };
+  if (conCache) {
+    await caches.default.put(clave, new Response(JSON.stringify(resultado),
+      { headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${CACHE_SEGUNDOS}` } }));
+  }
+  return resultado;
+}
+
+/**
+ * GET /api/semanal/:semana: la clasificación de una semana ya cerrada, tu fila (con tus aciertos y los puntos de rango
+ * que te dio) y lo que hizo la gente en cada setup. Antes puntúa lo pendiente: si la tarea aún no te tocó, aquí te toca.
+ */
+export async function verClasificacion(env: Env, usuario: Usuario, semana: string): Promise<Response> {
+  exigirRegistrado(usuario, "ver el torneo");
+  try {
+    periodoDeClave("semana", semana);
+  } catch {
+    throw new ErrorHttp(400, "peticion", "Petición no válida");
+  }
+  const torneo = await env.DB.prepare("SELECT azar, cerrado FROM semanales WHERE semana = ?").bind(semana).first<{ azar: number; cerrado: string | null }>();
+  if (!torneo?.cerrado) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  await puntuarPendientes(env.DB, usuario, Date.now());
+  const [lista, propia, setups] = await Promise.all([
+    listaSemanal(env, semana, torneo.azar),
+    env.DB.prepare(
+      `SELECT p.sesion, p.puesto, ROUND(p.r_total, 2) AS cifra, p.contestados, m.puesto AS medalla,
+         (SELECT SUM(puntos) FROM respuestas r WHERE r.sesion = p.sesion) AS puntos,
+         (SELECT COUNT(*) FROM respuestas r WHERE r.sesion = p.sesion AND r.puntua IS NULL) AS pendientes
+       FROM semanal_participantes p LEFT JOIN medallas m ON m.tipo = 'semanal' AND m.periodo = p.semana AND m.usuario = p.usuario
+       WHERE p.semana = ? AND p.usuario = ? AND p.contestados > 0`,
+    ).bind(semana, usuario.id).first<{ sesion: string; puesto: number | null; cifra: number; contestados: number; medalla: PuestoMedalla | null;
+                                      puntos: number | null; pendientes: number }>(),
+    env.DB.prepare("SELECT setup, orden, compras, ventas, no_operar AS noOperar FROM semanal_setups WHERE semana = ? ORDER BY orden")
+      .bind(semana).all<ClasificacionSemanal["setups"][number]>(),
+  ]);
+  let tu: ClasificacionSemanal["tu"] = null;
+  if (propia) {
+    const buenas = (await decisionesDeSesion(env.DB, propia.sesion)).filter((d) => aciertoDe(d) === true).length;
+    tu = { sesion: propia.sesion, puesto: propia.puesto, cifra: propia.cifra, contestados: propia.contestados, buenas, medalla: propia.medalla,
+           puntos: propia.pendientes > 0 ? null : propia.puntos ?? 0 };
+  }
+  const clasificacion: ClasificacionSemanal = { semana, ...lista, tu, setups: setups.results };
+  return json(clasificacion);
 }

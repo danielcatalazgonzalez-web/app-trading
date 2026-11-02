@@ -23,7 +23,7 @@ import { verRango } from "./puntuacion";
 import { apodoLibre, elegirApodo, guardarPrivacidad, verPrivacidad } from "./apodos";
 import { verPerfil } from "./perfiles";
 import { verMiFila, verRanking } from "./rankings";
-import { empezarSemanal, verSemanal } from "./semanal";
+import { empezarSemanal, verClasificacion, verSemanal } from "./semanal";
 
 export interface Dependencias {
   claves: JWTVerifyGetKey;
@@ -68,6 +68,7 @@ const RUTA_DIARIO = /^\/diario\/(\d{4}-\d{2}-\d{2})\/resultado$/;
 const RUTA_PERFIL = /^\/perfiles\/([^/]+)$/;
 const RUTA_RANKING = /^\/rankings\/([^/]+)$/;
 const RUTA_MI_FILA = /^\/rankings\/([^/]+)\/yo$/;
+const RUTA_SEMANAL = /^\/semanal\/([^/]+)$/;
 
 async function enrutar(request: Request, env: Env, dependencias: Dependencias): Promise<Response> {
   const { pathname } = new URL(request.url);
@@ -83,6 +84,7 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
   const perfil = RUTA_PERFIL.exec(ruta);
   const ranking = RUTA_RANKING.exec(ruta);
   const miFila = RUTA_MI_FILA.exec(ruta);
+  const semanal = RUTA_SEMANAL.exec(ruta);
   const clave = antes ? "/sesiones/:sesion/setups/:setup/antes"
     : resultado ? "/sesiones/:sesion/setups/:setup/resultado"
     : deSesion ? `/sesiones/:sesion/${deSesion[2]}`
@@ -91,7 +93,8 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
     : diario ? "/diario/:fecha/resultado"
     : perfil ? "/perfiles/:apodo"
     : ranking ? "/rankings/:tipo"
-    : miFila ? "/rankings/:tipo/yo" : ruta;
+    : miFila ? "/rankings/:tipo/yo"
+    : semanal ? "/semanal/:semana" : ruta;
   const parametros = new URL(request.url).searchParams;
   switch (`${request.method} ${clave}`) {
     case "POST /alta":
@@ -169,6 +172,8 @@ async function enrutar(request: Request, env: Env, dependencias: Dependencias): 
       return verSemanal(env, await autenticar(request, env, dependencias.claves));
     case "POST /semanal":
       return empezarSemanal(env, await autenticar(request, env, dependencias.claves));
+    case "GET /semanal/:semana":
+      return verClasificacion(env, await autenticar(request, env, dependencias.claves), semanal![1]);
     case "GET /progreso/decisiones":
       return decisionesReveladas(env, await autenticar(request, env, dependencias.claves), Math.max(0, Number(parametros.get("desde")) || 0));
     default:

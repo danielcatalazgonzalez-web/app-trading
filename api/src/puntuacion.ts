@@ -9,7 +9,7 @@
  * un solo lote de pocas sentencias (decisión 3 del plan).
  */
 import {
-  CALIBRACION, type ConteoAciertos, type DecisionRevelada, type Dificultad, type Division, type Glicko, MARGEN_INICIAL, PUNTUACION_INICIAL,
+  CALIBRACION, TIPOS_QUE_PUNTUAN, type ConteoAciertos, type DecisionRevelada, type Dificultad, type Division, type Glicko, MARGEN_INICIAL, PUNTUACION_INICIAL,
   type Rango, VOLATILIDAD_INICIAL, envejecer, fechaUtc, insigniaDe, jugarPartida, pctAciertos, periodoDe, rangoDe, reiniciar,
   setupInicial, sumarAcierto,
 } from "@app/nucleo";
@@ -70,7 +70,7 @@ const iso = (instante: number) => new Date(instante).toISOString();
  */
 export function jugarPendiente(f: Ficha, setups: Map<string, SetupJugado>, p: Pendiente, instante: number): Jugada {
   const { d } = p;
-  if (p.tipo !== "examen" || f.puntuados.has(d.setup)) {
+  if (!(TIPOS_QUE_PUNTUAN as readonly string[]).includes(p.tipo) || f.puntuados.has(d.setup)) {   // el examen y el torneo semanal (spec del hito 9, §6)
     f.puntuados.add(d.setup);
     return { pendiente: p, puntua: 0, puntos: null };
   }

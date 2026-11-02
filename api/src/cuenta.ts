@@ -88,6 +88,11 @@ export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number)
     `DELETE FROM diario_semanas WHERE usuario ${en}`,
     `UPDATE torneos_fondeo SET usuario = NULL, sesion = NULL WHERE usuario ${en} AND temporada < '${temporada}'`,
     `UPDATE temporadas_rango SET usuario = NULL WHERE usuario ${en}`,   // todas son de temporadas cerradas
+    // el torneo semanal: en los ya cerrados, «Cuenta borrada» con su puesto; en el abierto, fuera; sus medallas, con la cuenta
+    `UPDATE semanal_participantes SET usuario = NULL, sesion = NULL, puntuado = 1
+     WHERE usuario ${en} AND semana IN (SELECT semana FROM semanales WHERE cerrado IS NOT NULL)`,
+    `DELETE FROM semanal_participantes WHERE usuario ${en}`,
+    `DELETE FROM medallas WHERE usuario ${en}`,
     `DELETE FROM torneos_fondeo WHERE usuario ${en}`,
     `DELETE FROM retos_fondeo WHERE usuario ${en}`,   // antes que sus sesiones (clave ajena)
     `DELETE FROM diarios_jugados WHERE usuario ${en}`,
