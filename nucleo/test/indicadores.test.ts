@@ -138,6 +138,17 @@ describe("casos a mano, indicadores nuevos", () => {
       expect(s.every((v) => v === null || Number.isFinite(v))).toBe(true);
     }
   });
+  it("CCI y Stoch RSI: un tramo plano con precios que no son exactos en coma flotante tampoco da valor", () => {
+    for (const precio of [0.1, 0.7, -1.23, 0.00037, -0.3]) {
+      const plano = Array.from({ length: 30 }, () => precio);
+      expect(sinValor(cci(plano, plano, plano)), `cci ${precio}`).toBe(true);
+    }
+    // tras moverse, un tramo plano: el RSI queda constante (con ruido de coma flotante) y el Stoch RSI no debe saltar
+    const cierres = [...Array.from({ length: 40 }, (_, i) => 1.1 + Math.sin(i) * 0.01), ...Array.from({ length: 40 }, () => 1.1)];
+    const s = stochRsi(cierres);
+    expect(s.k.slice(-10).every((v) => v === null)).toBe(true);
+    expect(s.d.slice(-10).every((v) => v === null)).toBe(true);
+  });
   it("supertrend: con precios negativos arranca en sus bandas", () => {
     const { h, l, c } = conCierres(Array.from({ length: 40 }, (_, i) => -50 + i));
     const st = supertrend(h, l, c);

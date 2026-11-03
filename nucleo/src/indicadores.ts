@@ -230,14 +230,18 @@ export function dmi(altos: number[], bajos: number[], cierres: number[], nDi = 1
   return { mas, menos, adx: rma(dx, nAdx).map((v) => (v === null ? null : 100 * v)) };
 }
 
-/** 100 × (valor − mínimo) / (máximo − mínimo) de las n últimas; sin valor si el tramo es plano. */
+/**
+ * 100 × (valor − mínimo) / (máximo − mínimo) de las n últimas; sin valor si el tramo es plano. «Plano» admite el ruido
+ * de la coma flotante: un RSI que en teoría no se mueve oscila en la cifra 14 y haría saltar el Stoch RSI de 0 a 100.
+ */
 function estocasticoCrudo(valor: Serie, altos: Serie, bajos: Serie, n: number): Serie {
   const alto = ventana(altos, n, (v) => Math.max(...v));
   const bajo = ventana(bajos, n, (v) => Math.min(...v));
   return valor.map((x, i) => {
     const a = alto[i];
     const b = bajo[i];
-    return x === null || a === null || b === null || a === b ? null : (100 * (x - b)) / (a - b);
+    if (x === null || a === null || b === null || a - b <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))) return null;
+    return (100 * (x - b)) / (a - b);
   });
 }
 
@@ -254,11 +258,16 @@ export function stochRsi(cierres: number[], k = 3, d = 3, nRsi = 14, n = 14): { 
   return { k: lineaK, d: sma(lineaK, d) };
 }
 
-/** CCI sobre el precio típico: (típico − su SMA) / (0,015 × desviación media); sin valor si la desviación es 0. */
+/**
+ * CCI sobre el precio típico: (típico − su SMA) / (0,015 × desviación media); sin valor si el tramo es plano (se mira
+ * en los precios de la ventana: su media no sale exacta en coma flotante y la desviación no daría 0, sino ±66,67).
+ */
 export function cci(altos: number[], bajos: number[], cierres: number[], n = 20): Serie {
   const tipico = cierres.map((c, i) => (altos[i] + bajos[i] + c) / 3);
   return sma(tipico, n).map((m, i) => {
     if (m === null) return null;
+    const trozo = tipico.slice(i - n + 1, i + 1);
+    if (Math.max(...trozo) === Math.min(...trozo)) return null;
     let desviacion = 0;
     for (let j = i - n + 1; j <= i; j++) desviacion += Math.abs(tipico[j] - m);
     desviacion /= n;
