@@ -81,7 +81,7 @@ Este documento cubre las dos partes. El plan de 3a se escribe ahora. El de 3b se
 **3b incluye:** las cuentas, la configuración de producción, la subida de los setups, la publicación y las comprobaciones desde fuera (sección 13).
 
 **No incluye:**
-- el editor completo de indicadores, las plantillas, las herramientas de dibujo y los demás tipos de gráfico (hito 4);
+- el editor completo de indicadores, las plantillas, las herramientas de dibujo y los demás tipos de gráfico (hito 4; el 03-11-2026 se quedó en 18 indicadores, ver `2026-11-03-hito-4-indicadores-design.md`);
 - el examen, el veredicto frente al azar, la revisión, el progreso, el registro y «Borrar mi cuenta» (hito 5);
 - el reto diario y las notificaciones (hito 6);
 - el reto de fondeo (hito 7);

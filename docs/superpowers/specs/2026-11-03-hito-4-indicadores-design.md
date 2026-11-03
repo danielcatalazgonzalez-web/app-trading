@@ -1,7 +1,7 @@
 # Hito 4: más indicadores
 
 - **Fecha:** 2026-11-03
-- **Estado:** escrito tras hablarlo con el autor; pendiente de su visto bueno
+- **Estado:** aprobado por el autor el 2026-11-03 y hecho (rama `hito-4`); resultado en §17
 - **Parte de:** `2026-09-21-fase-1-app-entrenamiento-design.md` (§4.4 y hito 4 de §16). Donde choquen, manda este documento. Sustituye el hito 4 de la fase 1: de «gráficos de nivel TradingView» queda solo el catálogo de indicadores.
 
 ## 1. Para qué
@@ -173,3 +173,27 @@ La misma regla de ahora para los 18: un indicador en cada setup, el de su estrat
 4. El menú: grupos, buscador, campos nuevos, invitado.
 5. Extremo a extremo, capturas y la comprobación con TradingView.
 6. Documentos (§14).
+
+## 17. Resultado (2026-11-03)
+
+Hecho en la rama `hito-4` con el plan `docs/superpowers/plans/2026-11-03-hito-4-indicadores.md` (8 tareas, en la sesión principal y con un revisor al final).
+
+**Lo hecho**
+
+- **Núcleo:** las 11 fórmulas (`nucleo/src/indicadores.ts`), comparadas en 9 casos reales con un script de Python aparte escrito desde el código de referencia de Pine (`fabrica/scripts/referencias_indicadores_nuevos.py` → `nucleo/test/referencias/indicadores-nuevos.json`), más casos a mano: tramos planos, precios negativos, cambios de lado, días sin D1.
+- **La descripción única** de los 18 (`app/src/graficos/tipos.ts`): de ella salen clave, nombre, panel, líneas, niveles, decimales, validación de las preferencias y menú. Olvidar un tipo nuevo no compila.
+- **El gráfico:** SAR en puntos; Supertrend en dos tramos (el alcista con el color de las velas que suben, el bajista con el de las que bajan) y un hueco al cambiar de lado; pivotes y día anterior con su etiqueta en el eje.
+- **El menú:** por grupos, con buscador (nombre, alias y grupo, sin tildes) y las notas de D1 y del volumen bajo su grupo.
+- **Pruebas:** de extremo a extremo en móvil y ordenador (`app/e2e/indicadores.spec.ts`), de accesibilidad del menú, y capturas en `docs/capturas/hito-4/`.
+
+**Decisiones tomadas al construirlo** (no estaban en este documento)
+
+- **Los niveles del día no mueven la escala del precio.** Visto en el navegador: en M1 un R3 lejano dejaba las velas en una franja. Un nivel que cae lejos queda fuera de la vista.
+- **El Supertrend son dos series con huecos**, no una con color por punto. Con una sola, al cambiar de lado una línea cruzaba el precio. Así lo pinta TradingView.
+- **Los paneles se reparten por proporciones** (`setStretchFactor`), no por píxeles. Fijando píxeles panel a panel, el primero se quedaba en 12 px.
+- **Cuándo no hay día anterior:** una vela intradía va sin niveles si queda más allá de las 24 horas de la última D1 conocida. Una D1 con otra detrás vale hasta que empieza la siguiente, por los días de 23 o 25 horas del cambio de hora de Nueva York.
+- **El buscador también busca por el grupo:** «osc» da los osciladores.
+
+**Pendiente**
+
+- **Comprobación con TradingView (§12).** Sin cuenta, TradingView solo enseña 5.000 velas hacia atrás (en H1, hasta enero de 2026), y los setups posteriores son de la reserva. El autor la hará con su cuenta en la aplicación de TradingView. Setup `3esgh2fq2fmc`, OANDA:EURUSD, 1h, vela del 30-07-2025 a las 10:00 UTC. La app da: estocástico 14-1-3 %K 17,82 y %D 34,77; DMI 14-14 +DI 16,02, −DI 28,14 y ADX 25,68; SAR 0,02-0,02-0,2 en 1,15725; Supertrend 10-3 en 1,15883, bajista. Diferencias pequeñas son normales (otra fuente de precios); un SAR o un Supertrend del otro lado, o un ADX muy distinto, no.
