@@ -47,6 +47,14 @@ for (const modo of ["oscuro", "claro"] as const) {
       expect(await fallosGraves(page)).toEqual([]);
     });
 
+    test("sin fallos graves de accesibilidad en el menú de indicadores, buscando", async ({ page }) => {
+      await empezar(page, { nivel: 1, tamano: 10 });
+      await page.getByRole("button", { name: "+ Indicador" }).click();
+      await page.getByRole("searchbox", { name: "Buscar indicador" }).fill("osc");
+      await expect(page.getByRole("heading", { level: 3, name: "Osciladores" })).toBeVisible();
+      expect(await fallosGraves(page)).toEqual([]);
+    });
+
     test("sin fallos graves de accesibilidad en el ejercicio y en el resultado", async ({ page }) => {
       await empezar(page, { nivel: 1, tamano: 10 });
       expect(await fallosGraves(page)).toEqual([]);
