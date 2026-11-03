@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { atr, bollinger, ema, macd, rma, rsi, sma, type Serie } from "../src/indicadores";
+import { atr, bollinger, cci, dmi, donchian, ema, estocastico, keltner, macd, nivelesDia, parabolicSar, rma, rsi, sma, stochRsi, supertrend, wma, type Serie } from "../src/indicadores";
+import type { Vela } from "../src/tipos";
 
 interface Caso { setup: string; activo: string; tf: string; velas: number[][]; series: Record<string, Serie> }
 const referencias = JSON.parse(readFileSync(new URL("./referencias/indicadores.json", import.meta.url), "utf8")) as { casos: Caso[] };
@@ -79,4 +80,91 @@ describe("igual que la fábrica con setups reales", () => {
       for (const [nombre, esperada] of Object.entries(caso.series)) comparar(calculadas[nombre], esperada, nombre);
     });
   }
+});
+
+interface CasoNuevo { setup: string; activo: string; tf: string; series: Record<string, Serie> }
+const nuevas = JSON.parse(readFileSync(new URL("./referencias/indicadores-nuevos.json", import.meta.url), "utf8")) as { casos: CasoNuevo[] };
+
+describe("igual que la referencia, indicadores nuevos", () => {
+  it("hay 9 casos, los mismos que los de la fábrica", () => {
+    expect(nuevas.casos.map((c) => c.setup + c.tf)).toEqual(referencias.casos.map((c) => c.setup + c.tf));
+  });
+  nuevas.casos.forEach((caso, n) => {
+    it(`${caso.activo} ${caso.tf} (${caso.setup})`, () => {
+      const velas = referencias.casos[n].velas;
+      const h = velas.map((v) => v[1]);
+      const l = velas.map((v) => v[2]);
+      const c = velas.map((v) => v[3]);
+      const kc = keltner(h, l, c);
+      const dc = donchian(h, l);
+      const st = supertrend(h, l, c);
+      const dm = dmi(h, l, c);
+      const rapido = estocastico(h, l, c);
+      const lento = estocastico(h, l, c, 14, 3, 3);
+      const sr = stochRsi(c);
+      const calculadas: Record<string, Serie> = {
+        wma20: wma(c, 20), kc_media: kc.media, kc_sup: kc.sup, kc_inf: kc.inf, dc_sup: dc.sup, dc_inf: dc.inf, dc_media: dc.media,
+        sar: parabolicSar(h, l, c), st_linea: st.linea, st_alcista: st.alcista.map((a) => (a === null ? null : a ? 1 : 0)),
+        dmi_mas: dm.mas, dmi_menos: dm.menos, adx: dm.adx, est_k: rapido.k, est_d: rapido.d, est_lento_k: lento.k, est_lento_d: lento.d,
+        srsi_k: sr.k, srsi_d: sr.d, cci20: cci(h, l, c),
+      };
+      for (const [nombre, esperada] of Object.entries(caso.series)) comparar(calculadas[nombre], esperada, nombre);
+    });
+  });
+});
+
+/** Velas con máximo y mínimo a medio punto del cierre. */
+const conCierres = (cierres: number[]) => ({ h: cierres.map((x) => x + 0.5), l: cierres.map((x) => x - 0.5), c: cierres });
+const sinValor = (s: Serie) => s.every((v) => v === null);
+
+describe("casos a mano, indicadores nuevos", () => {
+  it("wma: pesos 1…n", () => {
+    expect(wma([1, 2, 3, 4], 3)).toEqual([null, null, 14 / 6, 20 / 6]);
+  });
+  it("donchian: incluye la vela actual", () => {
+    expect(donchian([3, 5, 4], [1, 2, 0], 2)).toEqual({ sup: [null, 5, 5], inf: [null, 1, 0], media: [null, 3, 2.5] });
+  });
+  it("estocástico, Stoch RSI y CCI: un tramo plano no da valor", () => {
+    const plano = Array.from({ length: 30 }, () => 5);
+    expect(sinValor(estocastico(plano, plano, plano).k)).toBe(true);
+    expect(sinValor(estocastico(plano, plano, plano).d)).toBe(true);
+    expect(sinValor(stochRsi(plano).k)).toBe(true);
+    expect(sinValor(cci(plano, plano, plano))).toBe(true);
+    // tras 20 planas, 30 en zigzag (dos arriba, una abajo): las últimas ya tienen valor
+    const cierres = [...Array.from({ length: 20 }, () => 5), ...Array.from({ length: 30 }, (_, i) => 5 + Math.floor(i / 2) + (i % 2) * 2)];
+    const { h, l, c } = conCierres(cierres);
+    for (const s of [estocastico(h, l, c).k, stochRsi(c).k, stochRsi(c).d, cci(h, l, c)]) {
+      expect(s.at(-1)).not.toBeNull();
+      expect(s.every((v) => v === null || Number.isFinite(v))).toBe(true);
+    }
+  });
+  it("supertrend: con precios negativos arranca en sus bandas", () => {
+    const { h, l, c } = conCierres(Array.from({ length: 40 }, (_, i) => -50 + i));
+    const st = supertrend(h, l, c);
+    const rango = atr(h, l, c, 10);
+    const primera = st.linea.findIndex((v) => v !== null);
+    expect(primera).toBe(9);
+    expect(st.linea[9]).toBeCloseTo((h[9] + l[9]) / 2 + 3 * (rango[9] as number), 10);
+    const movido = supertrend(h.map((x) => x + 1000), l.map((x) => x + 1000), c.map((x) => x + 1000));
+    st.linea.forEach((v, i) => (v === null ? expect(movido.linea[i]).toBeNull() : expect(movido.linea[i]).toBeCloseTo(v + 1000, 8)));
+    expect(movido.alcista).toEqual(st.alcista);
+  });
+  it("sar y supertrend cambian de lado", () => {
+    const { h, l, c } = conCierres([...Array.from({ length: 30 }, (_, i) => i), ...Array.from({ length: 30 }, (_, i) => 28 - i)]);
+    const st = supertrend(h, l, c);
+    expect(st.alcista.slice(20, 30)).toContain(true);
+    expect(st.alcista.at(-1)).toBe(false);
+    const sar = parabolicSar(h, l, c);
+    expect(sar[25] as number).toBeLessThan(l[25]);
+    expect(sar.at(-1) as number).toBeGreaterThan(h.at(-1) as number);
+  });
+  it("nivelesDia: los del día anterior, y sin valor fuera de los días conocidos", () => {
+    const d1: Vela[] = [[-172_800, 5, 10, 2, 6, 0], [-86_400, 6, 12, 4, 11, 0], [0, 11, 13, 10, 12, 0]];
+    const n = nivelesDia([-90_000, -3_600, 60, 90_000], d1);
+    const fila = (i: number) => [n.pp[i], n.r1[i], n.r2[i], n.r3[i], n.s1[i], n.s2[i], n.s3[i], n.maximo[i], n.minimo[i]];
+    expect(fila(0)).toEqual(Array(9).fill(null));
+    expect(fila(1)).toEqual([6, 10, 14, 22, 2, -2, -10, 10, 2]);
+    expect(fila(2)).toEqual([9, 14, 17, 25, 6, 1, -7, 12, 4]);
+    expect(fila(3)).toEqual(Array(9).fill(null));
+  });
 });
