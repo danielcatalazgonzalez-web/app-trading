@@ -135,10 +135,13 @@ export function MenuIndicadores({ activos, conjunto = [], tonos, onQuitar, onAna
             </button>
           </div>
         )}
-        {/* sin foco al abrir: en el móvil sacaría el teclado y taparía la lista */}
-        <input type="search" aria-label={T.graficos.buscar} placeholder={T.graficos.buscar} value={busqueda} autoComplete="off"
-          onChange={(e) => setBusqueda(e.target.value)}
-          className="mb-3 w-full rounded-lg border border-linea bg-hundido px-3 py-2 text-sm text-tinta placeholder:text-gris" />
+        {/* fijo arriba al desplazar la lista, pegado al borde del panel (sobre su relleno: si no, la lista asoma por
+            encima); sin foco al abrir: en el móvil sacaría el teclado y taparía la lista */}
+        <div className="sticky -top-4 z-10 -mx-4 -mt-3 mb-1 bg-papel px-4 pt-3 pb-2">
+          <input type="search" aria-label={T.graficos.buscar} placeholder={T.graficos.buscar} value={busqueda} autoComplete="off"
+            onChange={(e) => setBusqueda(e.target.value)}
+            className="w-full rounded-lg border border-linea bg-hundido px-3 py-2 text-sm text-tinta placeholder:text-gris" />
+        </div>
         {grupos.length === 0 && <p className="text-sm text-gris">{T.graficos.sinResultados}</p>}
         <div className="flex flex-col gap-4">
           {grupos.map(({ grupo, tipos }) => (

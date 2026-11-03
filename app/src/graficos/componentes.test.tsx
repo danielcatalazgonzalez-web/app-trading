@@ -290,6 +290,12 @@ describe("menú de indicadores", () => {
     expect(screen.queryByText("Este activo no trae datos de volumen.")).not.toBeInTheDocument();
   });
 
+  it("el buscador se queda fijo arriba al desplazar la lista (spec del hito 4, §9: «siempre visible»)", async () => {
+    render(<ProveedorPreferencias><MenuIndicadores activos={[]} onQuitar={() => {}} onAnadir={() => {}} /></ProveedorPreferencias>);
+    await abrirMenu();
+    expect((await screen.findByRole("searchbox", { name: "Buscar indicador" })).parentElement).toHaveClass("sticky", "-top-4");
+  });
+
   it("abrir el menú no enfoca el buscador (en el móvil sacaría el teclado)", async () => {
     render(<ProveedorPreferencias><MenuIndicadores activos={[]} onQuitar={() => {}} onAnadir={() => {}} /></ProveedorPreferencias>);
     await abrirMenu();
