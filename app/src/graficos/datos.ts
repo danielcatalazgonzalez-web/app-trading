@@ -3,6 +3,7 @@ import {
 } from "@app/nucleo";
 import type { CandlestickData, HistogramData, LineData, UTCTimestamp } from "lightweight-charts";
 import { tiempoVela } from "./tiempo";
+import { definicion, valoresIndicador, valoresNumericos } from "./tipos";
 
 export const SEGUNDOS_TF: Record<Temporalidad, number> = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14_400, D1: 86_400 };
 
@@ -63,27 +64,20 @@ export interface SerieIndicador {
   niveles?: number[];                                 // líneas fijas (RSI 30 y 70)
 }
 
-/** Decimales del eje de un indicador en su panel: el RSI (0-100) y el volumen sin decimales; el resto, los del activo. */
+/** Decimales del eje de un indicador en su panel: los osciladores de 0 a 100 y el volumen sin decimales; el resto, los del activo. */
 export function decimalesIndicador(i: IndicadorGrafico, decimales: number): number {
-  return i.tipo === "rsi" || i.tipo === "volumen" ? 0 : decimales;
+  return definicion(i).decimalesPanel ?? decimales;
 }
 
+/** El tipo y los valores de sus campos («ema-20», «keltner-20-2-10», «pivotes»). */
 export function claveIndicador(i: IndicadorGrafico): string {
-  switch (i.tipo) {
-    case "bollinger": return `bollinger-${i.periodo}-${i.desviaciones}`;
-    case "macd": return `macd-${i.rapida}-${i.lenta}-${i.senal}`;
-    case "volumen": return "volumen";
-    default: return `${i.tipo}-${i.periodo}`;
-  }
+  return [i.tipo, ...valoresNumericos(i)].join("-");
 }
 
+/** «EMA 20», «Bollinger 20-2,5», «SAR 0,02-0,02-0,2», «Pivotes». */
 export function nombreIndicador(i: IndicadorGrafico): string {
-  switch (i.tipo) {
-    case "bollinger": return `Bollinger ${i.periodo}-${String(i.desviaciones).replace(".", ",")}`;
-    case "macd": return `MACD ${i.rapida}-${i.lenta}-${i.senal}`;
-    case "volumen": return "Volumen";
-    default: return `${i.tipo.toUpperCase()} ${i.periodo}`;
-  }
+  const valores = valoresIndicador(i);
+  return valores ? `${definicion(i).corto} ${valores}` : definicion(i).corto;
 }
 
 /** Un chip de «Indicadores»: un indicador suelto o el conjunto de la estrategia, que se ve y se quita entero. */
@@ -117,8 +111,6 @@ function nombreConjunto(conjunto: readonly IndicadorGrafico[]): string {
   return conjunto.map(nombreIndicador).join(" · ");
 }
 
-/** Líneas que dibuja cada indicador (el volumen va del color de sus velas: ninguna de la paleta). */
-const LINEAS: Partial<Record<IndicadorGrafico["tipo"], number>> = { bollinger: 3, macd: 3, volumen: 0 };
 
 /**
  * El color de cada línea, como posición en la paleta: seguidos y sin repetir entre indicadores. Se calcula con la
@@ -129,15 +121,15 @@ export function tonosIndicadores(lista: readonly IndicadorGrafico[]): Record<str
   const tonos: Record<string, number[]> = {};
   let siguiente = 0;
   for (const i of lista) {
-    const lineas = LINEAS[i.tipo] ?? 1;
+    const lineas = definicion(i).lineas;   // el volumen y el Supertrend van del color de las velas: ninguna
     tonos[claveIndicador(i)] = Array.from({ length: lineas }, (_, j) => siguiente + j);
     siguiente += lineas;
   }
   return tonos;
 }
 
-/** RSI, MACD y ATR van en su panel, debajo; las medias, Bollinger y el volumen (abajo, con su escala), sobre las velas. */
-export const esDePanel = (i: IndicadorGrafico) => i.tipo === "rsi" || i.tipo === "macd" || i.tipo === "atr";
+/** Los osciladores, el ADX y el ATR van en su panel, debajo; el resto (el volumen, abajo y con su escala), sobre las velas. */
+export const esDePanel = (i: IndicadorGrafico) => definicion(i).panel;
 
 function aLinea(serie: Serie, tiempos: UTCTimestamp[]): LineData<UTCTimestamp>[] {
   const datos: LineData<UTCTimestamp>[] = [];
@@ -167,6 +159,7 @@ export function seriesIndicador(ind: IndicadorGrafico, velas: Vela[], tiempos: U
     }
     case "atr": return [linea("", "", atr(velas.map((v) => v[2]), velas.map((v) => v[3]), cierres, ind.periodo), true)];
     case "volumen": return [{ clave, nombre, panel: false, tipo: "histograma", datos: velas.map((v, i) => ({ time: tiempos[i], value: v[5] })) }];
+    default: return [];   // los del hito 4 se dibujan en su tarea (plan, tarea 4)
   }
 }
 

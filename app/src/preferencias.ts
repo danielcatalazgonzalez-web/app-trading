@@ -1,6 +1,7 @@
 import {
   DIFICULTADES, ESTILOS, type IndicadorGrafico, type OpcionIndicador, SESIONES, TENDENCIAS, type Temporalidad, VOLATILIDADES, riesgoValido,
 } from "@app/nucleo";
+import { indicadorValido } from "./graficos/tipos";
 
 export type ModoTema = "claro" | "oscuro" | "sistema";
 export type ModoAnimacion = "sistema" | "siempre";
@@ -81,18 +82,8 @@ function zonaValida(zona: unknown): zona is string {
   }
 }
 
-export function esIndicadorGrafico(v: unknown): v is IndicadorGrafico {
-  if (!v || typeof v !== "object") return false;
-  const o = v as Record<string, unknown>;
-  const entero = (x: unknown) => typeof x === "number" && Number.isInteger(x) && x >= 1 && x <= 500;
-  switch (o.tipo) {
-    case "ema": case "sma": case "rsi": case "atr": return entero(o.periodo);
-    case "bollinger": return entero(o.periodo) && typeof o.desviaciones === "number" && o.desviaciones > 0 && o.desviaciones <= 5;
-    case "macd": return entero(o.rapida) && entero(o.lenta) && entero(o.senal);
-    case "volumen": return true;
-    default: return false;
-  }
-}
+/** Con los rangos y las relaciones del menú (`graficos/tipos.ts`): lo de otra versión o roto se descarta. */
+export const esIndicadorGrafico = (v: unknown): v is IndicadorGrafico => indicadorValido(v);
 
 /** Lee las preferencias; cualquier valor roto o desconocido vuelve a su valor inicial (nunca rompe la app). */
 export function leerPreferencias(almacen?: Pick<Storage, "getItem">): Preferencias {

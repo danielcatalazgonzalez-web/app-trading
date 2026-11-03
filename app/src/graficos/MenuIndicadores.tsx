@@ -9,13 +9,11 @@ import { useRegistro } from "../cuenta/registro-contexto";
 import { T } from "../textos";
 import { agruparIndicadores, claveIndicador, nombreIndicador, tonosIndicadores } from "./datos";
 import { coloresGrafico } from "./temas";
-import { TIPOS_INDICADOR, type TipoIndicador, crearIndicador, valoresIndicador, valoresIniciales } from "./tipos";
+import { TIPOS_INDICADOR, type TipoIndicador, crearIndicador, valoresIndicador, valoresIniciales, valoresNumericos } from "./tipos";
 
 /** Para ordenar los chips de una fila por sus valores (9, 20, 21, 50…). */
-const valoresDe = (i: IndicadorGrafico): number[] =>
-  i.tipo === "macd" ? [i.rapida, i.lenta, i.senal] : i.tipo === "bollinger" ? [i.periodo, i.desviaciones] : i.tipo === "volumen" ? [] : [i.periodo];
 const porValores = (a: IndicadorGrafico, b: IndicadorGrafico) => {
-  const [x, y] = [valoresDe(a), valoresDe(b)];
+  const [x, y] = [valoresNumericos(a), valoresNumericos(b)];
   for (let k = 0; k < Math.max(x.length, y.length); k++) if ((x[k] ?? 0) !== (y[k] ?? 0)) return (x[k] ?? 0) - (y[k] ?? 0);
   return 0;
 };

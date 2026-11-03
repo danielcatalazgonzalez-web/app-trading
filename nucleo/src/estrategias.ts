@@ -11,7 +11,19 @@ export type IndicadorGrafico =
   | { tipo: "rsi"; periodo: number }
   | { tipo: "macd"; rapida: number; lenta: number; senal: number }
   | { tipo: "atr"; periodo: number }
-  | { tipo: "volumen" };
+  | { tipo: "volumen" }
+  // los del hito 4 (spec 2026-11-03-hito-4-indicadores-design.md, §6)
+  | { tipo: "wma"; periodo: number }
+  | { tipo: "keltner"; periodo: number; multiplicador: number; periodoAtr: number }
+  | { tipo: "donchian"; periodo: number }
+  | { tipo: "sar"; inicio: number; paso: number; maximo: number }
+  | { tipo: "supertrend"; periodoAtr: number; factor: number }
+  | { tipo: "dmi"; periodo: number; suavizado: number }
+  | { tipo: "estocastico"; periodo: number; suavizadoK: number; periodoD: number }
+  | { tipo: "stoch_rsi"; k: number; d: number; periodoRsi: number; periodo: number }
+  | { tipo: "cci"; periodo: number }
+  | { tipo: "pivotes" }
+  | { tipo: "dia_anterior" };
 
 export interface Estrategia {
   id: IdEstrategia;

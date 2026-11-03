@@ -67,6 +67,20 @@ describe("preferencias", () => {
     expect(p.indicadoresExtra).toEqual([{ tipo: "ema", periodo: 30 }]);
   });
 
+  it("los indicadores nuevos se leen; los rotos, fuera de rango o desconocidos se descartan", () => {
+    const keltner = { tipo: "keltner", periodo: 20, multiplicador: 1.5, periodoAtr: 10 };
+    const sar = { tipo: "sar", inicio: 0.015, paso: 0.02, maximo: 0.2 };
+    const p = leerPreferencias(almacen(JSON.stringify({
+      indicadoresExtra: [
+        keltner, sar, { tipo: "pivotes" },
+        { tipo: "sar", inicio: 2, paso: 0.02, maximo: 0.2 }, { tipo: "sar", inicio: 0.3, paso: 0.02, maximo: 0.2 },
+        { tipo: "macd", rapida: 26, lenta: 12, senal: 9 }, { tipo: "ichimoku" }, { tipo: "estocastico", periodo: 14, suavizadoK: 1 },
+        { tipo: "keltner", periodo: 20.5, multiplicador: 2, periodoAtr: 10 }, { tipo: "cci", periodo: "20" },
+      ],
+    })));
+    expect(p.indicadoresExtra).toEqual([keltner, sar, { tipo: "pivotes" }]);
+  });
+
   it("lo guardado se lee igual", () => {
     const datos = new Map<string, string>();
     const almacenReal = { getItem: (k: string) => datos.get(k) ?? null, setItem: (k: string, v: string) => void datos.set(k, v) };

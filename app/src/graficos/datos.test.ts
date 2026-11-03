@@ -1,8 +1,10 @@
-import type { SetupAntes, Vela } from "@app/nucleo";
+import type { IndicadorGrafico, SetupAntes, Vela } from "@app/nucleo";
 import { describe, expect, it } from "vitest";
 import {
-  agruparIndicadores, lineasPrecio, rangoVisible, recortarAlToque, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque, velasDe, velasGrafico,
+  agruparIndicadores, claveIndicador, decimalesIndicador, esDePanel, lineasPrecio, nombreIndicador, rangoVisible, recortarAlToque, seriesIndicador,
+  tonosIndicadores, unirVelas, velaDelToque, velasDe, velasGrafico,
 } from "./datos";
+import { TIPOS_INDICADOR } from "./tipos";
 import { momentoSetup } from "./tiempo";
 
 const vela = (s: number, c: number, v = 0): Vela => [s, c, c + 1, c - 1, c, v];
@@ -77,6 +79,38 @@ describe("datos de los gráficos", () => {
       { tipo: "bollinger", periodo: 20, desviaciones: 2 }, { tipo: "volumen" }, { tipo: "ema", periodo: 9 },
       { tipo: "macd", rapida: 12, lenta: 26, senal: 9 },
     ])).toEqual({ "bollinger-20-2": [0, 1, 2], volumen: [], "ema-9": [3], "macd-12-26-9": [4, 5, 6] });
+  });
+
+  it("nombres y claves de los nuevos; las de los de antes no cambian", () => {
+    const nuevos: IndicadorGrafico[] = [
+      { tipo: "wma", periodo: 20 }, { tipo: "keltner", periodo: 20, multiplicador: 2, periodoAtr: 10 }, { tipo: "donchian", periodo: 20 },
+      { tipo: "sar", inicio: 0.02, paso: 0.02, maximo: 0.2 }, { tipo: "supertrend", periodoAtr: 10, factor: 3 }, { tipo: "dmi", periodo: 14, suavizado: 14 },
+      { tipo: "estocastico", periodo: 14, suavizadoK: 1, periodoD: 3 }, { tipo: "stoch_rsi", k: 3, d: 3, periodoRsi: 14, periodo: 14 },
+      { tipo: "cci", periodo: 20 }, { tipo: "pivotes" }, { tipo: "dia_anterior" },
+    ];
+    expect(nuevos.map(nombreIndicador)).toEqual([
+      "WMA 20", "Keltner 20-2-10", "Donchian 20", "SAR 0,02-0,02-0,2", "Supertrend 10-3", "ADX 14-14", "Estocástico 14-1-3",
+      "Stoch RSI 3-3-14-14", "CCI 20", "Pivotes", "Día anterior",
+    ]);
+    expect(claveIndicador(nuevos[1])).toBe("keltner-20-2-10");
+    expect(claveIndicador(nuevos[9])).toBe("pivotes");
+    expect([
+      claveIndicador({ tipo: "ema", periodo: 20 }), claveIndicador({ tipo: "bollinger", periodo: 20, desviaciones: 2 }),
+      claveIndicador({ tipo: "macd", rapida: 12, lenta: 26, senal: 9 }), claveIndicador({ tipo: "volumen" }),
+    ]).toEqual(["ema-20", "bollinger-20-2", "macd-12-26-9", "volumen"]);
+  });
+
+  it("en panel solo los osciladores, el ADX y el ATR; Keltner dibuja tres líneas, los niveles una y el Supertrend ninguna", () => {
+    const enPanel = TIPOS_INDICADOR.filter((t) => esDePanel(t.porDefecto)).map((t) => t.tipo);
+    expect(enPanel).toEqual(["dmi", "rsi", "estocastico", "stoch_rsi", "macd", "cci", "atr"]);
+    const keltner: IndicadorGrafico = { tipo: "keltner", periodo: 20, multiplicador: 2, periodoAtr: 10 };
+    const supertrend: IndicadorGrafico = { tipo: "supertrend", periodoAtr: 10, factor: 3 };
+    expect(tonosIndicadores([keltner, { tipo: "pivotes" }, supertrend, { tipo: "ema", periodo: 20 }])).toEqual({
+      "keltner-20-2-10": [0, 1, 2], pivotes: [3], "supertrend-10-3": [], "ema-20": [4],
+    });
+    expect(decimalesIndicador({ tipo: "estocastico", periodo: 14, suavizadoK: 1, periodoD: 3 }, 2)).toBe(0);
+    expect(decimalesIndicador({ tipo: "dmi", periodo: 14, suavizado: 14 }, 2)).toBe(0);
+    expect(decimalesIndicador({ tipo: "atr", periodo: 14 }, 2)).toBe(2);
   });
 
   it("la marca del resultado cae en la vela que contiene ese minuto", () => {
