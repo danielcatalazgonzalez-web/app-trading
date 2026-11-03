@@ -181,7 +181,7 @@ Hecho en la rama `hito-4` con el plan `docs/superpowers/plans/2026-11-03-hito-4-
 **Lo hecho**
 
 - **Núcleo:** las 11 fórmulas (`nucleo/src/indicadores.ts`), comparadas en 9 casos reales con un script de Python aparte escrito desde el código de referencia de Pine (`fabrica/scripts/referencias_indicadores_nuevos.py` → `nucleo/test/referencias/indicadores-nuevos.json`), más casos a mano: tramos planos, precios negativos, cambios de lado, días sin D1.
-- **La descripción única** de los 18 (`app/src/graficos/tipos.ts`): de ella salen clave, nombre, panel, líneas, niveles, decimales, validación de las preferencias y menú. Olvidar un tipo nuevo no compila.
+- **La descripción única** de los 18 (`app/src/graficos/tipos.ts`): de ella salen clave, nombre, panel, líneas, niveles, decimales, validación de las preferencias y menú. Un tipo nuevo sin describir o sin dibujar no compila; el orden del menú (`TIPOS_INDICADOR`) es una lista aparte y hay que añadirlo a mano.
 - **El gráfico:** SAR en puntos; Supertrend en dos tramos (el alcista con el color de las velas que suben, el bajista con el de las que bajan) y un hueco al cambiar de lado; pivotes y día anterior con su etiqueta en el eje.
 - **El menú:** por grupos, con buscador (nombre, alias y grupo, sin tildes) y las notas de D1 y del volumen bajo su grupo.
 - **Pruebas:** de extremo a extremo en móvil y ordenador (`app/e2e/indicadores.spec.ts`), de accesibilidad del menú, y capturas en `docs/capturas/hito-4/`.
@@ -194,6 +194,24 @@ Hecho en la rama `hito-4` con el plan `docs/superpowers/plans/2026-11-03-hito-4-
 - **Cuándo no hay día anterior:** una vela intradía va sin niveles si queda más allá de las 24 horas de la última D1 conocida. Una D1 con otra detrás vale hasta que empieza la siguiente, por los días de 23 o 25 horas del cambio de hora de Nueva York.
 - **El buscador también busca por el grupo:** «osc» da los osciladores.
 
-**Pendiente**
+**Arreglos tras la revisión final** (un revisor, toda la rama)
 
-- **Comprobación con TradingView (§12).** Sin cuenta, TradingView solo enseña 5.000 velas hacia atrás (en H1, hasta enero de 2026), y los setups posteriores son de la reserva. El autor la hará con su cuenta en la aplicación de TradingView. Setup `3esgh2fq2fmc`, OANDA:EURUSD, 1h, vela del 30-07-2025 a las 10:00 UTC. La app da: estocástico 14-1-3 %K 17,82 y %D 34,77; DMI 14-14 +DI 16,02, −DI 28,14 y ADX 25,68; SAR 0,02-0,02-0,2 en 1,15725; Supertrend 10-3 en 1,15883, bajista. Diferencias pequeñas son normales (otra fuente de precios); un SAR o un Supertrend del otro lado, o un ADX muy distinto, no.
+- **Tramos planos:** el CCI y el Stoch RSI daban valores falsos (±66,67, saltos de 0 a 100) con precios que no son exactos en coma flotante. Ahora el tramo plano se mira en los precios de la ventana y con un margen para el ruido.
+- **En el móvil, los niveles del día van sin su nombre junto al eje** (taparía las últimas velas, como pasaba con entrada, stop y objetivo). El valor sigue en el eje.
+- **El buscador se queda fijo arriba** al desplazar la lista (§9, «siempre visible»).
+
+**Aplazado (menores de la revisión)**
+
+- El buscador da resultados de más con búsquedas cortas («di» saca 8 filas). Se arreglaría buscando al principio de cada palabra.
+- El chip del Supertrend no lleva puntos de color.
+- El orden del menú, escrito a mano (ver arriba).
+- Algunos nombres de líneas («(alcista)», «(+DI)», «Puntos pivote») están fuera de `textos.ts`, como los de antes («(media)»).
+- La etiqueta accesible «Otro período de Parabolic SAR» (el SAR no tiene período).
+- La búsqueda no se borra si el invitado cierra el menú con «Crea tu cuenta gratis».
+- El extremo a extremo quita uno de los dos indicadores nuevos, no los dos.
+- La regla de las 24 horas cuenta desde el primer minuto de la D1; hoy no se llega a ese caso, porque las D1 del «después» cubren el intradía.
+- Visto de paso, de antes del hito: en pantallas bajas (iPhone 14 de Playwright, 390 × 664) el panel de indicador del móvil queda medio tapado por la barra de abajo.
+
+**No se hace**
+
+- **Comprobación con TradingView (§12):** decisión del autor (2026-11-03). Las fórmulas siguen el código de referencia de Pine; el revisor las comparó línea a línea, y el Supertrend con una versión literal de Pine aparte. Si algún día se compara: los pivotes de TradingView van en «Traditional» y «Auto» por defecto; aquí son «Classic» y diarios.
