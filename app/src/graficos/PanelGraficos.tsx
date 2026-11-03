@@ -5,7 +5,7 @@ import { useEsMovil, useModoOscuro, usePreferencias } from "../contexto/Preferen
 import type { TresGraficos } from "../preferencias";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
-import { esDePanel, recortarAlToque, tieneVolumen, tonosIndicadores } from "./datos";
+import { esDePanel, recortarAlToque, tieneVolumen, tonosIndicadores, unirVelas, velasDe } from "./datos";
 import { Grafico, type ToqueResultado } from "./Grafico";
 import { coloresGrafico } from "./temas";
 import { desfaseMinutos } from "./tiempo";
@@ -84,6 +84,8 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
     return porTf;
   }, [resultado, toque]);
   const despuesDe = (tf: Temporalidad) => (resultado ? recortados[tf] ?? [] : null);
+  // las D1 de los niveles del día, con su «después» si ya llegó (también estable)
+  const velasD1 = useMemo(() => unirVelas(velasDe(antes, "D1"), recortados.D1 ?? []), [antes, recortados]);
 
   function cambiarTemporalidad(i: 0 | 1 | 2, tf: Temporalidad) {
     const nuevas = [...tfs] as TresGraficos;
@@ -108,7 +110,7 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
         despues={despuesDe(tfs[i])}
         animar={i === 0 && animar} saltar={saltar} alTerminarAnimacion={i === 0 ? alTerminarAnimacion : undefined}
         alTocar={i === 0 ? alTocar : undefined}
-        toque={toque} nivel={nivel} colores={colores} cuadricula={preferencias.cuadricula} indicadores={i === 0 ? grande : pequenos} tonos={tonos ?? porOrden} desfase={desfase} alto={alto}
+        toque={toque} nivel={nivel} colores={colores} cuadricula={preferencias.cuadricula} indicadores={i === 0 ? grande : pequenos} tonos={tonos ?? porOrden} desfase={desfase} alto={alto} velasD1={velasD1}
         titulos={!movil}
         etiqueta={T.graficos.descripcion(antes.nombre, tfs[i])} />
     </figure>

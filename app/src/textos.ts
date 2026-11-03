@@ -369,6 +369,8 @@ export const T = {
     campoNoValido: (etiqueta: string, entero: boolean, min: string, max: string) => `${etiqueta}: un número ${entero ? "entero " : ""}de ${min} a ${max}`,
     rapidaMenor: "La rápida tiene que ser menor que la lenta",
     inicioMayor: "El inicio no puede ser mayor que el máximo",
+    maxDiaAnterior: "Máx. día ant.",
+    minDiaAnterior: "Mín. día ant.",
     sinVolumen: "Este activo no trae datos de volumen.",
     quitar: (nombre: string) => `Quitar ${nombre}`,
     objetivo: "Objetivo",

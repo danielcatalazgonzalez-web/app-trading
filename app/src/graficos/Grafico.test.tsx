@@ -7,8 +7,8 @@ import { COLORES_GRAFICO } from "./temas";
 // Lo que el gráfico pide a lightweight-charts (sin lienzo en jsdom): sus opciones, sus series y sus líneas de precio.
 type Opciones = Record<string, any>;
 interface SerieFalsa { opciones: Opciones; panel: number; lineas: Opciones[]; datos: Opciones[]; escala?: Opciones; autoescala: boolean[]; verticales: Opciones[] }
-const { graficos, series, rangos, marcas } = vi.hoisted(() => ({
-  graficos: [] as Opciones[], series: [] as SerieFalsa[], rangos: [] as Opciones[], marcas: [] as Opciones[][],
+const { graficos, series, rangos, marcas, alturas } = vi.hoisted(() => ({
+  graficos: [] as Opciones[], series: [] as SerieFalsa[], rangos: [] as Opciones[], marcas: [] as Opciones[][], alturas: [] as number[],
 }));
 vi.mock("lightweight-charts", async (original) => {
   const real = await original<typeof import("lightweight-charts")>();
@@ -32,7 +32,8 @@ vi.mock("lightweight-charts", async (original) => {
             }),
           };
         },
-        panes: () => [{ setHeight() {} }, { setHeight() {} }, { setHeight() {} }],
+        // el de las velas y uno por cada panel que usan las series
+        panes: () => Array.from({ length: 1 + Math.max(0, ...series.map((x) => x.panel)) }, () => ({ setStretchFactor: (f: number) => alturas.push(f) })),
         timeScale: () => ({ setVisibleLogicalRange: (r: Opciones) => rangos.push(r) }),
         remove() {},
       };
@@ -59,6 +60,7 @@ beforeEach(() => {
   series.length = 0;
   rangos.length = 0;
   marcas.length = 0;
+  alturas.length = 0;
 });
 // la animación va al ritmo de los fotogramas: también se simulan
 const relojFalso = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame", "Date", "performance"] });
@@ -188,5 +190,32 @@ describe("gráfico de velas", () => {
     expect(macd.length).toBeGreaterThan(0);
     for (const s of rsi) expect(formato(s)(70)).toBe("70");
     for (const s of macd) expect(formato(s)(-0.5)).toBe("−0,5");
+  });
+  it("tres paneles se reparten la mitad del alto, a partes iguales (proporciones, no píxeles: si no, uno se come al otro)", () => {
+    render(<Grafico {...props({ alto: 300, indicadores: [{ tipo: "rsi", periodo: 14 }, { tipo: "cci", periodo: 20 }, { tipo: "atr", periodo: 14 }] })} />);
+    expect(alturas).toHaveLength(4);
+    expect(alturas[0]).toBeCloseTo(0.5, 12);
+    for (const f of alturas.slice(1)) expect(f).toBeCloseTo(1 / 6, 12);
+  });
+
+  it("los pivotes usan las D1 que se le pasan", () => {
+    const pp = () => series.find((s) => s.opciones.title === "PP");
+    render(<Grafico {...props({ indicadores: [{ tipo: "pivotes" }] })} />);
+    expect(pp()?.datos).toEqual([]);   // el setup no trae D1: sin día anterior
+    series.length = 0;
+    const velasD1: Vela[] = [[-100_000, 0, 10, 2, 6, 0], [-13_000, 6, 12, 4, 11, 0]];
+    render(<Grafico {...props({ indicadores: [{ tipo: "pivotes" }], velasD1 })} />);
+    expect(pp()?.datos).toHaveLength(40);
+    expect(pp()?.datos[0].value).toBe(6);
+    expect(pp()?.opciones.lastValueVisible).toBe(true);
+  });
+
+  it("los niveles del día no estiran la escala del precio (un R3 lejano aplastaría las velas)", () => {
+    const velasD1: Vela[] = [[-100_000, 0, 500, -500, 6, 0], [-13_000, 6, 12, 4, 11, 0]];
+    render(<Grafico {...props({ indicadores: [{ tipo: "pivotes" }, { tipo: "dia_anterior" }, { tipo: "ema", periodo: 9 }], velasD1 })} />);
+    const niveles = series.filter((s) => s.opciones.title);
+    expect(niveles).toHaveLength(9);
+    for (const s of niveles) expect(s.opciones.autoscaleInfoProvider?.()).toBeNull();
+    expect(series.find((s) => s.opciones.color && !s.opciones.title && s.panel === 0 && s.opciones.lineWidth)?.opciones.autoscaleInfoProvider).toBeUndefined();
   });
 });

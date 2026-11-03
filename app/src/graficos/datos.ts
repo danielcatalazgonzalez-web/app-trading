@@ -1,7 +1,9 @@
 import {
-  type IndicadorGrafico, type Serie, type SetupAntes, type Temporalidad, type Vela, atr, bollinger, ema, macd, rsi, sma,
+  type IndicadorGrafico, type NivelDia, type Serie, type SetupAntes, type Temporalidad, type Vela, atr, bollinger, cci, dmi, donchian, ema,
+  estocastico, keltner, macd, nivelesDia, parabolicSar, rsi, sma, stochRsi, supertrend, wma,
 } from "@app/nucleo";
-import type { CandlestickData, HistogramData, LineData, UTCTimestamp } from "lightweight-charts";
+import type { CandlestickData, HistogramData, LineData, UTCTimestamp, WhitespaceData } from "lightweight-charts";
+import { T } from "../textos";
 import { tiempoVela } from "./tiempo";
 import { definicion, valoresIndicador, valoresNumericos } from "./tipos";
 
@@ -60,8 +62,14 @@ export interface SerieIndicador {
   nombre: string;
   panel: boolean;                                     // debajo del precio, en su propio panel
   tipo: "linea" | "histograma";
-  datos: (LineData<UTCTimestamp> | HistogramData<UTCTimestamp>)[];
+  datos: (LineData<UTCTimestamp> | HistogramData<UTCTimestamp> | WhitespaceData<UTCTimestamp>)[];   // sin valor: un hueco
   niveles?: number[];                                 // líneas fijas (RSI 30 y 70)
+  estilo?: "puntos";                                  // el SAR: puntos sin línea
+  tono?: number;                                      // cuál de los tonos del indicador usa (si no, el de su orden)
+  ancho?: 1 | 2;                                      // grosor de la línea (si no, 2)
+  titulo?: string;                                    // etiqueta en el eje («PP», «R1»…)
+  color?: string;                                     // un color propio, fuera de la paleta (el Supertrend, el de las velas)
+  sinEscala?: boolean;                                // no mueve la escala del precio (un R3 lejano aplastaría las velas)
 }
 
 /** Decimales del eje de un indicador en su panel: los osciladores de 0 a 100 y el volumen sin decimales; el resto, los del activo. */
@@ -139,27 +147,82 @@ function aLinea(serie: Serie, tiempos: UTCTimestamp[]): LineData<UTCTimestamp>[]
   return datos;
 }
 
-export function seriesIndicador(ind: IndicadorGrafico, velas: Vela[], tiempos: UTCTimestamp[]): SerieIndicador[] {
+/** Lo que algunos necesitan además de sus velas: la temporalidad y las D1 (niveles del día) y los colores de las velas (Supertrend). */
+export interface ContextoIndicador { temporalidad: Temporalidad; d1: Vela[]; colores: { sube: string; baja: string } }
+
+/** Parte del alto de cada panel de indicador: el 27 % del gráfico, pero entre todos como mucho la mitad (que el precio se lea). */
+export const fraccionPanel = (paneles: number) => Math.min(0.27, 0.5 / paneles);
+
+const PIVOTES: [NivelDia, string][] = [["pp", "PP"], ["r1", "R1"], ["r2", "R2"], ["r3", "R3"], ["s1", "S1"], ["s2", "S2"], ["s3", "S3"]];
+
+export function seriesIndicador(ind: IndicadorGrafico, velas: Vela[], tiempos: UTCTimestamp[], contexto: ContextoIndicador): SerieIndicador[] {
+  const altos = velas.map((v) => v[2]);
+  const bajos = velas.map((v) => v[3]);
   const cierres = velas.map((v) => v[4]);
   const clave = claveIndicador(ind);
   const nombre = nombreIndicador(ind);
-  const linea = (sufijo: string, extra: string, serie: Serie, panel: boolean): SerieIndicador =>
+  const { panel, niveles } = definicion(ind);
+  const linea = (sufijo: string, extra: string, serie: Serie): SerieIndicador =>
     ({ clave: `${clave}${sufijo}`, nombre: `${nombre}${extra}`, panel, tipo: "linea", datos: aLinea(serie, tiempos) });
+  const conNiveles = (s: SerieIndicador): SerieIndicador => (niveles ? { ...s, niveles } : s);
+  // los niveles del día, de la D1 anterior; en D1 no se dibujan (spec del hito 4, §7)
+  const delDia = () => (contexto.temporalidad === "D1" ? null : nivelesDia(velas.map((v) => v[0]), contexto.d1));
+  const bandas = (b: { media: Serie; sup: Serie; inf: Serie }) =>
+    [linea("-media", " (media)", b.media), linea("-sup", " (superior)", b.sup), linea("-inf", " (inferior)", b.inf)];
   switch (ind.tipo) {
-    case "ema": return [linea("", "", ema(cierres, ind.periodo), false)];
-    case "sma": return [linea("", "", sma(cierres, ind.periodo), false)];
-    case "bollinger": {
-      const b = bollinger(cierres, ind.periodo, ind.desviaciones);
-      return [linea("-media", " (media)", b.media, false), linea("-sup", " (superior)", b.sup, false), linea("-inf", " (inferior)", b.inf, false)];
+    case "ema": return [linea("", "", ema(cierres, ind.periodo))];
+    case "sma": return [linea("", "", sma(cierres, ind.periodo))];
+    case "wma": return [linea("", "", wma(cierres, ind.periodo))];
+    case "bollinger": return bandas(bollinger(cierres, ind.periodo, ind.desviaciones));
+    case "keltner": return bandas(keltner(altos, bajos, cierres, ind.periodo, ind.multiplicador, ind.periodoAtr));
+    case "donchian": return bandas(donchian(altos, bajos, ind.periodo));
+    case "sar": return [{ ...linea("", "", parabolicSar(altos, bajos, cierres, ind.inicio, ind.paso, ind.maximo)), estilo: "puntos" }];
+    case "supertrend": {
+      // dos tramos, como en TradingView: el alcista (por debajo del precio, del color de las velas que suben) y el
+      // bajista; cada uno con un hueco donde manda el otro, para que al cambiar de lado ninguna línea cruce el precio
+      const st = supertrend(altos, bajos, cierres, ind.periodoAtr, ind.factor);
+      const tramo = (alcista: boolean): SerieIndicador => ({
+        clave: `${clave}-${alcista ? "alcista" : "bajista"}`, nombre: `${nombre}${alcista ? " (alcista)" : " (bajista)"}`, panel, tipo: "linea",
+        color: alcista ? contexto.colores.sube : contexto.colores.baja,
+        datos: st.linea.map((v, i) => (v !== null && st.alcista[i] === alcista ? { time: tiempos[i], value: v } : { time: tiempos[i] })),
+      });
+      return [tramo(true), tramo(false)];
     }
-    case "rsi": return [{ ...linea("", "", rsi(cierres, ind.periodo), true), niveles: [30, 70] }];
+    case "dmi": {
+      const d = dmi(altos, bajos, cierres, ind.periodo, ind.suavizado);
+      return [linea("-mas", " (+DI)", d.mas), linea("-menos", " (−DI)", d.menos), linea("-adx", "", d.adx)];
+    }
+    case "rsi": return [conNiveles(linea("", "", rsi(cierres, ind.periodo)))];
+    case "estocastico": {
+      const e = estocastico(altos, bajos, cierres, ind.periodo, ind.suavizadoK, ind.periodoD);
+      return [conNiveles(linea("-k", " (%K)", e.k)), linea("-d", " (%D)", e.d)];
+    }
+    case "stoch_rsi": {
+      const e = stochRsi(cierres, ind.k, ind.d, ind.periodoRsi, ind.periodo);
+      return [conNiveles(linea("-k", " (K)", e.k)), linea("-d", " (D)", e.d)];
+    }
     case "macd": {
       const m = macd(cierres, ind.rapida, ind.lenta, ind.senal);
-      return [{ ...linea("-hist", " (histograma)", m.hist, true), tipo: "histograma" }, linea("-linea", "", m.macd, true), linea("-senal", " (señal)", m.senal, true)];
+      return [{ ...linea("-hist", " (histograma)", m.hist), tipo: "histograma" }, linea("-linea", "", m.macd), linea("-senal", " (señal)", m.senal)];
     }
-    case "atr": return [linea("", "", atr(velas.map((v) => v[2]), velas.map((v) => v[3]), cierres, ind.periodo), true)];
+    case "cci": return [conNiveles(linea("", "", cci(altos, bajos, cierres, ind.periodo)))];
+    case "atr": return [linea("", "", atr(altos, bajos, cierres, ind.periodo))];
     case "volumen": return [{ clave, nombre, panel: false, tipo: "histograma", datos: velas.map((v, i) => ({ time: tiempos[i], value: v[5] })) }];
-    default: return [];   // los del hito 4 se dibujan en su tarea (plan, tarea 4)
+    case "pivotes": {
+      const n = delDia();
+      return n ? PIVOTES.map(([k, titulo], j) => ({ ...linea(`-${k}`, ` (${titulo})`, n[k]), tono: 0, ancho: j === 0 ? 2 : 1, titulo, sinEscala: true })) : [];
+    }
+    case "dia_anterior": {
+      const n = delDia();
+      return n ? [
+        { ...linea("-maximo", " (máximo)", n.maximo), tono: 0, ancho: 1, titulo: T.graficos.maxDiaAnterior, sinEscala: true },
+        { ...linea("-minimo", " (mínimo)", n.minimo), tono: 0, ancho: 1, titulo: T.graficos.minDiaAnterior, sinEscala: true },
+      ] : [];
+    }
+    default: {
+      const nunca: never = ind;   // un tipo nuevo sin dibujar no compila
+      return nunca;
+    }
   }
 }
 

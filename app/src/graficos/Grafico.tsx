@@ -6,7 +6,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { T } from "../textos";
 import {
-  SEGUNDOS_TF, claveIndicador, decimalesIndicador, esDePanel, lineasPrecio, rangoVisible, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque,
+  SEGUNDOS_TF, claveIndicador, decimalesIndicador, esDePanel, fraccionPanel, lineasPrecio, rangoVisible, seriesIndicador, tonosIndicadores, unirVelas, velaDelToque,
   velasDe, velasGrafico,
 } from "./datos";
 import { formatearNumero } from "./formato";
@@ -34,6 +34,7 @@ export interface PropsGrafico {
   alto: number;
   etiqueta: string;
   titulos: boolean;                // «Entrada», «Stop» y «Objetivo» junto a sus líneas (en el móvil taparían las últimas velas)
+  velasD1?: Vela[];                // las D1 para los niveles del día, con su «después» si ya llegó; si no, las del «antes»
 }
 
 // Lo que tarda en dibujarse el «después»: al ritmo de unos 45 ms por vela, entre 0,7 y 3 s (cortado en el toque,
@@ -160,6 +161,7 @@ export function Grafico(p: PropsGrafico) {
     };
     crecientes.current = [];
     const porOrden = tonosIndicadores(p.indicadores);
+    const contexto = { temporalidad: p.temporalidad, d1: p.velasD1 ?? velasDe(p.antes, "D1"), colores: { sube: c.sube, baja: c.baja } };
     let paneles = 0;
     p.indicadores.forEach((indicador) => {
       if (indicador.tipo === "volumen") {
@@ -178,12 +180,21 @@ export function Grafico(p: PropsGrafico) {
       const decimales = decimalesIndicador(indicador, p.antes.decimales);
       const priceFormat = { type: "custom" as const, minMove: 10 ** -decimales, formatter: (v: number) => formatearNumero(v, decimales, false) };
       const tonos = p.tonos?.[claveIndicador(indicador)] ?? porOrden[claveIndicador(indicador)];
-      const completas = enAnimacion ? seriesIndicador(indicador, todas, tiemposTodas) : null;
-      seriesIndicador(indicador, velas, tiempos).forEach((parte, j) => {
-        const color = c.lineas[(tonos[j] ?? j) % c.lineas.length];
+      const completas = enAnimacion ? seriesIndicador(indicador, todas, tiemposTodas, contexto) : null;
+      seriesIndicador(indicador, velas, tiempos, contexto).forEach((parte, j) => {
+        const tono = tonos[parte.tono ?? j];
+        const color = parte.color ?? c.lineas[(tono ?? j) % c.lineas.length];
+        // el SAR, en puntos; los niveles del día, con su etiqueta en el eje («PP», «R1»…)
+        const forma = {
+          ...(parte.estilo === "puntos" ? { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 2 } : {}),
+          ...(parte.sinEscala ? { autoscaleInfoProvider: () => null } : {}),
+        };
         const s = parte.tipo === "histograma"
           ? chart.addSeries(HistogramSeries, { color, priceFormat, priceLineVisible: false, lastValueVisible: false }, panel)
-          : chart.addSeries(LineSeries, { color, priceFormat, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, panel);
+          : chart.addSeries(LineSeries, {
+            color, priceFormat, lineWidth: parte.ancho ?? 2, priceLineVisible: false, lastValueVisible: !!parte.titulo, title: parte.titulo ?? "",
+            crosshairMarkerVisible: false, ...forma,
+          }, panel);
         s.setData(parte.datos);
         if (completas) crecer(s as ISeriesApi<SeriesType>, completas[j].datos as { time: UTCTimestamp }[]);
         for (const nivel of parte.niveles ?? []) {
@@ -191,7 +202,9 @@ export function Grafico(p: PropsGrafico) {
         }
       });
     });
-    chart.panes().slice(1).forEach((pane) => pane.setHeight(Math.round(p.alto * 0.27)));
+    // por proporciones: fijar píxeles panel a panel le quita alto al de al lado
+    const fraccion = fraccionPanel(paneles);
+    chart.panes().forEach((pane, j) => pane.setStretchFactor(j === 0 ? 1 - paneles * fraccion : fraccion));
 
     // la marca del stop o del objetivo, en su vela: al crearlo si ya se ve todo; si se anima, en el instante del toque
     ponerMarca.current = () => {
@@ -210,7 +223,7 @@ export function Grafico(p: PropsGrafico) {
       grafico.current = null;
       serieVelas.current = null;
     };
-  }, [p.antes, p.temporalidad, p.despues, p.indicadores, p.tonos, p.nivel, p.colores, p.cuadricula, p.desfase, p.toque, p.alto, p.titulos]);
+  }, [p.antes, p.temporalidad, p.despues, p.indicadores, p.tonos, p.nivel, p.colores, p.cuadricula, p.desfase, p.toque, p.alto, p.titulos, p.velasD1]);
 
   // Animación del resultado: el «después» entra vela a vela en unos 3 s (al ritmo del reloj, no a saltos), rellenando
   // el hueco a la derecha de la entrada; la escala vertical se desliza hasta lo que piden las velas nuevas y, al
