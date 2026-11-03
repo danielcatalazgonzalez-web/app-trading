@@ -9,7 +9,7 @@ import { useRegistro } from "../cuenta/registro-contexto";
 import { T } from "../textos";
 import { agruparIndicadores, claveIndicador, nombreIndicador, tonosIndicadores } from "./datos";
 import { coloresGrafico } from "./temas";
-import { TIPOS_INDICADOR, type TipoIndicador, crearIndicador, valoresIndicador, valoresIniciales, valoresNumericos } from "./tipos";
+import { GRUPOS, TIPOS_INDICADOR, type TipoIndicador, coincide, crearIndicador, valoresIndicador, valoresIniciales, valoresNumericos } from "./tipos";
 
 /** Para ordenar los chips de una fila por sus valores (9, 20, 21, 50…). */
 const porValores = (a: IndicadorGrafico, b: IndicadorGrafico) => {
@@ -68,7 +68,7 @@ function FilaIndicador({ tipo: t, activos, claves, invitado, desactivado, idSinV
           const chip = (
             <Chip key={clave} activo={activo} aria-label={nombreIndicador(i)} disabled={desactivado}
               aria-describedby={desactivado ? idSinVolumen : undefined} onClick={() => (activo ? onQuitar([i]) : onAnadir(i))}>
-              <span className="flex items-center gap-1">{i.tipo === "volumen" ? T.graficos.mostrar : valoresIndicador(i)}{bloqueado && <IconoCandado />}</span>
+              <span className="flex items-center gap-1">{t.campos.length === 0 ? T.graficos.mostrar : valoresIndicador(i)}{bloqueado && <IconoCandado />}</span>
             </Chip>
           );
           return bloqueado ? <Candado key={clave} motivo={T.candados.periodo}>{chip}</Candado> : chip;
@@ -107,7 +107,11 @@ export function MenuIndicadores({ activos, conjunto = [], tonos, onQuitar, onAna
   sinVolumen?: boolean;   // el activo no trae datos de volumen: «Volumen» no se puede elegir
 }) {
   const idSinVolumen = useId();
+  const idGrupo = useId();
   const [abierto, setAbierto] = useState(false);
+  const [busqueda, setBusqueda] = useState("");
+  const grupos = GRUPOS.map((grupo) => ({ grupo, tipos: TIPOS_INDICADOR.filter((t) => t.grupo === grupo && coincide(t, busqueda)) }))
+    .filter((g) => g.tipos.length > 0);
   const { abrir } = useRegistro();
   const { preferencias } = usePreferencias();
   const oscuro = useModoOscuro();
@@ -118,7 +122,7 @@ export function MenuIndicadores({ activos, conjunto = [], tonos, onQuitar, onAna
     // «+ Indicador» primero: en el móvil la fila no se parte (se desliza) y así nunca queda fuera de la vista
     <div role="group" aria-label={T.graficos.indicadores}
       className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 [&>*]:shrink-0">
-      <PanelDesplegable titulo={T.graficos.indicadores} abierto={abierto} onCambiar={setAbierto}
+      <PanelDesplegable titulo={T.graficos.indicadores} abierto={abierto} onCambiar={(a) => { setAbierto(a); if (!a) setBusqueda(""); }}
         disparador={<button type="button" className="rounded-full border border-dashed border-acento px-3 py-1 text-xs font-bold text-acento-texto">{T.graficos.anadirIndicador}</button>}>
         {invitado && (
           <div className="mb-3 flex flex-col items-start gap-2 rounded-lg bg-hundido p-3 text-sm text-tinta-2">
@@ -131,13 +135,26 @@ export function MenuIndicadores({ activos, conjunto = [], tonos, onQuitar, onAna
             </button>
           </div>
         )}
-        <div className="flex flex-col divide-y divide-linea">
-          {TIPOS_INDICADOR.map((t) => (
-            <FilaIndicador key={t.tipo} tipo={t} activos={activos} claves={claves} invitado={invitado}
-              desactivado={sinVolumen && t.tipo === "volumen"} idSinVolumen={idSinVolumen} onQuitar={onQuitar} onAnadir={onAnadir} />
+        {/* sin foco al abrir: en el móvil sacaría el teclado y taparía la lista */}
+        <input type="search" aria-label={T.graficos.buscar} placeholder={T.graficos.buscar} value={busqueda} autoComplete="off"
+          onChange={(e) => setBusqueda(e.target.value)}
+          className="mb-3 w-full rounded-lg border border-linea bg-hundido px-3 py-2 text-sm text-tinta placeholder:text-gris" />
+        {grupos.length === 0 && <p className="text-sm text-gris">{T.graficos.sinResultados}</p>}
+        <div className="flex flex-col gap-4">
+          {grupos.map(({ grupo, tipos }) => (
+            <section key={grupo} aria-labelledby={`${idGrupo}-${grupo}`}>
+              <h3 id={`${idGrupo}-${grupo}`} className="etiqueta mb-2">{T.graficos.grupos[grupo]}</h3>
+              <div className="flex flex-col divide-y divide-linea">
+                {tipos.map((t) => (
+                  <FilaIndicador key={t.tipo} tipo={t} activos={activos} claves={claves} invitado={invitado}
+                    desactivado={sinVolumen && t.tipo === "volumen"} idSinVolumen={idSinVolumen} onQuitar={onQuitar} onAnadir={onAnadir} />
+                ))}
+              </div>
+              {grupo === "volumen" && sinVolumen && <p id={idSinVolumen} className="mt-2 text-xs text-gris">{T.graficos.sinVolumen}</p>}
+              {grupo === "niveles" && <p className="mt-2 text-xs text-gris">{T.graficos.noEnD1}</p>}
+            </section>
           ))}
         </div>
-        {sinVolumen && <p id={idSinVolumen} className="mt-2 text-xs text-gris">{T.graficos.sinVolumen}</p>}
       </PanelDesplegable>
       {agruparIndicadores(activos, conjunto).map((g) => (
         <Etiqueta key={g.clave} suave onQuitar={() => onQuitar(g.indicadores)} textoQuitar={T.graficos.quitar(g.nombre)}

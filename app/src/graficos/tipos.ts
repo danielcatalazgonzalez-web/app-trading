@@ -129,6 +129,17 @@ export const TIPOS_INDICADOR: TipoIndicador[] = ([
 
 export const definicion = (i: IndicadorGrafico): TipoIndicador => DEFINICIONES[i.tipo] as TipoIndicador;
 
+/** Los grupos del menú, en su orden. */
+export const GRUPOS: GrupoIndicador[] = ["medias", "bandas", "tendencia", "osciladores", "volatilidad", "volumen", "niveles"];
+
+const normalizar = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+
+/** Si el indicador sale al buscar (sin mayúsculas ni tildes, en su nombre, su nombre corto, sus alias o su grupo); vacía, todos. */
+export function coincide(t: TipoIndicador, busqueda: string): boolean {
+  const q = normalizar(busqueda);
+  return !q || [t.nombre, t.corto, ...t.alias, T.graficos.grupos[t.grupo]].some((n) => normalizar(n).includes(q));
+}
+
 const conComa = (n: number) => String(n).replace(".", ",");
 
 /** Los valores de sus campos, en orden (para la clave y para ordenar los chips). */

@@ -246,6 +246,114 @@ describe("menú de indicadores", () => {
     expect(abrir).toHaveBeenCalledWith("crear", "Regístrate gratis para combinar varios indicadores");
   });
 
+  it("por grupos, en el orden de la tabla, con su nombre encima", async () => {
+    render(<ProveedorPreferencias><MenuIndicadores activos={[]} onQuitar={() => {}} onAnadir={() => {}} /></ProveedorPreferencias>);
+    await abrirMenu();
+    expect((await screen.findAllByRole("heading", { level: 3 })).map((h) => h.textContent)).toEqual([
+      "Medias", "Bandas y canales", "Tendencia", "Osciladores", "Volatilidad", "Volumen", "Niveles",
+    ]);
+    expect(within(screen.getByRole("region", { name: "Tendencia" })).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual([
+      "Parabolic SAR", "Supertrend", "ADX/DMI",
+    ]);
+  });
+
+  it("el buscador filtra por nombre y alias, sin tildes ni mayúsculas", async () => {
+    render(<ProveedorPreferencias><MenuIndicadores activos={[]} onQuitar={() => {}} onAnadir={() => {}} /></ProveedorPreferencias>);
+    await abrirMenu();
+    const buscar = await screen.findByRole("searchbox", { name: "Buscar indicador" });
+    const filas = () => screen.queryAllByRole("group").map((g) => g.getAttribute("aria-label")).filter((n) => n !== "Indicadores");
+    await userEvent.type(buscar, "ESTOCASTICO");
+    expect(filas()).toEqual(["Estocástico", "Stoch RSI"]);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Osciladores"]);
+    await userEvent.clear(buscar);
+    await userEvent.type(buscar, "psar");
+    expect(filas()).toEqual(["Parabolic SAR"]);
+    await userEvent.clear(buscar);
+    await userEvent.type(buscar, "pivot");
+    expect(filas()).toEqual(["Puntos pivote"]);
+    await userEvent.clear(buscar);
+    await userEvent.type(buscar, "zzz");
+    expect(filas()).toEqual([]);
+    expect(screen.getByText("Ningún indicador se llama así.")).toBeInTheDocument();
+    await userEvent.clear(buscar);
+    expect(filas()).toHaveLength(18);
+  });
+
+  it("buscar por el grupo da sus indicadores («osc», los osciladores); el aviso del volumen, solo con su fila a la vista", async () => {
+    render(<ProveedorPreferencias><MenuIndicadores sinVolumen activos={[]} onQuitar={() => {}} onAnadir={() => {}} /></ProveedorPreferencias>);
+    await abrirMenu();
+    expect(await screen.findByText("Este activo no trae datos de volumen.")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Buscar indicador" }), "osc");
+    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label")).filter((n) => n !== "Indicadores")).toEqual([
+      "RSI", "Estocástico", "Stoch RSI", "MACD", "CCI",
+    ]);
+    expect(screen.queryByText("Este activo no trae datos de volumen.")).not.toBeInTheDocument();
+  });
+
+  it("abrir el menú no enfoca el buscador (en el móvil sacaría el teclado)", async () => {
+    render(<ProveedorPreferencias><MenuIndicadores activos={[]} onQuitar={() => {}} onAnadir={() => {}} /></ProveedorPreferencias>);
+    await abrirMenu();
+    expect(await screen.findByRole("searchbox", { name: "Buscar indicador" })).not.toHaveFocus();
+  });
+
+  it("con cuenta: Estocástico 14-3-3 de un toque y «Otro» con sus tres campos", async () => {
+    const onAnadir = vi.fn();
+    render(<ProveedorPreferencias><MenuIndicadores activos={[]} onQuitar={() => {}} onAnadir={onAnadir} /></ProveedorPreferencias>);
+    await abrirMenu();
+    const est = await fila("Estocástico");
+    expect(within(est).getAllByRole("button").map((b) => b.textContent)).toEqual(["14-1-3", "14-3-3", "Otro"]);
+    await userEvent.click(within(est).getByRole("button", { name: "Estocástico 14-3-3" }));
+    expect(onAnadir).toHaveBeenLastCalledWith({ tipo: "estocastico", periodo: 14, suavizadoK: 3, periodoD: 3 });
+    await userEvent.click(within(est).getByRole("button", { name: "Otro período de Estocástico" }));
+    expect(within(est).getAllByRole("textbox").map((c) => c.closest("label")?.textContent?.trim())).toEqual(["Período", "Suavizado de %K", "%D"]);
+  });
+
+  it("SAR: «Otro» admite 0,015 y avisa del inicio mayor que el máximo", async () => {
+    const onAnadir = vi.fn();
+    render(<ProveedorPreferencias><MenuIndicadores activos={[]} onQuitar={() => {}} onAnadir={onAnadir} /></ProveedorPreferencias>);
+    await abrirMenu();
+    await userEvent.click(await screen.findByRole("button", { name: "Otro período de Parabolic SAR" }));
+    await escribir("Inicio", "0,3");
+    await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("El inicio no puede ser mayor que el máximo");
+    await escribir("Inicio", "0,015");
+    await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(onAnadir).toHaveBeenLastCalledWith({ tipo: "sar", inicio: 0.015, paso: 0.02, maximo: 0.2 });
+  });
+
+  it("invitado: Pivotes se elige; Estocástico 14-3-3 y «Otro», con candado", async () => {
+    const onAnadir = vi.fn();
+    render(<ContextoRegistro.Provider value={{ abrir: vi.fn() }}><ProveedorPreferencias>
+      <MenuIndicadores invitado activos={[]} onQuitar={() => {}} onAnadir={onAnadir} />
+    </ProveedorPreferencias></ContextoRegistro.Provider>);
+    await abrirMenu();
+    const pivotes = within(await fila("Puntos pivote")).getByRole("button", { name: "Pivotes" });
+    expect(pivotes).toHaveTextContent("Mostrar");
+    expect(pivotes).not.toHaveAccessibleDescription(/Regístrate/);
+    await userEvent.click(pivotes);
+    expect(onAnadir).toHaveBeenCalledWith({ tipo: "pivotes" });
+    const est = await fila("Estocástico");
+    expect(within(est).getByRole("button", { name: "Estocástico 14-1-3" })).not.toHaveAccessibleDescription(/Regístrate/);
+    expect(within(est).getByRole("button", { name: "Estocástico 14-3-3" })).toHaveAccessibleDescription("Regístrate gratis para desbloquear");
+    expect(within(est).getByRole("button", { name: "Otro período de Estocástico" })).toHaveAccessibleDescription("Regístrate gratis para desbloquear");
+  });
+
+  it("los niveles dicen que en D1 no se dibujan", async () => {
+    render(<ProveedorPreferencias><MenuIndicadores activos={[]} onQuitar={() => {}} onAnadir={() => {}} /></ProveedorPreferencias>);
+    await abrirMenu();
+    expect(within(await screen.findByRole("region", { name: "Niveles" })).getByText("En D1 no se dibujan.")).toBeInTheDocument();
+  });
+
+  it("buscar no quita los chips de los puestos, que se siguen quitando", async () => {
+    const onQuitar = vi.fn();
+    render(<ProveedorPreferencias><MenuIndicadores activos={[{ tipo: "ema", periodo: 20 }]} onQuitar={onQuitar} onAnadir={() => {}} /></ProveedorPreferencias>);
+    await abrirMenu();
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Buscar indicador" }), "stoch");
+    expect(screen.queryByRole("group", { name: "EMA" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Quitar EMA 20" }));
+    expect(onQuitar).toHaveBeenCalledWith([{ tipo: "ema", periodo: 20 }]);
+  });
+
   it("sin datos de volumen en el activo: «Volumen» desactivado, con el motivo", async () => {
     render(<ProveedorPreferencias><MenuIndicadores sinVolumen activos={[]} onQuitar={() => {}} onAnadir={() => {}} /></ProveedorPreferencias>);
     await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
