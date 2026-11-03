@@ -210,6 +210,14 @@ describe("gráfico de velas", () => {
     expect(pp()?.opciones.lastValueVisible).toBe(true);
   });
 
+  it("en el móvil (sin títulos) los niveles del día van sin su nombre, que taparía las últimas velas; el valor sigue en el eje", () => {
+    const velasD1: Vela[] = [[-100_000, 0, 10, 2, 6, 0], [-13_000, 6, 12, 4, 11, 0]];
+    render(<Grafico {...props({ indicadores: [{ tipo: "pivotes" }, { tipo: "dia_anterior" }], velasD1, titulos: false })} />);
+    const niveles = series.filter((s) => s.opciones.lastValueVisible && s.panel === 0);
+    expect(niveles).toHaveLength(9);
+    for (const s of niveles) expect(s.opciones.title).toBe("");
+  });
+
   it("los niveles del día no estiran la escala del precio (un R3 lejano aplastaría las velas)", () => {
     const velasD1: Vela[] = [[-100_000, 0, 500, -500, 6, 0], [-13_000, 6, 12, 4, 11, 0]];
     render(<Grafico {...props({ indicadores: [{ tipo: "pivotes" }, { tipo: "dia_anterior" }, { tipo: "ema", periodo: 9 }], velasD1 })} />);

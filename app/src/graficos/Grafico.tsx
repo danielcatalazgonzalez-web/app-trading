@@ -184,7 +184,8 @@ export function Grafico(p: PropsGrafico) {
       seriesIndicador(indicador, velas, tiempos, contexto).forEach((parte, j) => {
         const tono = tonos[parte.tono ?? j];
         const color = parte.color ?? c.lineas[(tono ?? j) % c.lineas.length];
-        // el SAR, en puntos; los niveles del día, con su etiqueta en el eje («PP», «R1»…)
+        // el SAR, en puntos; los niveles del día, con su etiqueta en el eje («PP», «R1»…), salvo en el móvil, donde
+        // taparía las últimas velas (como los nombres de entrada, stop y objetivo): allí queda solo el valor
         const forma = {
           ...(parte.estilo === "puntos" ? { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 2 } : {}),
           ...(parte.sinEscala ? { autoscaleInfoProvider: () => null } : {}),
@@ -192,7 +193,7 @@ export function Grafico(p: PropsGrafico) {
         const s = parte.tipo === "histograma"
           ? chart.addSeries(HistogramSeries, { color, priceFormat, priceLineVisible: false, lastValueVisible: false }, panel)
           : chart.addSeries(LineSeries, {
-            color, priceFormat, lineWidth: parte.ancho ?? 2, priceLineVisible: false, lastValueVisible: !!parte.titulo, title: parte.titulo ?? "",
+            color, priceFormat, lineWidth: parte.ancho ?? 2, priceLineVisible: false, lastValueVisible: !!parte.titulo, title: p.titulos ? parte.titulo ?? "" : "",
             crosshairMarkerVisible: false, ...forma,
           }, panel);
         s.setData(parte.datos);
