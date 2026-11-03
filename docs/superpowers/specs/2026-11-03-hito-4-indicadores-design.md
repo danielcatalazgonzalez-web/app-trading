@@ -136,7 +136,7 @@ La misma regla de ahora para los 18: un indicador en cada setup, el de su estrat
 
 ## 12. Pruebas
 
-- **Núcleo:** cada fórmula nueva con una serie fija y sus valores esperados, calculados aparte (a mano en las cortas o con una implementación independiente del código de referencia de Pine, que no entra en el proyecto). Casos de borde: velas insuficientes, series planas (máximo = mínimo en el estocástico, desviación cero en el CCI), el cambio de lado del SAR y del Supertrend.
+- **Núcleo:** cada fórmula nueva con una serie fija y sus valores esperados, calculados aparte (a mano en las cortas, y con un script de Python en `fabrica/scripts/`, como los valores de referencia de ahora, escrito desde el código de referencia de Pine sin tocar la fábrica). Casos de borde: velas insuficientes, series planas (máximo = mínimo en el estocástico, desviación cero en el CCI), el cambio de lado del SAR y del Supertrend.
 - **Comprobación con TradingView:** en 2 setups reales (con el comando de comparación de la fábrica, §12.4 del hito 3), ver que 4 de los nuevos (estocástico, ADX, SAR y Supertrend) coinciden con los de TradingView en el mismo activo y la misma fecha. Se apunta el resultado.
 - **App:** el buscador (nombres, alternativos, tildes, sin resultados), los grupos, «Otro» con decimales y relaciones entre campos, el candado del invitado, la validación de las preferencias (lo desconocido o fuera de rango se descarta), el alto de los paneles y los niveles del día (no en D1, cambio de día).
 - **Extremo a extremo:** añadir y quitar dos de los nuevos en el móvil (393 × 852) y en el ordenador; accesibilidad del menú; capturas nuevas del menú abierto y del gráfico con paneles.
