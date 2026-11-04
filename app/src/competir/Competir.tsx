@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useCuenta } from "../cuenta/Cuenta";
 import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { TarjetaCompetitivo } from "../fondeo/TarjetaCompetitivo";
@@ -25,6 +26,7 @@ export function Competir() {
       <TarjetaCompetitivo />
       <TarjetaDuelos />
       <TarjetaMedallas />
+      <Link to="/legal/competiciones" className="self-start text-sm font-bold text-gris underline underline-offset-2 hover:text-tinta">{T.legal.bases}</Link>
     </section>
   );
 }

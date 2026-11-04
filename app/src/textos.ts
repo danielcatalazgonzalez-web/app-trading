@@ -339,7 +339,15 @@ export const T = {
     enlaceTradingView: "Visitar tradingview.com",
     fuentes: "Fuentes y librerías",
     detalleFuentes: "Instrument Serif, Archivo y JetBrains Mono: SIL Open Font License 1.1. React, React Router, Radix, Motion, Tailwind CSS, idb-keyval y Lucide: licencias MIT o ISC. Firebase y Lightweight Charts: Apache 2.0. Algunos detalles visuales están adaptados de Kokonut UI (MIT).",
-    completo: "Los textos legales completos (aviso legal, privacidad y cookies) estarán aquí antes de abrir la app al público.",
+    // los textos legales (spec del hito 11, §8): el índice, cada página y los enlaces desde otras pantallas
+    indice: "Textos legales",
+    actualizada: "Última actualización: ",
+    leer: "Leer",
+    pie: "Legal",
+    pieEnlaces: { privacidad: "Privacidad", cookies: "Cookies", legal: "Legal" },
+    registro: { antes: "Al crear la cuenta aceptas las ", condiciones: "condiciones de uso", medio: " y has leído la ", privacidad: "privacidad", despues: "." },
+    bases: "Bases de las competiciones",
+    apodos: "Qué ven los demás de ti",
   },
   cuenta: {
     preparando: "Preparando tu cuenta…",

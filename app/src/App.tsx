@@ -9,6 +9,7 @@ import { Ejercicio } from "./pantallas/Ejercicio";
 import { Entrenar } from "./pantallas/Entrenar";
 import { Inicio } from "./pantallas/Inicio";
 import { Legal } from "./pantallas/Legal";
+import { PaginaLegal } from "./legal/PaginaLegal";
 import { Marco } from "./pantallas/Marco";
 import { AccesoEmail } from "./pantallas/AccesoEmail";
 import { Bienvenida } from "./pantallas/Bienvenida";
@@ -47,6 +48,7 @@ export const RUTAS: RouteObject[] = [
       { path: "sesion/resumen", element: <Resumen /> },
       { path: "ajustes", element: <Ajustes /> },
       { path: "legal", element: <Legal /> },
+      { path: "legal/:pagina", element: <PaginaLegal /> },
       { path: "perfil", element: <Perfil /> },
       { path: "bienvenida", element: <Bienvenida /> },
       { path: "acceso/email", element: <AccesoEmail /> },

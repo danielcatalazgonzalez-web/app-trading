@@ -1,0 +1,103 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderizar } from "../test/renderizar";
+import { PAGINAS_LEGALES } from "./contenido";
+import { HUECOS, huecosPendientes } from "./huecos";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+/** Todas las cadenas de una página: título, resumen, títulos de sección, párrafos y listas. */
+const cadenas = () => PAGINAS_LEGALES.flatMap((p) => [p.titulo, p.resumen, ...p.secciones.flatMap((s) => [s.titulo, ...s.parrafos, ...(s.lista ?? [])])]);
+
+describe("huecos", () => {
+  it("todo {clave} del contenido existe en HUECOS", () => {
+    const claves = cadenas().flatMap((c) => [...c.matchAll(/\{(\w+)\}/g)].map((m) => m[1]));
+    expect(claves.length).toBeGreaterThan(0);
+    for (const clave of claves) expect(Object.keys(HUECOS), clave).toContain(clave);
+  });
+
+  it("no quedan llaves sueltas ni huecos sin usar", () => {
+    const texto = cadenas().join("\n");
+    expect(texto.replace(/\{\w+\}/g, "")).not.toMatch(/[{}]/);
+    // la fecha va en la cabecera de cada página (PaginaLegal), no en el contenido
+    for (const clave of Object.keys(HUECOS).filter((k) => k !== "actualizada")) expect(texto, clave).toContain(`{${clave}}`);
+  });
+
+  it("huecosPendientes lista los que siguen entre corchetes", () => {
+    expect(huecosPendientes()).toEqual(Object.keys(HUECOS));
+    expect(HUECOS.nif).toBe("[NIF]");
+  });
+});
+
+describe("páginas legales", () => {
+  it("/legal enseña las cinco páginas", async () => {
+    renderizar("/legal");
+    const indice = await screen.findByRole("navigation", { name: "Textos legales" });
+    const enlaces = within(indice).getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(enlaces).toEqual(["/legal/aviso-legal", "/legal/privacidad", "/legal/cookies", "/legal/condiciones", "/legal/competiciones"]);
+    expect(screen.getByText(/TradingView Lightweight Charts/)).toBeInTheDocument();
+  });
+
+  it("/legal/privacidad enseña el hueco [EMAIL] resaltado y la fecha arriba", async () => {
+    renderizar("/legal/privacidad");
+    expect(await screen.findByRole("heading", { level: 1, name: "Privacidad" })).toBeInTheDocument();
+    const email = screen.getAllByText("[EMAIL]");
+    expect(email[0].tagName).toBe("MARK");
+    expect(screen.getByText(/Última actualización/)).toHaveTextContent("[FECHA DE ACTUALIZACIÓN]");
+  });
+
+  it("/legal/otra es NoEncontrado", async () => {
+    renderizar("/legal/otra");
+    expect(await screen.findByRole("heading", { name: "Aquí no hay nada" })).toBeInTheDocument();
+  });
+
+  it("la privacidad dice 90 días y tiene la sección #apodos", async () => {
+    const { container } = renderizar("/legal/privacidad");
+    await screen.findByRole("heading", { level: 1, name: "Privacidad" });
+    expect(container.textContent).toMatch(/90 días sin actividad/);
+    expect(container.querySelector("#apodos")).not.toBeNull();
+  });
+
+  it("sin píxeles, la página de cookies dice que no hay cookies con permiso y no ofrece cambiar", async () => {
+    renderizar("/legal/cookies");
+    expect(await screen.findByText(/no usa ninguna cookie que necesite tu permiso/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cambiar tu elección" })).toBeNull();
+  });
+
+  it("con píxeles, la página de cookies abre el aviso con Cambiar tu elección", async () => {
+    vi.stubEnv("VITE_PIXEL_META", "111");
+    localStorage.setItem("consentimiento-cookies", JSON.stringify({ decision: "rechazar", fecha: new Date().toISOString(), version: "meta" }));
+    renderizar("/legal/cookies");
+    await userEvent.click(await screen.findByRole("button", { name: "Cambiar tu elección" }));
+    expect(await screen.findByRole("region", { name: "Aviso de cookies" })).toBeInTheDocument();
+  });
+});
+
+describe("enlaces", () => {
+  it("la bienvenida enlaza la privacidad sin marcarse como vista", async () => {
+    const { router } = renderizar("/bienvenida", { bienvenida: true });
+    const pie = await screen.findByRole("navigation", { name: "Legal" });
+    expect(within(pie).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/legal/privacidad", "/legal/cookies", "/legal"]);
+    await userEvent.click(within(pie).getByRole("link", { name: "Privacidad" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/legal/privacidad"));
+    expect(localStorage.getItem("bienvenida-vista")).toBeNull();
+  });
+
+  it("el registro enlaza las condiciones y la privacidad; pulsar uno cierra el panel", async () => {
+    const { router } = renderizar("/perfil", { cliente: { yo: vi.fn(async () => ({ id: "u", anonimo: true, respondidos: 2, mayorEdad: false })) } });
+    await userEvent.click(await screen.findByRole("button", { name: "Crea tu cuenta gratis" }));
+    const panel = await screen.findByRole("dialog");
+    expect(within(panel).getByRole("link", { name: "condiciones de uso" })).toHaveAttribute("href", "/legal/condiciones");
+    await userEvent.click(within(panel).getByRole("link", { name: "privacidad" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/legal/privacidad"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Competir enlaza las bases", async () => {
+    renderizar("/competir", { cliente: { semanal: () => new Promise(() => {}), rango: () => new Promise(() => {}), misDuelos: () => new Promise(() => {}) } });
+    expect(await screen.findByRole("link", { name: "Bases de las competiciones" })).toHaveAttribute("href", "/legal/competiciones");
+  });
+});

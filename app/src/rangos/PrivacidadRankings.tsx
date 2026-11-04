@@ -1,5 +1,6 @@
 import { Switch } from "radix-ui";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import type { Privacidad } from "../api/tipos";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { T } from "../textos";
@@ -59,6 +60,7 @@ export function PrivacidadRankings() {
         </div>
       ))}
       {error && <p role="alert" className="text-sm text-baja">{T.privacidad.error}</p>}
+      <Link to="/legal/privacidad#apodos" className="self-start text-sm font-bold underline underline-offset-2">{T.legal.apodos}</Link>
     </section>
   );
 }

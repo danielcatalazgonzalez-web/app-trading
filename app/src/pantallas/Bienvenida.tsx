@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Boton } from "../componentes/Boton";
 import { Descargo } from "../componentes/Descargo";
 import { marcarBienvenidaVista } from "../cuenta/bienvenida";
@@ -42,6 +42,13 @@ export function Bienvenida() {
         <button type="button" className="font-bold text-tinta underline" onClick={() => abrir("entrar")}>{T.bienvenida.entrar}</button>
       </p>
       <Descargo />
+      <nav aria-label={T.legal.pie} className="flex justify-center gap-2 text-xs text-gris">
+        <Link to="/legal/privacidad" className="underline underline-offset-2 hover:text-tinta">{T.legal.pieEnlaces.privacidad}</Link>
+        <span aria-hidden="true">·</span>
+        <Link to="/legal/cookies" className="underline underline-offset-2 hover:text-tinta">{T.legal.pieEnlaces.cookies}</Link>
+        <span aria-hidden="true">·</span>
+        <Link to="/legal" className="underline underline-offset-2 hover:text-tinta">{T.legal.pieEnlaces.legal}</Link>
+      </nav>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { Dialog } from "radix-ui";
 import { type FormEvent, type ReactNode, useCallback, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useAvisar } from "../componentes/Avisos";
 import { Boton } from "../componentes/Boton";
 import { registroCompletado } from "../cookies/scripts";
@@ -86,6 +86,14 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
                 <input type="checkbox" checked={mayor} onChange={(e) => setMayor(e.target.checked)} className="size-5 accent-[var(--tinta)]" />
                 {T.registro.edad}
               </label>
+              {/* un texto, no otra casilla (spec del hito 11, §8.4): la casilla de edad ya está; pulsar un enlace cierra el panel */}
+              <p className="-mt-2 text-xs text-gris">
+                {T.legal.registro.antes}
+                <Link to="/legal/condiciones" onClick={onCerrar} className="underline underline-offset-2 hover:text-tinta">{T.legal.registro.condiciones}</Link>
+                {T.legal.registro.medio}
+                <Link to="/legal/privacidad" onClick={onCerrar} className="underline underline-offset-2 hover:text-tinta">{T.legal.registro.privacidad}</Link>
+                {T.legal.registro.despues}
+              </p>
               <Boton variante="principal" disabled={!mayor || ocupado} onClick={() => void continuar("google")}>{T.registro.google}</Boton>
               <form onSubmit={conEmail} className="flex flex-col gap-2">
                 <label className="flex flex-col gap-1 text-sm">

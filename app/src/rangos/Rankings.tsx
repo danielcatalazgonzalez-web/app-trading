@@ -115,6 +115,7 @@ export function Rankings() {
             <Dialog.Title className="font-titular text-2xl leading-none">{T.apodo.dialogoTitulo}</Dialog.Title>
             <Dialog.Description className="text-sm text-tinta-2">{T.apodo.dialogoTexto}</Dialog.Description>
             {privacidad && <CampoApodo privacidad={privacidad} onGuardado={(p) => { setPrivacidad(p); setOfrecer(false); setIntento((i) => i + 1); }} />}
+            <Link to="/legal/privacidad#apodos" onClick={() => setOfrecer(false)} className="self-start text-xs text-gris underline underline-offset-2 hover:text-tinta">{T.legal.apodos}</Link>
             <Dialog.Close asChild><Boton variante="fantasma" className="self-start">{T.apodo.ahoraNo}</Boton></Dialog.Close>
           </Dialog.Content>
         </Dialog.Portal>

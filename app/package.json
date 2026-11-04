@@ -10,7 +10,8 @@
     "test": "vitest run",
     "tipos": "tsc --noEmit",
     "e2e": "playwright test",
-    "capturas": "playwright test -c playwright.capturas.config.ts"
+    "capturas": "playwright test -c playwright.capturas.config.ts",
+    "huecos-legales": "tsx scripts/huecos-legales.ts"
   },
   "dependencies": {
     "@app/nucleo": "*",
