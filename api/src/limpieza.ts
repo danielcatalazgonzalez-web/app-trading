@@ -1,13 +1,15 @@
 /**
- * Los invitados sin actividad en 30 días se borran solos, con todo lo suyo (spec del hito 6, decisión del 2026-10-13;
- * decisión 13 del plan): el invitado no puede borrar sus datos (empezaría otra cuenta con 20 setups) y así ejerce su
- * derecho de supresión. «Sin actividad»: creado hace más de 30 días y sin sesiones ni respuestas en los últimos 30. La
- * cuenta anónima de Firebase no se toca desde aquí: en el 3b se activa la limpieza de cuentas anónimas del proveedor.
+ * Los invitados sin actividad en 90 días se borran solos, con todo lo suyo (spec del hito 6, decisión del 2026-10-13;
+ * decisión 13 del plan; 90 días en lugar de 30 por decisión del autor del 2026-11-03, spec del hito 11 §9): el invitado
+ * no puede borrar sus datos (empezaría otra cuenta con 20 setups) y así ejerce su derecho de supresión. «Sin
+ * actividad»: creado hace más de 90 días y sin sesiones ni respuestas en los últimos 90. La cuenta anónima de Firebase
+ * no se toca desde aquí, y la limpieza de cuentas anónimas del proveedor se deja apagada (borraría a los 30 días de
+ * crearla aunque se use; se comprueba en el 3b).
  */
 import { sentenciasBorrarUsuarios } from "./cuenta";
 import type { Env } from "./env";
 
-export const DIAS_INVITADO = 30;
+export const DIAS_INVITADO = 90;
 
 /**
  * Borra de una vez como mucho `lote` invitados inactivos y devuelve cuántos. La tarea programada lo llama en cada

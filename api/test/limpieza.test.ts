@@ -33,9 +33,9 @@ beforeEach(async () => {
     .map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });
 
-describe("los invitados sin actividad en 30 días se borran solos", () => {
+describe("los invitados sin actividad en 90 días se borran solos", () => {
   it("con todo lo suyo", async () => {
-    const id = await usuario({ creado: 31, actividad: 31 });
+    const id = await usuario({ creado: 91, actividad: 91 });
     expect(await borrarInvitadosInactivos(env, AHORA)).toBe(1);
     for (const [tabla, col] of [["usuarios", "id"], ["sesiones", "usuario"], ["respuestas", "usuario"], ["suscripciones_push", "usuario"], ["diarios_jugados", "usuario"]]) {
       expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${tabla} WHERE ${col} = ?`).bind(id).first(), tabla).toEqual({ n: 0 });
@@ -43,8 +43,15 @@ describe("los invitados sin actividad en 30 días se borran solos", () => {
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM sesion_setups").first()).toEqual({ n: 0 });
   });
 
+  it("a los 89 días sin actividad sigue; a los 91 se borra", async () => {
+    const sigue = await usuario({ creado: 89, actividad: 89 });
+    const vence = await usuario({ creado: 91, actividad: 91 });
+    expect(await borrarInvitadosInactivos(env, AHORA)).toBe(1);
+    expect([await queda(sigue), await queda(vence)]).toEqual([true, false]);
+  });
+
   it("no toca al invitado con actividad reciente", async () => {
-    const id = await usuario({ creado: 40, actividad: 10 });
+    const id = await usuario({ creado: 100, actividad: 10 });
     expect(await borrarInvitadosInactivos(env, AHORA)).toBe(0);
     expect(await queda(id)).toBe(true);
   });
@@ -57,13 +64,13 @@ describe("los invitados sin actividad en 30 días se borran solos", () => {
   });
 
   it("de 50 en 50", async () => {
-    for (let i = 0; i < 60; i++) await usuario({ creado: 31 + i });
+    for (let i = 0; i < 60; i++) await usuario({ creado: 91 + i });
     expect(await borrarInvitadosInactivos(env, AHORA)).toBe(50);
     expect(await borrarInvitadosInactivos(env, AHORA)).toBe(10);
   });
 
   it("la tarea programada borra un lote en cada pasada sin otro mantenimiento, a cualquier hora: 60 vencidos se van en dos (auditoría del 2026-10-28, §3.3)", async () => {
-    for (let i = 0; i < 60; i++) await usuario({ creado: 31 + i });
+    for (let i = 0; i < 60; i++) await usuario({ creado: 91 + i });
     const sinFetch = (() => { throw new Error("no debería enviar nada"); }) as unknown as typeof fetch;
     const tarde = AHORA + 12 * 3_600_000;   // 15:00 UTC
     await sinTemporadasPorCerrar(tarde);
@@ -72,7 +79,7 @@ describe("los invitados sin actividad en 30 días se borran solos", () => {
   });
 
   it("lo hace la tarea programada", async () => {
-    await usuario({ creado: 31, actividad: 31 });
+    await usuario({ creado: 91, actividad: 91 });
     await sinTemporadasPorCerrar(AHORA);
     const sinFetch = (() => { throw new Error("no debería enviar nada"); }) as unknown as typeof fetch;
     expect(await tareaProgramada(env, AHORA, sinFetch)).toMatchObject({ invitadosBorrados: 1 });
