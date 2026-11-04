@@ -4,6 +4,7 @@ import { useAvisar } from "../componentes/Avisos";
 import { Boton } from "../componentes/Boton";
 import { marcarBienvenidaVista } from "../cuenta/bienvenida";
 import { useCuenta } from "../cuenta/Cuenta";
+import { registroCompletado } from "../cookies/scripts";
 import { T } from "../textos";
 
 /**
@@ -23,6 +24,7 @@ export function AccesoEmail() {
     try {
       const fin = await completarEnlace(window.location.href, conEmail);
       marcarBienvenidaVista();
+      if (fin !== "entrada") registroCompletado();   // a los píxeles, si se aceptaron (spec del hito 11, §6.1)
       avisar(fin === "entrada" ? T.registro.entrada : T.registro.creada, "exito");
       navegar("/", { replace: true });
     } catch (e) {

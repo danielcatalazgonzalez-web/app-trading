@@ -25,3 +25,12 @@ export function destinoVolver(ruta: string, hayHistoria: boolean): string | -1 |
   if (diario) return diario[2] ? `/diario/${diario[1]}` : hayHistoria ? -1 : "/";
   return "/";
 }
+
+/**
+ * Las pantallas de juego: un ejercicio, el reto de fondeo, el reto diario, el torneo semanal y un duelo. Tienen su
+ * propia barra abajo, así que no llevan la de navegación (en el móvil la taparía) ni el aviso de cookies.
+ */
+export function esPantallaDeJuego(ruta: string): boolean {
+  const limpia = ruta.replace(/\/+$/, "");
+  return ["/sesion", "/fondeo/jugar", "/fondeo/competitivo", "/diario", "/competir/semanal"].includes(limpia) || /^\/duelo\/[^/]+\/jugar$/.test(limpia);
+}

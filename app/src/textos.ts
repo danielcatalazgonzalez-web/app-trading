@@ -522,6 +522,23 @@ export const T = {
     zonaDispositivo: (zona: string) => `La de este dispositivo (${zona})`,
     zonaNota: "Las horas de los setups se muestran en esta zona.",
   },
+  // El aviso de cookies y su sitio en Ajustes (spec del hito 11, §6). `quien`: los píxeles configurados.
+  cookies: {
+    region: "Aviso de cookies",
+    texto: (quien: string, varios: boolean) =>
+      `Con tu permiso, ${quien} ${varios ? "usan" : "usa"} cookies para medir los anuncios de la app. Si las rechazas, todo funciona igual.`,
+    proveedores: (meta: boolean, tiktok: boolean) => (meta && tiktok ? "Meta y TikTok" : meta ? "Meta" : "TikTok"),
+    aceptar: "Aceptar",
+    rechazar: "Rechazar",
+    masInfo: "Más información",
+    titulo: "Cookies",
+    eleccion: (d: "aceptar" | "rechazar" | null) => `Tu elección: ${d === "aceptar" ? "aceptadas" : d === "rechazar" ? "rechazadas" : "sin elegir"}`,
+    cambiar: "Cambiar tu elección",
+    nota: (quien: string) => `${quien} solo ponen sus cookies si las aceptas. Puedes cambiar de opinión cuando quieras.`,
+    notaUno: (quien: string) => `${quien} solo pone sus cookies si las aceptas. Puedes cambiar de opinión cuando quieras.`,
+    sinPixeles: "Esta app no usa cookies que necesiten tu permiso.",
+    legal: "Textos legales",
+  },
   rangos: {
     nombres: { principiante: "Principiante", intermedio: "Intermedio", avanzado: "Avanzado", experto: "Experto", maestro: "Maestro" },
     divisiones: { 1: "I", 2: "II", 3: "III" },

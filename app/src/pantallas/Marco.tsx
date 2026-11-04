@@ -5,9 +5,10 @@ import { AvisoConexion } from "../componentes/AvisoConexion";
 import { AvisoVersion } from "../componentes/AvisoVersion";
 import { BarraNavegacion } from "../componentes/BarraNavegacion";
 import { ContadorInvitado } from "../cuenta/ContadorInvitado";
+import { ProveedorCookies } from "../cookies/ProveedorCookies";
 import { ProveedorRegistro } from "../cuenta/PanelRegistro";
 import { SincronizarPreferencias } from "../cuenta/SincronizarPreferencias";
-import { destinoVolver } from "../navegacion";
+import { destinoVolver, esPantallaDeJuego } from "../navegacion";
 import { T } from "../textos";
 import type { ContextoMarco } from "./rutaAnterior";
 
@@ -21,10 +22,10 @@ export function Marco() {
   // Sin barra en la bienvenida, al completar el enlace por email y dentro de un ejercicio, del reto de fondeo o del
   // reto diario (tienen su propia barra abajo; en el móvil la de navegación la taparía).
   const limpia = pathname.replace(/\/+$/, "");
-  const conBarra = !["/bienvenida", "/acceso/email", "/sesion", "/fondeo/jugar", "/fondeo/competitivo", "/diario", "/competir/semanal"].includes(limpia)
-    && !/^\/duelo\/[^/]+\/jugar$/.test(limpia);
+  const conBarra = !["/bienvenida", "/acceso/email"].includes(limpia) && !esPantallaDeJuego(limpia);
   return (
     <ProveedorRegistro>
+    <ProveedorCookies conBarra={conBarra}>
     <SincronizarPreferencias />
     <div className="min-h-dvh bg-suelo text-tinta">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
@@ -50,6 +51,7 @@ export function Marco() {
         <Outlet context={{ rutaAnterior: rutas.anterior } satisfies ContextoMarco} />
       </main>
     </div>
+    </ProveedorCookies>
     </ProveedorRegistro>
   );
 }
