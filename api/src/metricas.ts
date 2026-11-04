@@ -65,3 +65,66 @@ export async function cerrarMetricas(db: D1Database, ahora: number): Promise<boo
   const r = await db.prepare("DELETE FROM eventos WHERE dia < ?").bind(sumarDias(hoy, -DIAS_EVENTOS)).run();
   return r.meta.changes > 0;
 }
+
+/** La señal de §15 de la fase 1: retención a 7 días del 20 % o más. */
+export const SEÑAL_RETENCION_7 = 20;
+
+const formato = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
+const pct = (n: number, de: number) => (de === 0 ? "—" : `${formato.format((100 * n) / de)} %`);
+
+const COLUMNAS = ["fecha", "nuevos", "jugaron", "se registran", "registros", "retos", "activos", "vuelven día 1", "vuelven día 7"];
+
+/** Las medias de unos días: los porcentajes, ponderados por sus nuevos; los totales, por día. */
+function media(dias: CifrasDia[]): { nuevos: number; jugaron: string; seRegistraron: string; registros: number; retos: number; activos: number;
+                                     vuelven1: string; vuelven7: string } {
+  const suma = (k: keyof Omit<CifrasDia, "fecha">) => dias.reduce((s, d) => s + d[k], 0);
+  const porDia = (k: keyof Omit<CifrasDia, "fecha">) => (dias.length === 0 ? 0 : suma(k) / dias.length);
+  return {
+    nuevos: porDia("nuevos"), registros: porDia("registros"), retos: porDia("retos"), activos: porDia("activos"),
+    jugaron: pct(suma("jugaron"), suma("nuevos")), seRegistraron: pct(suma("se_registraron"), suma("nuevos")),
+    vuelven1: pct(suma("vuelven_1"), suma("nuevos")), vuelven7: pct(suma("vuelven_7"), suma("nuevos")),
+  };
+}
+
+/**
+ * La salida del comando `metricas` (spec del hito 11, §7.3): una tabla de texto, del día más reciente al más antiguo,
+ * con los días abiertos (provisionales) marcados con «*»; debajo, las medias de los últimos 7 y 30 días cerrados y la
+ * señal de la retención a 7 días.
+ */
+export function tablaMetricas(dias: (CifrasDia & { provisional: boolean })[]): string {
+  const orden = [...dias].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const filas = orden.map((d) => [
+    `${d.fecha}${d.provisional ? " *" : "  "}`, String(d.nuevos), pct(d.jugaron, d.nuevos), pct(d.se_registraron, d.nuevos), String(d.registros),
+    String(d.retos), String(d.activos), pct(d.vuelven_1, d.nuevos), pct(d.vuelven_7, d.nuevos),
+  ]);
+  const anchos = COLUMNAS.map((c, i) => Math.max(c.length, ...filas.map((f) => f[i].length)));
+  const linea = (f: string[]) => f.map((v, i) => (i === 0 ? v.padEnd(anchos[i]) : v.padStart(anchos[i]))).join("  ");
+
+  const cerrados = orden.filter((d) => !d.provisional);
+  const unDecimal = (n: number) => formato.format(n);
+  const resumen = (titulo: string, n: number) => {
+    const dd = cerrados.slice(0, n);
+    if (dd.length === 0) return `${titulo}: sin días cerrados`;
+    const m = media(dd);
+    return `${titulo} (${dd.length === 1 ? "1 día cerrado" : `${dd.length} días cerrados`}): ${unDecimal(m.nuevos)} nuevos al día · jugaron ${m.jugaron} · se registran ${m.seRegistraron}`
+      + ` · vuelven el día 1 ${m.vuelven1} y el día 7 ${m.vuelven7} · al día, ${unDecimal(m.registros)} registros, ${unDecimal(m.retos)} retos`
+      + ` y ${unDecimal(m.activos)} activos`;
+  };
+  const treinta = cerrados.slice(0, 30);
+  const nuevos30 = treinta.reduce((s, d) => s + d.nuevos, 0);
+  const vuelven30 = treinta.reduce((s, d) => s + d.vuelven_7, 0);
+  const señal = nuevos30 > 0 && (100 * vuelven30) / nuevos30 >= SEÑAL_RETENCION_7 ? "sí" : "no";
+
+  return [
+    linea(COLUMNAS),
+    linea(anchos.map((a) => "-".repeat(a))),
+    ...filas.map(linea),
+    "",
+    "* día sin cerrar (su semana no ha terminado o la tarea programada aún no lo ha cerrado): sus cifras pueden cambiar.",
+    "",
+    resumen("Media de 7 días", 7),
+    resumen("Media de 30 días", 30),
+    "",
+    `>>> Retención a 7 días (30 días): ${pct(vuelven30, nuevos30)} · señal ≥ ${SEÑAL_RETENCION_7} %: ${señal} <<<`,
+  ].join("\n");
+}

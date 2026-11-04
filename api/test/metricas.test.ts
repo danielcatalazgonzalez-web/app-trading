@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { tareaProgramada } from "../src/avisos";
 import { sentenciasBorrarUsuarios } from "../src/cuenta";
-import { cerrarMetricas } from "../src/metricas";
+import { type CifrasDia, cerrarMetricas, tablaMetricas } from "../src/metricas";
 import { contarConsultas, sinTemporadasPorCerrar } from "./ayudas";
 
 const AHORA = Date.parse("2026-11-20T03:00:00Z");   // hoy − 8 = 11-12; hoy − 30 = 10-21
@@ -107,5 +107,34 @@ describe("cierre diario de las métricas", () => {
     }
     expect(await diasConEventos()).toEqual(["2026-11-15"]);
     expect(Math.max(...usadas)).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("la tabla del comando", () => {
+  const dia = (fecha: string, c: Partial<CifrasDia>, provisional = false) => ({
+    fecha, nuevos: 0, jugaron: 0, se_registraron: 0, registros: 0, retos: 0, activos: 0, vuelven_1: 0, vuelven_7: 0, ...c, provisional,
+  });
+
+  it("tablaMetricas pondera las medias, marca los provisionales y da la señal", () => {
+    const salida = tablaMetricas([
+      dia("2026-11-01", { nuevos: 10, jugaron: 5, vuelven_1: 4, vuelven_7: 3 }),
+      dia("2026-11-02", { nuevos: 30, jugaron: 15, vuelven_1: 6, vuelven_7: 5 }),
+      dia("2026-11-03", { nuevos: 0, activos: 4 }),
+      dia("2026-11-12", { nuevos: 99, vuelven_7: 99 }, true),
+    ]);
+    const lineas = salida.split("\n");
+    const fila = (fecha: string) => lineas.find((l) => l.includes(fecha))!;
+    expect(fila("2026-11-12")).toContain("*");
+    expect(fila("2026-11-01")).not.toContain("*");
+    expect(fila("2026-11-03")).toContain("—");
+    expect(lineas.findIndex((l) => l.includes("2026-11-12"))).toBeLessThan(lineas.findIndex((l) => l.includes("2026-11-01")));   // lo reciente arriba
+    expect(salida).toContain("Retención a 7 días (30 días): 20 %");   // (3 + 5) / (10 + 30); el provisional no cuenta
+    expect(salida).toContain("señal ≥ 20 %: sí");
+  });
+
+  it("sin días cerrados no hay medias ni señal", () => {
+    const salida = tablaMetricas([dia("2026-11-12", { nuevos: 5 }, true)]);
+    expect(salida).toContain("Retención a 7 días (30 días): —");
+    expect(salida).toContain("señal ≥ 20 %: no");
   });
 });
