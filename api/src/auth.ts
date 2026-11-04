@@ -1,5 +1,6 @@
 import { type JWTVerifyGetKey, createRemoteJWKSet, errors, jwtVerify } from "jose";
 import type { Env } from "./env";
+import { apuntarEvento } from "./eventos";
 import { ErrorHttp } from "./http";
 import { limitar } from "./limites";
 
@@ -57,6 +58,9 @@ export async function autenticar(request: Request, env: Env, claves: JWTVerifyGe
   const anonimo = usuario.anonimo ? 1 : 0;
   if (fila.anonimo !== anonimo) {
     await env.DB.prepare("UPDATE usuarios SET anonimo = ? WHERE id = ?").bind(anonimo, usuario.id).run();
+    // de invitado a registrada: el registro de la medición (spec del hito 11, §7.1); aparte, para que un fallo al
+    // apuntarlo no rompa la petición
+    if (fila.anonimo === 1 && anonimo === 0) await apuntarEvento(env.DB, usuario.id, "registro", Date.now());
   }
   return usuario;
 }

@@ -209,8 +209,8 @@ describe("la tarea programada aguanta y no gasta de más", () => {
     await sembrarReserva(8, 20, 76_000);
     const ahora = Date.now();
     await sinTemporadasPorCerrar(ahora);
-    const invitado = crypto.randomUUID();   // 40 días sin nada
-    await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES (?, 1, ?)").bind(invitado, new Date(ahora - 40 * 86_400_000).toISOString()).run();
+    const invitado = crypto.randomUUID();   // 100 días sin nada (se borran a los 90)
+    await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES (?, 1, ?)").bind(invitado, new Date(ahora - 100 * 86_400_000).toISOString()).run();
     const primera = await tareaProgramada(env, ahora, servicioPush().hacerFetch);
     expect(primera.preparados).toBeGreaterThan(0);
     expect(primera.invitadosBorrados).toBe(0);

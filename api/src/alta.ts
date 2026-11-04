@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Dependencias } from "./app";
 import { SQL_ALTA, autenticar } from "./auth";
 import type { Env } from "./env";
+import { apuntarEvento } from "./eventos";
 import { ErrorHttp, ipDe, json, leerJson } from "./http";
 
 const PeticionAlta = z.strictObject({ turnstile: z.string().min(1).max(2048) });
@@ -14,6 +15,11 @@ export async function darDeAlta(request: Request, env: Env, dependencias: Depend
   if (!(await dependencias.verificarTurnstile(datos.data.turnstile, ipDe(request), env))) {
     throw new ErrorHttp(403, "turnstile", "No se ha podido comprobar que no eres un robot");
   }
-  const r = await env.DB.prepare(SQL_ALTA).bind(usuario.id, usuario.anonimo ? 1 : 0, new Date().toISOString()).run();
+  const ahora = Date.now();
+  const r = await env.DB.prepare(SQL_ALTA).bind(usuario.id, usuario.anonimo ? 1 : 0, new Date(ahora).toISOString()).run();
+  if (r.meta.changes === 1) {   // la primera vez que se abre la app en ese navegador (spec del hito 11, §7.1)
+    await apuntarEvento(env.DB, usuario.id, "apertura", ahora);
+    if (!usuario.anonimo) await apuntarEvento(env.DB, usuario.id, "registro", ahora);
+  }
   return json({ id: usuario.id, anonimo: usuario.anonimo }, r.meta.changes === 1 ? 201 : 200);
 }

@@ -2,13 +2,18 @@ import { z } from "zod";
 import { contarRespondidas, exigirRegistrado } from "./acceso";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
+import { apuntarEvento } from "./eventos";
 import { ErrorHttp, json, leerJson } from "./http";
 
-/** Quién eres: tipo de acceso, respuestas dadas (el contador del invitado) y si confirmaste la edad. */
+/**
+ * Quién eres: tipo de acceso, respuestas dadas (el contador del invitado) y si confirmaste la edad. La app lo pide
+ * siempre al abrirse, así que aquí se apunta la visita del día (spec del hito 11, §7.1).
+ */
 export async function datosYo(env: Env, usuario: Usuario): Promise<Response> {
   const [respondidos, fila] = await Promise.all([
     contarRespondidas(env.DB, usuario.id),
     env.DB.prepare("SELECT mayor_edad FROM usuarios WHERE id = ?").bind(usuario.id).first<{ mayor_edad: string | null }>(),
+    apuntarEvento(env.DB, usuario.id, "visita", Date.now()),
   ]);
   return json({ id: usuario.id, anonimo: usuario.anonimo, respondidos, mayorEdad: fila?.mayor_edad != null });
 }

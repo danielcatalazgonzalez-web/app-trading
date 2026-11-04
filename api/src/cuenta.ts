@@ -46,6 +46,10 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
     env.DB.prepare("UPDATE duelos SET rival = ?2 WHERE rival = ?1").bind(invitado.id, usuario.id),
     env.DB.prepare("UPDATE duelos SET para = ?2 WHERE para = ?1").bind(invitado.id, usuario.id),
     env.DB.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ?").bind(usuario.id),
+    // medición (spec del hito 11, §7.1): quien entra en su cuenta ya existía, así que la apertura del invitado se
+    // descarta; lo demás pasa a la cuenta sin repetir (los índices únicos ignoran el repetido) y nadie cuenta dos veces
+    env.DB.prepare("UPDATE OR IGNORE eventos SET usuario = ?2 WHERE usuario = ?1 AND tipo <> 'apertura'").bind(invitado.id, usuario.id),
+    env.DB.prepare("DELETE FROM eventos WHERE usuario = ?").bind(invitado.id),
     env.DB.prepare("DELETE FROM usuarios WHERE id = ?").bind(invitado.id),
   ]);
   return json({ movidas: movidas?.n ?? 0 });
@@ -67,7 +71,7 @@ export function sentenciasBorrarUsuario(env: Env, usuarioId: string, ahora: numb
 }
 
 /**
- * Lo mismo para varios usuarios a la vez (como mucho 100, el tope de parámetros de D1): 23 sentencias en total. Los
+ * Lo mismo para varios usuarios a la vez (como mucho 100, el tope de parámetros de D1): 24 sentencias en total. Los
  * totales por periodo (spec del hito 8, §7.3): los del periodo en curso en `ahora` (o posterior: el reto diario de
  * mañana ya suma a su semana) se borran; los de periodos cerrados se quedan sin dueño, «Cuenta borrada». La clave de
  * cada periodo va en el texto, no como parámetro, para no pasar de 100: sale de `periodoDe`, nunca de la petición.
@@ -105,6 +109,7 @@ export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number)
     `DELETE FROM retos_fondeo WHERE usuario ${en}`,   // antes que sus sesiones (clave ajena)
     `DELETE FROM diarios_jugados WHERE usuario ${en}`,
     `DELETE FROM suscripciones_push WHERE usuario ${en}`,
+    `DELETE FROM eventos WHERE usuario ${en}`,   // medición (spec del hito 11, §7.1)
     `DELETE FROM respuestas WHERE usuario ${en}`,
     `DELETE FROM sesion_setups WHERE sesion IN (SELECT id FROM sesiones WHERE usuario ${en})`,
     `DELETE FROM sesiones WHERE usuario ${en}`,

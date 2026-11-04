@@ -146,8 +146,8 @@ it("una pasada no junta los duelos caducados con el borrado de invitados: cada u
   const ahora = Date.now();
   await sinTemporadasPorCerrar(ahora);
   await duelosCaducados(ahora);
-  const invitado = crypto.randomUUID();   // 40 días sin nada
-  await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES (?, 1, ?)").bind(invitado, new Date(ahora - 40 * 86_400_000).toISOString()).run();
+  const invitado = crypto.randomUUID();   // 100 días sin nada (se borran a los 90)
+  await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES (?, 1, ?)").bind(invitado, new Date(ahora - 100 * 86_400_000).toISOString()).run();
   const porPasada: number[] = [];
   for (let k = 0; k < 2; k++) {
     const { db, consultas } = contarConsultas();

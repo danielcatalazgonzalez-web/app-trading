@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apuntarEvento, sentenciaEvento } from "../src/eventos";
-import { decodificarSub, fila, nuevaSesion, responder, sembrarCompletos, token } from "./ayudas";
+import { borrarInvitadosInactivos } from "../src/limpieza";
+import { decodificarSub, fila, nuevaSesion, pedir, responder, sembrarCompletos, token } from "./ayudas";
 
 const AHORA = Date.parse("2026-11-03T10:00:00Z");
 const DIA_MS = 86_400_000;
@@ -83,5 +84,76 @@ describe("tablas y disparadores de los eventos", () => {
     await env.DB.prepare("UPDATE diarios_jugados SET completado = '2026-11-03T10:00:00.000Z' WHERE usuario = ?").bind(u).run();
     await env.DB.prepare("UPDATE diarios_jugados SET completado = '2026-11-04T10:00:00.000Z' WHERE usuario = ?").bind(u).run();
     expect(await eventosDe(u)).toEqual(["reto_diario 2026-11-03"]);
+  });
+});
+
+const hoy = () => new Date().toISOString().slice(0, 10);
+const ayer = () => new Date(Date.now() - DIA_MS).toISOString().slice(0, 10);
+const alta = (t: string) => pedir("POST", "/api/alta", { token: t, cuerpo: { turnstile: "valido" } });
+const apuntar = (usuario: string, tipo: string, dia: string) =>
+  env.DB.prepare("INSERT INTO eventos (usuario, tipo, dia, creado) VALUES (?, ?, ?, ?)").bind(usuario, tipo, dia, `${dia}T08:00:00.000Z`).run();
+
+describe("apertura, visita y registro; fusión y borrado", () => {
+  it("el alta de un invitado apunta apertura; repetir el alta no", async () => {
+    const t = await token({ proveedor: "anonymous", alta: false });
+    expect((await alta(t)).status).toBe(201);
+    expect((await alta(t)).status).toBe(200);
+    expect(await eventosDe(decodificarSub(t))).toEqual([`apertura ${hoy()}`]);
+  });
+
+  it("el alta ya registrada apunta apertura y registro", async () => {
+    const t = await token({ alta: false });
+    expect((await alta(t)).status).toBe(201);
+    expect(await eventosDe(decodificarSub(t))).toEqual([`apertura ${hoy()}`, `registro ${hoy()}`]);
+  });
+
+  it("GET /api/yo apunta una visita al día", async () => {
+    const t = await token({ proveedor: "anonymous" });
+    expect((await pedir("GET", "/api/yo", { token: t })).status).toBe(200);
+    expect((await pedir("GET", "/api/yo", { token: t })).status).toBe(200);
+    expect(await eventosDe(decodificarSub(t))).toEqual([`visita ${hoy()}`]);
+  });
+
+  it("pasar de invitado a registrado apunta registro una vez", async () => {
+    const sub = crypto.randomUUID();
+    const invitado = await token({ sub, proveedor: "anonymous", alta: false });
+    expect((await alta(invitado)).status).toBe(201);
+    const registrado = await token({ sub, proveedor: "anonymous", identidades: { "google.com": ["123"] }, alta: false });
+    await pedir("GET", "/api/yo", { token: registrado });
+    await pedir("GET", "/api/yo", { token: registrado });
+    expect(await eventosDe(sub)).toEqual([`apertura ${hoy()}`, `registro ${hoy()}`, `visita ${hoy()}`]);
+    expect(await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(sub).first()).toEqual({ anonimo: 0 });
+  });
+
+  it("la fusión descarta la apertura del invitado y pasa sus visitas sin repetir día", async () => {
+    const inv = await token({ proveedor: "anonymous" });
+    const cuenta = await token();
+    const [i, c] = [decodificarSub(inv), decodificarSub(cuenta)];
+    await apuntar(i, "apertura", ayer());
+    await apuntar(i, "visita", ayer());
+    await apuntar(i, "visita", hoy());
+    await apuntar(c, "apertura", "2026-10-01");
+    await apuntar(c, "visita", hoy());
+    expect((await pedir("POST", "/api/cuenta/fusionar", { token: cuenta, cuerpo: { paseInvitado: inv } })).status).toBe(200);
+    expect(await eventosDe(c)).toEqual(["apertura 2026-10-01", `visita ${ayer()}`, `visita ${hoy()}`]);
+    expect(await eventosDe(i)).toEqual([]);
+  });
+
+  it("borrar la cuenta borra sus eventos", async () => {
+    const t = await token();
+    const u = decodificarSub(t);
+    await apuntar(u, "apertura", hoy());
+    await apuntar(u, "visita", hoy());
+    expect((await pedir("DELETE", "/api/cuenta", { token: t })).status).toBe(204);
+    expect(await eventosDe(u)).toEqual([]);
+  });
+
+  it("la limpieza de invitados borra sus eventos", async () => {
+    const viejo = new Date(Date.now() - 100 * DIA_MS).toISOString();
+    const u = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES (?, 1, ?)").bind(u, viejo).run();
+    await apuntar(u, "apertura", viejo.slice(0, 10));
+    expect(await borrarInvitadosInactivos(env, Date.now())).toBeGreaterThanOrEqual(1);
+    expect(await eventosDe(u)).toEqual([]);
   });
 });
