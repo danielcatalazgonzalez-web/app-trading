@@ -120,7 +120,9 @@ La app ya lo tiene todo construido y apagado. Para publicar la primera versión 
 2. **TikTok:** TikTok Ads Manager → **Herramientas** → **Eventos** → **Eventos web** → crea el píxel con instalación manual. Copia su ID → **📋 Para Claude** (`VITE_PIXEL_TIKTOK`).
 3. En los dos, deja **apagada** la coincidencia avanzada («Advanced Matching»): la app no les manda el email ni ningún dato de la cuenta.
 
-Con cualquiera de los dos identificadores, la app enseña el aviso de cookies. Al ponerlos, yo compruebo la política de seguridad (CSP) con los scripts de verdad, porque las pruebas usan unos falsos, y relleno en la página de cookies qué cookies ponen y cuánto duran (el hueco `cookiesTerceros`).
+Con cualquiera de los dos identificadores, la app enseña el aviso de cookies. Al ponerlos, yo compruebo la política de seguridad (CSP) con los scripts de verdad, porque las pruebas usan unos falsos, y relleno en la página de cookies qué cookies ponen y cuánto duran (el hueco `cookiesTerceros`). Tú instalas en Chrome las extensiones **Meta Pixel Helper** y **TikTok Pixel Helper**, y entre los dos comprobamos que llegan la visita de página y «registro completado», y qué cookies ponen (las que la app borra al rechazar tienen que estar todas).
+
+Una cosa más: el servidor apunta la IP de las peticiones que rechaza, para detectar ataques. Si activamos los registros de Cloudflare (Workers Logs), quedan unos días; la página de privacidad ya lo dice.
 
 ### 3.3 Los huecos de los textos legales
 Están todos en `app/src/legal/huecos.ts`: titular, NIF, domicilio, email de contacto, nombre de la app, dominio, fecha de la última actualización, dónde guarda Cloudflare la base de datos, las transferencias fuera de la UE, las cookies de Meta y TikTok y el tribunal. Estos datos salen publicados en el aviso legal, así que me los puedes pegar en el chat.

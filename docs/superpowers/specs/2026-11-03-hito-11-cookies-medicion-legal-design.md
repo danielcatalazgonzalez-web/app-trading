@@ -279,3 +279,19 @@ Los nombres de las variables, las columnas, las rutas y el script de huecos; el 
   - comprobar la CSP con los scripts reales de los píxeles (3b);
   - rellenar los huecos y conectar `huecos-legales` a la publicación (3b);
   - las visitas no cuentan como actividad para el borrado de invitados (la regla de «sin actividad» es la de antes: sesiones y respuestas). Un invitado que solo abre la app sin jugar se borra a los 90 días y sus visitas recientes sin cerrar desaparecen con él.
+- **Revisión final** (un revisor, Opus 5.5, de toda la rama): ningún fallo crítico. Se arreglaron cinco, cada uno con su prueba en rojo y luego en verde (408d638):
+  - los índices de `eventos` por usuario eran parciales y SQLite no los usaba: borrar o mover los eventos de un usuario y calcular las cifras de un día recorrían la tabla entera. La migración 0015 deja un índice único `(usuario, tipo, dia)` para todos los tipos;
+  - con los píxeles aceptados, la URL de `/acceso/email` (que lleva el código de acceso del enlace) llegaba a Meta y TikTok. Ahí ya no se cargan; se cargan al salir, con la URL limpia;
+  - quien dejaba la app abierta y volvía otro día sin recargar no contaba como visita. Ahora, al volver a primer plano con otra fecha UTC, la app pide `yo` otra vez;
+  - la privacidad decía que Firebase manda los avisos (los entrega el servicio de cada navegador), que «Ocultarme» deja las clasificaciones cerradas como estaban (también te saca de ellas) y que la IP no se guarda en ningún sitio (queda unos días en el registro de peticiones rechazadas);
+  - el aviso tapaba la barra de «tu fila» de Rankings. Ahora esa barra publica su alto y el aviso se coloca encima.
+- **Menores aplazados** (decide el autor):
+  - la página de cookies habla de Web Analytics aunque no haya token;
+  - al rechazar no se borran `_tt_enable_cookie`, `ttcsid` ni `ttcsid_<id>` de TikTok, y cerrar sesión no borra las cookies de los píxeles;
+  - `primer_ejercicio` cuenta un examen cerrado sin ninguna respuesta;
+  - algunas cifras de las bases están escritas a mano en vez de salir de constantes;
+  - faltan pruebas de cada evento por cada modo, del aviso con el almacenamiento bloqueado y de aceptar, rechazar y recargar de extremo a extremo;
+  - `T.legal.leer` sin usar y un comentario que dice «tres consultas» donde son dos;
+  - los textos legales no pasaron por la skill humanizer (se aplicaron sus reglas a mano);
+  - `autoConfig` de Meta apagado por código;
+  - `/duelo/:codigo` y `/jugador/:apodo` mandan el código y el apodo a los píxeles (solo con consentimiento).
