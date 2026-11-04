@@ -17,6 +17,7 @@ import { cerrarTemporadaRango } from "./temporadas";
 import { cerrarSemanal, prepararSemanal, puntuarSemanal, semanaDe, semanasPorCerrar } from "./semanal";
 import { caducarDuelos } from "./duelos";
 import { medallasCompetitivo } from "./medallas";
+import { cerrarMetricas } from "./metricas";
 import { type Aviso, avisarUsuarios, deB64u, endpointValido, enviarAviso, horaLocal } from "./push";
 
 export const LOTE_AVISOS = 50;
@@ -173,8 +174,8 @@ async function paso<T>(nombre: string, hacer: () => Promise<T>, siFalla: T): Pro
 
 /**
  * La tarea programada (cron cada 15 minutos; en las pruebas, a mano). Cada paso va aparte: si uno falla, los demás
- * siguen. La reserva se cuenta solo cuando acaba de preparar retos. Del mantenimiento (las competiciones y los invitados
- * inactivos), solo el primero que tiene trabajo (spec del hito 9, §4). Los invitados se borran de 50 en 50 (auditoría del
+ * siguen. La reserva se cuenta solo cuando acaba de preparar retos. Del mantenimiento (las competiciones, los invitados
+ * inactivos y la medición), solo el primero que tiene trabajo (spec del hito 9, §4). Los invitados se borran de 50 en 50 (auditoría del
  * 2026-10-28, §3.3), buscados por un índice de solo invitados, sin recorrer los usuarios.
  */
 export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeof fetch):
@@ -231,6 +232,8 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
     // los duelos que caducaron sin terminar (§8)
     ["caducar los duelos", () => caducarDuelos(env, ahora)],
     ["borrar invitados inactivos", async () => (invitadosBorrados = await borrarInvitadosInactivos(env, ahora))],
+    // la medición (spec del hito 11, §7.2): un día cerrado por pasada o, sin días por cerrar, los eventos de más de 30 días
+    ["cerrar las métricas", () => cerrarMetricas(env.DB, ahora)],
     // lo último: cada uno puntúa también al entrar en la app, y la tarea recoge a los que no vuelven
     ["puntuar el torneo semanal", () => puntuarSemanal(env.DB, ahora)],
   ];
