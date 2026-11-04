@@ -20,8 +20,9 @@ export function AvisoCookies({ config, actual, conBarra, onElegir }:
   return (
     <section aria-label={T.cookies.region}
       className={cn("fixed inset-x-3 z-30 mx-auto max-w-md rounded-2xl border border-linea bg-papel p-4 text-tinta shadow-lg",
-        "md:inset-x-auto md:right-6 md:bottom-6 md:w-[24rem]",
-        conBarra ? "bottom-[calc(4.25rem+env(safe-area-inset-bottom))]" : "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]")}>
+        "md:inset-x-auto md:right-6 md:bottom-[calc(1.5rem+var(--barra-propia,0px))] md:w-[24rem]",
+        conBarra ? "bottom-[calc(4.25rem+var(--barra-propia,0px)+env(safe-area-inset-bottom))]"
+          : "bottom-[calc(0.75rem+var(--barra-propia,0px)+env(safe-area-inset-bottom))]")}>
       <p className="text-sm">
         {T.cookies.texto(quien, !!config.meta && !!config.tiktok)}{" "}
         <Link to="/legal/cookies" className="font-bold underline underline-offset-2">{T.cookies.masInfo}</Link>

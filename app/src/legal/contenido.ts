@@ -88,7 +88,10 @@ const privacidad: PaginaLegal = {
     },
     {
       id: "ip", titulo: "Lo que no guardamos",
-      parrafos: ["No guardamos tu dirección IP. Cloudflare la usa al momento para la comprobación contra robots (Turnstile) y para limitar el número de peticiones, y no queda en nuestra base de datos."],
+      parrafos: [
+        "Tu dirección IP no se guarda en nuestra base de datos. Cloudflare la usa al momento para la comprobación contra robots (Turnstile) y para limitar el número de peticiones.",
+        "Si el servidor rechaza una petición (por ejemplo, porque pasa del límite), el registro técnico de las peticiones rechazadas apunta la IP para detectar ataques. Ese registro se borra solo al cabo de unos días.",
+      ],
     },
     {
       id: "para-que", titulo: "Para qué y con qué base legal",
@@ -105,7 +108,7 @@ const privacidad: PaginaLegal = {
       id: "apodos", titulo: "Apodos públicos y clasificaciones",
       parrafos: [
         "Si eliges un apodo, los demás ven en los rankings y competiciones tu apodo, tu rango y tus medallas. Si además tienes la cuenta pública, tu perfil enseña tu gráfica de puntuación, tus aciertos del mes, tus retos de fondeo y tu reto diario. Nadie ve nunca tu email ni tus sesiones.",
-        "Con «Ocultarme de los rankings» desapareces de las listas. Las medallas y puestos de clasificaciones ya cerradas se quedan como estaban.",
+        "Con «Ocultarme de los rankings» desapareces de las listas, también de las ya cerradas. Las medallas que ganaste se quedan, y en el torneo semanal tu puesto queda vacío.",
         "Si borras tu cuenta, en las clasificaciones ya cerradas tu fila pasa a llamarse «Cuenta borrada». Tu apodo queda reservado " + DIAS_RETENCION_APODO + " días sin dueño y después lo puede usar otra persona.",
         `El apodo se puede cambiar una vez cada ${DIAS_CAMBIO_APODO} días.`,
       ],
@@ -125,7 +128,8 @@ const privacidad: PaginaLegal = {
       parrafos: ["Estos proveedores tratan datos por cuenta nuestra o, en el caso de los píxeles, con tu permiso:"],
       lista: [
         "Cloudflare: el alojamiento de la app, la base de datos ({ubicacionDatos}), la comprobación contra robots (Turnstile) y la analítica de visitas (Web Analytics, sin cookies).",
-        "Google Firebase: el acceso a tu cuenta y el envío de los avisos del móvil.",
+        "Google Firebase: el acceso a tu cuenta.",
+        "El servicio de avisos de tu navegador (de Google, Apple, Mozilla y Microsoft, según cuál uses): entrega los avisos del móvil si los activas. Solo recibe el aviso cifrado y la dirección que te asignó.",
         "Meta y TikTok: sus píxeles, solo si los aceptas en el aviso de cookies.",
         "Sentry: los informes de errores de la app, cuando se activen.",
       ],

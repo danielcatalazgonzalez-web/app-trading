@@ -32,6 +32,29 @@ describe("huecos", () => {
   });
 });
 
+describe("la privacidad dice lo que hace el código (revisión final)", () => {
+  const privacidad = PAGINAS_LEGALES.find((p) => p.id === "privacidad")!;
+  const texto = (id: string) => {
+    const s = privacidad.secciones.find((x) => x.id === id)!;
+    return [...s.parrafos, ...(s.lista ?? [])].join(" ");
+  };
+
+  it("los avisos del móvil los manda el servicio de avisos de cada navegador, no Firebase", () => {
+    const firebase = privacidad.secciones.find((x) => x.id === "terceros")!.lista!.find((l) => l.startsWith("Google Firebase"))!;
+    expect(firebase).not.toMatch(/avisos/);
+    expect(texto("terceros")).toMatch(/Google, Apple, Mozilla y Microsoft/);
+  });
+
+  it("«Ocultarme» también te saca de las clasificaciones ya cerradas; las medallas se quedan", () => {
+    expect(texto("apodos")).toMatch(/también de las ya cerradas/);
+    expect(texto("apodos")).not.toMatch(/se quedan como estaban/);
+  });
+
+  it("la IP no está en la base de datos, pero sí unos días en el registro de peticiones rechazadas", () => {
+    expect(texto("ip")).toMatch(/peticiones rechazadas/);
+  });
+});
+
 describe("páginas legales", () => {
   it("/legal enseña las cinco páginas", async () => {
     renderizar("/legal");

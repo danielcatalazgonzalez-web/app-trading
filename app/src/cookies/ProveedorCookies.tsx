@@ -39,8 +39,10 @@ export function ProveedorCookies({ children, conBarra }: { children: ReactNode; 
     if (config.analitica) cargarAnalitica(config.analitica);
   }, [config]);
 
-  // Al aceptar (o al abrir con la elección ya aceptada): los píxeles, con la primera visita de página.
-  const aceptado = hay && decision === "aceptar";
+  // Al aceptar (o al abrir con la elección ya aceptada): los píxeles, con la primera visita de página. Nunca en
+  // /acceso/email: su URL lleva el código de acceso del enlace, y los píxeles mandan la URL completa (revisión final);
+  // se cargan al salir de ahí, ya con la URL limpia.
+  const aceptado = hay && decision === "aceptar" && pathname.replace(/\/+$/, "") !== "/acceso/email";
   useEffect(() => {
     if (!aceptado) return;
     cargarPixeles(config);

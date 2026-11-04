@@ -1,3 +1,4 @@
+import { fechaUtc } from "@app/nucleo";
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { type Acceso, ErrorCancelado, type ResultadoRegistro, obtenerAccesoCompartido } from "../acceso/acceso";
 import { type Cliente, ErrorApi, type OpcionesCliente, crearCliente } from "../api/cliente";
@@ -187,7 +188,21 @@ async function reintentarPendientes(cliente: Cliente): Promise<boolean> {
 /** Estado de la cuenta ya preparada: invitado o registrado, contador y acciones de registro, salida y borrado. */
 function CuentaLista({ cliente, acceso, yoInicial, children }: { cliente: Cliente; acceso: Acceso; yoInicial: Yo | null; children: ReactNode }) {
   const [yo, setYo] = useState(yoInicial);
-  const refrescar = useCallback(async () => setYo(await cliente.yo()), [cliente]);
+  // el día (UTC) del último «yo»: cada GET /api/yo apunta la visita del día (medición del hito 11)
+  const diaYo = useRef(fechaUtc(Date.now()));
+  const refrescar = useCallback(async () => {
+    diaYo.current = fechaUtc(Date.now());
+    setYo(await cliente.yo());
+  }, [cliente]);
+
+  // Quien deja la app abierta y vuelve otro día sin recargar también cuenta como visita (revisión final del hito 11).
+  useEffect(() => {
+    const alVolver = () => {
+      if (document.visibilityState === "visible" && fechaUtc(Date.now()) !== diaYo.current) void refrescar().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [refrescar]);
 
   // Lo que quedó a medias de un registro (sin conexión, por ejemplo) se reintenta al estar ya en la cuenta.
   useEffect(() => {

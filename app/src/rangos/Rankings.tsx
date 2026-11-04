@@ -1,11 +1,12 @@
 import { CALIBRACION } from "@app/nucleo";
 import { Dialog } from "radix-ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { DetalleTorneo, FilaRanking, Privacidad, Ranking, TipoRanking, TuFila } from "../api/tipos";
 import { Boton } from "../componentes/Boton";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
 import { Cargando, ErrorVista } from "../componentes/Estados";
+import { useBarraPropia } from "../cookies/barraPropia";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { clasifica, formatearCaida, formatearPuntosCompetitivo, progresoCompetitivo, textoNoClasificado } from "../fondeo/competitivo";
@@ -125,6 +126,8 @@ export function Rankings() {
 }
 
 function Lista({ tipo, datos, sinApodo }: { tipo: TipoRanking; datos: Ranking; sinApodo: boolean }) {
+  const barra = useRef<HTMLDivElement>(null);
+  useBarraPropia(barra);   // el aviso de cookies se coloca encima
   const cerrado = datos.cierra !== null && Date.parse(datos.cierra) <= Date.now();
   return (
     <>
@@ -136,7 +139,7 @@ function Lista({ tipo, datos, sinApodo }: { tipo: TipoRanking; datos: Ranking; s
           {datos.filas.map((f) => <Fila key={`${f.puesto}-${f.apodo}`} tipo={tipo} f={f} />)}
         </ol>
       )}
-      <div aria-label={T.rankings.tuFila} role="status"
+      <div ref={barra} aria-label={T.rankings.tuFila} role="status"
         className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-tinta bg-papel px-4 py-3 text-sm md:bottom-4">
         <span className="font-bold">{textoTuFila(datos.tu)}</span>
         {datos.tu.cifra !== null && <span className="cifras">{formatearCifra(tipo, datos.tu.cifra)}</span>}

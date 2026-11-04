@@ -3,6 +3,7 @@ import { comoRegistrado, conPixelesFalsos, dePixeles, empezar } from "./ayudas";
 
 /** El aviso de cookies y los píxeles (spec del hito 11, §6 y §11), en el móvil y en el ordenador. */
 const aviso = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "Aviso de cookies" });
+const TU_FILA = "Tu fila";
 const visitas = (page: import("@playwright/test").Page) =>
   page.evaluate(() => ((window as unknown as { fbq?: { queue: unknown[][] } }).fbq?.queue ?? []).filter((a) => a[1] === "PageView").length);
 
@@ -82,6 +83,21 @@ test("en el móvil, con el aviso abierto, se llega a lo último de la página", 
   const ultimo = (await page.getByRole("link", { name: "Textos legales" }).boundingBox())!;
   const a = (await aviso(page).boundingBox())!;
   expect(ultimo.y + ultimo.height).toBeLessThanOrEqual(a.y);
+});
+
+test("en Rankings el aviso no tapa la barra de tu puesto (revisión final)", async ({ page, context }) => {
+  await conPixelesFalsos(context);
+  await comoRegistrado(context);
+  await page.goto("/rankings");
+  await page.getByRole("button", { name: "Ahora no" }).click();   // sin apodo, Rankings ofrece elegirlo
+  const barra = page.getByRole("status", { name: TU_FILA });
+  await expect(barra).toBeVisible();
+  await expect(aviso(page)).toBeVisible();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  const b = (await barra.boundingBox())!;
+  const a = (await aviso(page).boundingBox())!;
+  const solapan = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  expect(solapan).toBe(false);
 });
 
 test("la primera visita por un enlace de duelo enseña el aviso", async ({ page, context }) => {

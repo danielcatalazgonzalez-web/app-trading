@@ -157,3 +157,25 @@ describe("apertura, visita y registro; fusión y borrado", () => {
     expect(await eventosDe(u)).toEqual([]);
   });
 });
+
+describe("las consultas por usuario usan un índice (revisión final)", () => {
+  /** El plan de SQLite de una sentencia: «SCAN eventos» es recorrer la tabla entera (D1 cobra por fila leída). */
+  const plan = async (sql: string, ...valores: unknown[]) =>
+    (await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`).bind(...valores).all<{ detail: string }>()).results.map((r) => r.detail).join(" | ");
+
+  it("borrar, mover y descartar los eventos de un usuario no recorre la tabla", async () => {
+    for (const [sql, valores] of [
+      ["DELETE FROM eventos WHERE usuario IN (?, ?)", ["a", "b"]],
+      ["UPDATE OR IGNORE eventos SET usuario = ?2 WHERE usuario = ?1 AND tipo <> 'apertura'", ["a", "b"]],
+      ["DELETE FROM eventos WHERE usuario = ?", ["a"]],
+    ] as const) {
+      expect(await plan(sql, ...valores), sql).not.toMatch(/SCAN eventos/);
+    }
+  });
+
+  it("las cifras de un día buscan cada evento por su usuario", async () => {
+    const { SQL_CIFRAS_DIA } = await import("../src/metricas");
+    // cada «¿hizo X este nuevo?» va por (usuario, tipo, dia), no por todos los eventos de sus 7 días
+    expect(await plan(SQL_CIFRAS_DIA, "2026-11-01")).not.toMatch(/SEARCH e EXISTS USING INDEX eventos_dia/);
+  });
+});

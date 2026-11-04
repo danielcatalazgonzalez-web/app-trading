@@ -118,6 +118,18 @@ describe("el aviso de cookies", () => {
     vi.restoreAllMocks();
   });
 
+  it("en /acceso/email no se cargan los píxeles aunque estén aceptados: su URL lleva el código de acceso (revisión final)", async () => {
+    conPixeles();
+    localStorage.setItem("consentimiento-cookies", JSON.stringify({ decision: "aceptar", fecha: new Date().toISOString(), version: "meta+tiktok" }));
+    const { router } = renderizar("/acceso/email?apiKey=k&oobCode=SECRETO&mode=signIn", { acceso: { completarEnlaceEmail: () => new Promise(() => {}) } });
+    expect(await screen.findByRole("heading", { name: "Completando el acceso…" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(scripts()).toEqual([]);
+    expect(ventana.fbq).toBeUndefined();
+    await router.navigate("/");
+    await vi.waitFor(() => expect(scripts()).toHaveLength(2));
+  });
+
   it("el aviso no mueve el foco", async () => {
     conPixeles();
     renderizar("/");
