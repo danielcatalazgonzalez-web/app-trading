@@ -257,3 +257,25 @@ Los nombres de las variables, las columnas, las rutas y el script de huecos; el 
 - Rellenar los huecos y activar los identificadores, en el 3b.
 - Sentry y las copias de seguridad, en el hito 12.
 - Anuncios, cuando se cumplan las señales de §15 de la fase 1.
+
+## 14. Resultado (2026-11-04)
+
+- **Hecho en la rama `hito-11`:** las 10 tareas del plan, en la sesión principal y sin un agente por tarea (petición del autor), con un solo revisor al final.
+- **Servidor:**
+  - los invitados se borran tras 90 días sin actividad;
+  - migración 0014: la tabla `eventos` (índices únicos para «uno por usuario» y «uno por usuario y día») y `metricas_dia`. `primer_ejercicio` y `reto_diario` los apuntan dos disparadores de SQLite sobre `respuestas` y `diarios_jugados`, así que valen para todos los modos sin tocar cada camino. `apertura` sale del alta, `visita` de `GET /api/yo` y `registro` del alta ya registrada o del paso de invitado a cuenta;
+  - la fusión descarta la apertura del invitado y pasa lo demás sin repetir. Borrar una cuenta o un invitado borra sus eventos;
+  - el cierre diario es un paso del mantenimiento: cierra el día más antiguo pendiente (busca solo después del último cerrado, así lee pocas filas) o, sin días pendientes, borra los eventos de más de 30 días. Dos consultas como mucho;
+  - `npm run metricas -w @app/api` (con `-- --remoto` para producción) y `npm run sembrar-metricas -w @app/api` para probarlo en local. Los días sin cerrar se calculan en una sola consulta y salen con «*». Comprobado a mano: las 8 cifras de un día coinciden con un recuento por SQL, y tras una pasada de la tarea programada el día más antiguo pierde el «*» con las mismas cifras.
+- **App:**
+  - variables de la build `VITE_PIXEL_META`, `VITE_PIXEL_TIKTOK` y `VITE_CF_ANALYTICS`. En modo local, `localStorage["pruebas-pixeles"]` las sustituye (no llega a la build de producción: lo comprueba `produccion.spec.ts`);
+  - el aviso de cookies («Aviso de cookies», región con nombre) con «Aceptar» y «Rechazar» iguales, la sección «Cookies» de Ajustes, la CSP ampliada y `registroCompletado()` al crear la cuenta. En el móvil, mientras el aviso está abierto, la página se alarga para que no tape su final;
+  - las cinco páginas en `/legal/aviso-legal`, `/legal/privacidad`, `/legal/cookies`, `/legal/condiciones` y `/legal/competiciones`, con un índice en `/legal`. Los 11 huecos están en `app/src/legal/huecos.ts` y `npm run huecos-legales -w @app/app` los lista (sale con 1 mientras quede alguno);
+  - enlaces en la bienvenida, el registro, Ajustes, Competir, el diálogo del apodo y «Rankings y privacidad».
+- **Documento y código:** las cifras de las bases salen de las constantes del núcleo; las que viven en la API o la app van como constantes locales con su origen al lado. No apareció ninguna que no coincidiera. Las condiciones dicen que el invitado puede aceptar un duelo (hito 9, §8).
+- **CSP:** además de lo que fijaba el plan, `connect-src` lleva `connect.facebook.net` y `analytics-ipv6.tiktokw.us`, e `img-src` lleva `analytics.tiktok.com`. No hay documentación oficial de CSP de Meta ni de TikTok a mano, y las pruebas usan scripts falsos: la lista se comprueba en el 3b con los identificadores reales (está en la guía).
+- **Capturas:** `docs/capturas/hito-11/`, en móvil y ordenador, claro y oscuro: el aviso en la bienvenida, el registro con sus enlaces, `/legal`, la privacidad, las cookies y Ajustes con el aviso abierto.
+- **Lo aplazado:**
+  - comprobar la CSP con los scripts reales de los píxeles (3b);
+  - rellenar los huecos y conectar `huecos-legales` a la publicación (3b);
+  - las visitas no cuentan como actividad para el borrado de invitados (la regla de «sin actividad» es la de antes: sesiones y respuestas). Un invitado que solo abre la app sin jugar se borra a los 90 días y sus visitas recientes sin cerrar desaparecen con él.

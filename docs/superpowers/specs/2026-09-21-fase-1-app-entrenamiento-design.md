@@ -250,9 +250,12 @@ Mapa de tu ojo (4.10), historial de exámenes y retos, y racha.
 - **Invitado y registrado (26-09-2026, diseño del hito 5):** la primera vez, una bienvenida ofrece crear la cuenta gratis o probar como invitado. El invitado tiene 15 setups de prueba en total, solo nivel 1 y filtros básicos (una opción en activo, estilo y dificultad, sin «Difícil»); examen, progreso, rankings y competiciones son para registrados. Si se entra en una cuenta existente desde un dispositivo donde se jugó como invitado, lo jugado allí se suma a la cuenta (cuenta la primera respuesta a cada setup).
 - **Preferencias guardadas:** gráficos por defecto, indicadores visibles, zona horaria y hora del aviso.
 - **«Borrar mi cuenta»** elimina todos sus datos.
+- **Invitados inactivos (03-11-2026, hito 11):** se borran solos, con todo lo suyo, tras **90 días** sin actividad (antes, 30). La limpieza de cuentas anónimas de Firebase se deja apagada (§16, 3b).
 - Solo mayores de 18 años; se confirma al registrarse.
 
 ### 4.16 Pro: lista de espera
+
+> **Aplazada (03-11-2026, spec del hito 11):** la lista de espera y la pantalla Pro salen del hito 11. Vuelven cuando esté terminada la app gratuita.
 
 - El botón «Pro» abre una pantalla con lo que incluirá: «Analiza tu bot», examen certificado, uso ilimitado y descarga de sesiones enteras para usar sin conexión (la versión gratuita guarda como mucho 5 setups; decisión del 24-09-2026).
 - Formulario: email, plan de interés (mensual o anual), cuánto pagaría (5, 8 o 12 € al mes) y consentimiento. Se anuncia un «precio de fundador de por vida».
@@ -260,9 +263,9 @@ Mapa de tu ojo (4.10), historial de exámenes y retos, y racha.
 
 ### 4.17 Preparación para anuncios y medición
 
-- **Página de bienvenida pública** con el reto de hoy como demo.
+- **Bienvenida (03-11-2026, hito 11):** se queda como está. Para usar la app hay que elegir entre crear la cuenta y entrar como invitado; desaparece «el reto de hoy como demo». El invitado ya juega el reto diario desde Inicio.
 - **Aviso de cookies** en el que rechazar sea tan fácil como aceptar. Los píxeles de Meta y TikTok solo se cargan con consentimiento.
-- **Analítica sin cookies** (Cloudflare Web Analytics) más eventos propios en la base de datos: primera apertura, primer ejercicio, reto diario completado, registro y alta en la lista de espera. Con ellos se calcula la retención a 1 y a 7 días.
+- **Analítica sin cookies** (Cloudflare Web Analytics) más eventos propios en la base de datos: primera apertura, primer ejercicio, reto diario completado, registro y alta en la lista de espera. Con ellos se calcula la retención a 1 y a 7 días. **Hecho en el hito 11** según su spec (`2026-11-03-hito-11-cookies-medicion-legal-design.md`): eventos con un cierre diario que guarda las cifras sin usuario, y un comando, `npm run metricas -w @app/api`, sin pantalla en la app. El alta en la lista de espera llegará con Pro.
 - **Ninguna campaña de pago** hasta cumplir las señales de la sección 15.
 
 ## 5. Fuera de la fase 1
@@ -378,8 +381,8 @@ docs/       diseño y planes
 - **Reto de fondeo:** configuración, progreso con el saldo y final.
 - **Progreso.**
 - **Ajustes:** cuenta, notificaciones, zona horaria e indicadores.
-- **Pro:** lista de espera.
-- **Legal:** aviso legal, privacidad, cookies y descargo de responsabilidad.
+- **Pro:** lista de espera (aplazada, §4.16).
+- **Legal:** un índice con el aviso legal, la privacidad, las cookies, las condiciones de uso y las bases de las competiciones, más el descargo y las licencias. Desde el hito 11, como plantillas con los huecos resaltados.
 - **Guía para instalar la app en el móvil.**
 
 ## 10. Qué pasa cuando algo falla
@@ -505,7 +508,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 - **Condiciones de uso de HistData, Dukascopy y Binance,** revisadas antes del lanzamiento público.
 - **Políticas de anuncios de Meta y TikTok,** revisadas antes de la primera campaña. Ninguna promesa de ganancias, ni en la app ni en los anuncios.
 - **Marca:** comprobar que el nombre no está registrado (OEPM/EUIPO) antes de comprar el dominio.
-- **Textos legales:** Claude los redacta con plantillas estándar, y una gestoría o un abogado los revisa antes de empezar a cobrar (fase 2).
+- **Textos legales:** Claude los redacta con plantillas estándar, y una gestoría o un abogado los revisa antes de empezar a cobrar (fase 2). **Desde el hito 11** están en la app como plantilla: los datos que faltan van en `app/src/legal/huecos.ts`, y `npm run huecos-legales -w @app/app` lista los que quedan (en el 3b, la publicación se niega si queda alguno).
 
 ## 14. Costes
 
@@ -526,7 +529,7 @@ Objetivo: una app seria y difícil de atacar. Ninguna app es invulnerable al 100
 - **Técnicos:** todas las pruebas automáticas pasan, incluidas la antichivatos y la estadística con jugadores simulados (12).
 - **Beta:** entre 10 y 20 testers, cada uno con al menos 100 decisiones, sin fallos bloqueantes.
 - **Gasto:** 0 € hasta el final de la beta, y solo el dominio para el lanzamiento.
-- **Señales para empezar a pagar anuncios** (propuesta, a revisar tras el lanzamiento): retención a 7 días del 20 % o más y al menos 100 altas en la lista de espera Pro.
+- **Señales para empezar a pagar anuncios** (propuesta, a revisar tras el lanzamiento): retención a 7 días del 20 % o más y al menos 100 altas en la lista de espera Pro. *(03-11-2026: la de las 100 altas queda pendiente hasta que haya Pro, §4.16; la retención la da `npm run metricas`.)*
 
 ## 16. Orden de construcción (hitos)
 
@@ -552,7 +555,7 @@ Cada hito termina con algo que se puede probar y enseñar.
 8. **Puntuación, rangos y rankings** (nuevo, 26-09-2026): puntuación tipo ajedrez, seis rangos, apodos y cuatro rankings. Diseño en `2026-09-26-rangos-rankings-competiciones-design.md`, concretado en `2026-10-25-hito-8-puntuacion-rangos-rankings-design.md`, que añade el torneo de fondeo ranked de 2 meses (decisión del 25-10-2026).
 9. **Competiciones** (nuevo, 26-09-2026): torneo semanal, ligas, duelos y medallas. Mismo documento de diseño. El fondeo competitivo mensual sale de este hito: lo sustituye el torneo de fondeo del hito 8. **Nota (02-11-2026):** se hace como temporadas de rango, torneo semanal, duelos y medallas, sin ligas; diseño en `2026-11-01-hito-9-competiciones-design.md`.
 10. **Fábrica con 22 activos** (el WTI, el Euro Stoxx 50 y los 4 de Dukascopy, al final). Diseño en `2026-10-01-hito-10-activos-design.md`.
-11. **Bienvenida, lista de espera Pro, cookies, píxeles y textos legales.** Incluye explicar los apodos públicos y las bases de las competiciones.
+11. **Cookies, píxeles, medición y textos legales** (hecho; spec `2026-11-03-hito-11-cookies-medicion-legal-design.md`). Incluye explicar los apodos públicos y las bases de las competiciones. La bienvenida se queda como está y la lista de espera Pro pasa a después de la app gratuita (decisiones del autor del 03-11-2026).
 12. **Cierre de seguridad** (revisión, copias y 2FA) **y beta cerrada.** Incluye además repetir con los datos de la beta la simulación que fija los cortes de los rangos, y:
     - vigilancia gratuita de que la web y la API estén activas;
     - prueba de carga con usuarios simultáneos;

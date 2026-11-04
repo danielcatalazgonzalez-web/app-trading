@@ -100,13 +100,42 @@ Si no la tienes ya: https://myaccount.google.com/security → **Verificación en
 3. **Restricciones de aplicaciones** → **Sitios web** → **Añadir** → `https://app.<algo>.workers.dev/*`.
 4. **Guardar**. (Las restricciones de API que ya trae, déjalas como están.)
 
+### 2.7 Deja apagada la limpieza de invitados de Firebase
+Firebase puede borrar solo las cuentas anónimas, y por lo que se sabe lo hace a los 30 días de crearlas aunque se sigan usando. La app ya borra a los invitados tras 90 días sin actividad, así que la de Firebase tiene que quedarse apagada.
+1. En **Authentication** → pestaña **Configuración**, busca la limpieza automática de cuentas anónimas («Automatic clean-up»), si aparece.
+2. Comprueba que está **desactivada**. → **📋 Para Claude:** dime si lo estaba.
+
 ---
 
-## 3. Al terminar, pégame en el chat
+## 3. Píxeles, analítica y textos legales (del hito 11)
+
+La app ya lo tiene todo construido y apagado. Para publicar la primera versión basta con los textos legales; los píxeles, cuando quieras medir anuncios.
+
+### 3.1 Cloudflare Web Analytics (sin cookies)
+1. Cloudflare → **Analytics & Logs** → **Web Analytics** → **Add a site** → tu dirección `app.<algo>.workers.dev`.
+2. Elige la instalación manual con el fragmento de JavaScript y copia solo el **token** del fragmento (es público: va dentro de la app) → **📋 Para Claude.** Yo lo pongo en `VITE_CF_ANALYTICS`.
+
+### 3.2 Píxeles de Meta y TikTok (cuando vayas a anunciarte)
+1. **Meta:** Administrador de eventos → **Conectar orígenes de datos** → **Web** → crea el píxel. Copia su identificador, un número → **📋 Para Claude** (`VITE_PIXEL_META`).
+2. **TikTok:** TikTok Ads Manager → **Herramientas** → **Eventos** → **Eventos web** → crea el píxel con instalación manual. Copia su ID → **📋 Para Claude** (`VITE_PIXEL_TIKTOK`).
+3. En los dos, deja **apagada** la coincidencia avanzada («Advanced Matching»): la app no les manda el email ni ningún dato de la cuenta.
+
+Con cualquiera de los dos identificadores, la app enseña el aviso de cookies. Al ponerlos, yo compruebo la política de seguridad (CSP) con los scripts de verdad, porque las pruebas usan unos falsos, y relleno en la página de cookies qué cookies ponen y cuánto duran (el hueco `cookiesTerceros`).
+
+### 3.3 Los huecos de los textos legales
+Están todos en `app/src/legal/huecos.ts`: titular, NIF, domicilio, email de contacto, nombre de la app, dominio, fecha de la última actualización, dónde guarda Cloudflare la base de datos, las transferencias fuera de la UE, las cookies de Meta y TikTok y el tribunal. Estos datos salen publicados en el aviso legal, así que me los puedes pegar en el chat.
+
+Cuando estén, `npm run huecos-legales -w @app/app` tiene que decir que no queda ninguno. En el 3b conecto ese comando a la publicación, para que se niegue a publicar si queda alguno.
+
+---
+
+## 4. Al terminar, pégame en el chat
 
 - el subdominio (`<algo>.workers.dev`);
 - la **Site Key** de Turnstile;
 - `apiKey`, `authDomain`, `projectId` y `appId` de Firebase;
+- si la limpieza de invitados de Firebase estaba apagada (2.7);
+- los datos de los textos legales (3.3) y, si ya los tienes, el token de Web Analytics y los identificadores de los píxeles;
 - y dime que `api/.env.publicar` ya tiene los tres valores rellenos (sin pegarlos).
 
 Con eso escribo el plan del 3b, preparo la configuración de producción, subo los setups y publico. La clave secreta de Turnstile la mando yo a Cloudflare directamente desde el fichero, sin que aparezca en ningún sitio.
