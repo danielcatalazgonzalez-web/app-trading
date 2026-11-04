@@ -15,6 +15,7 @@ test("la compilación de producción no contiene el Google de mentira", async ({
       .map((f) => readFileSync(path.join(salida, "assets", f), "utf8")).join("\n");
     expect(js).not.toContain("/api/dev/token");
     expect(js).not.toContain("acceso-local-sub");
+    expect(js).not.toContain("pruebas-pixeles");   // los píxeles de mentira de las pruebas (hito 11) solo van en modo local
     expect(js).toContain("securetoken");    // sí va el acceso real de Firebase
   } finally {
     rmSync(salida, { recursive: true, force: true });

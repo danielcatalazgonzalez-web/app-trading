@@ -240,3 +240,32 @@ export async function otroNavegador(browser: Browser, info: TestInfo): Promise<B
     ? devices["iPhone 14"] : { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } };
   return browser.newContext({ ...dispositivo, colorScheme: info.project.use.colorScheme, baseURL: "http://localhost:8787", serviceWorkers: "block" });
 }
+
+/**
+ * Píxeles de mentira (spec del hito 11, §11): pone identificadores falsos de Meta, TikTok y Web Analytics (la build
+ * local los lee de «pruebas-pixeles»), intercepta sus dominios con un JS vacío y apunta cada petición, y apunta
+ * cualquier bloqueo de la CSP. Los scripts falsos no leen la cola, así que `fbq.queue` guarda todo lo enviado.
+ */
+export async function conPixelesFalsos(context: BrowserContext): Promise<{ peticiones: string[]; violaciones: string[] }> {
+  const peticiones: string[] = [];
+  const violaciones: string[] = [];
+  await context.addInitScript(() => localStorage.setItem("pruebas-pixeles", JSON.stringify({ meta: "111", tiktok: "AAA", analitica: "tok" })));
+  for (const dominio of ["connect.facebook.net", "analytics.tiktok.com", "www.facebook.com", "static.cloudflareinsights.com", "cloudflareinsights.com"]) {
+    await context.route(`https://${dominio}/**`, (ruta) => {
+      peticiones.push(ruta.request().url());
+      return ruta.fulfill({ status: 200, contentType: "application/javascript", body: "" });
+    });
+  }
+  context.on("console", (m) => {
+    if (/Content Security Policy|Refused to/i.test(m.text())) violaciones.push(m.text());
+  });
+  await context.exposeFunction("__bloqueoCspPixeles", (texto: string) => violaciones.push(texto));
+  await context.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (e) =>
+      (window as unknown as { __bloqueoCspPixeles: (t: string) => void }).__bloqueoCspPixeles(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  return { peticiones, violaciones };
+}
+
+/** Las peticiones a Meta o TikTok (Web Analytics no cuenta: no pide permiso). */
+export const dePixeles = (peticiones: string[]) => peticiones.filter((u) => /facebook|tiktok/.test(u));

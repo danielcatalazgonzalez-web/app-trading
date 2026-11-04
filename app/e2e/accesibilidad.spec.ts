@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { comoRegistrado, empezar, empezarReto, fallosGraves, fijarModo, jugarDiario, sembrarCompetir, semanaTorneo } from "./ayudas";
+import { comoRegistrado, conPixelesFalsos, empezar, empezarReto, fallosGraves, fijarModo, jugarDiario, sembrarCompetir, semanaTorneo } from "./ayudas";
 
 // el resultado de la semana pasada, sembrado (los jugadores de sembrar-rankings y los del torneo); el torneo y los duelos,
 // jugando, se miran en competir.spec.ts
@@ -13,13 +13,24 @@ for (const modo of ["oscuro", "claro"] as const) {
     });
 
     for (const ruta of ["/", "/entrenar", "/ajustes", "/legal", "/bienvenida", "/perfil", "/progreso", "/examenes", "/fondeo", "/fondeos",
-      "/rankings", "/rango", "/jugador/Oso_Toro1", "/competir", `/competir/semanal/${semanaTorneo().anterior}`, "/jugador/Toro_Toro0"]) {
+      "/rankings", "/rango", "/jugador/Oso_Toro1", "/competir", `/competir/semanal/${semanaTorneo().anterior}`, "/jugador/Toro_Toro0",
+      "/legal/privacidad", "/legal/competiciones"]) {
       test(`sin fallos graves de accesibilidad en ${ruta}`, async ({ page }) => {
         await page.goto(ruta);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         expect(await fallosGraves(page)).toEqual([]);
       });
     }
+
+    test("sin fallos graves de accesibilidad con el aviso de cookies abierto", async ({ page, context }) => {
+      await conPixelesFalsos(context);
+      await page.goto("/");
+      await expect(page.getByRole("region", { name: "Aviso de cookies" })).toBeVisible();
+      expect(await fallosGraves(page)).toEqual([]);
+      await page.goto("/ajustes");
+      await expect(page.getByRole("region", { name: "Aviso de cookies" })).toBeVisible();
+      expect(await fallosGraves(page)).toEqual([]);
+    });
 
     test("sin fallos graves de accesibilidad en el reto diario: jugar, resultado, historial y avisos", async ({ page }) => {
       await page.goto("/diario");

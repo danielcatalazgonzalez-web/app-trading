@@ -74,6 +74,8 @@ export function ProveedorCookies({ children, conBarra }: { children: ReactNode; 
   return (
     <ContextoCookies.Provider value={valor}>
       {children}
+      {/* en el móvil el aviso tapa el final de la página: mientras está abierto, la página se alarga lo mismo */}
+      {visible && <div aria-hidden="true" className="h-28 bg-suelo md:hidden" />}
       {visible && <AvisoCookies config={config} actual={abierto ? decision : null} conBarra={conBarra} onElegir={elegir} />}
     </ContextoCookies.Provider>
   );
