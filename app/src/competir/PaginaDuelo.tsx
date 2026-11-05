@@ -8,6 +8,9 @@ import { Boton } from "../componentes/Boton";
 import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { useRegistro } from "../cuenta/registro-contexto";
+import { rDe } from "@app/nucleo";
+import { activarAvisos, avisosActivos, soporteAvisos } from "../diario/avisos";
+import { formatearR } from "../graficos/formato";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 import { type FilaConAzar, TablaConAzar } from "./TablaConAzar";
@@ -114,9 +117,12 @@ export function PaginaDuelo() {
               </Boton>
             </>
           ) : (
-            <p className="font-titular text-3xl leading-tight">
-              {otro ? T.duelo.esperando(nombreJugador(otro), formatearHoras(v.caduca)) : T.duelo.esperandoAlguien(formatearHoras(v.caduca))}
-            </p>
+            <>
+              <p className="font-titular text-3xl leading-tight">
+                {otro ? T.duelo.esperando(nombreJugador(otro), formatearHoras(v.caduca)) : T.duelo.esperandoAlguien(formatearHoras(v.caduca))}
+              </p>
+              {cuenta.anonimo && <EsperaInvitado codigo={codigo} />}
+            </>
           )}
           {v.rol === "retador" && !v.rival && (
             <Boton variante="secundario" className="self-start" disabled={ocupado} onClick={() => void compartir()}>{T.duelo.compartir}</Boton>
@@ -125,6 +131,39 @@ export function PaginaDuelo() {
       )}
       {registro}
     </section>
+  );
+}
+
+/**
+ * Lo que necesita el invitado mientras espera al otro (auditoría del 2026-11-04, §6.6.3): no tiene lista de duelos, así que
+ * este enlace es su camino de vuelta; y puede pedir el aviso al móvil, que también llega a los invitados.
+ */
+function EsperaInvitado({ codigo }: { codigo: string }) {
+  const cliente = useCliente();
+  const avisar = useAvisar();
+  const [activos, setActivos] = useState<boolean | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void avisosActivos().then((a) => vivo && setActivos(a));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  async function activar() {
+    const r = soporteAvisos() === "si" ? await activarAvisos(cliente, { horaAviso: "09:00", recordatorio: false }) : "no_soportado";
+    if (r === "activados") setActivos(true);
+    else avisar(T.duelo.avisosNo, "aviso");
+  }
+  return (
+    <div className="flex flex-col items-start gap-3 rounded-2xl border border-linea bg-papel p-5">
+      <p className="text-sm">{T.duelo.guardaEnlace}</p>
+      <div className="flex flex-wrap gap-2">
+        <Boton variante="secundario" onClick={() => void compartirEnlace(enlaceDe(codigo), T.duelo.textoCompartir, avisar)}>{T.duelo.copiarEnlace}</Boton>
+        {activos === false && <Boton variante="secundario" onClick={() => void activar()}>{T.duelo.avisame}</Boton>}
+      </div>
+      {activos === false && <p className="text-xs text-gris">{T.duelo.avisameNota}</p>}
+      {activos && <p className="text-sm text-tinta-2">{T.duelo.avisosActivados}</p>}
+    </div>
   );
 }
 
@@ -162,11 +201,13 @@ function ResultadoDuelo({ v, codigo }: { v: VistaDuelo; codigo: string }) {
           {r.setups.map((s, i) => {
             // sin R: lo tienes aún por jugar en otro sitio (auditoría del 2026-11-04, §3.2.2); ni la cifra ni el repaso
             const oculto = s.rCompra === null || s.rVenta === null;
+            // la R de cada decisión, sin abrir el repaso de cada setup (auditoría del 2026-11-04, §6.6.2)
+            const conR = (d: string | null) => (d && !oculto ? ` · ${formatearR(rDe(d, s.rCompra!, s.rVenta!))}` : "");
             const contenido = (
               <span className="flex flex-col gap-0.5">
                 <span className="text-gris">{T.revision.setup(i + 1)}{anulados.has(s.setup) && <> · {T.duelo.anulado}</>}</span>
-                <span>{T.duelo.decision(T.duelo.tu, s.tu ? T.decisiones[s.tu] ?? s.tu : T.duelo.sinContestar)}</span>
-                <span className="text-tinta-2">{T.duelo.decision(suNombre, s.otro ? T.decisiones[s.otro] ?? s.otro : T.duelo.sinContestar)}</span>
+                <span className="cifras">{T.duelo.decision(T.duelo.tu, s.tu ? T.decisiones[s.tu] ?? s.tu : T.duelo.sinContestar)}{conR(s.tu)}</span>
+                <span className="cifras text-tinta-2">{T.duelo.decision(suNombre, s.otro ? T.decisiones[s.otro] ?? s.otro : T.duelo.sinContestar)}{conR(s.otro)}</span>
                 {oculto && <span className="text-gris">{T.duelo.oculto}</span>}
               </span>
             );

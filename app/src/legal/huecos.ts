@@ -13,7 +13,6 @@ export const HUECOS = {
   actualizada: "[FECHA DE ACTUALIZACIÓN]",
   ubicacionDatos: "[DÓNDE GUARDA CLOUDFLARE LA BASE DE DATOS]",
   transferencias: "[TRANSFERENCIAS FUERA DE LA UE Y SUS GARANTÍAS]",
-  cookiesTerceros: "[COOKIES DE META Y TIKTOK Y SU DURACIÓN]",
   tribunal: "[TRIBUNAL]",
 } as const satisfies Record<string, string>;
 

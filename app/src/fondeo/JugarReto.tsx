@@ -215,7 +215,11 @@ export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
   return (
     <>
     <Latido senal={revelacion.senal} reducir={reducir} />
-    <section ref={seccion} className="flex flex-col gap-4 py-4">
+    {/* En pantallas anchas, dos columnas: la gráfica a la izquierda y, a la derecha, los datos del setup y el panel de riesgo.
+        Con el panel fijo abajo, en un portátil de 1366×768 la gráfica quedaba tapada casi entera al abrir cada setup
+        (auditoría del 2026-11-04, §6.5.1). En el móvil, como antes: todo en una columna y el panel fijo abajo. */}
+    <section ref={seccion} className="flex flex-col gap-4 py-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-x-6 lg:gap-y-4">
+      <div className="lg:col-span-2">
       {/* tras decidir sigue en el día del setup que se ve, con el saldo nuevo (al revelarse: antes chafaría el final), hasta «Siguiente» */}
       <CabeceraReto reto={respuesta && revelacion.revelado ? { ...reto, saldo: respuesta.datos.reto.saldo, torneo: respuesta.datos.reto.torneo ?? reto.torneo } : reto} previsto={previsto} accion={(
         <Dialog.Root open={confirmar} onOpenChange={setConfirmar}>
@@ -238,9 +242,13 @@ export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
           </Dialog.Portal>
         </Dialog.Root>
       )} />
-      {errorAbandonar && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.fondeo.errorAbandonar}</p>}
-      <DatosSetup antes={antes} nivel={1} zona={preferencias.zonaHoraria} dolaresPorR={enJuego / 100} />
-      <MenuIndicadores activos={indicadores} conjunto={conjunto} tonos={tonos} onQuitar={quitar} onAnadir={anadir} />
+      </div>
+      {errorAbandonar && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso lg:col-span-2">{T.fondeo.errorAbandonar}</p>}
+      <div className="flex flex-col gap-4 lg:col-start-2 lg:row-start-2">
+        <DatosSetup antes={antes} nivel={1} zona={preferencias.zonaHoraria} dolaresPorR={enJuego / 100} />
+        <MenuIndicadores activos={indicadores} conjunto={conjunto} tonos={tonos} onQuitar={quitar} onAnadir={anadir} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-span-2 lg:row-start-2">
       <PanelGraficos antes={antes} nivel={1} resultado={resultado} lado={resultado?.direccion ?? null} animar={animar} saltar={saltar}
         indicadores={indicadores} tonos={tonos} alTerminarAnimacion={() => {
           revelacion.alTerminar();   // al acabar (o al saltarla): el latido, la tarjeta y el saldo nuevo, juntos
@@ -267,6 +275,7 @@ export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
           <Boton variante="tinta" className="self-start" onClick={() => void decidir(fallida.riesgo)}>{T.comun.reintentar}</Boton>
         </div>
       )}
+      </div>
       <AnimatePresence>
         {!respuesta && <BarraRiesgo key={antes.id} reto={reto} riesgo={riesgo} onRiesgo={setRiesgo} pasos={pasos}
           posicion={posicionReto(antes.activo, antes.stop, enJuego / 100)} desactivada={!enLinea} sinAtajos={confirmar} elegida={elegida}

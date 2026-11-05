@@ -35,6 +35,15 @@ describe("resumen del catálogo", () => {
     expect(contarSetups(resumen, filtros)).toBe(n);
   });
 
+  it("sin los setups de la reserva del reto diario y del torneo semanal: el contador decía 118.800 y en Entrenar hay 113.960 (auditoría del 2026-11-04, §3.4.4)", () => {
+    const con = (id: string, estrategia: string) => ({ ...entrada(estrategia, "facil", "alcista"), id });
+    const r = construirResumen([{ activo: "xauusd", estilo: "intradia", setups: [con("a", "rebote_rsi"), con("b", "rebote_rsi"), con("c", "cruce_macd")] }],
+      activos, new Set(["b", "c"]));
+    expect(r.total).toBe(1);
+    expect(r.combinaciones).toHaveLength(1);
+    expect(contarSetups(r, {})).toBe(1);
+  });
+
   it("un valor desconocido en el catálogo es un error (el formato cambió)", () => {
     expect(() => construirResumen([{ activo: "xauusd", estilo: "intradia", setups: [entrada("inventada", "facil", "alcista")] }], activos))
       .toThrow("inventada");

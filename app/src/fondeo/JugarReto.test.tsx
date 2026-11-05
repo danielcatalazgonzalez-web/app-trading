@@ -55,7 +55,7 @@ describe("jugar el reto", () => {
     expect(await screen.findByText("Día 7 de 22 · 3 de 5 hoy")).toBeInTheDocument();
     expect(screen.getByText("10.420 $")).toBeInTheDocument();
     expect(screen.getByText("+420 $")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /^Saldo 10\.420\s\$: objetivo 11\.000\s\$, límite diario 9500\s\$, límite total 9000\s\$; si toca el stop/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Saldo 10\.420\s\$: objetivo 11\.000\s\$, límite diario 9\.500\s\$, límite total 9\.000\s\$; si toca el stop/ })).toBeInTheDocument();
     expect(antes).toHaveBeenCalledWith(ID, "s7");
     const salir = screen.getByRole("button", { name: "Abandonar reto" });   // la ✕, en la fila del día, como en el ejercicio
     expect(salir).toHaveTextContent("");

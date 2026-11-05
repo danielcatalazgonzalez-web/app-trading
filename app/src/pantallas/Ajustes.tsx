@@ -3,7 +3,6 @@ import { Switch } from "radix-ui";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { Boton } from "../componentes/Boton";
-import { useCookies } from "../cookies/ProveedorCookies";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
 import { useEsMovil, useModoOscuro, usePreferencias } from "../contexto/Preferencias";
 import { AvisosDiario } from "../diario/AvisosDiario";
@@ -127,24 +126,15 @@ export function Ajustes() {
   );
 }
 
-/** La elección de cookies, para cambiarla cuando se quiera (spec del hito 11, §6.1), y el enlace a los textos legales. */
+/** Las cookies (ninguna que pida permiso: sin píxeles, auditoría del 2026-11-04, §3.1.1) y el enlace a los textos legales. */
 function SeccionCookies() {
-  const { hayPixeles, decision, quien, varios, abrirAviso } = useCookies();
   return (
     <section aria-labelledby="cookies" className="flex flex-col gap-2">
       <h2 id="cookies" className={titulo}>{T.cookies.titulo}</h2>
-      {hayPixeles ? (
-        <>
-          <p className="text-sm">{T.cookies.eleccion(decision)}</p>
-          <p className="text-xs text-gris">{varios ? T.cookies.nota(quien) : T.cookies.notaUno(quien)}</p>
-          <Boton variante="secundario" className="self-start" onClick={abrirAviso}>{T.cookies.cambiar}</Boton>
-        </>
-      ) : (
-        <p className="text-sm">
-          {T.cookies.sinPixeles}{" "}
-          <Link to="/legal/cookies" className="font-bold underline underline-offset-2">{T.cookies.masInfo}</Link>
-        </p>
-      )}
+      <p className="text-sm">
+        {T.cookies.sinPixeles}{" "}
+        <Link to="/legal/cookies" className="font-bold underline underline-offset-2">{T.cookies.masInfo}</Link>
+      </p>
       <Link to="/legal" className="self-start text-sm font-bold underline underline-offset-2">{T.cookies.legal}</Link>
     </section>
   );

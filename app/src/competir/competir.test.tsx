@@ -51,7 +51,10 @@ describe("Competir", () => {
     expect(await screen.findByText("Estás oculto en los rankings: deja de ocultarte en Ajustes para jugar el torneo.")).toBeInTheDocument();
     segundo.unmount();
     renderizar("/competir", { cliente: invitado, acceso: accesoInvitado });
-    expect(await screen.findByText("Regístrate gratis para competir en el torneo semanal y retar a tus amigos")).toBeInTheDocument();
+    // sin repetir «Regístrate gratis» en el título y en el texto, y diciendo que un duelo sí se acepta sin cuenta
+    // (auditoría del 2026-11-04, §3.4.5)
+    expect(await screen.findByText(/El torneo semanal y los retos a tus amigos son para cuentas registradas/)).toHaveTextContent(/aceptar el duelo sin cuenta/);
+    expect(screen.getAllByText(/Regístrate gratis/)).toHaveLength(1);
   });
 
   it("Inicio enseña la tarjeta del torneo y ya no la sección «Próximamente»", async () => {

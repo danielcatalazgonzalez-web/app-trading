@@ -257,11 +257,16 @@ function CuentaLista({ cliente, acceso, yoInicial, children }: { cliente: Client
         await limpiarDispositivo();
         window.location.assign("/bienvenida");
       },
-      // Primero los datos del servidor (lo importante); después la cuenta de acceso y el dispositivo.
+      // Primero los datos del servidor (lo importante); después la cuenta de acceso y el dispositivo. El dispositivo se
+      // limpia aunque falle el acceso (con email, Firebase puede pedir volver a entrar): los datos ya no están, y la copia
+      // local tampoco debe quedarse (auditoría del 2026-11-04, §3.1.4).
       async borrar() {
         await cliente.borrarCuenta();
-        await acceso.borrarAcceso();
-        await limpiarDispositivo();
+        try {
+          await acceso.borrarAcceso();
+        } finally {
+          await limpiarDispositivo();
+        }
         window.location.assign("/bienvenida");
       },
     };

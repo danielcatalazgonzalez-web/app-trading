@@ -71,6 +71,9 @@ describe("gráfico de velas", () => {
     render(<Grafico {...props()} />);
     expect(rangos).toEqual([{ from: 0, to: 52 }]);   // 40 velas de antes y 13 de hueco
     expect(graficos[0].timeScale.shiftVisibleRangeOnNewBar).toBe(false);   // el hueco lo lleva el gráfico, no la librería
+    // con el borde izquierdo fijo, la librería mete dentro la primera etiqueta: antes salía «3:00» por «23:00»
+    // (auditoría del 2026-11-04, §6.4.2)
+    expect(graficos[0].timeScale.fixLeftEdge).toBe(true);
   });
 
   it("al revelar, el «después» rellena el hueco y luego abre el gráfico, sin saltos ni al terminar", () => {

@@ -242,14 +242,14 @@ export async function otroNavegador(browser: Browser, info: TestInfo): Promise<B
 }
 
 /**
- * Píxeles de mentira (spec del hito 11, §11): pone identificadores falsos de Meta, TikTok y Web Analytics (la build
- * local los lee de «pruebas-pixeles»), intercepta sus dominios con un JS vacío y apunta cada petición, y apunta
- * cualquier bloqueo de la CSP. Los scripts falsos no leen la cola, así que `fbq.queue` guarda todo lo enviado.
+ * Terceros vigilados: pone un token falso de Web Analytics (la build local lo lee de «pruebas-analitica»), intercepta con
+ * un JS vacío Web Analytics y los dominios de Meta y TikTok (ya sin píxeles, auditoría del 2026-11-04, §3.1.1: no debe
+ * ir nada allí) y apunta cada petición y cualquier bloqueo de la CSP.
  */
-export async function conPixelesFalsos(context: BrowserContext): Promise<{ peticiones: string[]; violaciones: string[] }> {
+export async function vigilarTerceros(context: BrowserContext): Promise<{ peticiones: string[]; violaciones: string[] }> {
   const peticiones: string[] = [];
   const violaciones: string[] = [];
-  await context.addInitScript(() => localStorage.setItem("pruebas-pixeles", JSON.stringify({ meta: "111", tiktok: "AAA", analitica: "tok" })));
+  await context.addInitScript(() => localStorage.setItem("pruebas-analitica", "tok"));
   for (const dominio of ["connect.facebook.net", "analytics.tiktok.com", "www.facebook.com", "static.cloudflareinsights.com", "cloudflareinsights.com"]) {
     await context.route(`https://${dominio}/**`, (ruta) => {
       peticiones.push(ruta.request().url());
@@ -267,5 +267,5 @@ export async function conPixelesFalsos(context: BrowserContext): Promise<{ petic
   return { peticiones, violaciones };
 }
 
-/** Las peticiones a Meta o TikTok (Web Analytics no cuenta: no pide permiso). */
+/** Las peticiones a Meta o TikTok (Web Analytics no cuenta: no usa cookies). */
 export const dePixeles = (peticiones: string[]) => peticiones.filter((u) => /facebook|tiktok/.test(u));

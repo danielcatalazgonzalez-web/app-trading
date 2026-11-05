@@ -53,12 +53,16 @@ export async function guardarSuscripcion(request: Request, env: Env, usuario: Us
   if (!bien) throw new ErrorHttp(400, "peticion", "Suscripción no válida");
   const { endpoint, keys, zona, horaAviso, recordatorio } = datos.data;
   const ahora = Date.now();
+  // Una suscripción que ya existe solo cambia de dueño si llega con sus mismas claves (el mismo navegador que entra con otra
+  // cuenta): con solo conocer la URL ya no se la queda nadie (auditoría del 2026-11-04, §3.1.3). Si no, no cambia nada.
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO suscripciones_push (endpoint, usuario, p256dh, auth, zona, hora_aviso, recordatorio, proximo_aviso, proximo_recordatorio, creada)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (endpoint) DO UPDATE SET usuario = excluded.usuario, p256dh = excluded.p256dh, auth = excluded.auth, zona = excluded.zona,
         hora_aviso = excluded.hora_aviso, recordatorio = excluded.recordatorio, proximo_aviso = excluded.proximo_aviso,
-        proximo_recordatorio = excluded.proximo_recordatorio`)
+        proximo_recordatorio = excluded.proximo_recordatorio
+      WHERE suscripciones_push.usuario = excluded.usuario
+         OR (suscripciones_push.p256dh = excluded.p256dh AND suscripciones_push.auth = excluded.auth)`)
       .bind(endpoint, usuario.id, keys.p256dh, keys.auth, zona, horaAviso, recordatorio ? 1 : 0, proximoInstante(zona, horaAviso, ahora),
             recordatorio ? proximoInstante(zona, HORA_RECORDATORIO, ahora) : null, new Date(ahora).toISOString()),
     env.DB.prepare(`DELETE FROM suscripciones_push WHERE usuario = ?1 AND endpoint NOT IN (

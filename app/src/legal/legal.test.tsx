@@ -84,18 +84,18 @@ describe("páginas legales", () => {
     expect(container.querySelector("#apodos")).not.toBeNull();
   });
 
-  it("sin píxeles, la página de cookies dice que no hay cookies con permiso y no ofrece cambiar", async () => {
-    renderizar("/legal/cookies");
-    expect(await screen.findByText(/no usa ninguna cookie que necesite tu permiso/)).toBeInTheDocument();
+  it("la página de cookies dice que no hay cookies con permiso y no ofrece cambiar nada, aunque la build traiga píxeles", async () => {
+    vi.stubEnv("VITE_PIXEL_META", "111");   // ya no se leen: la app no tiene píxeles (auditoría del 2026-11-04, §3.1.1)
+    const { container } = renderizar("/legal/cookies");
+    expect(await screen.findByText(/no usa cookies de publicidad ni de terceros que necesiten tu permiso/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cambiar tu elección" })).toBeNull();
+    expect(container.textContent).not.toMatch(/Meta|TikTok|píxel/);
   });
 
-  it("con píxeles, la página de cookies abre el aviso con Cambiar tu elección", async () => {
-    vi.stubEnv("VITE_PIXEL_META", "111");
-    localStorage.setItem("consentimiento-cookies", JSON.stringify({ decision: "rechazar", fecha: new Date().toISOString(), version: "meta" }));
-    renderizar("/legal/cookies");
-    await userEvent.click(await screen.findByRole("button", { name: "Cambiar tu elección" }));
-    expect(await screen.findByRole("region", { name: "Aviso de cookies" })).toBeInTheDocument();
+  it("la privacidad ya no nombra a Meta ni a TikTok", async () => {
+    const { container } = renderizar("/legal/privacidad");
+    await screen.findByRole("heading", { level: 1, name: "Privacidad" });
+    expect(container.textContent).not.toMatch(/Meta|TikTok|píxel/);
   });
 });
 

@@ -107,25 +107,25 @@ Firebase puede borrar solo las cuentas anónimas, y por lo que se sabe lo hace a
 
 ---
 
-## 3. Píxeles, analítica y textos legales (del hito 11)
+## 3. Analítica y textos legales (del hito 11)
 
-La app ya lo tiene todo construido y apagado. Para publicar la primera versión basta con los textos legales; los píxeles, cuando quieras medir anuncios.
+La app ya lo tiene todo construido y apagado. Para publicar la primera versión basta con los textos legales.
 
 ### 3.1 Cloudflare Web Analytics (sin cookies)
 1. Cloudflare → **Analytics & Logs** → **Web Analytics** → **Add a site** → tu dirección `app.<algo>.workers.dev`.
 2. Elige la instalación manual con el fragmento de JavaScript y copia solo el **token** del fragmento (es público: va dentro de la app) → **📋 Para Claude.** Yo lo pongo en `VITE_CF_ANALYTICS`.
 
-### 3.2 Píxeles de Meta y TikTok (cuando vayas a anunciarte)
-1. **Meta:** Administrador de eventos → **Conectar orígenes de datos** → **Web** → crea el píxel. Copia su identificador, un número → **📋 Para Claude** (`VITE_PIXEL_META`).
-2. **TikTok:** TikTok Ads Manager → **Herramientas** → **Eventos** → **Eventos web** → crea el píxel con instalación manual. Copia su ID → **📋 Para Claude** (`VITE_PIXEL_TIKTOK`).
-3. En los dos, deja **apagada** la coincidencia avanzada («Advanced Matching»): la app no les manda el email ni ningún dato de la cuenta.
+### 3.2 Sin píxeles de Meta ni TikTok
+La app ya no tiene píxeles (auditoría del 2026-11-04, §3.1.1; decisión tuya): corrían en el mismo origen que la app y, si su
+CDN se veía comprometido, podían leer la sesión de Firebase. Sin ellos no hay aviso de cookies. Si un día quieres medir
+anuncios, lo seguro es la API de conversiones de cada uno desde el servidor, no sus scripts en la app.
 
-Con cualquiera de los dos identificadores, la app enseña el aviso de cookies. Al ponerlos, yo compruebo la política de seguridad (CSP) con los scripts de verdad, porque las pruebas usan unos falsos, y relleno en la página de cookies qué cookies ponen y cuánto duran (el hueco `cookiesTerceros`). Tú instalas en Chrome las extensiones **Meta Pixel Helper** y **TikTok Pixel Helper**, y entre los dos comprobamos que llegan la visita de página y «registro completado», y qué cookies ponen (las que la app borra al rechazar tienen que estar todas).
-
-Una cosa más: el servidor apunta la IP de las peticiones que rechaza, para detectar ataques. Si activamos los registros de Cloudflare (Workers Logs), quedan unos días; la página de privacidad ya lo dice.
+Una cosa más: el servidor apunta la IP de las peticiones que rechaza y parecen un ataque (no la de la primera visita ni la
+de las reglas del juego). Si activamos los registros de Cloudflare (Workers Logs), quedan unos días; la página de
+privacidad ya lo dice.
 
 ### 3.3 Los huecos de los textos legales
-Están todos en `app/src/legal/huecos.ts`: titular, NIF, domicilio, email de contacto, nombre de la app, dominio, fecha de la última actualización, dónde guarda Cloudflare la base de datos, las transferencias fuera de la UE, las cookies de Meta y TikTok y el tribunal. Estos datos salen publicados en el aviso legal, así que me los puedes pegar en el chat.
+Están todos en `app/src/legal/huecos.ts`: titular, NIF, domicilio, email de contacto, nombre de la app, dominio, fecha de la última actualización, dónde guarda Cloudflare la base de datos, las transferencias fuera de la UE, los días de las copias de seguridad (según el plan) y el tribunal. Estos datos salen publicados en el aviso legal, así que me los puedes pegar en el chat.
 
 Cuando estén, `npm run huecos-legales -w @app/app` tiene que decir que no queda ninguno. En el 3b conecto ese comando a la publicación, para que se niegue a publicar si queda alguno.
 
@@ -137,7 +137,7 @@ Cuando estén, `npm run huecos-legales -w @app/app` tiene que decir que no queda
 - la **Site Key** de Turnstile;
 - `apiKey`, `authDomain`, `projectId` y `appId` de Firebase;
 - si la limpieza de invitados de Firebase estaba apagada (2.7);
-- los datos de los textos legales (3.3) y, si ya los tienes, el token de Web Analytics y los identificadores de los píxeles;
+- los datos de los textos legales (3.3) y, si ya lo tienes, el token de Web Analytics;
 - y dime que `api/.env.publicar` ya tiene los tres valores rellenos (sin pegarlos).
 
 Con eso escribo el plan del 3b, preparo la configuración de producción, subo los setups y publico. La clave secreta de Turnstile la mando yo a Cloudflare directamente desde el fichero, sin que aparezca en ningún sitio.

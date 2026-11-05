@@ -14,13 +14,17 @@ describe("datos del setup", () => {
     render(<DatosSetup antes={antes()} nivel={1} zona="UTC" />);
     expect(screen.getByText("COMPRA")).toBeInTheDocument();
     expect(screen.getByText("USD/JPY")).toBeInTheDocument();
-    expect(screen.getByText("Intradía · Cruce de MACD · Mié 00:50")).toBeInTheDocument();
+    // sin día de la semana: el catálogo lo lleva fijo para no dar pistas de la fecha (auditoría del 2026-11-04, §3.2.3)
+    expect(screen.getByText("Intradía · Cruce de MACD · 00:50")).toBeInTheDocument();
     // en euros con 1 lote (8,1 pips × 1.000 ¥ × 0,0058) y, entre paréntesis, la distancia
     expect(dato("Stop")).toHaveTextContent("−47 € (−8,1 pips)");
     expect(within(dato("Stop")).getByText("(−8,1 pips)")).toBeInTheDocument();
     expect(dato("Objetivo")).toHaveTextContent("+70 € (+12,1 pips)");
     expect(dato("Ratio")).toHaveTextContent("1:1,5");
     expect(screen.getByText("1 lote = 100.000 USD · cambio aproximado")).toBeInTheDocument();
+    // el resultado descuenta el spread y el objetivo no: dicho aquí, «+70 €» y luego «+64 €» no parece un robo
+    // (auditoría del 2026-11-04, §3.4.2)
+    expect(screen.getByText("Sin contar el spread: al cerrar, el resultado lo descuenta.")).toBeInTheDocument();
   });
 
   it("en una venta, el stop va arriba (+) y el objetivo abajo (−), pero el stop sigue siendo una pérdida y el objetivo una ganancia", () => {

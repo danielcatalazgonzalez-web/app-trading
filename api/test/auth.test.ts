@@ -49,7 +49,9 @@ describe("autenticación", () => {
   ])("un token %s da 401", async (_nombre, opciones) => {
     const r = await pedir("GET", "/api/yo", { token: await token(opciones) });
     expect(r.status).toBe(401);
-    expect(await r.json()).toEqual({ error: "Token no válido", codigo: "token" });
+    // el caducado, con su propio código: es uso normal y el registro no apunta su IP (auditoría del 2026-11-04, §3.1.2)
+    expect(await r.json()).toEqual(_nombre === "caducado"
+      ? { error: "El pase ha caducado", codigo: "token_caducado" } : { error: "Token no válido", codigo: "token" });
   });
 
   it("un token alterado da 401", async () => {

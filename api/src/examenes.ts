@@ -197,11 +197,20 @@ export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promis
   return revision;
 }
 
-/** Los puntos de cada setup contestado del examen que puntuó (lo perdido con los que faltaban va en el cambio total). */
-async function puntosDe(db: D1Database, sesionId: string): Promise<Record<string, number>> {
-  const { results } = await db.prepare(`SELECT setup, puntos FROM respuestas WHERE sesion = ? AND puntua = 1 AND decision <> '${SIN_RESPUESTA}'`)
-    .bind(sesionId).all<{ setup: string; puntos: number }>();
-  return Object.fromEntries(results.map((f) => [f.setup, f.puntos]));
+/**
+ * Los puntos de cada setup contestado del examen que puntuó y, aparte, lo que restaron los que faltaban al cerrarlo
+ * incompleto: sin ellos, la revisión enseñaba menos de la mitad de lo perdido (auditoría del 2026-11-04, §6.3). Null si
+ * no faltaba ninguno (o aún no puntuó).
+ */
+async function puntosDe(db: D1Database, sesionId: string):
+  Promise<{ puntos: Record<string, number>; puntosSinRespuesta: { setups: number; puntos: number } | null }> {
+  const { results } = await db.prepare("SELECT setup, decision, puntos FROM respuestas WHERE sesion = ? AND puntua = 1")
+    .bind(sesionId).all<{ setup: string; decision: string; puntos: number }>();
+  const faltaban = results.filter((f) => f.decision === SIN_RESPUESTA);
+  return {
+    puntos: Object.fromEntries(results.filter((f) => f.decision !== SIN_RESPUESTA).map((f) => [f.setup, f.puntos])),
+    puntosSinRespuesta: faltaban.length ? { setups: faltaban.length, puntos: faltaban.reduce((a, f) => a + f.puntos, 0) } : null,
+  };
 }
 
 /**
@@ -240,7 +249,7 @@ export async function terminarExamen(env: Env, usuario: Usuario, id: string): Pr
   const s = await examenDe(env.DB, usuario, id);
   const revision = await cerrarExamen(env.DB, s);
   const { cambio } = await puntuarPendientes(env.DB, usuario, Date.now());
-  return json({ ...revision, id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), puntos: await puntosDe(env.DB, id),
+  return json({ ...revision, id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), ...await puntosDe(env.DB, id),
                 puntuacion: cambio });
 }
 
@@ -249,7 +258,7 @@ export async function verRevision(env: Env, usuario: Usuario, id: string): Promi
   const s = await examenDe(env.DB, usuario, id);
   if (s.estado !== "terminada" || !s.revision) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   await puntuarPendientes(env.DB, usuario, Date.now());
-  return json({ ...JSON.parse(s.revision), id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), puntos: await puntosDe(env.DB, id) });
+  return json({ ...JSON.parse(s.revision), id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), ...await puntosDe(env.DB, id) });
 }
 
 /** El examen a medias del usuario, para seguirlo desde cualquier dispositivo; 204 si no hay. */

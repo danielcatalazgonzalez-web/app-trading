@@ -111,6 +111,8 @@ export interface Posicion {
   comparables: number;
 }
 export type RevisionConPosicion = RevisionExamen & { id: string; posicion: Posicion; puntos?: Record<string, number>;
+  /** Lo que restaron los que faltaban al cerrar un examen incompleto (auditoría del 2026-11-04, §6.3); null sin ninguno. */
+  puntosSinRespuesta?: { setups: number; puntos: number } | null;
   puntuacion?: CambioPuntuacion | null };
 
 export interface ExamenActual {

@@ -45,7 +45,7 @@ describe("revisión del examen", () => {
       veredicto: { estado: "verde", ventaja: 0.21, p: 0.08, n: 30, operaciones: 14 }, posicion: { percentil: 64, comparables: 80 },
       fuerte: { dimension: "activo", valor: "xauusd", decisiones: 9, ventaja: 0.5 } }) } });
     expect(await screen.findByText("Ventaja sólida")).toBeInTheDocument();
-    expect(screen.getByText("+0,21 R por operación frente al azar · probabilidad de que sea suerte: 8 %")).toBeInTheDocument();
+    expect(screen.getByText("+0,21 R por operación frente al azar · si fuera azar, saldría algo así 8 de cada 100 veces")).toBeInTheDocument();
     expect(screen.getByText("Mejor que el 64 % de los exámenes de 30 setups de nivel 1")).toBeInTheDocument();
     expect(await screen.findByText("Activo: Oro")).toBeInTheDocument();
     const repaso = screen.getByRole("list", { name: "Repaso" });
@@ -72,6 +72,21 @@ describe("revisión del examen", () => {
     renderizar("/examenes/e1", { cliente: { revision: revisionFalla } });
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Aún no se distingue del azar")).toBeInTheDocument();
+  });
+
+  it("en un examen incompleto, los puntos incluyen lo restado por los que faltaban, y lo desglosa (auditoría del 2026-11-04, §6.3)", async () => {
+    renderizar("/examenes/e1", { cliente: { revision: async () => revision({ completa: false, respondidas: 3,
+      puntos: { aaaaaaaaaaa2: -100, aaaaaaaaaaa3: -30, aaaaaaaaaaa4: -20 }, puntosSinRespuesta: { setups: 27, puntos: -305 } }) } });
+    // antes: «−150», y el cambio real era −455
+    const linea = await screen.findByText(/Puntos de este examen/);
+    expect(linea).toHaveTextContent("−455");
+    expect(linea).toHaveTextContent("−150 por tus respuestas y −305 por las 27 que faltaban");
+  });
+
+  it("con 0 respondidas, la línea de puntos sale igual, con lo restado por todas (auditoría del 2026-11-04, §6.3)", async () => {
+    renderizar("/examenes/e1", { cliente: { revision: async () => revision({ completa: false, respondidas: 0, puntos: {},
+      puntosSinRespuesta: { setups: 30, puntos: -480 } }) } });
+    expect(await screen.findByText(/Puntos de este examen/)).toHaveTextContent("−480");
   });
 
   it("con puntuación: el cambio de cada setup y el total del examen (spec del hito 8, §9)", async () => {

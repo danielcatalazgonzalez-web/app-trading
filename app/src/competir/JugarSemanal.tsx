@@ -42,7 +42,7 @@ export function JugarSemanal() {
   const acabar = useCallback(() => setFase("fin"), []);
 
   const titulo = <h1 className="font-titular text-4xl">{T.semanal.titulo}</h1>;
-  if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6">{titulo}<BloqueoInvitado motivo={T.candados.competir} texto={T.candados.competir} /></section>;
+  if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6">{titulo}<BloqueoInvitado motivo={T.candados.competir} texto={T.competir.invitado} /></section>;
   if (fase === "cargando") return <Cargando etiqueta={T.semanal.cargando} />;
   if (fase === "error") {
     return <Vacio icono={WifiOff} titulo={T.semanal.titulo} texto={T.semanal.error}

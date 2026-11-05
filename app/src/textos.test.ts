@@ -53,7 +53,9 @@ describe("al partir la línea, lo que va junto no se separa (espacio que no se p
   });
 
   it("los porcentajes fijos del reto y del veredicto", () => {
-    expect(T.veredicto.menosDeUno).toBe("menos del 1\u00a0%");
+    // el valor p no es «la probabilidad de que sea suerte» (auditoría del 2026-11-04, §6.2)
+    expect(T.veredicto.menosDeUno).toBe("menos de 1 de cada 100 veces");
+    expect(T.veredicto.frase("+0,21 R", "8 de cada 100 veces")).not.toMatch(/suerte/);
     expect(T.fondeo.motivos.limite_diario).toBe("Tocaste el límite diario (−5\u00a0%).");
   });
 });

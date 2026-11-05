@@ -13,7 +13,7 @@ import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { getPlatformProxy } from "wrangler";
 import { conReintentos, planCarga, sentenciasInsercion } from "./plan-carga.ts";
 import { imprimirReserva } from "./reserva.ts";
-import { SALIDA, escribirResumen, leerActivo, leerActivos } from "./salida.ts";
+import { SALIDA, escribirResumen, idsReservados, leerActivo, leerActivos } from "./salida.ts";
 
 const RAIZ = path.resolve(import.meta.dirname, "..");
 const ESTADO = path.join(RAIZ, ".wrangler", "state");
@@ -77,6 +77,7 @@ const { env, dispose } = await getPlatformProxy<{ DB: D1Database; SETUPS: R2Buck
 const apunte = leerApunte() ?? {};
 let setups = 0;
 let subidos = 0;
+let reservados = new Set<string>();
 try {
   for (const id of plan.activos) {
     const { filas, ficheros, sinTiempos } = await leerActivo(SALIDA, id);
@@ -98,8 +99,9 @@ try {
   // la reserva del reto diario (hito 6), tras cualquier carga: elige el bloque de los activos nuevos y vuelve a marcar
   // el de los recargados (el «upsert» lo devuelve a público)
   await imprimirReserva(env.DB);
+  reservados = await idsReservados(env.DB);
 } finally {
   await dispose();
 }
-const resumen = await escribirResumen();
+const resumen = await escribirResumen(reservados);
 console.log(`Cargados ${setups} setups y ${subidos} ficheros en ${minutos()} min. Resumen de la app: ${resumen.total} setups públicos.`);

@@ -29,6 +29,7 @@ export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boo
   const navegar = useNavigate();
   const [datos, setDatos] = useState<{ duelos: FilaDuelo[]; balance: { ganados: number; empatados: number; perdidos: number } } | null>(null);
   const [creando, setCreando] = useState(false);
+  const [sinApodo, setSinApodo] = useState(false);
 
   useEffect(() => {
     if (cuenta.anonimo) return;
@@ -46,8 +47,10 @@ export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boo
       await compartirEnlace(`${location.origin}/duelo/${v.codigo}`, T.duelo.textoCompartir, avisar);
       navegar(`/duelo/${v.codigo}`);
     } catch (e) {
-      // sin apodo, con 10 abiertos o sin setups, la API dice por qué y qué hacer
-      avisar(e instanceof ErrorApi && MOTIVOS_CREAR.includes(e.codigo) ? e.message : T.duelo.errorCrear, "aviso");
+      // sin apodo, el enlace para elegirlo, como la tarjeta del torneo (auditoría del 2026-11-04, §3.4.3); con 10 abiertos
+      // o sin setups, la API dice por qué
+      if (e instanceof ErrorApi && e.codigo === "sin_apodo") setSinApodo(true);
+      else avisar(e instanceof ErrorApi && MOTIVOS_CREAR.includes(e.codigo) ? e.message : T.duelo.errorCrear, "aviso");
     } finally {
       setCreando(false);
     }
@@ -81,6 +84,7 @@ export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boo
         )}
         {!soloPendientes && ganados + empatados + perdidos > 0 && <p className="text-sm text-tinta-2">{T.duelo.balance(ganados, empatados, perdidos)}</p>}
         {!soloPendientes && <Boton variante="principal" disabled={creando} onClick={() => void retar()}>{creando ? T.duelo.creando : T.duelo.retar}</Boton>}
+        {sinApodo && <Link to="/ajustes" className="text-sm underline">{T.duelo.sinApodo}</Link>}
       </div>
     </section>
   );

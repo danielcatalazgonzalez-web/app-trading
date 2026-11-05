@@ -27,10 +27,12 @@ export function explicar(antes: SetupAntes, direccion: Direccion): Explicacion {
   const nivel = T.explicacion.niveles[e.dificultad] ?? e.dificultad;
   let dificultad = `${nivel}.`;
   if (volatilidad === 0 || volatilidad === 1) {
+    // la volatilidad extrema son las dos colas (por debajo del percentil 10 o por encima del 90, fabrica/contexto.py):
+    // se dice cuál, o «volatilidad baja» y «era extrema» parecían contradecirse (auditoría del 2026-11-04, §6.4.1)
     const motivos = [
       contra ? T.explicacion.motivoContexto : "",
       indicadoresContra ? T.explicacion.motivoIndicadores : "",
-      volatilidad ? T.explicacion.motivoVolatilidad : "",
+      volatilidad ? T.explicacion.motivoVolatilidad(e.volatilidad) : "",
     ].filter(Boolean);
     dificultad = `${nivel}: ${motivos.length ? unir(motivos) : T.explicacion.todoAcompana}.`;
   }
