@@ -44,7 +44,7 @@ export async function verFinalReto(env: Env, usuario: Usuario, id: string): Prom
     // la ventana [desde, hasta) no incluye su fin, que no tiene por qué ser medianoche: el último día es el de un instante antes
     desde: f.desde.slice(0, 10), hasta: new Date(Date.parse(f.hasta) - 1).toISOString().slice(0, 10),
     motivo: f.motivo, pct: f.pct ?? 0, saldo: f.saldo, curva, revision, modo: f.modo,
-    ...(t ? { temporada: t.temporada, estadoTorneo: t.estado, torneo: await infoConPuesto(env.DB, t, usuario.id) } : {}),
+    ...(t ? { temporada: t.temporada, estadoTorneo: t.estado, torneo: await infoConPuesto(env, t, usuario.id) } : {}),
   };
   return json(final);
 }

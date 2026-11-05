@@ -14,6 +14,7 @@ import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
 import { bajoTopeSesiones, comprobarLimiteSesiones, errorTopeSesiones, sentenciasSesionSetups, setupsReservados } from "./sesiones";
 import { type FilaTorneo, type InfoTorneo, cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoConPuesto, temporadaActual, torneoNuevo } from "./torneo";
+import type { LectorRankings } from "./rankings";
 
 const DIA_MS = 86_400_000;
 const VENTANA_TORNEO = 4000;   // filas del índice (reserva, azar) por tramo: con ~30 % de difíciles, sobran para la lista
@@ -151,8 +152,8 @@ export function estadoReto(f: FilaReto, lista: SetupLista[], torneo?: VistaTorne
 }
 
 /** La vista del torneo de una cuenta: su información, con su fila en el ranking, y la fecha de hoy en su zona. */
-export async function vistaTorneo(db: D1Database, t: FilaTorneo, usuarioId: string, ahora = Date.now()): Promise<VistaTorneo> {
-  return { info: await infoConPuesto(db, t, usuarioId), hoy: fechaLocal(t.zona, ahora) };
+export async function vistaTorneo(env: LectorRankings, t: FilaTorneo, usuarioId: string, ahora = Date.now()): Promise<VistaTorneo> {
+  return { info: await infoConPuesto(env, t, usuarioId), hoy: fechaLocal(t.zona, ahora) };
 }
 
 interface FilaCandidata { id: string; activo: string; momento: string; cierre: number; visto: number }
@@ -273,7 +274,7 @@ export async function crearReto(request: Request, env: Env, usuario: Usuario): P
     dia: null, respondidos: 0, desde: mes.desde, hasta: mes.hasta, ultima: ahora, motivo: null, pct: null, terminada: null, modo,
   };
   const lista = mes.lista.map((s, orden) => ({ setup: s.id, orden, activo: s.activo, momento: s.momento }));
-  const vista = zona !== null ? await vistaTorneo(env.DB, torneoNuevo(temporada, zona), usuario.id) : undefined;
+  const vista = zona !== null ? await vistaTorneo(env, torneoNuevo(temporada, zona), usuario.id) : undefined;
   return json(estadoReto(fila, lista, vista), 201);
 }
 
@@ -286,5 +287,5 @@ export async function retoActual(env: Env, usuario: Usuario, modo: string | null
   const f = await retoAbierto(env.DB, usuario.id, modo ?? "libre");
   if (!f) return new Response(null, { status: 204 });
   const t = f.modo === "torneo" ? await filaTorneo(env.DB, f.sesion) : null;
-  return json(estadoReto(f, await listaDeReto(env.DB, f.sesion), t ? await vistaTorneo(env.DB, t, usuario.id) : undefined));
+  return json(estadoReto(f, await listaDeReto(env.DB, f.sesion), t ? await vistaTorneo(env, t, usuario.id) : undefined));
 }

@@ -345,7 +345,7 @@ export async function verRango(env: Env, usuario: Usuario): Promise<Response> {
   ]);
   const vista = vistaDe(jugadorDe(fila));
   const { siguiente } = rangoDe(vista.puntuacion);
-  const leyenda = vista.calibrando === null && await esLeyenda(env.DB, usuario.id, vista.puntuacion);
+  const leyenda = vista.calibrando === null && await esLeyenda(env, usuario.id, vista.puntuacion);
   const mejor = fila?.temporada === temporada.clave && fila.maxima != null ? insigniaDe(fila.maxima) : null;
   return json({ ...vista, leyenda, siguiente: siguiente === null ? null : Math.ceil(siguiente), grafica,
                 temporada: { clave: temporada.clave, cierra: iso(temporada.fin) }, mejor, insignias, medallas });

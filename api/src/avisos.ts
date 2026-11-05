@@ -18,12 +18,17 @@ import { cerrarSemanal, prepararSemanal, puntuarSemanal, semanaDe, semanasPorCer
 import { caducarDuelos } from "./duelos";
 import { medallasCompetitivo } from "./medallas";
 import { cerrarMetricas } from "./metricas";
+import { contarConsultasD1 } from "./presupuesto";
 import { type Aviso, avisarUsuarios, deB64u, endpointValido, enviarAviso, horaLocal } from "./push";
 
 export const LOTE_AVISOS = 50;
 export const MAX_SUSCRIPCIONES = 5;
 const DIAS_PREPARADOS = 7;
 const AVISO_RESERVA = 150;   // 30 días de retos: por debajo, aviso en el registro del Worker
+/** Las consultas de una pasada: D1 admite unas 50 por ejecución en el plan gratuito; esto deja margen. */
+export const PRESUPUESTO_PASADA = 45;
+/** Retos diarios preparados por pasada, como mucho: al publicar faltan 9, y cada uno cuesta unas 9 consultas (arnés G). */
+export const RETOS_POR_PASADA = 2;
 
 /** GET /api/push/clave: la clave pública VAPID (503 si el servidor no tiene claves). */
 export async function claveAvisos(env: Env): Promise<Response> {
@@ -174,14 +179,17 @@ async function paso<T>(nombre: string, hacer: () => Promise<T>, siFalla: T): Pro
 
 /**
  * La tarea programada (cron cada 15 minutos; en las pruebas, a mano). Cada paso va aparte: si uno falla, los demás
- * siguen. La reserva se cuenta solo cuando acaba de preparar retos. Del mantenimiento (las competiciones, los invitados
- * inactivos y la medición), solo el primero que tiene trabajo (spec del hito 9, §4). Los invitados se borran de 50 en 50 (auditoría del
- * 2026-10-28, §3.3), buscados por un índice de solo invitados, sin recorrer los usuarios.
+ * siguen. La reserva se cuenta solo cuando acaba de preparar retos. Toda la pasada va con un presupuesto de consultas
+ * (auditoría del 2026-11-04, §3.2.4 y §3.3.4): los retos, de 2 en 2; y del mantenimiento, todos los pasos que quepan,
+ * cada uno con lo más que puede gastar. Los invitados se borran de 50 en 50 (auditoría del 2026-10-28, §3.3), buscados
+ * por un índice de solo invitados, sin recorrer los usuarios.
  */
-export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeof fetch):
+export async function tareaProgramada(entorno: Env, ahora: number, hacerFetch: typeof fetch):
     Promise<{ preparados: number; avisos: number; recordatorios: number; borradas: number; invitadosBorrados: number }> {
+  const medido = contarConsultasD1(entorno.DB);
+  const env: Env = { ...entorno, DB: medido.db };
   const preparados = await paso("preparar los retos",
-    () => prepararHasta(env.DB, sumarDias(fechaUtc(ahora), DIAS_PREPARADOS), env.DIARIO_INICIO, ahora), 0);
+    () => prepararHasta(env.DB, sumarDias(fechaUtc(ahora), DIAS_PREPARADOS), env.DIARIO_INICIO, ahora, RETOS_POR_PASADA), 0);
 
   const nada = { enviados: 0, borradas: 0 };
   const avisos = await paso("avisos", async () => repartir(env, ahora, hacerFetch, "aviso", await vencidas(env, ahora, "aviso"), (_s, hoy) =>
@@ -205,42 +213,53 @@ export async function tareaProgramada(env: Env, ahora: number, hacerFetch: typeo
       if (libres < AVISO_RESERVA) console.warn(`Reserva del reto diario: quedan ${libres} setups libres (unos ${Math.floor(libres / 5)} días)`);
     }, undefined);
   }
-  // El mantenimiento, de uno en uno (spec del hito 9, §4): en cada pasada, solo el primero que tiene trabajo, por orden de
-  // urgencia. Todo junto (el lunes, o al cambiar de temporada) pasaría de las ~50 consultas que D1 admite por ejecución; así
-  // cada pasada cabe y lo demás sale en las siguientes, cada 15 minutos. Lo que no tiene trabajo cuesta una o dos consultas.
+  // El mantenimiento, con lo que quede del presupuesto. Antes corría solo el primer paso con trabajo, y uno que no acababa
+  // nunca (los avisos del torneo con miles de participantes) dejaba sin correr el borrado de invitados (90 días) y de
+  // eventos (30 días), que promete la política de privacidad (auditoría del 2026-11-04, §3.2.4, arnés I). Ahora corren en
+  // cada pasada todos los que caben, cada uno con lo más que puede gastar (medido en test/mantenimiento.test.ts); lo que
+  // no cabe sale en la siguiente. Primero, esos dos borrados; lo que no tiene trabajo cuesta una o dos consultas.
   let invitadosBorrados = 0;
-  const mantenimiento: [string, () => Promise<number | boolean>][] = [
+  const mantenimiento: [string, number, () => Promise<number | boolean>][] = [
+    ["borrar invitados inactivos", COSTE.invitados, async () => (invitadosBorrados = await borrarInvitadosInactivos(env, ahora))],
+    // la medición (spec del hito 11, §7.2): un día cerrado por pasada o, sin días por cerrar, los eventos de más de 30 días
+    ["cerrar las métricas", COSTE.metricas, () => cerrarMetricas(env.DB, ahora)],
     // la temporada de rango: guardar y reiniciar, una vez por temporada (§5.5)
-    ["cerrar la temporada de rango", () => cerrarTemporadaRango(env.DB, ahora)],
+    ["cerrar la temporada de rango", COSTE.temporadaRango, () => cerrarTemporadaRango(env.DB, ahora)],
     // las cuentas del Competitivo de temporadas ya acabadas y, con todas cerradas, sus medallas (una vez)
-    ["cerrar la temporada del torneo", () => cerrarTemporada(env.DB, ahora)],
-    ["medallas del Competitivo", () => medallasCompetitivo(env.DB, ahora)],
+    ["cerrar la temporada del torneo", COSTE.temporadaTorneo, () => cerrarTemporada(env.DB, ahora)],
+    ["medallas del Competitivo", COSTE.medallas, () => medallasCompetitivo(env.DB, ahora)],
     // el torneo semanal (§7): el de esta semana listo; los acabados, cerrados de uno en uno; sus participantes, puntuados y avisados
-    ["preparar el torneo semanal", async () => {
+    ["preparar el torneo semanal", COSTE.prepararSemanal, async () => {
       const semana = semanaDe(ahora).clave;
       if (await env.DB.prepare("SELECT 1 FROM semanales WHERE semana = ?").bind(semana).first()) return false;
       return prepararSemanal(env.DB, semana);
     }],
-    ["cerrar el torneo semanal", async () => {
-      // uno que falle no frena a los siguientes
+    ["cerrar el torneo semanal", COSTE.cerrarSemanal, async () => {
+      // uno que falle no frena a los siguientes; cerrado uno, el resto en la siguiente pasada
       for (const semana of await semanasPorCerrar(env.DB, ahora)) {
         if (await paso(`cerrar el torneo semanal ${semana}`, () => cerrarSemanal(env, semana, ahora), false)) return true;
       }
       return false;
     }],
-    ["avisar del torneo semanal", () => avisarSemanal(env, ahora, hacerFetch)],
+    ["avisar del torneo semanal", COSTE.avisarSemanal, () => avisarSemanal(env, ahora, hacerFetch)],
     // los duelos que caducaron sin terminar (§8)
-    ["caducar los duelos", () => caducarDuelos(env, ahora)],
-    ["borrar invitados inactivos", async () => (invitadosBorrados = await borrarInvitadosInactivos(env, ahora))],
-    // la medición (spec del hito 11, §7.2): un día cerrado por pasada o, sin días por cerrar, los eventos de más de 30 días
-    ["cerrar las métricas", () => cerrarMetricas(env.DB, ahora)],
+    ["caducar los duelos", COSTE.duelos, () => caducarDuelos(env, ahora, DUELOS_POR_PASADA)],
     // lo último: cada uno puntúa también al entrar en la app, y la tarea recoge a los que no vuelven
-    ["puntuar el torneo semanal", () => puntuarSemanal(env.DB, ahora)],
+    ["puntuar el torneo semanal", COSTE.puntuarSemanal, () => puntuarSemanal(env.DB, ahora)],
   ];
-  // preparar retos ya es lo pesado de la pasada (8 días de golpe al desplegar): el mantenimiento espera a la siguiente
-  if (preparados === 0) for (const [nombre, hacer] of mantenimiento) if (await paso(nombre, hacer, 0)) break;
+  for (const [nombre, coste, hacer] of mantenimiento) {
+    if (medido.consultas() + coste <= PRESUPUESTO_PASADA) await paso(nombre, hacer, 0);
+  }
   return { preparados, avisos: avisos.enviados, recordatorios: recordatorios.enviados, borradas: avisos.borradas + recordatorios.borradas, invitadosBorrados };
 }
+
+/** Duelos caducados que cierra cada pasada: cada uno cuesta unas 6 consultas. */
+const DUELOS_POR_PASADA = 2;
+/** Lo más que gasta cada paso del mantenimiento con trabajo de sobra (medido en test/mantenimiento.test.ts, con margen). */
+export const COSTE = {
+  invitados: 14, metricas: 6, temporadaRango: 10, temporadaTorneo: 14, medallas: 8, prepararSemanal: 6, cerrarSemanal: 14,
+  avisarSemanal: 10, duelos: 14, puntuarSemanal: 24,
+} as const;
 
 /** De día en la zona de la suscripción (de 9 a 22): los avisos del torneo no salen de madrugada. */
 const DE_DIA = { desde: 9, hasta: 22 };

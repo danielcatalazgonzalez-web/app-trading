@@ -175,6 +175,12 @@ export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promis
   const [cierre] = await db.batch([
     db.prepare("UPDATE sesiones SET estado = 'terminada', terminada = ?, completa = ?, revision = ?, ventaja = ? WHERE id = ? AND estado = 'en_curso'")
       .bind(ahora, revision.completa ? 1 : 0, JSON.stringify(revision), revision.veredicto.ventaja, sesion.id),
+    // el recuento del percentil (auditoría del 2026-11-04, §3.3.3): un completo más con su ventaja, solo si lo cerró este lote
+    db.prepare(
+      `INSERT INTO ventajas_examen (nivel, tamano, ventaja, n)
+       SELECT nivel, tamano, ROUND(ventaja, 2), 1 FROM sesiones WHERE id = ? AND terminada = ? AND completa = 1 AND ventaja IS NOT NULL
+       ON CONFLICT (nivel, tamano, ventaja) DO UPDATE SET n = n + 1`,
+    ).bind(sesion.id, ahora),
     // los que faltan, con el examen ya cerrado; si otra petición los apuntó antes, no queda ninguno que añadir
     db.prepare(
       `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
@@ -198,17 +204,24 @@ async function puntosDe(db: D1Database, sesionId: string): Promise<Record<string
   return Object.fromEntries(results.map((f) => [f.setup, f.puntos]));
 }
 
+/**
+ * La posición frente a los demás exámenes completos del mismo tamaño y nivel, del recuento por ventaja (redondeada a la
+ * centésima de R) que se suma al cerrar cada uno: unos cientos de filas como mucho, y no todos los exámenes de la
+ * historia en cada cierre y cada revisión (auditoría del 2026-11-04, §3.3.3). El propio, si es completo, está en el
+ * recuento: se descuenta.
+ */
 async function posicionDe(db: D1Database, sesionId: string, nivel: number, tamano: number): Promise<{ percentil: number | null; comparables: number }> {
-  const propia = await db.prepare("SELECT ventaja, completa FROM sesiones WHERE id = ?").bind(sesionId)
-    .first<{ ventaja: number | null; completa: number }>();
-  const v = propia?.ventaja ?? null;
   const fila = await db.prepare(
-    `SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE ventaja < ?) AS debajo, COUNT(*) FILTER (WHERE ventaja = ?) AS iguales
-     FROM sesiones WHERE tipo = 'examen' AND nivel = ? AND tamano = ? AND completa = 1 AND ventaja IS NOT NULL AND id != ?`,
-  ).bind(v ?? 0, v ?? 0, nivel, tamano, sesionId).first<{ total: number; debajo: number; iguales: number }>();
-  const comparables = fila?.total ?? 0;
-  if (v === null || !propia?.completa) return { percentil: null, comparables };
-  return { percentil: percentil(fila!.debajo, fila!.iguales, comparables), comparables };
+    `WITH propia AS (SELECT ROUND(ventaja, 2) AS v, completa = 1 AND ventaja IS NOT NULL AS cuenta FROM sesiones WHERE id = ?)
+     SELECT (SELECT v FROM propia) AS v, COALESCE((SELECT cuenta FROM propia), 0) AS cuenta,
+            COALESCE(SUM(n), 0) AS total, COALESCE(SUM(n) FILTER (WHERE ventaja < (SELECT v FROM propia)), 0) AS debajo,
+            COALESCE(SUM(n) FILTER (WHERE ventaja = (SELECT v FROM propia)), 0) AS iguales
+     FROM ventajas_examen WHERE nivel = ? AND tamano = ?`,
+  ).bind(sesionId, nivel, tamano).first<{ v: number | null; cuenta: number; total: number; debajo: number; iguales: number }>();
+  const propio = fila?.cuenta ? 1 : 0;
+  const comparables = Math.max(0, (fila?.total ?? 0) - propio);
+  if (!fila || fila.v === null || !propio) return { percentil: null, comparables };
+  return { percentil: percentil(fila.debajo, Math.max(0, fila.iguales - 1), comparables), comparables };
 }
 
 async function examenDe(db: D1Database, usuario: Usuario, id: string): Promise<SesionExamen> {

@@ -1,5 +1,5 @@
 import { render } from "@testing-library/react";
-import { createMemoryRouter } from "react-router";
+import { type RouteObject, createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import type { Acceso } from "../acceso/acceso";
 import type { Cliente } from "../api/cliente";
@@ -18,6 +18,18 @@ export const accesoPrueba: Acceso = {
   completarEnlaceEmail: async () => ({ tipo: "vinculada" }), cerrarSesion: async () => {}, borrarAcceso: async () => {},
 };
 const nunca = () => new Promise<never>(() => {});
+
+/**
+ * Las rutas con sus pantallas ya cargadas: en la app se descargan al entrar en ellas (auditoría del 2026-11-04, §3.3.5),
+ * pero aquí cada prueba ve la misma pantalla al momento, como antes. La carga aparte se prueba de extremo a extremo.
+ */
+async function cargarRutas(rutas: RouteObject[]): Promise<RouteObject[]> {
+  return Promise.all(rutas.map(async ({ lazy, ...ruta }) => {
+    const cargada = typeof lazy === "function" ? await lazy() : {};
+    return { ...ruta, ...cargada, ...(ruta.children ? { children: await cargarRutas(ruta.children) } : {}) } as RouteObject;
+  }));
+}
+const RUTAS_CARGADAS = await cargarRutas(RUTAS);
 
 /**
  * Cliente que da la cuenta por buena (un registrado: sin los límites del invitado) y no responde a nada más: cada
@@ -42,7 +54,7 @@ export const clienteQuieto: Cliente = {
 export function renderizar(ruta: string, { cliente = {}, acceso = {}, bienvenida = false }:
   { cliente?: Partial<Cliente>; acceso?: Partial<Acceso>; bienvenida?: boolean } = {}) {
   if (!bienvenida) localStorage.setItem("bienvenida-vista", "1");
-  const router = createMemoryRouter(RUTAS, { initialEntries: [ruta] });
+  const router = createMemoryRouter(RUTAS_CARGADAS, { initialEntries: [ruta] });
   const completo: Cliente = { ...clienteQuieto, ...cliente };
   return {
     ...render(

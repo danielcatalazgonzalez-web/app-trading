@@ -78,11 +78,12 @@ async function crearReto(db: D1Database, fecha: string, inicio: string): Promise
  * Crea, en orden, los retos que falten hasta `fecha`: desde el día siguiente al último creado, pero nunca antes de
  * ayer (los que ya salieron de la ventana nadie puede jugarlos) ni del primero. Devuelve cuántos creó esta llamada.
  */
-export async function prepararHasta(db: D1Database, fecha: string, inicio: string, ahora = Date.now()): Promise<number> {
+export async function prepararHasta(db: D1Database, fecha: string, inicio: string, ahora = Date.now(), maximo = Infinity): Promise<number> {
   const ultima = await db.prepare("SELECT MAX(fecha) AS fecha FROM retos_diarios").first<{ fecha: string | null }>();
   const desde = [ultima?.fecha ? sumarDias(ultima.fecha, 1) : inicio, sumarDias(fechaUtc(ahora), -1), inicio].sort().at(-1)!;
   let creados = 0;
-  for (let d = desde; d <= fecha; d = sumarDias(d, 1)) {
+  // `maximo`: la tarea programada prepara unos pocos por pasada (auditoría del 2026-11-04, §3.3.4)
+  for (let d = desde; d <= fecha && creados < maximo; d = sumarDias(d, 1)) {
     const creado = await crearReto(db, d, inicio);
     if (creado === null) break;   // reserva agotada: no hay más que crear
     if (creado) creados++;
@@ -184,8 +185,14 @@ export async function responderDiario(env: Env, usuario: Usuario, datos: DatosSe
     }
     return json({ error: "Este setup ya está respondido", codigo: "respondido" }, 409);
   }
-  const cuenta = await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE sesion = ?").bind(datos.id).first<{ n: number }>();
-  if ((cuenta?.n ?? 0) < datos.total) return json({ ok: true }, 201);
+  // lo que hicieron todos en ese setup, sumado aquí: el resultado no cuenta las respuestas de todos (auditoría del
+  // 2026-11-04, §3.3.3)
+  const [, contadas] = await env.DB.batch<{ n: number }>([
+    env.DB.prepare("UPDATE retos_diarios_setups SET jugadores = jugadores + 1, entraron = entraron + ? WHERE setup = ?")
+      .bind(decision === "entraria" ? 1 : 0, setup),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE sesion = ?").bind(datos.id),
+  ]);
+  if ((contadas.results[0]?.n ?? 0) < datos.total) return json({ ok: true }, 201);
   // con la 5.ª (contada tras guardar: dos a la vez no se quedan sin cerrar); la versión sube solo si esta lo cerró
   const instante = Date.now();
   const ahora = new Date(instante).toISOString();
@@ -200,12 +207,10 @@ export async function responderDiario(env: Env, usuario: Usuario, datos: DatosSe
   return json({ ok: true, completado: true }, 201);
 }
 
-/** Lo que hicieron todos en esos setups del reto: cuántos respondieron y cuántos entraron. */
+/** Lo que hicieron todos en esos setups del reto: cuántos respondieron y cuántos entraron (sumados al responder). */
 async function estadisticas(db: D1Database, setups: string[]): Promise<Map<string, { entraron: number; jugadores: number }>> {
   const { results } = await db.prepare(
-    `SELECT r.setup, COUNT(*) AS jugadores, SUM(r.decision = 'entraria') AS entraron
-     FROM respuestas r JOIN sesiones s ON s.id = r.sesion
-     WHERE s.tipo = 'diario' AND r.setup IN (${setups.map(() => "?").join(", ")}) GROUP BY r.setup`,
+    `SELECT setup, jugadores, entraron FROM retos_diarios_setups WHERE setup IN (${setups.map(() => "?").join(", ")})`,
   ).bind(...setups).all<{ setup: string; jugadores: number; entraron: number }>();
   return new Map(results.map((r) => [r.setup, { entraron: r.entraron, jugadores: r.jugadores }]));
 }

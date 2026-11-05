@@ -1,7 +1,7 @@
 import { fechaLocal, fechaUtc, proximoInstante, sumarDias } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { claveAvisos, tareaProgramada } from "../src/avisos";
+import { RETOS_POR_PASADA, claveAvisos, tareaProgramada } from "../src/avisos";
 import type { Env } from "../src/env";
 import { TOPE_CONSULTAS, contarConsultas, decodificarSub, pedir, sembrarReserva, sinTemporadasPorCerrar, token } from "./ayudas";
 import { deB64u, descifrar, suscripcionDePrueba } from "./push-ayudas";
@@ -162,10 +162,11 @@ describe("la tarea programada", () => {
     expect(push.envios).toHaveLength(60);
   });
 
-  it("prepara los retos hasta 7 días vista", async () => {
+  it("prepara los retos hasta 7 días vista, de 2 en 2 por pasada (auditoría del 2026-11-04, §3.3.4)", async () => {
     await sembrarReserva(8, 20, 70_000);
     const ahora = Date.now();
-    expect((await tareaProgramada(env, ahora, servicioPush().hacerFetch)).preparados).toBeGreaterThanOrEqual(8);
+    expect((await tareaProgramada(env, ahora, servicioPush().hacerFetch)).preparados).toBe(RETOS_POR_PASADA);
+    for (let pasada = 0; pasada < 4; pasada++) await tareaProgramada(env, ahora, servicioPush().hacerFetch);
     const { results } = await env.DB.prepare("SELECT fecha FROM retos_diarios ORDER BY fecha").all<{ fecha: string }>();
     const hoy = fechaUtc(ahora);
     for (let d = 0; d <= 7; d++) expect(results.map((r) => r.fecha)).toContain(sumarDias(hoy, d));
@@ -199,22 +200,23 @@ describe("la tarea programada aguanta y no gasta de más", () => {
     await sembrarReserva(8, 12, 74_000);
     const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
     const ahora = Date.now();
-    await tareaProgramada(env, ahora, servicioPush().hacerFetch);
-    expect(aviso).toHaveBeenCalledTimes(1);
+    let pasadas = 0;
+    while ((await tareaProgramada(env, ahora, servicioPush().hacerFetch)).preparados > 0) pasadas++;   // de 2 en 2
+    expect(aviso).toHaveBeenCalledTimes(pasadas);
     await tareaProgramada(env, ahora, servicioPush().hacerFetch);   // ya está todo preparado: no vuelve a contar
-    expect(aviso).toHaveBeenCalledTimes(1);
+    expect(aviso).toHaveBeenCalledTimes(pasadas);
   });
 
-  it("en una pasada que prepara retos, el mantenimiento espera a la siguiente: juntos podrían pasar del tope de D1 (revisión final)", async () => {
+  it("una pasada que prepara retos hace también el mantenimiento que cabe, sin pasar del tope de D1 (auditoría del 2026-11-04, §3.2.4)", async () => {
     await sembrarReserva(8, 20, 76_000);
     const ahora = Date.now();
     await sinTemporadasPorCerrar(ahora);
     const invitado = crypto.randomUUID();   // 100 días sin nada (se borran a los 90)
     await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES (?, 1, ?)").bind(invitado, new Date(ahora - 100 * 86_400_000).toISOString()).run();
-    const primera = await tareaProgramada(env, ahora, servicioPush().hacerFetch);
-    expect(primera.preparados).toBeGreaterThan(0);
-    expect(primera.invitadosBorrados).toBe(0);
-    expect(await tareaProgramada(env, ahora, servicioPush().hacerFetch)).toMatchObject({ preparados: 0, invitadosBorrados: 1 });
+    const contador = contarConsultas();
+    const primera = await tareaProgramada({ ...env, DB: contador.db }, ahora, servicioPush().hacerFetch);
+    expect(primera).toMatchObject({ preparados: RETOS_POR_PASADA, invitadosBorrados: 1 });
+    expect(contador.consultas()).toBeLessThanOrEqual(50);
   });
 });
 

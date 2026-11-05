@@ -76,12 +76,12 @@ export async function verSemanal(env: Env, usuario: Usuario): Promise<Response> 
   const s = semanaDe(Date.now());
   await exigirTorneo(env.DB, s.clave);
   const anterior = periodoAnterior("semana", s.clave);
+  // los totales, guardados en el torneo (auditoría del 2026-11-04, §3.3.3): una fila, no todos los participantes
   const [cuenta, tuyo, pasada, yo] = await env.DB.batch([
-    env.DB.prepare(`SELECT COUNT(*) FILTER (WHERE contestados > 0) AS participantes, COUNT(*) FILTER (WHERE contestados >= ?) AS terminados
-                    FROM semanal_participantes WHERE semana = ?`).bind(SETUPS_SEMANAL, s.clave),
+    env.DB.prepare("SELECT participantes, terminados FROM semanales WHERE semana = ?").bind(s.clave),
     env.DB.prepare("SELECT sesion, contestados FROM semanal_participantes WHERE semana = ? AND usuario = ?").bind(s.clave, usuario.id),
     env.DB.prepare(
-      `SELECT p.puesto, (SELECT COUNT(*) FROM semanal_participantes q WHERE q.semana = p.semana AND q.puesto IS NOT NULL) AS total
+      `SELECT p.puesto, COALESCE(w.clasificados, 0) AS total
        FROM semanal_participantes p JOIN semanales w ON w.semana = p.semana
        WHERE p.semana = ? AND p.usuario = ? AND p.contestados > 0 AND w.cerrado IS NOT NULL`,
     ).bind(anterior, usuario.id),
@@ -177,6 +177,11 @@ export async function responderSemanal(env: Env, usuario: Usuario, datos: DatosS
       .bind(rDe(decision, despues.compra.r, despues.venta.r), ahora, datos.id),
     env.DB.prepare(`UPDATE semanal_setups SET r_compra = ?, r_venta = ?, ${columna} = ${columna} + 1 WHERE semana = ? AND setup = ?`)
       .bind(despues.compra.r, despues.venta.r, torneo.semana, setup),
+    // cuánta gente juega y cuántos acabaron, sumados aquí: Competir no los cuenta en cada visita (auditoría del
+    // 2026-11-04, §3.3.3). Con la primera respuesta de alguien, un participante más; con la 20.ª, uno que acabó.
+    env.DB.prepare(`UPDATE semanales SET participantes = participantes + (SELECT contestados = 1 FROM semanal_participantes WHERE sesion = ?1),
+                      terminados = terminados + (SELECT contestados = ?2 FROM semanal_participantes WHERE sesion = ?1) WHERE semana = ?3`)
+      .bind(datos.id, SETUPS_SEMANAL, torneo.semana),
   ]);
   return json({ ok: true }, 201);
 }
@@ -269,7 +274,10 @@ export async function cerrarSemanal(env: Env, semana: string, ahora: number): Pr
     db.prepare("UPDATE semanal_participantes SET puntuado = 1 WHERE semana = ? AND contestados = 0").bind(semana),
     db.prepare(`UPDATE usuarios SET progreso_version = progreso_version + 1
                 WHERE id IN (SELECT usuario FROM semanal_participantes WHERE semana = ? AND contestados > 0) AND ${abierto}`).bind(semana, semana),
-    db.prepare("UPDATE semanales SET azar = ?, cerrado = ? WHERE semana = ? AND cerrado IS NULL").bind(azar, iso(ahora), semana),
+    // con los puestos ya puestos: cuántos se clasificaron, guardado una vez (auditoría del 2026-11-04, §3.3.3)
+    db.prepare(`UPDATE semanales SET azar = ?, cerrado = ?,
+                  clasificados = (SELECT COUNT(*) FROM semanal_participantes WHERE semana = ?3 AND puesto IS NOT NULL)
+                WHERE semana = ?3 AND cerrado IS NULL`).bind(azar, iso(ahora), semana),
   ]);
   return lote.at(-1)!.meta.changes === 1;
 }
@@ -326,9 +334,10 @@ async function listaSemanal(env: Env, semana: string, azar: number): Promise<Pic
        WHERE p.semana = ? AND p.puesto IS NOT NULL AND ((u.apodo IS NOT NULL AND u.oculto = 0) OR p.usuario IS NULL)
        ORDER BY p.puesto LIMIT ${LISTA}`,
     ).bind(semana),
-    env.DB.prepare("SELECT COUNT(*) AS n FROM semanal_participantes WHERE semana = ? AND puesto IS NOT NULL").bind(semana),
+    // los clasificados, guardados al cerrar (auditoría del 2026-11-04, §3.3.3)
+    env.DB.prepare("SELECT COALESCE(clasificados, 0) AS n FROM semanales WHERE semana = ?").bind(semana),
   ]);
-  const resultado = { azar, filas: filas.results as unknown as FilaSemanal[], total: (total.results[0] as { n: number }).n };
+  const resultado = { azar, filas: filas.results as unknown as FilaSemanal[], total: (total.results[0] as { n: number } | undefined)?.n ?? 0 };
   if (conCache) {
     await caches.default.put(clave, new Response(JSON.stringify(resultado),
       { headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${CACHE_SEGUNDOS}` } }));

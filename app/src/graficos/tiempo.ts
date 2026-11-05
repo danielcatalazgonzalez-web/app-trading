@@ -1,4 +1,11 @@
-import { TickMarkType, type UTCTimestamp } from "lightweight-charts";
+import type { TickMarkType, UTCTimestamp } from "lightweight-charts";
+
+/**
+ * Los valores de TickMarkType de la librería (Time y TimeWithSeconds), sin cargarla: este fichero va en el paquete inicial
+ * (DatosSetup) y la librería de gráficos, solo con las pantallas que pintan una (auditoría del 2026-11-04, §3.3.5).
+ */
+const MARCA_HORA = 3 as TickMarkType;
+const MARCA_SEGUNDOS = 4 as TickMarkType;
 
 /** Un lunes cualquiera: la librería necesita fechas, pero la app nunca las muestra (solo día de la semana y hora). */
 const ANCLA = Date.UTC(2001, 0, 1) / 1000;
@@ -23,7 +30,7 @@ export function textoHora(t: number, conHora = true): string {
 
 /** Marcas del eje de tiempo: nunca año, mes ni día del mes. */
 export function marcaEje(t: number, tipo: TickMarkType): string {
-  if (tipo === TickMarkType.Time || tipo === TickMarkType.TimeWithSeconds) {
+  if (tipo === MARCA_HORA || tipo === MARCA_SEGUNDOS) {
     const d = new Date(t * 1000);
     return `${dos(d.getUTCHours())}:${dos(d.getUTCMinutes())}`;
   }

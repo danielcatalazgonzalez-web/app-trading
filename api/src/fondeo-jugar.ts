@@ -69,7 +69,7 @@ async function respuestaGuardada(env: Env, f: FilaReto, lista: SetupLista[], set
   const { cambios } = repetirReto(f.capital / 100, pasos.map((p) => p.paso), f.modo !== "torneo");
   const i = pasos.findIndex((p) => p.setup === setup);
   return { despues: await despuesDeReto(env, lista, setup, direccion), r: pasos[i].paso.r, cambio: cambios[i] ?? 0,
-           reto: estadoReto(f, lista, t ? await vistaTorneo(env.DB, t, f.usuario) : undefined), ...conFinal(f), riesgo: pasos[i].paso.riesgo,
+           reto: estadoReto(f, lista, t ? await vistaTorneo(env, t, f.usuario) : undefined), ...conFinal(f), riesgo: pasos[i].paso.riesgo,
            puntos: pasos[i].puntos };
 }
 
@@ -143,7 +143,7 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
   await puntuarPendientes(env.DB, usuario, ahora);   // el fondeo no puntúa (spec del 2026-10-29, §4.2): queda en «no puntúa»
   const nueva: FilaReto = { ...f, saldo: estado.saldo, saldo_dia: estado.saldoDia, dia: estado.dia, respondidos: estado.respondidos,
                             ultima: momento, motivo: final, pct, terminada: final ? momento : null };
-  const vista = cuenta ? await vistaTorneo(env.DB, cuenta, usuario.id, ahora) : undefined;
+  const vista = cuenta ? await vistaTorneo(env, cuenta, usuario.id, ahora) : undefined;
   const cuerpo: RespuestaReto = { despues: recortado(despues, lista, setup, datos.direccion), r, cambio, reto: estadoReto(nueva, lista, vista),
                                   ...conFinal(nueva), riesgo: riesgoAplicado };
   return json(cuerpo, 201);

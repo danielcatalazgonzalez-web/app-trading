@@ -272,6 +272,44 @@ export async function vaciarTablasRangos(): Promise<void> {
   await env.DB.batch(TABLAS_RANGOS.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 }
 
+/**
+ * El D1 de las pruebas sumando las filas leídas (meta.rows_read) de cada consulta y de cada sentencia de cada lote: lo
+ * que cuenta para la cuota diaria del plan gratuito (auditoría del 2026-11-04, §3.3; el mismo medidor que su arnés).
+ */
+export function medirFilas(): { db: D1Database; filas: () => number; consultas: () => number } {
+  let filas = 0;
+  let consultas = 0;
+  const sumar = <T>(r: T): T => {
+    consultas++;
+    filas += (r as { meta?: { rows_read?: number } })?.meta?.rows_read ?? 0;
+    return r;
+  };
+  const envolver = (s: D1PreparedStatement): D1PreparedStatement => {
+    const all = s.all.bind(s);
+    const run = s.run.bind(s);
+    const o = s as unknown as Record<string, unknown>;
+    o.all = async () => sumar(await all());
+    o.run = async () => sumar(await run());
+    o.first = async (col?: string) => {
+      const r = sumar(await all()) as { results: Record<string, unknown>[] };
+      const f = r.results[0] ?? null;
+      return col ? (f ? f[col] : null) : f;
+    };
+    const bind = s.bind.bind(s);
+    s.bind = (...v: unknown[]) => envolver(bind(...v));
+    return s;
+  };
+  const db = new Proxy(env.DB, {
+    get(o, k) {
+      if (k === "prepare") return (sql: string) => envolver(o.prepare(sql));
+      if (k === "batch") return async (ss: D1PreparedStatement[]) => (await o.batch(ss)).map((r) => sumar(r));
+      const v = Reflect.get(o, k, o);
+      return typeof v === "function" ? v.bind(o) : v;
+    },
+  });
+  return { db, filas: () => filas, consultas: () => consultas };
+}
+
 /** Lo más que debería hacer una petición: D1 admite unas 50 consultas por petición en el plan gratuito; esto deja margen. */
 export const TOPE_CONSULTAS = 40;
 

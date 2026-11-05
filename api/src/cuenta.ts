@@ -1,5 +1,5 @@
 /** Fusión de un invitado en una cuenta y borrado de la cuenta (spec del hito 5, §8.2 y §8.4). */
-import { DIAS_RETENCION_APODO, periodoDe } from "@app/nucleo";
+import { DIAS_RETENCION_APODO, SETUPS_SEMANAL, periodoDe } from "@app/nucleo";
 import type { JWTVerifyGetKey } from "jose";
 import { z } from "zod";
 import { exigirRegistrado } from "./acceso";
@@ -78,35 +78,58 @@ export function sentenciasBorrarUsuario(env: Env, usuarioId: string, ahora: numb
  * El apodo de quien lo tenía queda retenido 30 días sin dueño (§6.1), y los que ya tenía retenidos de antes también
  * pierden a su dueño: nadie los recupera. Su fecha va en el texto por lo mismo: sale de `ahora`, nunca de la petición.
  */
-export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number): D1PreparedStatement[] {
+export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number, soloInvitados = false): D1PreparedStatement[] {
   const en = `IN (${ids.map(() => "?").join(", ")})`;
   const [mes, semana, temporada] = (["mes", "semana", "temporada"] as const).map((tipo) => periodoDe(tipo, ahora).clave);
   const hasta = new Date(ahora + DIAS_RETENCION_APODO * 86_400_000).toISOString();
+  const x = `WITH x(id) AS (VALUES ${ids.map(() => "(?)").join(", ")})`;
+  const suyos = "SELECT id FROM x";
+  // Con `soloInvitados`, solo las tablas que puede tener un invitado (ni examen, ni apodo, ni puntuación, ni competiciones):
+  // la tarea programada los borra con un tercio de las consultas y le queda presupuesto para lo demás (auditoría del
+  // 2026-11-04, §3.2.4). test/mantenimiento.test.ts comprueba que no queda nada suyo en ninguna tabla.
+  const registrado = (sql: string) => (soloInvitados ? null : sql);
   return [
-    `UPDATE apodos_retenidos SET dueno = NULL WHERE dueno ${en}`,
-    `INSERT INTO apodos_retenidos (normal, dueno, hasta) SELECT apodo_normal, NULL, '${hasta}' FROM usuarios
-     WHERE id ${en} AND apodo_normal IS NOT NULL ON CONFLICT (normal) DO UPDATE SET dueno = NULL, hasta = excluded.hasta`,
-    `DELETE FROM puntuaciones WHERE usuario ${en}`,
-    `DELETE FROM puntuaciones_dias WHERE usuario ${en}`,
-    `DELETE FROM dias_torneo WHERE usuario ${en}`,
-    `UPDATE aciertos_mes SET usuario = NULL WHERE usuario ${en} AND mes < '${mes}'`,
-    `DELETE FROM aciertos_mes WHERE usuario ${en}`,
+    // los totales guardados (auditoría del 2026-11-04, §3.3) dejan de contarle, como antes al contar las filas: primero,
+    // con sus filas aún ahí
+    registrado(`${x} UPDATE ventajas_examen SET n = n - (
+       SELECT COUNT(*) FROM sesiones s WHERE s.usuario IN (${suyos}) AND s.tipo = 'examen' AND s.completa = 1 AND s.ventaja IS NOT NULL
+         AND s.nivel = ventajas_examen.nivel AND s.tamano = ventajas_examen.tamano AND ROUND(s.ventaja, 2) = ventajas_examen.ventaja)
+     WHERE EXISTS (SELECT 1 FROM sesiones s WHERE s.usuario IN (${suyos}) AND s.tipo = 'examen' AND s.completa = 1 AND s.ventaja IS NOT NULL
+         AND s.nivel = ventajas_examen.nivel AND s.tamano = ventajas_examen.tamano AND ROUND(s.ventaja, 2) = ventajas_examen.ventaja)`),
+    registrado(`${x} UPDATE semanales SET
+       participantes = participantes - (SELECT COUNT(*) FROM semanal_participantes p WHERE p.semana = semanales.semana AND p.usuario IN (${suyos}) AND p.contestados > 0),
+       terminados = terminados - (SELECT COUNT(*) FROM semanal_participantes p WHERE p.semana = semanales.semana AND p.usuario IN (${suyos}) AND p.contestados >= ${SETUPS_SEMANAL})
+     WHERE cerrado IS NULL`),
+    `${x} UPDATE retos_diarios_setups SET
+       jugadores = jugadores - (SELECT COUNT(*) FROM respuestas r JOIN sesiones s ON s.id = r.sesion
+                                WHERE s.tipo = 'diario' AND r.setup = retos_diarios_setups.setup AND r.usuario IN (${suyos})),
+       entraron = entraron - (SELECT COUNT(*) FROM respuestas r JOIN sesiones s ON s.id = r.sesion
+                              WHERE s.tipo = 'diario' AND r.setup = retos_diarios_setups.setup AND r.usuario IN (${suyos}) AND r.decision = 'entraria')
+     WHERE setup IN (SELECT r.setup FROM respuestas r JOIN sesiones s ON s.id = r.sesion WHERE s.tipo = 'diario' AND r.usuario IN (${suyos}))`,
+    registrado(`UPDATE apodos_retenidos SET dueno = NULL WHERE dueno ${en}`),
+    registrado(`INSERT INTO apodos_retenidos (normal, dueno, hasta) SELECT apodo_normal, NULL, '${hasta}' FROM usuarios
+     WHERE id ${en} AND apodo_normal IS NOT NULL ON CONFLICT (normal) DO UPDATE SET dueno = NULL, hasta = excluded.hasta`),
+    registrado(`DELETE FROM puntuaciones WHERE usuario ${en}`),
+    registrado(`DELETE FROM puntuaciones_dias WHERE usuario ${en}`),
+    registrado(`DELETE FROM dias_torneo WHERE usuario ${en}`),
+    registrado(`UPDATE aciertos_mes SET usuario = NULL WHERE usuario ${en} AND mes < '${mes}'`),
+    registrado(`DELETE FROM aciertos_mes WHERE usuario ${en}`),
     `UPDATE diario_semanas SET usuario = NULL WHERE usuario ${en} AND semana < '${semana}'`,
     `DELETE FROM diario_semanas WHERE usuario ${en}`,
-    `UPDATE torneos_fondeo SET usuario = NULL, sesion = NULL WHERE usuario ${en} AND temporada < '${temporada}'`,
-    `UPDATE temporadas_rango SET usuario = NULL WHERE usuario ${en}`,   // todas son de temporadas cerradas
+    registrado(`UPDATE torneos_fondeo SET usuario = NULL, sesion = NULL WHERE usuario ${en} AND temporada < '${temporada}'`),
+    registrado(`UPDATE temporadas_rango SET usuario = NULL WHERE usuario ${en}`),   // todas son de temporadas cerradas
     // el torneo semanal: en los ya cerrados, «Cuenta borrada» con su puesto; en el abierto, fuera; sus medallas, con la cuenta
-    `UPDATE semanal_participantes SET usuario = NULL, sesion = NULL, puntuado = 1
-     WHERE usuario ${en} AND semana IN (SELECT semana FROM semanales WHERE cerrado IS NOT NULL)`,
-    `DELETE FROM semanal_participantes WHERE usuario ${en}`,
-    `DELETE FROM medallas WHERE usuario ${en}`,
+    registrado(`UPDATE semanal_participantes SET usuario = NULL, sesion = NULL, puntuado = 1
+     WHERE usuario ${en} AND semana IN (SELECT semana FROM semanales WHERE cerrado IS NOT NULL)`),
+    registrado(`DELETE FROM semanal_participantes WHERE usuario ${en}`),
+    registrado(`DELETE FROM medallas WHERE usuario ${en}`),
     // en sus duelos, «Cuenta borrada» (el otro sigue viendo el suyo), los tres papeles en una sentencia
     `WITH x(id) AS (VALUES ${ids.map(() => "(?)").join(", ")})
      UPDATE duelos SET retador = CASE WHEN retador IN (SELECT id FROM x) THEN NULL ELSE retador END,
        rival = CASE WHEN rival IN (SELECT id FROM x) THEN NULL ELSE rival END, para = CASE WHEN para IN (SELECT id FROM x) THEN NULL ELSE para END
      WHERE retador IN (SELECT id FROM x) OR rival IN (SELECT id FROM x) OR para IN (SELECT id FROM x)`,
-    `DELETE FROM torneos_fondeo WHERE usuario ${en}`,
-    `DELETE FROM retos_fondeo WHERE usuario ${en}`,   // antes que sus sesiones (clave ajena)
+    registrado(`DELETE FROM torneos_fondeo WHERE usuario ${en}`),
+    registrado(`DELETE FROM retos_fondeo WHERE usuario ${en}`),   // antes que sus sesiones (clave ajena)
     `DELETE FROM diarios_jugados WHERE usuario ${en}`,
     `DELETE FROM suscripciones_push WHERE usuario ${en}`,
     `DELETE FROM eventos WHERE usuario ${en}`,   // medición (spec del hito 11, §7.1)
@@ -114,5 +137,5 @@ export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number)
     `DELETE FROM sesion_setups WHERE sesion IN (SELECT id FROM sesiones WHERE usuario ${en})`,
     `DELETE FROM sesiones WHERE usuario ${en}`,
     `DELETE FROM usuarios WHERE id ${en}`,
-  ].map((sql) => env.DB.prepare(sql).bind(...ids));
+  ].filter((sql): sql is string => sql !== null).map((sql) => env.DB.prepare(sql).bind(...ids));
 }
