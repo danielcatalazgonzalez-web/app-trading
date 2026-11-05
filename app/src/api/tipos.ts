@@ -38,7 +38,8 @@ export interface VistaDuelo {
   otroTerminado: boolean;
   resultado: null | {
     tu: number; otro: number | null; azar: number; ganador: GanadorDuelo; anulados: string[];
-    setups: { setup: string; tu: string | null; otro: string | null; rCompra: number; rVenta: number }[];
+    /** R null: lo tienes aún por jugar en un examen, un reto u otro duelo; la API no la enseña hasta que lo cierres. */
+    setups: { setup: string; tu: string | null; otro: string | null; rCompra: number | null; rVenta: number | null }[];
   };
 }
 export interface FilaDuelo {

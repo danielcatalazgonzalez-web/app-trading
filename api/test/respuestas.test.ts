@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { MAX_POR_DIA } from "../src/limites";
 import { despuesDe, fila, nuevaSesion, pedir, sembrarCompletos, sembrarFilas, token } from "./ayudas";
 
 async function preparar(i: number, activo: string, nivel: 1 | 2 = 1) {
@@ -101,9 +102,9 @@ describe("POST /respuestas", () => {
     expect((await r.json() as { codigo: string }).codigo).toBe("limite_minuto");
   });
 
-  it("más de 500 respuestas en un día da 429", async () => {
+  it("pasado el tope de respuestas del día da 429", async () => {
     const { f, sub, t, s } = await preparar(6600, "resp7");
-    await rellenar(sub, 500, 2 * 60 * 60 * 1000);
+    await rellenar(sub, MAX_POR_DIA, 2 * 60 * 60 * 1000);
     const r = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "dudo" } });
     expect(r.status).toBe(429);
     expect(r.headers.get("Retry-After")).toBe("3600");

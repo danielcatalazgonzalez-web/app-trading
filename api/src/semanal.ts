@@ -13,7 +13,7 @@ import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, json } from "./http";
 import { decisionesDeSesion } from "./examenes";
-import { comprobarLimites } from "./limites";
+import { bajoLosTopes, errorDeTope } from "./limites";
 import { puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
 
@@ -156,15 +156,21 @@ export async function responderSemanal(env: Env, usuario: Usuario, datos: DatosS
   if (!DECISIONES_NIVEL_2.includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para este nivel");
   const torneo = await semanalDeSesion(env.DB, datos.id);
   if (!torneo || torneo.cerrado || datos.estado === "terminada" || Date.now() >= periodoDeClave("semana", torneo.semana).fin) throw cerrado();
-  await comprobarLimites(env.DB, usuario.id);
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
-  const ahora = iso(Date.now());
+  const instante = Date.now();
+  const ahora = iso(instante);
+  const topes = bajoLosTopes(usuario.id, instante);   // dentro del INSERT (auditoría del 2026-11-04, §3.2.5)
   const guardada = await env.DB.prepare(
     `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (sesion, setup) DO NOTHING`,
-  ).bind(usuario.id, datos.id, setup, datos.nivel, decision, despues.compra.r, despues.venta.r, ahora).run();
-  // repetida: nada del resultado, ni siquiera lo que se guardó
-  if (guardada.meta.changes === 0) return json({ error: "Este setup ya está respondido", codigo: "respondido" }, 409);
+     SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${topes.sql} ON CONFLICT (sesion, setup) DO NOTHING`,
+  ).bind(usuario.id, datos.id, setup, datos.nivel, decision, despues.compra.r, despues.venta.r, ahora, ...topes.valores).run();
+  if (guardada.meta.changes === 0) {
+    if (!await env.DB.prepare("SELECT 1 AS si FROM respuestas WHERE sesion = ? AND setup = ?").bind(datos.id, setup).first()) {
+      return errorDeTope(env.DB, usuario.id);
+    }
+    // repetida: nada del resultado, ni siquiera lo que se guardó
+    return json({ error: "Este setup ya está respondido", codigo: "respondido" }, 409);
+  }
   const columna = decision === "compra" ? "compras" : decision === "venta" ? "ventas" : "no_operar";
   await env.DB.batch([
     env.DB.prepare("UPDATE semanal_participantes SET contestados = contestados + 1, r_total = r_total + ?, ultima = ? WHERE sesion = ?")

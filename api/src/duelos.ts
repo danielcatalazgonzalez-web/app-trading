@@ -4,16 +4,16 @@
  * ve nada hasta que terminan los dos o caduca a las 48 horas; gana quien suma más R, y el azar sale en la tabla. No
  * cuentan para el rango.
  */
-import { HORAS_DUELO, MAX_DUELOS_ABIERTOS, SETUPS_DUELO, type SetupDespues, cifraAzar, rDe } from "@app/nucleo";
+import { HORAS_DUELO, MAX_DUELOS_ABIERTOS, SETUPS_DUELO, SIN_RESPUESTA, type SetupDespues, cifraAzar, rDe } from "@app/nucleo";
 import { exigirRegistrado } from "./acceso";
 import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { elegirNoVistos } from "./examenes";
 import { ErrorHttp, json } from "./http";
-import { comprobarLimites } from "./limites";
+import { bajoLosTopes, errorDeTope } from "./limites";
 import { avisarUsuarios } from "./push";
-import { sentenciasSesionSetups } from "./sesiones";
+import { reservadosEnOtras, sentenciasSesionSetups, setupsReservados } from "./sesiones";
 import type { DatosSetupSesion } from "./setups";
 
 export type EstadoDuelo = "abierto" | "cerrado" | "sin_rival" | "vacio";
@@ -27,7 +27,8 @@ export interface VistaDuelo {
   otroTerminado: boolean;
   resultado: null | {
     tu: number; otro: number | null; azar: number; ganador: Ganador; anulados: string[];
-    setups: { setup: string; tu: string | null; otro: string | null; rCompra: number; rVenta: number }[];
+    /** R null: ese setup lo tienes aún por jugar en un examen, un reto u otro duelo, y no se enseña hasta que lo cierres. */
+    setups: { setup: string; tu: string | null; otro: string | null; rCompra: number | null; rVenta: number | null }[];
   };
 }
 export interface FilaDuelo {
@@ -49,6 +50,9 @@ const lista = (n: number) => Array.from({ length: n }, () => "?").join(", ");
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const noEncontrado = () => new ErrorHttp(404, "no_encontrado", "No encontrado");
 const cerrado = () => new ErrorHttp(409, "duelo_cerrado", "Este duelo ya ha terminado");
+const demasiados = () => new ErrorHttp(409, "demasiados_duelos", `Ya tienes ${MAX_DUELOS_ABIERTOS} duelos abiertos: espera a que acaben`);
+/** Las respuestas de verdad: sin las «sin_respuesta» que el cierre apunta a lo no contestado. */
+const CONTESTADA = `decision <> '${SIN_RESPUESTA}'`;
 
 /** Un código imposible de adivinar: 16 caracteres del alfabeto de los ids (80 bits). */
 const codigoNuevo = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => ALFABETO[x % 32]).join("");
@@ -67,20 +71,23 @@ export async function crearDuelo(env: Env, usuario: Usuario, para: string | null
     env.DB.prepare("SELECT COUNT(*) AS n FROM duelos WHERE retador = ? AND estado = 'abierto' AND caduca > ?").bind(usuario.id, iso(ahora)),
   ]);
   if (!(yo.results[0] as { apodo: string | null } | undefined)?.apodo) throw new ErrorHttp(403, "sin_apodo", "Elige un apodo para retar a alguien");
-  if ((abiertos.results[0] as { n: number }).n >= MAX_DUELOS_ABIERTOS) {
-    throw new ErrorHttp(409, "demasiados_duelos", `Ya tienes ${MAX_DUELOS_ABIERTOS} duelos abiertos: espera a que acaben`);
-  }
+  if ((abiertos.results[0] as { n: number }).n >= MAX_DUELOS_ABIERTOS) throw demasiados();
   const setups = await elegirNoVistos(env.DB, usuario.id, {}, SETUPS_DUELO, crypto.getRandomValues(new Uint32Array(1))[0] >>> 1);
   if (setups.length < SETUPS_DUELO) throw new ErrorHttp(422, "sin_setups", "No quedan setups suficientes para un duelo");
   const codigo = codigoNuevo();
   const sesion = crypto.randomUUID();
-  await env.DB.batch([
-    env.DB.prepare(`INSERT INTO duelos (codigo, retador, para, sesion_retador, setups, creado, caduca) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .bind(codigo, usuario.id, para, sesion, JSON.stringify(setups), iso(ahora), iso(ahora + HORAS_DUELO * 3_600_000)),
-    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'duelo', 2, ?, ?, ?)")
-      .bind(sesion, usuario.id, JSON.stringify({ duelo: codigo }), iso(ahora), SETUPS_DUELO),
-    ...sentenciasSesionSetups(env.DB, sesion, setups),
+  // el tope de abiertos, otra vez dentro del INSERT: con varios a la vez no se pasa (auditoría del 2026-11-04, §3.2.5);
+  // la sesión y sus setups, solo si se guardó el duelo
+  const [guardado] = await env.DB.batch([
+    env.DB.prepare(`INSERT INTO duelos (codigo, retador, para, sesion_retador, setups, creado, caduca) SELECT ?, ?, ?, ?, ?, ?, ?
+                    WHERE (SELECT COUNT(*) FROM duelos WHERE retador = ? AND estado = 'abierto' AND caduca > ?) < ${MAX_DUELOS_ABIERTOS}`)
+      .bind(codigo, usuario.id, para, sesion, JSON.stringify(setups), iso(ahora), iso(ahora + HORAS_DUELO * 3_600_000), usuario.id, iso(ahora)),
+    env.DB.prepare(`INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) SELECT ?, ?, 'duelo', 2, ?, ?, ?
+                    WHERE EXISTS (SELECT 1 FROM duelos WHERE codigo = ?)`)
+      .bind(sesion, usuario.id, JSON.stringify({ duelo: codigo }), iso(ahora), SETUPS_DUELO, codigo),
+    ...sentenciasSesionSetups(env.DB, sesion, setups, true),
   ]);
+  if (guardado.meta.changes === 0) throw demasiados();
   return json(await vista(env, usuario.id, (await leerDuelo(env.DB, codigo))!), 201);
 }
 
@@ -98,7 +105,8 @@ async function alDia(env: Env, f: FilaBd): Promise<FilaBd> {
 async function ambosTerminaron(db: D1Database, f: FilaBd): Promise<boolean> {
   if (!f.sesion_retador || !f.sesion_rival) return false;
   const hechas = await db.prepare(
-    "SELECT COUNT(*) FILTER (WHERE sesion = ?) AS retador, COUNT(*) FILTER (WHERE sesion = ?) AS rival FROM respuestas WHERE sesion IN (?, ?)",
+    `SELECT COUNT(*) FILTER (WHERE sesion = ?) AS retador, COUNT(*) FILTER (WHERE sesion = ?) AS rival FROM respuestas
+     WHERE sesion IN (?, ?) AND ${CONTESTADA}`,
   ).bind(f.sesion_retador, f.sesion_rival, f.sesion_retador, f.sesion_rival).first<{ retador: number; rival: number }>();
   return !!hechas && hechas.retador >= SETUPS_DUELO && hechas.rival >= SETUPS_DUELO;
 }
@@ -114,8 +122,9 @@ export async function verDuelo(env: Env, usuario: Usuario, codigo: string): Prom
 
 /**
  * POST /api/duelos/:codigo/aceptar: el primero que lo acepta es el rival (también un invitado), salvo el retador y, en una
- * revancha, cualquiera que no sea su rival. Los setups que ya había visto quedan anulados para los dos. Con dos a la vez,
- * la guarda `rival IS NULL` decide; repetirlo es inocuo.
+ * revancha, cualquiera que no sea su rival. Los setups que ya había visto quedan anulados para los dos, y también los que
+ * tiene reservados en otra sesión abierta, Entrenar incluido (auditoría del 2026-11-04, §3.2.1): el duelo los eligió el
+ * retador sin saber nada de él. Con dos a la vez, la guarda `rival IS NULL` decide; repetirlo es inocuo.
  */
 export async function aceptarDuelo(env: Env, usuario: Usuario, codigo: string): Promise<Response> {
   const leida = await leerDuelo(env.DB, codigo);
@@ -127,9 +136,12 @@ export async function aceptarDuelo(env: Env, usuario: Usuario, codigo: string): 
   if (f.para && f.para !== usuario.id) throw new ErrorHttp(403, "no_es_para_ti", "Esta revancha es para otra persona");
   if (f.rival) throw new ErrorHttp(409, "duelo_ocupado", "Otra persona ya ha aceptado este duelo");
   const setups: string[] = JSON.parse(f.setups);
-  const { results } = await env.DB.prepare(`SELECT DISTINCT setup FROM respuestas WHERE usuario = ? AND setup IN (${lista(setups.length)})`)
-    .bind(usuario.id, ...setups).all<{ setup: string }>();
-  const anulados = setups.filter((s) => results.some((r) => r.setup === s));
+  const [{ results }, reservados] = await Promise.all([
+    env.DB.prepare(`SELECT DISTINCT setup FROM respuestas WHERE usuario = ? AND setup IN (${lista(setups.length)})`)
+      .bind(usuario.id, ...setups).all<{ setup: string }>(),
+    setupsReservados(env.DB, usuario.id),
+  ]);
+  const anulados = setups.filter((s) => results.some((r) => r.setup === s) || reservados.has(s));
   const sesion = crypto.randomUUID();
   const gano = "EXISTS (SELECT 1 FROM duelos WHERE codigo = ? AND sesion_rival = ?)";
   await env.DB.batch([
@@ -165,13 +177,19 @@ export async function responderDuelo(env: Env, usuario: Usuario, datos: DatosSet
     if (f.estado === "abierto") await cerrarDuelo(env, f.codigo, Date.now());
     throw cerrado();
   }
-  await comprobarLimites(env.DB, usuario.id);
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
+  const ahora = Date.now();
+  const topes = bajoLosTopes(usuario.id, ahora);   // dentro del INSERT (auditoría del 2026-11-04, §3.2.5)
   const guardada = await env.DB.prepare(
     `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (sesion, setup) DO NOTHING`,
-  ).bind(usuario.id, datos.id, setup, datos.nivel, decision, despues.compra.r, despues.venta.r, iso(Date.now())).run();
-  if (guardada.meta.changes === 0) return json({ error: "Este setup ya está respondido", codigo: "respondido" }, 409);
+     SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${topes.sql} ON CONFLICT (sesion, setup) DO NOTHING`,
+  ).bind(usuario.id, datos.id, setup, datos.nivel, decision, despues.compra.r, despues.venta.r, iso(ahora), ...topes.valores).run();
+  if (guardada.meta.changes === 0) {
+    if (!await env.DB.prepare("SELECT 1 AS si FROM respuestas WHERE sesion = ? AND setup = ?").bind(datos.id, setup).first()) {
+      return errorDeTope(env.DB, usuario.id);
+    }
+    return json({ error: "Este setup ya está respondido", codigo: "respondido" }, 409);
+  }
   if (await ambosTerminaron(env.DB, f) && (await cerrarDuelo(env, f.codigo, Date.now())).cerrado) {
     const otro = f.retador === usuario.id ? f.rival : f.retador;
     if (otro) {
@@ -199,15 +217,18 @@ async function rDeSetups(env: Env, setups: string[], respuestas: RespuestaDuelo[
 async function respuestasDe(db: D1Database, f: FilaBd): Promise<RespuestaDuelo[]> {
   const sesiones = [f.sesion_retador, f.sesion_rival].filter((s): s is string => !!s);
   if (sesiones.length === 0) return [];
-  const { results } = await db.prepare(`SELECT sesion, setup, decision, r_compra, r_venta FROM respuestas WHERE sesion IN (${lista(sesiones.length)}) ORDER BY id`)
-    .bind(...sesiones).all<RespuestaDuelo>();
+  const { results } = await db.prepare(
+    `SELECT sesion, setup, decision, r_compra, r_venta FROM respuestas WHERE sesion IN (${lista(sesiones.length)}) AND ${CONTESTADA} ORDER BY id`,
+  ).bind(...sesiones).all<RespuestaDuelo>();
   return results;
 }
 
 /**
  * Cierra un duelo abierto: las R de cada uno (sin los anulados; lo no contestado suma 0), la cifra del azar y el estado
  * (cerrado si jugaron los dos, «sin rival» si solo uno, vacío si nadie). Termina las dos sesiones, así sus respuestas se
- * revelan y quedan como «no puntúa». Idempotente.
+ * revelan y quedan como «no puntúa». Lo que cada uno dejó sin contestar se apunta como «sin_respuesta», como en el examen:
+ * la tabla del resultado enseña la R de los 10, así que cuentan como vistos y no vuelven a salir donde puntúan
+ * (auditoría del 2026-11-04, §3.2.2). Un duelo vacío no enseña nada y no apunta nada. Idempotente.
  */
 export async function cerrarDuelo(env: Env, codigo: string, ahora: number): Promise<{ cerrado: boolean }> {
   const f = await leerDuelo(env.DB, codigo);
@@ -230,6 +251,13 @@ export async function cerrarDuelo(env: Env, codigo: string, ahora: number): Prom
       .bind(iso(ahora), ...sesiones),
     env.DB.prepare(`UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id IN (SELECT usuario FROM sesiones WHERE id IN (${lista(sesiones.length)}))`)
       .bind(...sesiones),
+    ...(estado === "vacio" ? [] : [env.DB.prepare(
+      `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
+       SELECT s.usuario, ss.sesion, ss.setup, s.nivel, '${SIN_RESPUESTA}', 0, 0, ? FROM sesion_setups ss JOIN sesiones s ON s.id = ss.sesion
+       WHERE ss.sesion IN (${lista(sesiones.length)}) AND s.estado = 'terminada'
+         AND NOT EXISTS (SELECT 1 FROM respuestas r WHERE r.sesion = ss.sesion AND r.setup = ss.setup)
+       ON CONFLICT (sesion, setup) DO NOTHING`,
+    ).bind(iso(ahora), ...sesiones)]),
   ]);
   return { cerrado: cierre.meta.changes === 1 };
 }
@@ -266,13 +294,14 @@ async function vista(env: Env, usuarioId: string, f: FilaBd): Promise<VistaDuelo
   let resultado: VistaDuelo["resultado"] = null;
   if (rol && (f.estado === "cerrado" || f.estado === "sin_rival")) {
     const anulados: string[] = JSON.parse(f.anulados);
-    const rs = await rDeSetups(env, setups, respuestas);
+    // lo que aún tienes por jugar en un examen, un reto u otro duelo no se enseña hasta que lo cierres (§3.2.2)
+    const [rs, ocultos] = await Promise.all([rDeSetups(env, setups, respuestas), reservadosEnOtras(env.DB, usuarioId, setups, mia ? [mia] : [])]);
     const tu = rol === "retador" ? f.r_retador : f.r_rival;
     const otro = rol === "retador" ? f.r_rival : f.r_retador;
     resultado = {
       tu: tu ?? 0, otro, azar: f.azar ?? 0, ganador: ganadorDe(tu, otro), anulados,
       setups: setups.map((s) => ({ setup: s, tu: de(mia).find((r) => r.setup === s)?.decision ?? null,
-        otro: de(suya).find((r) => r.setup === s)?.decision ?? null, ...rs.get(s)! })),
+        otro: de(suya).find((r) => r.setup === s)?.decision ?? null, ...(ocultos.has(s) ? { rCompra: null, rVenta: null } : rs.get(s)!) })),
     };
   }
   return {
@@ -294,8 +323,8 @@ export async function misDuelos(env: Env, usuario: Usuario): Promise<Response> {
   const { results } = await env.DB.prepare(
     `SELECT d.codigo, d.retador, d.rival, d.para, d.estado, d.caduca, d.r_retador, d.r_rival, d.creado,
             o.apodo AS otro_apodo, o.anonimo AS otro_anonimo,
-            (SELECT COUNT(*) FROM respuestas r WHERE r.sesion = d.sesion_retador) AS hechas_retador,
-            (SELECT COUNT(*) FROM respuestas r WHERE r.sesion = d.sesion_rival) AS hechas_rival
+            (SELECT COUNT(*) FROM respuestas r WHERE r.sesion = d.sesion_retador AND r.${CONTESTADA}) AS hechas_retador,
+            (SELECT COUNT(*) FROM respuestas r WHERE r.sesion = d.sesion_rival AND r.${CONTESTADA}) AS hechas_rival
      FROM duelos d LEFT JOIN usuarios o ON o.id = CASE WHEN d.retador = ?1 THEN COALESCE(d.rival, d.para) ELSE d.retador END
      WHERE (d.retador = ?1 OR d.rival = ?1 OR d.para = ?1) AND d.estado <> 'vacio'
      ORDER BY d.estado = 'abierto' DESC, d.creado DESC LIMIT ${MAX_DUELOS_ABIERTOS * 2 + 20}`,

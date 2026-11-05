@@ -14,7 +14,8 @@ import { azarDe } from "./catalogo";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SESION, json } from "./http";
 import {
-  type Filtros, comprobarLimiteSesiones, distanciaDesde, porActivo, sentenciasSesionSetups, setupsAbiertos,
+  type Filtros, bajoTopeSesiones, comprobarLimiteSesiones, distanciaDesde, errorTopeSesiones, porActivo, reservadosEnOtras,
+  sentenciasSesionSetups, setupsReservados,
 } from "./sesiones";
 import { despuesDeDiario, despuesDeReserva } from "./diario";
 import { despuesDeReto } from "./fondeo-jugar";
@@ -54,7 +55,8 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
   const activos: (string | null)[] = filtros.activos?.length ? [...new Set(filtros.activos)] : [null];
   const cursores = activos.map((activo) => ({ activo, desde: inicio, vuelta: false, fin: false }));
   const cada = porActivo(cursores.length);
-  const abiertos = await setupsAbiertos(db, usuarioId);   // también cuentan como vistos (spec del hito 7, §6)
+  // también cuentan como vistos (spec del hito 7, §6), con lo que tiene en Entrenar sin contestar (auditoría del 2026-11-04, §3.2.1)
+  const abiertos = await setupsReservados(db, usuarioId);
   for (let tramo = 0; tramo < MAX_TRAMOS_EXAMEN && elegidos.length < tamano; tramo++) {
     const vivos = cursores.filter((c) => !c.fin);
     if (vivos.length === 0) break;
@@ -119,17 +121,21 @@ export async function crearExamen(env: Env, usuario: Usuario): Promise<Response>
     throw new ErrorHttp(422, "sin_setups", "No quedan setups suficientes para un examen", {}, { disponibles: ids.length });
   }
   const id = crypto.randomUUID();
+  const ahora = Date.now();
+  const tope = bajoTopeSesiones(usuario.id, ahora);
+  let guardada: D1Result;
   try {
-    await env.DB.batch([
-      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'examen', ?, '{}', ?, ?)")
-        .bind(id, usuario.id, NIVEL_EXAMEN, new Date().toISOString(), TAMANO_EXAMEN),
-      ...sentenciasSesionSetups(env.DB, id, ids),
+    [guardada] = await env.DB.batch([
+      env.DB.prepare(`INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) SELECT ?, ?, 'examen', ?, '{}', ?, ? WHERE ${tope.sql}`)
+        .bind(id, usuario.id, NIVEL_EXAMEN, new Date(ahora).toISOString(), TAMANO_EXAMEN, ...tope.valores),
+      ...sentenciasSesionSetups(env.DB, id, ids, true),
     ]);
   } catch (e) {
     // dos peticiones a la vez pasaron la comprobación de arriba: el índice sesiones_examen_abierto solo deja guardar una
     if (String(e).includes("UNIQUE constraint failed: sesiones.usuario")) throw examenAbierto();
     throw e;
   }
+  if (guardada.meta.changes === 0) await errorTopeSesiones(env.DB, usuario.id);
   return json({ id, setups: ids }, 201);
 }
 
@@ -254,6 +260,11 @@ export async function verResultado(env: Env, usuario: Usuario, sesion: string, s
   // en un examen, el reto diario, el torneo semanal y un duelo, nada del resultado hasta cerrarlos
   const oculto = datos.tipo === "examen" || datos.tipo === "diario" || datos.tipo === "semanal" || datos.tipo === "duelo";
   if (!respondido || (oculto && datos.estado !== "terminada")) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  // un duelo cerrado tampoco enseña lo que el jugador aún tiene por jugar en un examen, un reto u otro duelo (auditoría
+  // del 2026-11-04, §3.2.2): el rival pudo aceptarlo con esos setups ya reservados
+  if (datos.tipo === "duelo" && (await reservadosEnOtras(env.DB, usuario.id, [setup], [sesion])).size > 0) {
+    throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  }
   const { puntos } = respondido;
   if (datos.tipo === "diario") return json({ ...await despuesDeDiario(env, setup, datos.direccion), puntos });
   if (datos.tipo === "semanal") return json({ ...await despuesDeReserva(env, setup), direccion: datos.direccion, puntos });

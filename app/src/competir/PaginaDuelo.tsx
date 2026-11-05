@@ -160,17 +160,22 @@ function ResultadoDuelo({ v, codigo }: { v: VistaDuelo; codigo: string }) {
         <h2 id="revision-duelo" className="etiqueta">{T.duelo.revision}</h2>
         <ol aria-label={T.duelo.revision} className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
           {r.setups.map((s, i) => {
+            // sin R: lo tienes aún por jugar en otro sitio (auditoría del 2026-11-04, §3.2.2); ni la cifra ni el repaso
+            const oculto = s.rCompra === null || s.rVenta === null;
             const contenido = (
               <span className="flex flex-col gap-0.5">
                 <span className="text-gris">{T.revision.setup(i + 1)}{anulados.has(s.setup) && <> · {T.duelo.anulado}</>}</span>
                 <span>{T.duelo.decision(T.duelo.tu, s.tu ? T.decisiones[s.tu] ?? s.tu : T.duelo.sinContestar)}</span>
                 <span className="text-tinta-2">{T.duelo.decision(suNombre, s.otro ? T.decisiones[s.otro] ?? s.otro : T.duelo.sinContestar)}</span>
+                {oculto && <span className="text-gris">{T.duelo.oculto}</span>}
               </span>
             );
             const clase = cn("flex px-4 py-3 text-sm", anulados.has(s.setup) && "opacity-70");
             return (
               <li key={s.setup}>
-                {s.tu ? <Link to={`/duelo/${codigo}/${s.setup}`} className={cn(clase, "hover:bg-hundido")}>{contenido}</Link> : <div className={clase}>{contenido}</div>}
+                {s.tu && !oculto
+                  ? <Link to={`/duelo/${codigo}/${s.setup}`} className={cn(clase, "hover:bg-hundido")}>{contenido}</Link>
+                  : <div className={clase}>{contenido}</div>}
               </li>
             );
           })}

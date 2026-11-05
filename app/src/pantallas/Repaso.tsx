@@ -55,8 +55,9 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" | "diario" 
       ? cliente.duelo(id).then(async (v): Promise<Datos> => {
           if (!v.tuSesion || !v.resultado) throw new Error("El duelo aún no ha terminado");
           const [antes, resultado] = await Promise.all([cliente.antes(v.tuSesion.sesion, setup), cliente.resultado(v.tuSesion.sesion, setup)]);
-          const setups = v.resultado.setups.filter((s) => s.tu !== null)
-            .map((s) => ({ setup: s.setup, decision: s.tu!, r: rDe(s.tu!, s.rCompra, s.rVenta), acierto: null }));
+          // sin los que no enseñan su R: aún los tienes por jugar en otro sitio (auditoría del 2026-11-04, §3.2.2)
+          const setups = v.resultado.setups.flatMap((s) => s.tu !== null && s.rCompra !== null && s.rVenta !== null
+            ? [{ setup: s.setup, decision: s.tu, r: rDe(s.tu, s.rCompra, s.rVenta), acierto: null }] : []);
           return { nivel: 2, setups, antes, resultado };
         })
       : de === "diario"

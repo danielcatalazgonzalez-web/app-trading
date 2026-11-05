@@ -14,7 +14,7 @@ import type { Env } from "./env";
 import { COLUMNAS_DECISION, type FilaDecision, aDecision, decisionesDeSesion } from "./examenes";
 import type { ResultadoReto } from "./fondeo-jugar";
 import { ErrorHttp, json, leerJson } from "./http";
-import { comprobarLimites } from "./limites";
+import { bajoLosTopes, errorDeTope } from "./limites";
 import { puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
 
@@ -172,13 +172,18 @@ export async function responderDiario(env: Env, usuario: Usuario, datos: DatosSe
     throw new ErrorHttp(409, "fecha_fuera", "Ese reto ya no se puede jugar");
   }
   if (jugado.posterior) throw new ErrorHttp(409, "fecha_pasada", "Ya has empezado un reto posterior");
-  await comprobarLimites(env.DB, usuario.id);
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
+  const topes = bajoLosTopes(usuario.id, Date.now());   // dentro del INSERT (auditoría del 2026-11-04, §3.2.5)
   const guardada = await env.DB.prepare(
     `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
-     VALUES (?, ?, ?, 1, ?, ?, ?, ?) ON CONFLICT (sesion, setup) DO NOTHING`,
-  ).bind(usuario.id, datos.id, setup, decision, despues.compra.r, despues.venta.r, new Date().toISOString()).run();
-  if (guardada.meta.changes === 0) return json({ error: "Este setup ya está respondido", codigo: "respondido" }, 409);
+     SELECT ?, ?, ?, 1, ?, ?, ?, ? WHERE ${topes.sql} ON CONFLICT (sesion, setup) DO NOTHING`,
+  ).bind(usuario.id, datos.id, setup, decision, despues.compra.r, despues.venta.r, new Date().toISOString(), ...topes.valores).run();
+  if (guardada.meta.changes === 0) {
+    if (!await env.DB.prepare("SELECT 1 AS si FROM respuestas WHERE sesion = ? AND setup = ?").bind(datos.id, setup).first()) {
+      return errorDeTope(env.DB, usuario.id);
+    }
+    return json({ error: "Este setup ya está respondido", codigo: "respondido" }, 409);
+  }
   const cuenta = await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE sesion = ?").bind(datos.id).first<{ n: number }>();
   if ((cuenta?.n ?? 0) < datos.total) return json({ ok: true }, 201);
   // con la 5.ª (contada tras guardar: dos a la vez no se quedan sin cerrar); la versión sube solo si esta lo cerró

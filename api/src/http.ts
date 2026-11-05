@@ -10,7 +10,7 @@ export type CodigoError =
   | "apodo_formato" | "apodo_no_permitido" | "apodo_cogido" | "apodo_plazo" | "perfil_no_disponible"
   | "reto_abierto" | "sin_meses" | "fuera_de_turno" | "reto_cerrado" | "fecha_fuera" | "fecha_pasada" | "sin_reto" | "sin_avisos"
   | "ya_inscrito" | "zona" | "temporada_cerrada" | "semanal_cerrado" | "sin_semanal" | "sin_apodo" | "oculto"
-  | "demasiados_duelos" | "propio" | "duelo_ocupado" | "duelo_cerrado" | "no_es_para_ti";
+  | "demasiados_duelos" | "propio" | "duelo_ocupado" | "duelo_cerrado" | "no_es_para_ti" | "reservado";
 
 /** Error que se devuelve al cliente: estado HTTP, código estable (la app decide con él) y mensaje en español. */
 export class ErrorHttp extends Error {

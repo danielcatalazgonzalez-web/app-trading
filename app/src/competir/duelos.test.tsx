@@ -68,6 +68,20 @@ describe("la página del enlace", () => {
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/duelo\/zzzzzzzzzzzzzzzz$/));
   });
 
+  it("un setup que aún tienes en un examen, reto o duelo abierto no enseña su R ni enlaza a su repaso (auditoría del 2026-11-04)", async () => {
+    const resultado = {
+      tu: 0, otro: 0, azar: 0, ganador: "empate" as const, anulados: SETUPS,
+      setups: SETUPS.map((setup) => ({ setup, tu: "compra", otro: "venta", rCompra: null, rVenta: null })),
+    };
+    renderizar("/duelo/abcdefghijkmnpqr", { cliente: {
+      duelo: async () => vista({ estado: "cerrado", rol: "rival", puedesAceptar: false, rival: { apodo: "ana_fx", invitado: false }, resultado,
+        tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS } }),
+    } });
+    const lista = await screen.findByRole("list", { name: "Los 10 setups" });
+    expect(within(lista).queryAllByRole("link")).toEqual([]);
+    expect(within(lista).getAllByRole("listitem")[0]).toHaveTextContent("verás su resultado al cerrar tu examen, reto o duelo abierto");
+  });
+
   it("sin rival, el título dice quién no jugó: nadie lo aceptó, tu rival no jugó o no jugaste tú (revisión final)", async () => {
     const comun = { azar: 0.47, ganador: null, anulados: [] as string[] };
     const setups = (tu: string | null, otro: string | null) => SETUPS.map((setup) => ({ setup, tu, otro, rCompra: 1.17, rVenta: -1.03 }));

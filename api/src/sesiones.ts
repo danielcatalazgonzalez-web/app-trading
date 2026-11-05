@@ -10,17 +10,28 @@ export const VENTANA = 1000;        // filas del índice que se miran como mucho
 export const MAX_SESIONES_HORA = 20;
 export const MAX_SESIONES_DIA = 100;   // cada sesión gasta unas 23 escrituras
 const FILAS_POR_INSERT = 33;   // 3 parámetros por fila: 99 (D1 admite 100 por consulta)
+const FILAS_POR_INSERT_CONDICIONADO = 32;   // 96, más el de la condición
+/** Las sesiones de Entrenar abiertas más recientes cuyos setups no salen en el examen, el reto ni el duelo. */
+export const SESIONES_ENTRENAR_RESERVADAS = 10;
+const iso = (ms: number) => new Date(ms).toISOString();
 
 /**
  * La lista de setups de una sesión, de 33 filas por sentencia: un examen de 100 son 4 sentencias del lote y no 100, que
- * cada una cuenta como una consulta y D1 admite unas 50 por petición (auditoría del 2026-10-28, §3.6).
+ * cada una cuenta como una consulta y D1 admite unas 50 por petición (auditoría del 2026-10-28, §3.6). Con `condicionada`,
+ * cada sentencia solo guarda si la sesión ya existe: va en el mismo lote que un INSERT de la sesión que puede no hacerse
+ * (el de los topes, auditoría del 2026-11-04, §3.2.5).
  */
-export function sentenciasSesionSetups(db: D1Database, sesion: string, setups: readonly string[]): D1PreparedStatement[] {
+export function sentenciasSesionSetups(db: D1Database, sesion: string, setups: readonly string[], condicionada = false): D1PreparedStatement[] {
   const sentencias: D1PreparedStatement[] = [];
-  for (let i = 0; i < setups.length; i += FILAS_POR_INSERT) {
-    const trozo = setups.slice(i, i + FILAS_POR_INSERT);
-    sentencias.push(db.prepare(`INSERT INTO sesion_setups (sesion, setup, orden) VALUES ${trozo.map(() => "(?, ?, ?)").join(", ")}`)
-      .bind(...trozo.flatMap((setup, k) => [sesion, setup, i + k])));
+  const porSentencia = condicionada ? FILAS_POR_INSERT_CONDICIONADO : FILAS_POR_INSERT;
+  for (let i = 0; i < setups.length; i += porSentencia) {
+    const trozo = setups.slice(i, i + porSentencia);
+    const filas = trozo.map(() => "(?, ?, ?)").join(", ");
+    const valores = trozo.flatMap((setup, k) => [sesion, setup, i + k]);
+    sentencias.push(condicionada
+      ? db.prepare(`INSERT INTO sesion_setups (sesion, setup, orden) SELECT column1, column2, column3 FROM (VALUES ${filas})
+                    WHERE EXISTS (SELECT 1 FROM sesiones WHERE id = ?)`).bind(...valores, sesion)
+      : db.prepare(`INSERT INTO sesion_setups (sesion, setup, orden) VALUES ${filas}`).bind(...valores));
   }
   return sentencias;
 }
@@ -144,10 +155,45 @@ async function candidatosPorActivo(db: D1Database, filtros: Filtros, limite: num
  * (unas 150 filas), así que se piden todos en una sola consulta en vez de una por cada trozo de candidatos.
  */
 export async function setupsAbiertos(db: D1Database, usuarioId: string): Promise<Set<string>> {
+  const { results } = await db.prepare(SQL_ABIERTOS).bind(usuarioId).all<{ setup: string }>();
+  return new Set(results.map((r) => r.setup));
+}
+const SQL_ABIERTOS = `SELECT ss.setup FROM sesiones s JOIN sesion_setups ss ON ss.sesion = s.id
+  WHERE s.usuario = ? AND s.tipo IN ('examen', 'fondeo', 'duelo') AND s.estado = 'en_curso'`;   // un duelo abierto, tampoco (hito 9, §8)
+
+/**
+ * Lo que no pueden sacar el examen, el reto (libre o Competitivo) ni el duelo (auditoría del 2026-11-04, §3.2.1): lo de
+ * `setupsAbiertos` y, además, lo que el usuario tiene sin contestar en sus sesiones de Entrenar abiertas, que si no podría
+ * mirar allí antes de jugarlo. Las de Entrenar no se cierran nunca, así que se miran las 10 más recientes (unas 500 filas
+ * como mucho): la app tiene 5 a medias por dispositivo, y lo que quede más atrás no se puede mirar igualmente, porque
+ * Entrenar no deja contestar un setup reservado en otra sesión abierta (`reservadosEnOtras`).
+ */
+export async function setupsReservados(db: D1Database, usuarioId: string): Promise<Set<string>> {
+  const [abiertos, entrenar] = await db.batch<{ setup: string }>([
+    db.prepare(SQL_ABIERTOS).bind(usuarioId),
+    db.prepare(
+      `SELECT ss.setup FROM (SELECT id FROM sesiones INDEXED BY sesiones_usuario_fecha
+                             WHERE usuario = ? AND tipo = 'entrenamiento' AND estado = 'en_curso'
+                             ORDER BY creada DESC LIMIT ${SESIONES_ENTRENAR_RESERVADAS}) s
+       JOIN sesion_setups ss ON ss.sesion = s.id
+       WHERE NOT EXISTS (SELECT 1 FROM respuestas r WHERE r.sesion = ss.sesion AND r.setup = ss.setup)`,
+    ).bind(usuarioId),
+  ]);
+  return new Set([...abiertos.results, ...entrenar.results].map((r) => r.setup));
+}
+
+/**
+ * De `setups`, los que el usuario tiene en otra sesión abierta de examen, reto o duelo (no en `propias`): esos no se
+ * revelan en ningún otro sitio hasta que se cierre (auditoría del 2026-11-04, §3.2.1 y §3.2.2).
+ */
+export async function reservadosEnOtras(db: D1Database, usuarioId: string, setups: readonly string[],
+                                        propias: readonly string[]): Promise<Set<string>> {
+  if (setups.length === 0) return new Set();
   const { results } = await db.prepare(
-    `SELECT ss.setup FROM sesiones s JOIN sesion_setups ss ON ss.sesion = s.id
-     WHERE s.usuario = ? AND s.tipo IN ('examen', 'fondeo', 'duelo') AND s.estado = 'en_curso'`,   // un duelo abierto, tampoco (hito 9, §8)
-  ).bind(usuarioId).all<{ setup: string }>();
+    `SELECT DISTINCT ss.setup FROM sesiones s JOIN sesion_setups ss ON ss.sesion = s.id
+     WHERE s.usuario = ? AND s.tipo IN ('examen', 'fondeo', 'duelo') AND s.estado = 'en_curso'
+       AND s.id NOT IN (${propias.map(() => "?").join(", ") || "''"}) AND ss.setup IN (${setups.map(() => "?").join(", ")})`,
+  ).bind(usuarioId, ...propias, ...setups).all<{ setup: string }>();
   return new Set(results.map((r) => r.setup));
 }
 
@@ -169,6 +215,25 @@ export async function elegirSetups(db: D1Database, usuarioId: string, filtros: F
   const yaVistos = new Set(vistos.results.map((v) => v.setup));
   const ordenados = [...candidatos.filter((id) => !yaVistos.has(id)), ...candidatos.filter((id) => yaVistos.has(id))];
   return { ids: ordenados.slice(0, tamano), filasLeidas };
+}
+
+/**
+ * Los topes de sesiones (20 por hora y 100 al día) como condición del propio INSERT … SELECT de la sesión: contar y guardar
+ * en una sola sentencia, así varias creaciones a la vez no pasan todas con la última plaza (auditoría del 2026-11-04,
+ * §3.2.5). `comprobarLimiteSesiones` sigue delante: corta pronto, antes de elegir setups, y da el mensaje.
+ */
+export function bajoTopeSesiones(usuarioId: string, ahora: number): { sql: string; valores: string[] } {
+  const contar = "SELECT COUNT(*) FROM sesiones WHERE usuario = ? AND creada > ?";
+  return {
+    sql: `(${contar}) < ${MAX_SESIONES_HORA} AND (${contar}) < ${MAX_SESIONES_DIA}`,
+    valores: [usuarioId, iso(ahora - 3_600_000), usuarioId, iso(ahora - 86_400_000)],
+  };
+}
+
+/** Cuando el INSERT condicionado no guardó la sesión: el tope que saltó (o el de la hora, si entretanto dejó de saltar). */
+export async function errorTopeSesiones(db: D1Database, usuarioId: string): Promise<never> {
+  await comprobarLimiteSesiones(db, usuarioId);
+  throw new ErrorHttp(429, "limite_sesiones", "Has creado muchas sesiones seguidas; espera un rato", { "Retry-After": "3600" });
 }
 
 export async function comprobarLimiteSesiones(db: D1Database, usuarioId: string): Promise<void> {
@@ -195,12 +260,15 @@ export async function crearSesion(request: Request, env: Env, usuario: Usuario):
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
   const { ids } = await elegirSetups(env.DB, usuario.id, filtros, tamano, inicio);
   const id = crypto.randomUUID();
+  const ahora = Date.now();
+  const tope = bajoTopeSesiones(usuario.id, ahora);
   // También se guarda la sesión vacía: así los intentos sin setups cuentan para el tope y no salen gratis.
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'entrenamiento', ?, ?, ?, ?)")
-      .bind(id, usuario.id, nivel, JSON.stringify(filtros), new Date().toISOString(), tamano),
-    ...sentenciasSesionSetups(env.DB, id, ids),
+  const [sesionGuardada] = await env.DB.batch([
+    env.DB.prepare(`INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) SELECT ?, ?, 'entrenamiento', ?, ?, ?, ? WHERE ${tope.sql}`)
+      .bind(id, usuario.id, nivel, JSON.stringify(filtros), iso(ahora), tamano, ...tope.valores),
+    ...sentenciasSesionSetups(env.DB, id, ids, true),
   ]);
+  if (sesionGuardada.meta.changes === 0) await errorTopeSesiones(env.DB, usuario.id);
   if (ids.length === 0) throw new ErrorHttp(422, "sin_setups", "Ningún setup cumple esos filtros");
   return json({ id, setups: ids }, 201);
 }

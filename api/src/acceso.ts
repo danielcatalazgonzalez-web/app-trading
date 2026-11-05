@@ -6,12 +6,21 @@ import type { Filtros } from "./sesiones";
 export const MAX_INVITADO = 20;
 export const TAMANO_INVITADO = 10;   // el invitado juega en sesiones de 10 como mucho: dos tandas
 
+const SQL_RESPONDIDAS =
+  "SELECT COUNT(*) AS n FROM respuestas r JOIN sesiones s ON s.id = r.sesion WHERE r.usuario = ? AND s.tipo NOT IN ('diario', 'duelo')";
+
 /** Las respuestas que cuentan para el límite del invitado: las del reto diario y las de los duelos no (spec del hito 6, §6, y del hito 9, §8). */
 export async function contarRespondidas(db: D1Database, usuarioId: string): Promise<number> {
-  const fila = await db.prepare(
-    "SELECT COUNT(*) AS n FROM respuestas r JOIN sesiones s ON s.id = r.sesion WHERE r.usuario = ? AND s.tipo NOT IN ('diario', 'duelo')",
-  ).bind(usuarioId).first<{ n: number }>();
+  const fila = await db.prepare(SQL_RESPONDIDAS).bind(usuarioId).first<{ n: number }>();
   return fila?.n ?? 0;
+}
+
+/**
+ * El límite del invitado como condición del INSERT de su respuesta (auditoría del 2026-11-04, §3.2.5): con 30 a la vez,
+ * solo entran 20. Para un registrado, siempre se cumple.
+ */
+export function bajoTopeInvitado(usuario: Usuario): { sql: string; valores: string[] } {
+  return usuario.anonimo ? { sql: `(${SQL_RESPONDIDAS}) < ${MAX_INVITADO}`, valores: [usuario.id] } : { sql: "1", valores: [] };
 }
 
 const soloRegistrados = (que: string) => new ErrorHttp(403, "solo_registrados", `Regístrate gratis para ${que}`);

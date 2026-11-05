@@ -200,6 +200,17 @@ describe("motor de sesión", () => {
     expect(m.obtener().pendientes).toBe(0);
   });
 
+  it("un setup que está en tu examen, reto o duelo abierto (409 reservado) no se reintenta (auditoría del 2026-11-04)", async () => {
+    const f = clienteFalso();
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    f.erroresResponder.push(new ErrorApi(409, "reservado", "Este setup está en tu examen, reto o duelo abierto"));
+    await m.responder("dudo");
+    await hasta(() => m.obtener().sesion?.respuestas.setup0?.estado === "fallida");
+    expect(m.obtener().pendientes).toBe(0);
+    expect(f.llamadas.responder).toEqual(["setup0"]);
+  });
+
   it("examen: pide solo { tipo: \"examen\" }, lo guarda de 30 y de nivel 2, y la respuesta no trae resultado", async () => {
     const f = clienteFalso();
     const pedidas: unknown[] = [];
