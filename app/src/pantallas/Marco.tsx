@@ -1,11 +1,11 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
 import { AvisoConexion } from "../componentes/AvisoConexion";
 import { AvisoVersion } from "../componentes/AvisoVersion";
 import { BarraNavegacion } from "../componentes/BarraNavegacion";
 import { ContadorInvitado } from "../cuenta/ContadorInvitado";
-import { ProveedorCookies } from "../cookies/ProveedorCookies";
+import { AnaliticaVisitas } from "../cookies/AnaliticaVisitas";
 import { ProveedorRegistro } from "../cuenta/PanelRegistro";
 import { SincronizarPreferencias } from "../cuenta/SincronizarPreferencias";
 import { destinoVolver, esPantallaDeJuego } from "../navegacion";
@@ -25,7 +25,10 @@ export function Marco() {
   const conBarra = !["/bienvenida", "/acceso/email"].includes(limpia) && !esPantallaDeJuego(limpia);
   return (
     <ProveedorRegistro>
-    <ProveedorCookies conBarra={conBarra}>
+    {/* cada pantalla nueva se abre arriba (y al volver atrás, donde estaba): en un móvil pequeño, Inicio se abría a media
+        página tras «Entrar sin cuenta» (auditoría del 2026-11-04, §3.4.1) */}
+    <ScrollRestoration />
+    <AnaliticaVisitas />
     <SincronizarPreferencias />
     <div className="min-h-dvh bg-suelo text-tinta">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
@@ -51,7 +54,6 @@ export function Marco() {
         <Outlet context={{ rutaAnterior: rutas.anterior } satisfies ContextoMarco} />
       </main>
     </div>
-    </ProveedorCookies>
     </ProveedorRegistro>
   );
 }

@@ -267,6 +267,7 @@ describe("elegirNoVistos", () => {
     const ids = await elegirNoVistos(db, "lector7", { activos: ["act07"] }, 200, 123_456_789);
     expect(ids).toHaveLength(200);
     expect(consultas.filter((q) => q.includes("setup IN"))).toEqual([]);   // lo visto viene con la ventana del índice
-    expect(consultas.filter((q) => q.includes("sesion_setups"))).toHaveLength(1);
+    // un solo lote con las dos: lo abierto (examen, reto y duelo) y lo de Entrenar sin contestar (auditoría del 2026-11-04)
+    expect(consultas.filter((q) => q.includes("sesion_setups"))).toHaveLength(2);
   });
 });

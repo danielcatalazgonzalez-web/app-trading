@@ -3,7 +3,8 @@ import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { filaDeReto } from "./fondeo";
-import { ErrorHttp, ID_SESION, ID_SETUP, json } from "./http";
+import { ErrorHttp, ID_SESION, ID_SETUP, json, noEncontradoPorRegla } from "./http";
+import { reservadosEnOtras } from "./sesiones";
 
 /** Versión gratuita: setups descargados sin responder como mucho (lo que se puede usar sin conexión). */
 export const MAX_DESCARGADOS = 5;
@@ -50,6 +51,10 @@ export async function entregarAntes(env: Env, usuario: Usuario, sesion: string, 
     }
   } else if (datos.orden >= datos.respondidas + MAX_DESCARGADOS) {
     throw new ErrorHttp(403, "limite_descargas", "Responde los setups que ya tienes antes de descargar más");
+  } else if (datos.tipo === "entrenamiento" && (await reservadosEnOtras(env.DB, usuario.id, [setup], [sesion])).size > 0) {
+    // reservado en un examen, un reto o un duelo abiertos: contestarlo aquí lo revelaría (auditoría del 2026-11-04,
+    // §3.2.1). Con 404 la app lo salta, como un setup que ya no existe.
+    throw noEncontradoPorRegla();
   }
   const doc = await leerJsonGz<SetupAntes>(env.SETUPS, `antes/${setup}.json.gz`);
   if (datos.nivel === 2) delete doc.direccion;   // en «Dirección» el usuario elige el lado sin pista

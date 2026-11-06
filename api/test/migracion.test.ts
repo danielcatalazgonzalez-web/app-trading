@@ -73,7 +73,7 @@ it("hito 6: la 0005 conserva sesiones, respuestas y retos de fondeo, y admite el
   ]);
   const columnas = async (tabla: string) => (await env.DB.prepare(`PRAGMA table_info(${tabla})`).all<{ name: string }>()).results.map((c) => c.name);
   expect(await columnas("retos_diarios")).toEqual(["fecha", "numero", "intento", "creado"]);
-  expect(await columnas("retos_diarios_setups")).toEqual(["fecha", "orden", "setup"]);
+  expect(await columnas("retos_diarios_setups")).toEqual(["fecha", "orden", "setup", "jugadores", "entraron"]);   // las dos últimas, de la 0016
   expect(await columnas("reserva_diario")).toEqual(["setup", "activo", "momento", "estado", "uso"]);
   expect(await columnas("diarios_jugados")).toEqual(["usuario", "fecha", "sesion", "completado", "fusionado"]);
   expect(await columnas("suscripciones_push")).toEqual(["endpoint", "usuario", "p256dh", "auth", "zona", "hora_aviso", "recordatorio",
@@ -286,7 +286,7 @@ it("hito 9: la 0013 conserva sesiones, sus setups, los retos de fondeo y lo juga
   expect((await columnas("reserva_diario")).at(-1)).toBe("uso");
   expect(await columnas("temporadas_rango")).toEqual(["id", "usuario", "temporada", "puntuacion", "maxima", "partidas", "ultima", "alcanzado"]);
   expect(await columnas("cierres")).toEqual(["clave", "hecho"]);
-  expect(await columnas("semanales")).toEqual(["semana", "intento", "creado", "azar", "cerrado"]);
+  expect(await columnas("semanales")).toEqual(["semana", "intento", "creado", "azar", "cerrado", "participantes", "terminados", "clasificados"]);   // las tres últimas, de la 0016
   expect(await columnas("semanal_setups")).toEqual(["semana", "orden", "setup", "r_compra", "r_venta", "compras", "ventas", "no_operar"]);
   expect(await columnas("semanal_participantes")).toEqual(["id", "semana", "usuario", "sesion", "r_total", "contestados", "ultima", "puesto",
     "puntuado", "avisado"]);

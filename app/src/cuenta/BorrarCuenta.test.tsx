@@ -54,6 +54,22 @@ describe("borrar la cuenta", () => {
     expect(asignar).not.toHaveBeenCalled();
   });
 
+  it("con email y Firebase pidiendo volver a entrar, el dispositivo se limpia igual y lo dice (auditoría del 2026-11-04, §3.1.4)", async () => {
+    const asignar = vigilarSalida();
+    const { ErrorAccesoReciente } = await import("../acceso/acceso");
+    const borrarCuenta = vi.fn(async () => {});
+    renderizar("/perfil", { cliente: { borrarCuenta }, acceso: { borrarAcceso: async () => { throw new ErrorAccesoReciente(); } } });
+    localStorage.setItem("preferencias", JSON.stringify({ modo: "claro" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Borrar mi cuenta" }));
+    const dialogo = await screen.findByRole("dialog");
+    await userEvent.type(within(dialogo).getByLabelText("Escribe BORRAR para confirmar"), "BORRAR");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Borrar para siempre" }));
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent("Tus datos ya están borrados, también los de este dispositivo");
+    expect(borrarCuenta).toHaveBeenCalled();
+    expect(localStorage.getItem("preferencias")).toBeNull();   // antes se quedaba la copia local
+    expect(asignar).not.toHaveBeenCalled();
+  });
+
   it("cerrar sesión también deja el dispositivo como nuevo", async () => {
     const asignar = vigilarSalida();
     renderizar("/perfil");

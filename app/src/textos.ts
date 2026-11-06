@@ -1,5 +1,8 @@
 import { MIN_DECISIONES_ACIERTOS, PCT_AZAR_NIVEL2 } from "@app/nucleo";
 
+/** Puntos de rango con signo, como `formatearPuntos` de rangos/formato.ts (que importa estos textos): «+9», «−150», «±0». */
+const puntosConSigno = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
+
 /** «1 decisión», «0 decisiones», «30 decisiones»: singular solo con 1. */
 const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 /** «1 habría ganado», «3 habrían ganado». */
@@ -44,7 +47,7 @@ export const T = {
     boton: "Borrar para siempre",
     cancelar: "Cancelar",
     error: "No se pudo borrar la cuenta. Inténtalo de nuevo.",
-    accesoReciente: "Tus datos ya están borrados. Por seguridad, entra otra vez con tu email y repite el borrado para quitar también tu acceso.",
+    accesoReciente: "Tus datos ya están borrados, también los de este dispositivo. Falta quitar tu acceso con email: por seguridad, cierra la sesión, entra otra vez con el enlace y repite el borrado.",
   },
   dimensiones: { activo: "Activo", estrategia: "Estrategia", tendencia: "Tendencia", volatilidad: "Volatilidad", sesion: "Sesión", dificultad: "Dificultad" },
   veredicto: {
@@ -52,8 +55,10 @@ export const T = {
       verde: "Ventaja sólida", amarillo: "Prometedor, pero puede ser suerte", rojo: "Aún no se distingue del azar",
       datos_insuficientes: "Aún no hay datos suficientes", sin_filtrar: "No has filtrado: prueba a descartar setups",
     } as Record<string, string>,
-    frase: (ventaja: string, p: string) => `${ventaja} por operación frente al azar · probabilidad de que sea suerte: ${p}`,
-    menosDeUno: "menos del 1\u00a0%",
+    // el valor p dice lo raro que sería el resultado si fuera azar, no la probabilidad de que lo sea (auditoría del 2026-11-04, §6.2)
+    frase: (ventaja: string, veces: string) => `${ventaja} por operación frente al azar · si fuera azar, saldría algo así ${veces}`,
+    deCadaCien: (n: number) => `${n} de cada 100 veces`,
+    menosDeUno: "menos de 1 de cada 100 veces",
   },
   revision: {
     titulo: "Revisión del examen",
@@ -66,6 +71,8 @@ export const T = {
     dudas: (total: number, ganaron: number, perdieron: number) => `Dudaste en ${total}: ${habria(ganaron, "ganado")} y ${habria(perdieron, "perdido")}.`,
     incompleto: (respondidas: number, tamano: number) =>
       `Examen incompleto: respondiste ${respondidas} de ${tamano}; los ${tamano - respondidas} que faltaban cuentan como fallados.`,
+    desglosePuntos: (respondidas: number, faltaban: number, n: number) =>
+      `${puntosConSigno(respondidas)} por tus respuestas y ${puntosConSigno(faltaban)} por ${n === 1 ? "la que faltaba" : `las ${n} que faltaban`}`,
     posicionTitulo: "Posición",
     posicion: (p: number, tamano: number, nivel: number) => `Mejor que el ${p}\u00a0% de los exámenes de ${tamano} setups de nivel ${nivel}`,
     sinPosicion: "Aparecerá cuando haya 50 exámenes comparables",
@@ -89,7 +96,7 @@ export const T = {
     decisiones: (n: number) => cuenta(n, "decisión", "decisiones"),
     faltan: (n: number) => `${n === 1 ? "Falta" : "Faltan"} ${cuenta(n, "decisión", "decisiones")}`,
     mapa: "Mapa de tu ojo",
-    explicacion: "El veredicto por categoría. Con tantas categorías, el verde exige más (probabilidad de suerte por debajo del 1\u00a0%).",
+    explicacion: "El veredicto por categoría. Mirando tantas a la vez, alguna saldría bien por puro azar: por eso, cuantas más casillas, más exige el verde.",
     invitado: "El veredicto frente al azar con todo lo que juegues y el mapa de tu ojo.",
   },
   historial: {
@@ -454,7 +461,7 @@ export const T = {
     niveles: { facil: "Fácil", media: "Media", dificil: "Difícil" } as Record<string, string>,
     motivoContexto: "el contexto iba en contra",
     motivoIndicadores: "RSI o MACD iban en contra",
-    motivoVolatilidad: "la volatilidad era extrema",
+    motivoVolatilidad: (v: string) => (v === "baja" ? "la volatilidad era muy baja" : v === "alta" ? "la volatilidad era muy alta" : "la volatilidad era extrema"),
     todoAcompana: "todo acompañaba",
   },
   ejercicio: {
@@ -470,10 +477,11 @@ export const T = {
     sinConexionTitulo: "Sin conexión",
     sinConexionTexto: "No se ha podido descargar el siguiente setup. Se volverá a intentar solo; lo que ya respondiste se enviará en cuanto vuelva la conexión.",
     limiteDiaTitulo: "Límite de hoy",
-    limiteDia: "Has llegado al máximo de 500 setups de hoy. Mañana puedes seguir.",
+    limiteDia: "Has llegado al máximo de 200 setups de hoy. Mañana puedes seguir.",
     ritmoTitulo: "Un momento",
     ritmoTexto: "Has respondido muy deprisa y el servidor pide una pausa: el siguiente setup llega solo en menos de un minuto. Lo que respondiste no se pierde.",
     ambosLados: "Stop y objetivo a ambos lados de la entrada: tú eliges la dirección.",
+    sinSpread: "Sin contar el spread: al cerrar, el resultado lo descuenta.",
     stop: "Stop",
     objetivo: "Objetivo",
     ratio: "Ratio",
@@ -530,20 +538,10 @@ export const T = {
     zonaDispositivo: (zona: string) => `La de este dispositivo (${zona})`,
     zonaNota: "Las horas de los setups se muestran en esta zona.",
   },
-  // El aviso de cookies y su sitio en Ajustes (spec del hito 11, §6). `quien`: los píxeles configurados.
+  // Las cookies en Ajustes: sin píxeles de terceros (auditoría del 2026-11-04, §3.1.1), ninguna pide permiso.
   cookies: {
-    region: "Aviso de cookies",
-    texto: (quien: string, varios: boolean) =>
-      `Con tu permiso, ${quien} ${varios ? "usan" : "usa"} cookies para medir los anuncios de la app. Si las rechazas, todo funciona igual.`,
-    proveedores: (meta: boolean, tiktok: boolean) => (meta && tiktok ? "Meta y TikTok" : meta ? "Meta" : "TikTok"),
-    aceptar: "Aceptar",
-    rechazar: "Rechazar",
     masInfo: "Más información",
     titulo: "Cookies",
-    eleccion: (d: "aceptar" | "rechazar" | null) => `Tu elección: ${d === "aceptar" ? "aceptadas" : d === "rechazar" ? "rechazadas" : "sin elegir"}`,
-    cambiar: "Cambiar tu elección",
-    nota: (quien: string) => `${quien} solo ponen sus cookies si las aceptas. Puedes cambiar de opinión cuando quieras.`,
-    notaUno: (quien: string) => `${quien} solo pone sus cookies si las aceptas. Puedes cambiar de opinión cuando quieras.`,
     sinPixeles: "Esta app no usa cookies que necesiten tu permiso.",
     legal: "Textos legales",
   },
@@ -578,6 +576,7 @@ export const T = {
   },
   competir: {
     titulo: "Competir",
+    invitado: "El torneo semanal y los retos a tus amigos son para cuentas registradas. Si alguien te reta, puedes aceptar el duelo sin cuenta desde su enlace.",
     azar: "El azar",
     medallas: { 1: "Oro", 2: "Plata", 3: "Bronce" } as Record<1 | 2 | 3, string>,
     cuantas: (puesto: 1 | 2 | 3, n: number) => `${n} ${({ 1: ["oro", "oros"], 2: ["plata", "platas"], 3: ["bronce", "bronces"] } as const)[puesto][n === 1 ? 0 : 1]}`,
@@ -617,17 +616,28 @@ export const T = {
     rivalNoJugo: "Tu rival no jugó a tiempo",
     noJugaste: "No jugaste a tiempo",
     marcador: (tu: string, otro: string) => `${tu} contra ${otro}`,
-    azarLosDos: "Los dos le ganasteis al azar.",
-    azarNinguno: "Ninguno le ganó al azar.",
-    azarTu: "Le ganaste al azar.",
-    azarNoTu: "No le ganaste al azar.",
-    azarOtro: (nombre: string) => `${nombre} le ganó al azar; tú no.`,
+    // con 10 setups, sumar más que la media del azar lo consigue la mitad de quien juega al azar: no es un veredicto
+    // (auditoría del 2026-11-04, §6.6.1)
+    azarLosDos: "Los dos sumasteis más que la media del azar en estos 10 setups; con tan pocos, puede ser suerte.",
+    azarNinguno: "Ninguno sumó más que la media del azar en estos 10 setups.",
+    azarTu: "Sumaste más que la media del azar en estos 10 setups; con tan pocos, puede ser suerte.",
+    azarNoTu: "No sumaste más que la media del azar en estos 10 setups.",
+    azarOtro: (nombre: string) => `${nombre} sumó más que la media del azar en estos 10 setups; tú no. Con tan pocos, puede ser suerte.`,
     resultado: "Resultado del duelo",
     revision: "Los 10 setups",
     tu: "Tú",
     decision: (quien: string, decision: string) => `${quien}: ${decision}`,
     sinContestar: "Sin contestar",
-    anulado: "no cuenta: ya lo habíais visto",
+    anulado: "no cuenta: uno de los dos ya lo había visto o lo tenía en juego",
+    oculto: "verás su resultado al cerrar tu examen, reto o duelo abierto",
+    sinApodo: "Elige un apodo para retar a alguien",
+    // el invitado no tiene lista de duelos: el enlace es su camino de vuelta (auditoría del 2026-11-04, §6.6.3)
+    guardaEnlace: "Guarda este enlace: aquí verás el resultado cuando acabéis los dos.",
+    copiarEnlace: "Copiar el enlace",
+    avisame: "Avísame cuando termine",
+    avisameNota: "Los avisos del móvil también traen el reto de cada día; se quitan en Ajustes.",
+    avisosActivados: "Te avisaremos cuando termine.",
+    avisosNo: "Este navegador no deja activar los avisos.",
     revancha: "Revancha",
     invitado: "Invitado",
     jugador: "Jugador",

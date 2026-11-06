@@ -24,6 +24,6 @@ export async function borrarInvitadosInactivos(env: Env, ahora: number, lote = 5
      LIMIT ?2`,
   ).bind(corte, lote).all<{ id: string }>();
   if (results.length === 0) return 0;
-  await env.DB.batch(sentenciasBorrarUsuarios(env, results.map((u) => u.id), ahora));
+  await env.DB.batch(sentenciasBorrarUsuarios(env, results.map((u) => u.id), ahora, true));   // solo lo que puede tener un invitado
   return results.length;
 }

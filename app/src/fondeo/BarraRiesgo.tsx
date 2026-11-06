@@ -74,12 +74,13 @@ export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sin
   const boton = "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-2.5 text-sm leading-tight font-bold disabled:opacity-50";
   return (
     <>
-    <div aria-hidden="true" className="-mt-4" style={{ height: Math.max(0, alto - 152) }} />   {/* -mt-4: sin el hueco del flex */}
+    <div aria-hidden="true" className="-mt-4 lg:hidden" style={{ height: Math.max(0, alto - 152) }} />   {/* -mt-4: sin el hueco del flex */}
+    {/* fija abajo en el móvil; en pantallas anchas, en la columna de la derecha, al lado de la gráfica (JugarReto) */}
     <motion.div ref={caja} role="group" aria-label={T.ejercicio.decision} data-barra-abajo=""
       initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
       exit={{ y: "100%", opacity: 0, transition: { duration: 0.2, delay: 0.08, ease: SALIDA } }}
       transition={{ duration: 0.36, ease: SALIDA }}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-papel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-papel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:static lg:col-start-2 lg:row-start-3 lg:rounded-2xl lg:border lg:p-4 lg:backdrop-blur-none">
       <div className="mx-auto flex max-w-3xl flex-col gap-2.5">
         {desactivada && <p role="status" className="text-center text-xs text-aviso">{T.fondeo.sinConexion}</p>}
         <motion.div animate={{ opacity: elegida === null ? 1 : 0.25 }} transition={{ duration: 0.16, ease: SALIDA }} className="flex flex-col gap-2">

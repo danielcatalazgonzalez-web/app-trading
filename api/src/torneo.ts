@@ -7,7 +7,7 @@ import {
   CAPITAL_TORNEO, DIAS_MINIMOS_TORNEO, type MotivoFinal, SETUPS_MINIMOS_TORNEO, fechaLocal, pctFinal, periodoDe, periodoDeClave,
 } from "@app/nucleo";
 import { type FilaReto, cerrarReto, filaDeReto } from "./fondeo";
-import { type TuFila, posicionEn } from "./rankings";
+import { type LectorRankings, type TuFila, posicionEn } from "./rankings";
 
 export type EstadoTorneo = "en_curso" | "terminada" | "perdida";
 /** La cuenta del torneo tal como se guarda: `caida` (la peor desde el máximo) y `puntos`, en %. */
@@ -51,8 +51,8 @@ export function infoTorneo(t: FilaTorneo): InfoTorneo {
 }
 
 /** Lo mismo con tu fila en el ranking del torneo de esa temporada (el puesto que tendrías, si aún no sales en él). */
-export async function infoConPuesto(db: D1Database, t: FilaTorneo, usuarioId: string): Promise<InfoTorneo> {
-  const tu = await posicionEn(db, "torneo", t.temporada, usuarioId);
+export async function infoConPuesto(env: LectorRankings, t: FilaTorneo, usuarioId: string): Promise<InfoTorneo> {
+  const tu = await posicionEn(env, "torneo", t.temporada, usuarioId);
   return { ...infoTorneo(t), puesto: tu.puesto, total: tu.total, motivo: tu.motivo };
 }
 

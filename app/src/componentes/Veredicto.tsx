@@ -1,15 +1,15 @@
 import type { Veredicto as DatosVeredicto } from "@app/nucleo";
-import { UNIDAD, formatearR } from "../graficos/formato";
+import { formatearR } from "../graficos/formato";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 
 const PUNTO: Record<string, string> = { verde: "bg-sube", amarillo: "bg-aviso", rojo: "bg-baja" };
 
-/** «+0,21 R por operación frente al azar · probabilidad de que sea suerte: 8 %» (spec de fase 1, §4.11). */
+/** «+0,21 R por operación frente al azar · si fuera azar, saldría algo así 8 de cada 100 veces» (spec de fase 1, §4.11). */
 export function fraseVeredicto(v: DatosVeredicto): string | null {
   if (v.ventaja === null || v.p === null) return null;
-  const p = Math.round(v.p * 100);
-  return T.veredicto.frase(formatearR(v.ventaja), p === 0 ? T.veredicto.menosDeUno : `${p}${UNIDAD}%`);
+  const veces = Math.round(v.p * 100);
+  return T.veredicto.frase(formatearR(v.ventaja), veces === 0 ? T.veredicto.menosDeUno : T.veredicto.deCadaCien(veces));
 }
 
 /** Semáforo con su frase. `tamano`: «grande» en la revisión, «pequeño» en el mapa de tu ojo. */

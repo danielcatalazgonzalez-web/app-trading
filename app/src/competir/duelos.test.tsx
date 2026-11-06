@@ -68,6 +68,58 @@ describe("la página del enlace", () => {
     expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/duelo\/zzzzzzzzzzzzzzzz$/));
   });
 
+  it("la lista de los 10 setups da la R de cada decisión, la tuya y la del otro (auditoría del 2026-11-04, §6.6.2)", async () => {
+    const resultado = {
+      tu: 11.7, otro: -10.3, azar: 0.47, ganador: "tu" as const, anulados: [],
+      setups: SETUPS.map((setup, i) => ({ setup, tu: i === 0 ? "no_operar" : "compra", otro: "venta", rCompra: 1.17, rVenta: -1.03 })),
+    };
+    renderizar("/duelo/abcdefghijkmnpqr", { cliente: {
+      duelo: async () => vista({ estado: "cerrado", rol: "retador", puedesAceptar: false, rival: { apodo: "ana_fx", invitado: false }, resultado,
+        tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS } }),
+    } });
+    const filas = within(await screen.findByRole("list", { name: "Los 10 setups" })).getAllByRole("listitem");
+    expect(filas[1]).toHaveTextContent(/Tú: Comprar · \+1,17\sR.*ana_fx: Vender · −1,03\sR/);
+    expect(filas[0]).toHaveTextContent(/Tú: No operar · 0,00\sR/);
+  });
+
+  it("con 10 setups no dice «le ganaste al azar»: es casi cara o cruz, y lo avisa (auditoría del 2026-11-04, §6.6.1)", async () => {
+    const resultado = {
+      tu: 1.5, otro: -0.2, azar: -1.6, ganador: "tu" as const, anulados: [],
+      setups: SETUPS.map((setup) => ({ setup, tu: "compra", otro: "venta", rCompra: 1.17, rVenta: -1.03 })),
+    };
+    renderizar("/duelo/abcdefghijkmnpqr", { cliente: {
+      duelo: async () => vista({ estado: "cerrado", rol: "retador", puedesAceptar: false, rival: { apodo: "ana_fx", invitado: false }, resultado,
+        tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS } }),
+    } });
+    await screen.findByRole("heading", { name: "Has ganado" });
+    expect(screen.queryByText(/le ganasteis al azar|le ganaste al azar/i)).toBeNull();
+    expect(screen.getByText(/más que la media del azar.*puede ser suerte/)).toBeInTheDocument();
+  });
+
+  it("el invitado que espera al otro sabe que este enlace es su camino de vuelta y puede pedir el aviso (auditoría del 2026-11-04, §6.6.3)", async () => {
+    renderizar("/duelo/abcdefghijkmnpqr", { acceso: accesoInvitado, cliente: { ...invitado, claveAvisos: async () => "clave",
+      duelo: async () => vista({ rol: "rival", puedesAceptar: false, rival: { apodo: null, invitado: true },
+        tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS } }) } });
+    expect(await screen.findByText("Esperando a pepetrader · quedan 31 h")).toBeInTheDocument();
+    expect(screen.getByText(/Guarda este enlace: aquí verás el resultado/)).toBeInTheDocument();
+    // sale cuando sabe si los avisos ya están puestos (asíncrono)
+    expect(await screen.findByRole("button", { name: "Avísame cuando termine" })).toBeInTheDocument();
+  });
+
+  it("un setup que aún tienes en un examen, reto o duelo abierto no enseña su R ni enlaza a su repaso (auditoría del 2026-11-04)", async () => {
+    const resultado = {
+      tu: 0, otro: 0, azar: 0, ganador: "empate" as const, anulados: SETUPS,
+      setups: SETUPS.map((setup) => ({ setup, tu: "compra", otro: "venta", rCompra: null, rVenta: null })),
+    };
+    renderizar("/duelo/abcdefghijkmnpqr", { cliente: {
+      duelo: async () => vista({ estado: "cerrado", rol: "rival", puedesAceptar: false, rival: { apodo: "ana_fx", invitado: false }, resultado,
+        tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS } }),
+    } });
+    const lista = await screen.findByRole("list", { name: "Los 10 setups" });
+    expect(within(lista).queryAllByRole("link")).toEqual([]);
+    expect(within(lista).getAllByRole("listitem")[0]).toHaveTextContent("verás su resultado al cerrar tu examen, reto o duelo abierto");
+  });
+
   it("sin rival, el título dice quién no jugó: nadie lo aceptó, tu rival no jugó o no jugaste tú (revisión final)", async () => {
     const comun = { azar: 0.47, ganador: null, anulados: [] as string[] };
     const setups = (tu: string | null, otro: string | null) => SETUPS.map((setup) => ({ setup, tu, otro, rCompra: 1.17, rVenta: -1.03 }));
@@ -151,6 +203,17 @@ describe("retar y la tarjeta de duelos", () => {
     const tarjeta = (await screen.findByRole("heading", { name: "Duelos" })).closest("section")!;
     await userEvent.click(within(tarjeta).getByRole("button", { name: "Retar a alguien" }));
     expect(await screen.findByText("Elige un apodo para retar a alguien")).toBeInTheDocument();
+  });
+
+  it("sin apodo, «Retar a alguien» deja el enlace para elegirlo, como la tarjeta del torneo (auditoría del 2026-11-04, §3.4.3)", async () => {
+    const crearDuelo = vi.fn(async () => { throw new ErrorApi(403, "sin_apodo", "Elige un apodo para retar a alguien"); });
+    renderizar("/competir", { cliente: {
+      semanal: async () => { throw new Error("sin red"); }, rango: async () => { throw new Error("sin red"); }, miFila: async () => { throw new Error("sin red"); },
+      misDuelos: async () => ({ duelos: [], balance: { ganados: 0, empatados: 0, perdidos: 0 } }), crearDuelo,
+    } });
+    const tarjeta = (await screen.findByRole("heading", { name: "Duelos" })).closest("section")!;
+    await userEvent.click(within(tarjeta).getByRole("button", { name: "Retar a alguien" }));
+    expect(await within(tarjeta).findByRole("link", { name: "Elige un apodo para retar a alguien" })).toHaveAttribute("href", "/ajustes");
   });
 
   it("en Inicio, la tarjeta de duelos solo sale con pendientes", async () => {

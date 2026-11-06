@@ -53,6 +53,27 @@ describe("la privacidad dice lo que hace el código (revisión final)", () => {
   it("la IP no está en la base de datos, pero sí unos días en el registro de peticiones rechazadas", () => {
     expect(texto("ip")).toMatch(/peticiones rechazadas/);
   });
+
+  // auditoría del 2026-11-04, §3.5 (decisión del autor: código y texto)
+  it("la IP solo se apunta en lo que puede ser un abuso: no en la primera visita, las reglas del juego ni un pase caducado (§3.1.2)", () => {
+    expect(texto("ip")).toMatch(/primera visita, una regla del juego o un pase caducado, no la apuntan/);
+    expect(texto("ip")).not.toMatch(/por ejemplo, porque pasa del límite\)/);
+  });
+
+  it("los días de las copias de seguridad dependen del plan (7 en el gratuito): un hueco hasta decidirlo", () => {
+    expect(texto("plazos")).toContain("Las copias de seguridad, {diasCopias} días.");
+    expect(huecosPendientes()).toContain("diasCopias");
+  });
+
+  it("«Borrar mi cuenta» limpia el dispositivo y, con email, puede pedir entrar otra vez para quitar el acceso (§3.1.4)", () => {
+    const condiciones = PAGINAS_LEGALES.find((p) => p.id === "condiciones")!.secciones.find((x) => x.id === "baja")!.parrafos.join(" ");
+    for (const t of [texto("derechos"), condiciones]) expect(t).toMatch(/entrar otra vez/);
+    expect(texto("derechos")).toMatch(/en el dispositivo desde el que lo haces/);
+  });
+
+  it("con Google, Firebase guarda también tu nombre y tu foto", () => {
+    expect(texto("datos")).toMatch(/también tu nombre y tu foto de Google/);
+  });
 });
 
 describe("páginas legales", () => {
@@ -84,18 +105,18 @@ describe("páginas legales", () => {
     expect(container.querySelector("#apodos")).not.toBeNull();
   });
 
-  it("sin píxeles, la página de cookies dice que no hay cookies con permiso y no ofrece cambiar", async () => {
-    renderizar("/legal/cookies");
-    expect(await screen.findByText(/no usa ninguna cookie que necesite tu permiso/)).toBeInTheDocument();
+  it("la página de cookies dice que no hay cookies con permiso y no ofrece cambiar nada, aunque la build traiga píxeles", async () => {
+    vi.stubEnv("VITE_PIXEL_META", "111");   // ya no se leen: la app no tiene píxeles (auditoría del 2026-11-04, §3.1.1)
+    const { container } = renderizar("/legal/cookies");
+    expect(await screen.findByText(/no usa cookies de publicidad ni de terceros que necesiten tu permiso/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cambiar tu elección" })).toBeNull();
+    expect(container.textContent).not.toMatch(/Meta|TikTok|píxel/);
   });
 
-  it("con píxeles, la página de cookies abre el aviso con Cambiar tu elección", async () => {
-    vi.stubEnv("VITE_PIXEL_META", "111");
-    localStorage.setItem("consentimiento-cookies", JSON.stringify({ decision: "rechazar", fecha: new Date().toISOString(), version: "meta" }));
-    renderizar("/legal/cookies");
-    await userEvent.click(await screen.findByRole("button", { name: "Cambiar tu elección" }));
-    expect(await screen.findByRole("region", { name: "Aviso de cookies" })).toBeInTheDocument();
+  it("la privacidad ya no nombra a Meta ni a TikTok", async () => {
+    const { container } = renderizar("/legal/privacidad");
+    await screen.findByRole("heading", { level: 1, name: "Privacidad" });
+    expect(container.textContent).not.toMatch(/Meta|TikTok|píxel/);
   });
 });
 

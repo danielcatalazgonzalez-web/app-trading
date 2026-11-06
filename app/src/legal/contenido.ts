@@ -1,8 +1,8 @@
 /**
  * Los textos legales como plantilla (spec del hito 11, §8.3). Cada `{clave}` es un hueco de `huecos.ts`. Las cifras de
  * las reglas salen de las constantes del núcleo, así que no se quedan atrás si cambian. Fuentes: la app real y los
- * diseños de los hitos 6, 8 y 9 y de «rankings solo del examen»; donde no coincidían, manda el código.
- * `cuando`: la sección solo sale con píxeles configurados («conPixeles») o sin ellos («sinPixeles»).
+ * diseños de los hitos 6, 8 y 9 y de «rankings solo del examen»; donde no coincidían, manda el código. Sin píxeles de
+ * terceros desde la auditoría del 2026-11-04 (§3.1.1): ya no hay secciones que dependan de ellos.
  */
 import {
   CALIBRACION, CAPITAL_TORNEO, DIAS_CAMBIO_APODO, DIAS_MINIMOS_TORNEO, DIAS_RETENCION_APODO, HORAS_DUELO, LEYENDAS, MAX_DUELOS_ABIERTOS,
@@ -16,7 +16,6 @@ export interface SeccionLegal {
   titulo: string;
   parrafos: string[];
   lista?: string[];
-  cuando?: "conPixeles" | "sinPixeles";
 }
 
 export interface PaginaLegal {
@@ -78,7 +77,7 @@ const privacidad: PaginaLegal = {
       parrafos: ["Solo lo necesario para que la app funcione y para saber si se usa:"],
       lista: [
         "El identificador de tu cuenta, que crea el servicio de acceso al abrir la app por primera vez.",
-        "Tu email, solo si te registras. Lo guarda Google Firebase, el servicio de acceso; nuestra base de datos no lo tiene.",
+        "Tu email, solo si te registras; si entras con Google, también tu nombre y tu foto de Google. Los guarda Google Firebase, el servicio de acceso; nuestra base de datos no los tiene.",
         "Tu apodo, si eliges uno, y tus preferencias (tema, colores, gráficos, zona horaria).",
         "Tu actividad en la app: sesiones, respuestas, retos de fondeo, retos diarios, exámenes, puntuación, rango, medallas y duelos.",
         "Tu suscripción a los avisos del móvil, si los activas: la dirección que da el navegador para mandarlos, tu zona horaria y las horas que elijas.",
@@ -90,7 +89,7 @@ const privacidad: PaginaLegal = {
       id: "ip", titulo: "Lo que no guardamos",
       parrafos: [
         "Tu dirección IP no se guarda en nuestra base de datos. Cloudflare la usa al momento para la comprobación contra robots (Turnstile) y para limitar el número de peticiones.",
-        "Si el servidor rechaza una petición (por ejemplo, porque pasa del límite), el registro técnico de las peticiones rechazadas apunta la IP para detectar ataques. Ese registro se borra solo al cabo de unos días.",
+        "Si el servidor rechaza una petición que puede ser un abuso (por ejemplo, porque pasa del límite o lleva un pase falso), el registro técnico de las peticiones rechazadas apunta la IP para detectar ataques. Las negativas normales, como la primera visita, una regla del juego o un pase caducado, no la apuntan. Ese registro se borra solo al cabo de unos días.",
       ],
     },
     {
@@ -100,7 +99,6 @@ const privacidad: PaginaLegal = {
         "Darte el servicio (tu cuenta, tu progreso, los rankings y las competiciones): la ejecución de las condiciones de uso que aceptas al usar la app.",
         "La seguridad y los límites contra robots: nuestro interés legítimo en que la app funcione y sea justa.",
         "La medición propia (cuánta gente vuelve, por ejemplo): nuestro interés legítimo en saber si la app es útil. Solo se usan cifras totales.",
-        "Los píxeles de Meta y TikTok: tu consentimiento, que puedes retirar cuando quieras.",
         "Los avisos del móvil: el permiso que das en el navegador, que puedes quitar en Ajustes o en el propio navegador.",
       ],
     },
@@ -119,18 +117,17 @@ const privacidad: PaginaLegal = {
         "Tu cuenta, hasta que la borras.",
         `Una cuenta de invitado, hasta ${DIAS_INVITADO} días sin actividad; entonces se borra sola con todo lo suyo. Desde la app no se puede borrar antes (empezaría otra con ${MAX_INVITADO} setups de prueba), pero puedes pedirlo escribiendo a {email}.`,
         `Los eventos de uso con tu cuenta, ${DIAS_EVENTOS} días.`,
-        "Las copias de seguridad, 30 días.",
+        "Las copias de seguridad, {diasCopias} días.",
       ],
       parrafos: [],
     },
     {
       id: "terceros", titulo: "Quién más trata tus datos",
-      parrafos: ["Estos proveedores tratan datos por cuenta nuestra o, en el caso de los píxeles, con tu permiso:"],
+      parrafos: ["Estos proveedores tratan datos por cuenta nuestra:"],
       lista: [
         "Cloudflare: el alojamiento de la app, la base de datos ({ubicacionDatos}), la comprobación contra robots (Turnstile) y la analítica de visitas (Web Analytics, sin cookies).",
         "Google Firebase: el acceso a tu cuenta.",
         "El servicio de avisos de tu navegador (de Google, Apple, Mozilla y Microsoft, según cuál uses): entrega los avisos del móvil si los activas. Solo recibe el aviso cifrado y la dirección que te asignó.",
-        "Meta y TikTok: sus píxeles, solo si los aceptas en el aviso de cookies.",
         "Sentry: los informes de errores de la app, cuando se activen.",
       ],
     },
@@ -142,7 +139,7 @@ const privacidad: PaginaLegal = {
       id: "derechos", titulo: "Tus derechos",
       parrafos: [
         "Puedes pedir el acceso a tus datos, corregirlos, borrarlos, oponerte a un tratamiento, limitarlo o llevártelos a otro servicio (portabilidad).",
-        "Para borrarlo todo no hace falta pedir nada: «Borrar mi cuenta», en Perfil, lo borra al momento. Para lo demás, escribe a {email}. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).",
+        "Para borrarlo todo no hace falta pedir nada: «Borrar mi cuenta», en Perfil, borra al momento tus datos y lo que la app guarda en el dispositivo desde el que lo haces. Si entras con email y hace tiempo que no entras, Google Firebase pide entrar otra vez para quitar también tu acceso; la app te dice cómo. Para lo demás, escribe a {email}. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).",
       ],
     },
     {
@@ -155,14 +152,14 @@ const privacidad: PaginaLegal = {
 const cookies: PaginaLegal = {
   id: "cookies",
   titulo: "Cookies",
-  resumen: "Qué guarda la app en tu navegador y cómo cambiar tu elección.",
+  resumen: "Qué guarda la app en tu navegador.",
   secciones: [
     {
       id: "tecnicas", titulo: "Lo que se guarda sin pedirte permiso",
       parrafos: ["La app guarda en tu navegador lo que necesita para funcionar. La ley no pide permiso para esto (artículo 22.2 de la LSSI):"],
       lista: [
         "La sesión de tu cuenta (Google Firebase, en el almacenamiento del navegador).",
-        "Tus preferencias, si ya viste la bienvenida, la cuenta que tienes preparada y tu elección sobre las cookies.",
+        "Tus preferencias, si ya viste la bienvenida y la cuenta que tienes preparada.",
         "Una copia de la app para que abra rápido y sin conexión (service worker).",
         "La comprobación contra robots de Cloudflare (Turnstile).",
       ],
@@ -172,22 +169,8 @@ const cookies: PaginaLegal = {
       parrafos: ["Contamos las visitas con Cloudflare Web Analytics. No usa cookies ni guarda nada en tu navegador, y no te sigue entre webs."],
     },
     {
-      id: "sin-pixeles", titulo: "Cookies que necesitan tu permiso", cuando: "sinPixeles",
-      parrafos: ["Ahora mismo la app no usa ninguna cookie que necesite tu permiso, así que no te lo pedimos."],
-    },
-    {
-      id: "pixeles", titulo: "Cookies que necesitan tu permiso", cuando: "conPixeles",
-      parrafos: [
-        "Los píxeles de Meta y TikTok nos dicen si alguien llegó desde un anuncio y si después creó su cuenta. Solo se cargan si los aceptas en el aviso. No les mandamos tu email ni ningún dato de tu cuenta.",
-        "{cookiesTerceros}",
-      ],
-    },
-    {
-      id: "cambiar", titulo: "Cómo cambiar tu elección", cuando: "conPixeles",
-      parrafos: [
-        "Puedes cambiarla cuando quieras desde aquí o desde Ajustes. Si las rechazas después de aceptarlas, la app borra las cookies de los píxeles que puede borrar y se recarga.",
-        "Te volveremos a preguntar si cambia la lista de píxeles o al cabo de 12 meses.",
-      ],
+      id: "sin-permiso", titulo: "Cookies que necesitan tu permiso",
+      parrafos: ["La app no usa cookies de publicidad ni de terceros que necesiten tu permiso, así que no te lo pedimos."],
     },
   ],
 };
@@ -245,7 +228,7 @@ const condiciones: PaginaLegal = {
     },
     {
       id: "baja", titulo: "Darte de baja",
-      parrafos: [`Puedes dejar de usar la app cuando quieras. «Borrar mi cuenta», en Perfil, lo borra todo al momento. Una cuenta de invitado se borra sola tras ${DIAS_INVITADO} días sin actividad, o antes si lo pides en {email}.`],
+      parrafos: [`Puedes dejar de usar la app cuando quieras. «Borrar mi cuenta», en Perfil, lo borra todo al momento (con email, puede que tengas que entrar otra vez para quitar también tu acceso). Una cuenta de invitado se borra sola tras ${DIAS_INVITADO} días sin actividad, o antes si lo pides en {email}.`],
     },
     {
       id: "ley", titulo: "Ley y tribunales",

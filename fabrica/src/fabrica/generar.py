@@ -16,7 +16,8 @@ from fabrica.config import (ACTIVOS, ESTILOS, FRACCION_RESERVA, MARGEN_VELAS_DES
 from fabrica.contexto import etiquetar, preparar_contexto
 from fabrica.datos import cargar_m1
 from fabrica.estrategias import ESTRATEGIAS, MULTIPLO_ATR_STOP, con_indicadores, senales
-from fabrica.exportar import (documento_antes, documento_despues, entrada_catalogo, escribir_json_gz, id_estable)
+from fabrica.exportar import (bases_volumen, documento_antes, documento_despues, entrada_catalogo, escala_de, escribir_json_gz,
+                              id_estable)
 from fabrica.modelo import SetupFinal
 from fabrica.resultado import limite_swing, simular
 from fabrica.ventanas import Serie, antes, despues, preparar_series
@@ -153,8 +154,12 @@ def _generar_en(activo: Activo, desde: pd.Timestamp, hasta: pd.Timestamp, max_po
     for s in setups:
         margen = pd.Timedelta(minutes=MARGEN_VELAS_DESPUES * MINUTOS_TF[ESTILOS[s.estilo].tf_entrada])
         hasta_despues = max(s.compra.fin, s.venta.fin) + margen
-        doc_antes = documento_antes(s, antes(m1, series, s.momento), activo)
-        doc_despues = documento_despues(s, despues(m1, series, s.momento, hasta_despues), activo)
+        # precios escalados por setup y volumen relativo (auditoría del 2026-11-04, §3.2.3): las velas de después con
+        # la misma escala y las bases del «antes», para que sigan a las de antes
+        velas_antes = antes(m1, series, s.momento)
+        escala = escala_de(secreto, s.id)
+        doc_antes = documento_antes(s, velas_antes, activo, escala)
+        doc_despues = documento_despues(s, despues(m1, series, s.momento, hasta_despues), activo, escala, bases_volumen(velas_antes))
         carpeta_antes = carpeta / "privado" / "reserva" / "antes" if s.reserva else carpeta / "publico" / "antes"
         bytes_totales += escribir_json_gz(carpeta_antes / f"{s.id}.json.gz", doc_antes)
         bytes_totales += escribir_json_gz(carpeta / "privado" / "despues" / f"{s.id}.json.gz", doc_despues)
@@ -164,7 +169,7 @@ def _generar_en(activo: Activo, desde: pd.Timestamp, hasta: pd.Timestamp, max_po
             catalogos.setdefault(s.estilo, []).append(entrada_catalogo(s))
         tiempos[s.id] = [s.momento.strftime("%Y-%m-%dT%H:%M:%SZ"), int(s.propio.minutos)]
         auditoria.append([s.id, activo.id, s.estilo, s.estrategia, s.direccion,
-                          s.momento.isoformat(), s.entrada, s.reserva])
+                          s.momento.isoformat(), s.entrada, s.reserva, escala])
         dificultades[s.etiquetas["dificultad"]] += 1
     # El catálogo se escribe al final y ordenado por id, no por fecha.
     for estilo, entradas in catalogos.items():
@@ -177,7 +182,7 @@ def _generar_en(activo: Activo, desde: pd.Timestamp, hasta: pd.Timestamp, max_po
     with open(carpeta / "auditoria.csv", "w", newline="", encoding="utf-8") as f:
         escritor = csv.writer(f)
         escritor.writerow(["id", "activo", "estilo", "estrategia", "direccion", "momento_utc",
-                           "precio_entrada", "reserva"])
+                           "precio_entrada", "reserva", "escala"])
         escritor.writerows(auditoria)
     info.update({
         "lote": secrets.token_hex(8), "generado": pd.Timestamp.now(tz="UTC").isoformat(),

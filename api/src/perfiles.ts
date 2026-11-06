@@ -80,10 +80,10 @@ export async function verPerfil(env: Env, segmento: string): Promise<Response> {
   ]);
   // la cifra y el puesto de cada ranking del periodo actual en el que sale: lo justo para comprobar que está ahí
   const ahora = Date.now();
-  const posiciones = await Promise.all(TIPOS_RANKING.map(async (tipo) => ({ tipo, tu: await posicionEn(env.DB, tipo, periodoActual(tipo, ahora), fila.id, ahora) })));
+  const posiciones = await Promise.all(TIPOS_RANKING.map(async (tipo) => ({ tipo, tu: await posicionEn(env, tipo, periodoActual(tipo, ahora), fila.id, ahora) })));
   const rankings = posiciones.filter(({ tu }) => tu.motivo === null && tu.puesto !== null && tu.cifra !== null)
     .map(({ tipo, tu }) => ({ tipo, puesto: tu.puesto!, total: tu.total, cifra: tu.cifra! }));
-  const perfil: PerfilPublico = { apodo: fila.apodo, rango: { ...rango, leyenda: await esLeyenda(env.DB, fila.id, rango.puntuacion) }, rankings, medallas, insignias,
+  const perfil: PerfilPublico = { apodo: fila.apodo, rango: { ...rango, leyenda: await esLeyenda(env, fila.id, rango.puntuacion) }, rankings, medallas, insignias,
     ...(publico && { publico }) };
   return json(perfil);
 }

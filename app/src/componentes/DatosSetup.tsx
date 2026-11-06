@@ -73,6 +73,7 @@ export function DatosSetup({ antes, nivel, zona, euros = true, dolaresPorR = nul
       </dl>
       {!conDireccion && <p className="mt-1.5 text-[11px] text-gris">{T.ejercicio.ambosLados}</p>}
       {lote && <p className="mt-1.5 text-[11px] text-gris">{lote}</p>}
+      <p className="mt-1.5 text-[11px] text-gris">{T.ejercicio.sinSpread}</p>
     </div>
   );
 }

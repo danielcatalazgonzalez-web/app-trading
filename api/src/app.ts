@@ -46,7 +46,7 @@ export function crearApp(dependencias: Dependencias): ExportedHandler<Env> {
         return conCabeceras(await enrutar(request, env, dependencias), cors);
       } catch (error) {
         if (error instanceof ErrorHttp) {
-          registrarRechazo(request, error.estado, error.message);
+          registrarRechazo(request, error.estado, error.message, error.codigo, error.usoNormal);
           return conCabeceras(json({ ...error.extra, error: error.message, codigo: error.codigo }, error.estado, error.cabeceras), cors);
         }
         console.error(error);

@@ -12,8 +12,9 @@ import { exigirRegistrado } from "./acceso";
 import type { Usuario } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
-import { comprobarLimiteSesiones, sentenciasSesionSetups, setupsAbiertos } from "./sesiones";
+import { bajoTopeSesiones, comprobarLimiteSesiones, errorTopeSesiones, sentenciasSesionSetups, setupsReservados } from "./sesiones";
 import { type FilaTorneo, type InfoTorneo, cerrarSiAcabo, estadoTrasFinal, filaTorneo, infoConPuesto, temporadaActual, torneoNuevo } from "./torneo";
+import type { LectorRankings } from "./rankings";
 
 const DIA_MS = 86_400_000;
 const VENTANA_TORNEO = 4000;   // filas del índice (reserva, azar) por tramo: con ~30 % de difíciles, sobran para la lista
@@ -151,8 +152,8 @@ export function estadoReto(f: FilaReto, lista: SetupLista[], torneo?: VistaTorne
 }
 
 /** La vista del torneo de una cuenta: su información, con su fila en el ranking, y la fecha de hoy en su zona. */
-export async function vistaTorneo(db: D1Database, t: FilaTorneo, usuarioId: string, ahora = Date.now()): Promise<VistaTorneo> {
-  return { info: await infoConPuesto(db, t, usuarioId), hoy: fechaLocal(t.zona, ahora) };
+export async function vistaTorneo(env: LectorRankings, t: FilaTorneo, usuarioId: string, ahora = Date.now()): Promise<VistaTorneo> {
+  return { info: await infoConPuesto(env, t, usuarioId), hoy: fechaLocal(t.zona, ahora) };
 }
 
 interface FilaCandidata { id: string; activo: string; momento: string; cierre: number; visto: number }
@@ -170,7 +171,7 @@ async function elegirMes(db: D1Database, usuarioId: string, activos: string[], e
      WHERE reserva = 0 AND activo IN (${enActivos}) AND estilo = ? AND momento IS NOT NULL AND cierre IS NOT NULL`,
   ).bind(...activos, estilo).first<{ primera: string | null; ultima: string | null }>();
   if (!rango?.primera || !rango.ultima) return null;
-  const abiertos = await setupsAbiertos(db, usuarioId);
+  const abiertos = await setupsReservados(db, usuarioId);   // con lo de Entrenar sin contestar (auditoría del 2026-11-04, §3.2.1)
   const inicios = iniciosVentanas(rango.primera, rango.ultima, CANDIDATOS_RETO, azar, dias);
   const respuestas = await db.batch<FilaCandidata>(inicios.map((inicio) => db.prepare(
     `SELECT s.id, s.activo, s.momento, s.cierre,
@@ -208,7 +209,7 @@ async function listaDelTorneo(db: D1Database, usuarioId: string): Promise<{ list
   ).bind(inicio, usuarioId, cuantos).all<CandidatoReto>();
   let filas = (await tramo(">=", quiero)).results;
   if (filas.length < quiero) filas = filas.concat((await tramo("<", quiero - filas.length)).results);
-  const abiertos = await setupsAbiertos(db, usuarioId);
+  const abiertos = await setupsReservados(db, usuarioId);   // con lo de Entrenar sin contestar (auditoría del 2026-11-04, §3.2.1)
   const lista = elegirListaTorneo(filas.filter((s) => !abiertos.has(s.id)), LISTA_TORNEO);
   if (lista.length < SETUPS_MINIMOS_TORNEO) return null;
   return { lista, desde: lista[0].momento, hasta: iso(Date.parse(lista.at(-1)!.momento) + 1000) };
@@ -244,17 +245,22 @@ export async function crearReto(request: Request, env: Env, usuario: Usuario): P
   }
   const id = crypto.randomUUID();
   const centimos = capital * 100;
-  const inserciones = sentenciasSesionSetups(env.DB, id, mes.lista.map((s) => s.id));
+  // la sesión, con el tope dentro del INSERT (auditoría del 2026-11-04, §3.2.5); lo demás del lote, solo si se guardó
+  const tope = bajoTopeSesiones(usuario.id, Date.parse(ahora));
+  const conSesion = "EXISTS (SELECT 1 FROM sesiones WHERE id = ?)";
+  const inserciones = sentenciasSesionSetups(env.DB, id, mes.lista.map((s) => s.id), true);
+  let guardada: D1Result;
   try {
-    await env.DB.batch([
-      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'fondeo', 1, ?, ?, ?)")
-        .bind(id, usuario.id, filtros, ahora, mes.lista.length),
+    [guardada] = await env.DB.batch([
+      env.DB.prepare(`INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) SELECT ?, ?, 'fondeo', 1, ?, ?, ? WHERE ${tope.sql}`)
+        .bind(id, usuario.id, filtros, ahora, mes.lista.length, ...tope.valores),
       ...inserciones,
       env.DB.prepare(`INSERT INTO retos_fondeo (sesion, usuario, capital, estilo, activos, saldo, saldo_dia, desde, hasta, ultima, modo)
-                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .bind(id, usuario.id, centimos, estilo, JSON.stringify(activos), centimos, centimos, mes.desde, mes.hasta, ahora, modo),
-      ...(torneo ? [env.DB.prepare("INSERT INTO torneos_fondeo (temporada, usuario, sesion, zona, saldo, maximo, alcanzado) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .bind(temporada, usuario.id, id, zona, centimos, centimos, ahora)] : []),
+                      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${conSesion}`)
+        .bind(id, usuario.id, centimos, estilo, JSON.stringify(activos), centimos, centimos, mes.desde, mes.hasta, ahora, modo, id),
+      ...(torneo ? [env.DB.prepare(`INSERT INTO torneos_fondeo (temporada, usuario, sesion, zona, saldo, maximo, alcanzado)
+                                    SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${conSesion}`)
+        .bind(temporada, usuario.id, id, zona, centimos, centimos, ahora, id)] : []),
     ]);
   } catch (e) {
     // otra creación a la vez ganó un índice único («retos_fondeo_abierto» o la inscripción); el lote entero se deshace
@@ -262,12 +268,13 @@ export async function crearReto(request: Request, env: Env, usuario: Usuario): P
     if (String(e).includes("UNIQUE constraint failed: retos_fondeo.usuario")) throw new ErrorHttp(409, "reto_abierto", "Ya tienes un reto de fondeo a medias");
     throw e;
   }
+  if (guardada.meta.changes === 0) await errorTopeSesiones(env.DB, usuario.id);
   const fila: FilaReto = {
     sesion: id, usuario: usuario.id, capital: centimos, estilo, activos: JSON.stringify(activos), saldo: centimos, saldo_dia: centimos,
     dia: null, respondidos: 0, desde: mes.desde, hasta: mes.hasta, ultima: ahora, motivo: null, pct: null, terminada: null, modo,
   };
   const lista = mes.lista.map((s, orden) => ({ setup: s.id, orden, activo: s.activo, momento: s.momento }));
-  const vista = zona !== null ? await vistaTorneo(env.DB, torneoNuevo(temporada, zona), usuario.id) : undefined;
+  const vista = zona !== null ? await vistaTorneo(env, torneoNuevo(temporada, zona), usuario.id) : undefined;
   return json(estadoReto(fila, lista, vista), 201);
 }
 
@@ -280,5 +287,5 @@ export async function retoActual(env: Env, usuario: Usuario, modo: string | null
   const f = await retoAbierto(env.DB, usuario.id, modo ?? "libre");
   if (!f) return new Response(null, { status: 204 });
   const t = f.modo === "torneo" ? await filaTorneo(env.DB, f.sesion) : null;
-  return json(estadoReto(f, await listaDeReto(env.DB, f.sesion), t ? await vistaTorneo(env.DB, t, usuario.id) : undefined));
+  return json(estadoReto(f, await listaDeReto(env.DB, f.sesion), t ? await vistaTorneo(env, t, usuario.id) : undefined));
 }

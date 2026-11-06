@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
+import type { D1Database } from "@cloudflare/workers-types";
 import { type ActivoResumen, type EntradaCatalogo, type ResumenCatalogo, construirResumen } from "@app/nucleo";
 import { type FilaSetup, filaDeCatalogo } from "../src/catalogo.ts";
 
@@ -64,11 +65,20 @@ export async function leerActivo(salida: string, id: string):
   return { filas, ficheros, sinTiempos: filas.filter((f) => f.momento === null).length };
 }
 
-/** Escribe el resumen del catálogo para la app (activos con sus alias, estrategias y recuentos; sin ids ni resultados). */
-export async function escribirResumen(salida = SALIDA, destino = DESTINO_RESUMEN): Promise<ResumenCatalogo> {
+/** Los ids de la reserva (la del reto diario y el torneo semanal, y la de la fábrica): no salen en Entrenar. */
+export async function idsReservados(db: D1Database): Promise<Set<string>> {
+  const { results } = await db.prepare("SELECT id FROM setups WHERE reserva <> 0").all<{ id: string }>();
+  return new Set(results.map((f) => f.id));
+}
+
+/**
+ * Escribe el resumen del catálogo para la app (activos con sus alias, estrategias y recuentos; sin ids ni resultados),
+ * sin los `reservados`: si no, el contador sumaba los de la reserva (auditoría del 2026-11-04, §3.4.4).
+ */
+export async function escribirResumen(reservados: ReadonlySet<string>, salida = SALIDA, destino = DESTINO_RESUMEN): Promise<ResumenCatalogo> {
   const { activos } = await leerActivos(salida);
   const catalogos = (await Promise.all(activos.map((a) => catalogosDe(salida, a.id)))).flat();
-  const resumen = construirResumen(catalogos, activos);
+  const resumen = construirResumen(catalogos, activos, reservados);
   await mkdir(path.dirname(destino), { recursive: true });
   await writeFile(destino, JSON.stringify(resumen));
   return resumen;

@@ -106,7 +106,9 @@ export function Grafico(p: PropsGrafico) {
       handleScroll: { vertTouchDrag: false },       // en el móvil, arrastrar en vertical mueve la página
       rightPriceScale: { borderColor: c.cuadricula },
       // el hueco a la derecha de la entrada lo pone `rangoVisible`; la librería no desplaza el gráfico al llegar velas
-      timeScale: { borderColor: c.cuadricula, rightOffset: 4, shiftVisibleRangeOnNewBar: false, timeVisible: true, tickMarkFormatter: marcaEje },
+      // con el borde izquierdo fijo, la librería mete dentro la primera etiqueta del eje (si no, «3:00» por «23:00»)
+      timeScale: { borderColor: c.cuadricula, rightOffset: 4, shiftVisibleRangeOnNewBar: false, timeVisible: true, tickMarkFormatter: marcaEje,
+                   fixLeftEdge: true },
       localization: { locale: "es-ES", timeFormatter: (t: Time) => textoHora(t as number) },
     });
     const momento = momentoSetup(p.antes.dia_semana, p.antes.hora_utc);

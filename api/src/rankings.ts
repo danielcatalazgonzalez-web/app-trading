@@ -30,9 +30,21 @@ export interface Ranking { tipo: TipoRanking; periodo: string | null; cierra: st
 export type MiFila = Omit<Ranking, "filas">;
 
 const LISTA = 100;
-const CACHE_SEGUNDOS = 300;
+const CACHE_MS = 300_000;
 const DIAS_ACTIVO = 30;
 const DIA_MS = 86_400_000;
+const iso = (ms: number) => new Date(ms).toISOString();
+
+/** Lo que lee un ranking: la base de datos y si la caché va apagada (las pruebas la apagan con SIN_CACHE_RANKINGS). */
+export type LectorRankings = Pick<Env, "DB" | "SIN_CACHE_RANKINGS">;
+
+/**
+ * Una clasificación guardada (auditoría del 2026-11-04, §3.3): las 100 primeras filas, cuántos visibles hay y el orden de
+ * todos ellos ([cifra, alcanzado en ms, principio del id]), del que sale el puesto de cualquiera sin contar en la base de
+ * datos. Se rehace como mucho cada 5 minutos, en D1 (la caché del Worker no funciona en *.workers.dev).
+ */
+interface Clasificacion { filas: FilaRanking[]; total: number; orden: [number, number, string][] }
+const idCorto = (id: string | null) => (id ?? "").slice(0, 12);
 
 /** Cómo se lee cada ranking: su tabla (alias `x`), la columna del periodo, la cifra que ordena y los requisitos. */
 interface Definicion {
@@ -113,30 +125,62 @@ function aFila(tipo: TipoRanking, d: Definicion, f: FilaLeida, puesto: number): 
   return fila;
 }
 
-/** La lista de los 100 primeros y el total de visibles, de la caché del Worker si es reciente (decisión 7 del plan). */
-async function lista(env: Env, tipo: TipoRanking, periodo: string | null, cerrado: boolean, ahora: number): Promise<{ filas: FilaRanking[]; total: number }> {
-  const clave = new Request(`https://rankings.interno/${tipo}/${periodo ?? "siempre"}/${cerrado ? "cerrado" : "abierto"}`);
+/**
+ * La clasificación de un ranking y periodo: la guardada si tiene menos de 5 minutos; si no, la rehace una sola petición
+ * (la que se queda la marca de «rehaciendo») y las demás siguen con la anterior mientras tanto. Así el coste de los
+ * rankings, los perfiles y los puestos ya no crece con las vistas, solo con los jugadores cada 5 minutos.
+ */
+async function clasificacion(env: LectorRankings, tipo: TipoRanking, periodo: string | null, cerrado: boolean, ahora: number): Promise<Clasificacion> {
+  const clave = `${tipo}/${periodo ?? "siempre"}/${cerrado ? "cerrado" : "abierto"}`;
   const conCache = env.SIN_CACHE_RANKINGS !== "1";
   if (conCache) {
-    const guardada = await caches.default.match(clave);
-    if (guardada) return guardada.json();
+    const guardada = await env.DB.prepare("SELECT generada, datos FROM clasificaciones WHERE clave = ?").bind(clave)
+      .first<{ generada: string; datos: string }>();
+    if (guardada && Date.parse(guardada.generada) > ahora - CACHE_MS) return JSON.parse(guardada.datos);
+    if (guardada) {
+      const marca = await env.DB.prepare("UPDATE clasificaciones SET generada = ? WHERE clave = ? AND generada = ?")
+        .bind(iso(ahora), clave, guardada.generada).run();
+      if (marca.meta.changes === 0) return JSON.parse(guardada.datos);   // otra petición la está rehaciendo
+    }
   }
   const d = DEFINICIONES[tipo];
   const { donde, valores } = consulta(d, periodo, cerrado, ahora);
-  const [filas, cuenta] = await env.DB.batch<FilaLeida | { n: number }>([
-    env.DB.prepare(`SELECT x.usuario, u.apodo, u.oculto, ${d.orden} AS valor, x.alcanzado, ${d.extra} FROM ${d.desde(cerrado)}
-                    WHERE ${donde} AND ${visible(cerrado)} ORDER BY ${d.orden} DESC, x.alcanzado ASC LIMIT ${LISTA}`).bind(...valores),
-    env.DB.prepare(`SELECT COUNT(*) AS n FROM ${d.desde(cerrado)} WHERE ${donde} AND ${visible(cerrado)}`).bind(...valores),
-  ]);
-  const resultado = {
-    filas: (filas.results as FilaLeida[]).map((f, i) => aFila(tipo, d, f, i + 1)),
-    total: (cuenta.results[0] as { n: number } | undefined)?.n ?? 0,
+  const { results } = await env.DB.prepare(`SELECT x.usuario, u.apodo, u.oculto, ${d.orden} AS valor, x.alcanzado, ${d.extra} FROM ${d.desde(cerrado)}
+                    WHERE ${donde} AND ${visible(cerrado)} ORDER BY ${d.orden} DESC, x.alcanzado ASC`).bind(...valores).all<FilaLeida>();
+  const nueva: Clasificacion = {
+    filas: results.slice(0, LISTA).map((f, i) => aFila(tipo, d, f, i + 1)),
+    total: results.length,
+    orden: results.map((f) => [f.valor, Date.parse(f.alcanzado), idCorto(f.usuario)]),
   };
   if (conCache) {
-    await caches.default.put(clave, new Response(JSON.stringify(resultado),
-      { headers: { "Content-Type": "application/json", "Cache-Control": `max-age=${CACHE_SEGUNDOS}` } }));
+    // si no se puede guardar (p. ej., con decenas de miles de jugadores pasa del máximo de una fila de D1, 2 MB), la
+    // clasificación sale igual, sin caché: mejor lenta que un 500 en rankings, perfiles y el Competitivo (revisión final)
+    try {
+      await env.DB.prepare(`INSERT INTO clasificaciones (clave, generada, datos) VALUES (?, ?, ?)
+                            ON CONFLICT (clave) DO UPDATE SET generada = excluded.generada, datos = excluded.datos`)
+        .bind(clave, iso(ahora), JSON.stringify(nueva)).run();
+    } catch (e) {
+      console.warn(JSON.stringify({ evento: "clasificacion_sin_guardar", clave, jugadores: nueva.total, error: String(e) }));
+    }
   }
-  return resultado;
+  return nueva;
+}
+
+/**
+ * Cuántos visibles de la clasificación van delante de esa cifra (mayor, o igual y alcanzada antes), sin contar tu propia
+ * entrada: la guardada puede ser de antes de tu última jugada.
+ */
+function delanteEn(c: Clasificacion, valor: number, alcanzado: number, usuarioId: string): number {
+  const delante = (e: [number, number, string]) => e[0] > valor || (e[0] === valor && e[1] < alcanzado);
+  let [bajo, alto] = [0, c.orden.length];
+  while (bajo < alto) {   // el orden va de mayor a menor: los de delante, todos al principio
+    const medio = (bajo + alto) >> 1;
+    if (delante(c.orden[medio])) bajo = medio + 1;
+    else alto = medio;
+  }
+  const yo = idCorto(usuarioId);
+  const propia = c.orden.findIndex((e) => e[2] === yo);
+  return propia !== -1 && propia < bajo ? bajo - 1 : bajo;
 }
 
 /** Lo que le falta a una fila propia para clasificar (null si cumple). */
@@ -167,10 +211,11 @@ function sinFila(tipo: TipoRanking, cerrado: boolean): Pick<TuFila, "motivo" | "
  * Tu fila: el puesto es 1 + los visibles que van delante (cifra mayor, o igual y alcanzada antes); el total, los visibles
  * más tú si no lo eres pero cumples. Sin apodo u oculto, el puesto es el que tendrías.
  */
-async function tuFila(db: D1Database, tipo: TipoRanking, periodo: string | null, cerrado: boolean, total: number, usuarioId: string,
+async function tuFila(env: LectorRankings, tipo: TipoRanking, periodo: string | null, cerrado: boolean, c: Clasificacion, usuarioId: string,
                       ahora: number): Promise<TuFila> {
   const d = DEFINICIONES[tipo];
-  const propia = await db.prepare(
+  const { total } = c;
+  const propia = await env.DB.prepare(
     `SELECT x.usuario, u.apodo, u.oculto, ${d.orden} AS valor, x.alcanzado, ${d.extra} FROM ${d.desde(cerrado)}
      WHERE x.usuario = ?${d.columnaPeriodo ? ` AND ${d.columnaPeriodo} = ?` : ""}`,
   ).bind(usuarioId, ...(d.columnaPeriodo ? [periodo] : [])).first<FilaLeida>();
@@ -179,30 +224,24 @@ async function tuFila(db: D1Database, tipo: TipoRanking, periodo: string | null,
   const detalle = tipo === "torneo" ? detalleTorneo(propia) : {};
   const falta = loQueFalta(tipo, propia, cerrado, ahora);
   if (falta) return { puesto: null, total, cifra, ...falta, ...detalle };
-  const { donde, valores } = consulta(d, periodo, cerrado, ahora);
-  const delante = await db.prepare(
-    `SELECT COUNT(*) AS n FROM ${d.desde(cerrado)} WHERE ${donde} AND ${visible(cerrado)}
-       AND (${d.orden} > ? OR (${d.orden} = ? AND x.alcanzado < ?)) AND (x.usuario IS NULL OR x.usuario != ?)`,
-  ).bind(...valores, propia.valor, propia.valor, propia.alcanzado, usuarioId).first<{ n: number }>();
   const motivo: TuFila["motivo"] = propia.apodo === null ? "sin_apodo" : propia.oculto === 1 ? "oculto" : null;
-  const puesto = (delante?.n ?? 0) + 1;
-  // el total de la lista puede venir de la caché (hasta 5 minutos): nunca menos que tu puesto
+  // tu fila, al día; los de delante, de la clasificación guardada (auditoría del 2026-11-04, §3.3.3)
+  const puesto = delanteEn(c, propia.valor, Date.parse(propia.alcanzado), usuarioId) + 1;
+  // el total puede ser de hasta hace 5 minutos: nunca menos que tu puesto
   return { puesto, total: Math.max(total + (motivo === null ? 0 : 1), puesto), cifra, motivo, ...detalle };
 }
 
 /** Tu fila en un ranking y periodo (el perfil público y el estado del torneo la usan con el periodo actual). */
-export async function posicionEn(db: D1Database, tipo: TipoRanking, periodo: string | null, usuarioId: string, ahora = Date.now()): Promise<TuFila> {
+export async function posicionEn(env: LectorRankings, tipo: TipoRanking, periodo: string | null, usuarioId: string, ahora = Date.now()): Promise<TuFila> {
   const d = DEFINICIONES[tipo];
   const cerrado = d.periodo !== null && periodo !== periodoDe(d.periodo, ahora).clave;
-  const { donde, valores } = consulta(d, periodo, cerrado, ahora);
-  const cuenta = await db.prepare(`SELECT COUNT(*) AS n FROM ${d.desde(cerrado)} WHERE ${donde} AND ${visible(cerrado)}`).bind(...valores).first<{ n: number }>();
-  return tuFila(db, tipo, periodo, cerrado, cuenta?.n ?? 0, usuarioId, ahora);
+  return tuFila(env, tipo, periodo, cerrado, await clasificacion(env, tipo, periodo, cerrado, ahora), usuarioId, ahora);
 }
 
 /** Si una puntuación es Leyenda: de los 10 primeros visibles del ranking de puntuación, y al menos Experto. */
-export async function esLeyenda(db: D1Database, usuarioId: string, puntuacion: number): Promise<boolean> {
+export async function esLeyenda(env: LectorRankings, usuarioId: string, puntuacion: number): Promise<boolean> {
   if (!esLeyendable(rangoDe(puntuacion).rango)) return false;
-  const tu = await posicionEn(db, "puntuacion", periodoActual("puntuacion"), usuarioId);
+  const tu = await posicionEn(env, "puntuacion", periodoActual("puntuacion"), usuarioId);
   return tu.motivo === null && tu.puesto !== null && tu.puesto <= LEYENDAS;
 }
 
@@ -226,9 +265,9 @@ function pedido(usuario: Usuario, tipo: string, periodo: string | null, ahora: n
 export async function verRanking(env: Env, usuario: Usuario, tipo: string, periodo: string | null): Promise<Response> {
   const ahora = Date.now();
   const { t, clave, cierra, cerrado } = pedido(usuario, tipo, periodo, ahora);
-  const { filas, total } = await lista(env, t, clave, cerrado, ahora);
-  const tu = await tuFila(env.DB, t, clave, cerrado, total, usuario.id, ahora);
-  const ranking: Ranking = { tipo: t, periodo: clave, cierra, filas, tu };
+  const c = await clasificacion(env, t, clave, cerrado, ahora);
+  const tu = await tuFila(env, t, clave, cerrado, c, usuario.id, ahora);
+  const ranking: Ranking = { tipo: t, periodo: clave, cierra, filas: c.filas, tu };
   return json(ranking);
 }
 
@@ -236,6 +275,6 @@ export async function verRanking(env: Env, usuario: Usuario, tipo: string, perio
 export async function verMiFila(env: Env, usuario: Usuario, tipo: string, periodo: string | null): Promise<Response> {
   const ahora = Date.now();
   const { t, clave, cierra } = pedido(usuario, tipo, periodo, ahora);
-  const fila: MiFila = { tipo: t, periodo: clave, cierra, tu: await posicionEn(env.DB, t, clave, usuario.id, ahora) };
+  const fila: MiFila = { tipo: t, periodo: clave, cierra, tu: await posicionEn(env, t, clave, usuario.id, ahora) };
   return json(fila);
 }

@@ -14,7 +14,8 @@ export interface Umbrales {
   pVerde: number;
 }
 export const UMBRALES_EXAMEN: Umbrales = { minDecisiones: MIN_DECISIONES, minOperaciones: MIN_OPERACIONES, pVerde: 0.05 };
-export const UMBRALES_MAPA: Umbrales = { minDecisiones: 20, minOperaciones: MIN_OPERACIONES, pVerde: 0.01 };
+/** En el mapa, `pVerde` es para todas las casillas juntas: se reparte entre ellas con Holm-Bonferroni (progreso.ts). */
+export const UMBRALES_MAPA: Umbrales = { minDecisiones: 20, minOperaciones: MIN_OPERACIONES, pVerde: 0.05 };
 
 export type Estado = "datos_insuficientes" | "sin_filtrar" | "verde" | "amarillo" | "rojo";
 

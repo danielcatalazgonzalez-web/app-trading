@@ -14,7 +14,7 @@ import {
   type EstadoReto, type FilaReto, type SetupLista, caducado, cerrarReto, cierreDeSesion, estadoReto, filaDeReto, listaDeReto, vistaTorneo,
 } from "./fondeo";
 import { ErrorHttp, ID_SESION, json } from "./http";
-import { comprobarLimites } from "./limites";
+import { bajoLosTopes, errorDeTope } from "./limites";
 import { puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
 import { type FilaTorneo, cerrarSiAcabo, filaTorneo, sentenciasJugadaTorneo } from "./torneo";
@@ -69,7 +69,7 @@ async function respuestaGuardada(env: Env, f: FilaReto, lista: SetupLista[], set
   const { cambios } = repetirReto(f.capital / 100, pasos.map((p) => p.paso), f.modo !== "torneo");
   const i = pasos.findIndex((p) => p.setup === setup);
   return { despues: await despuesDeReto(env, lista, setup, direccion), r: pasos[i].paso.r, cambio: cambios[i] ?? 0,
-           reto: estadoReto(f, lista, t ? await vistaTorneo(env.DB, t, f.usuario) : undefined), ...conFinal(f), riesgo: pasos[i].paso.riesgo,
+           reto: estadoReto(f, lista, t ? await vistaTorneo(env, t, f.usuario) : undefined), ...conFinal(f), riesgo: pasos[i].paso.riesgo,
            puntos: pasos[i].puntos };
 }
 
@@ -100,7 +100,6 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
   if (await yaRespondido(f.sesion)) throw respondido(await respuestaGuardada(env, f, lista, setup, datos.direccion));
   if (f.motivo) throw cerrado();
   if (datos.orden !== f.respondidos) throw new ErrorHttp(409, "fuera_de_turno", "Este no es el setup que toca");
-  await comprobarLimites(env.DB, usuario.id);
 
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
   const r = despues[datos.direccion].r;
@@ -114,30 +113,37 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
   const pct = final ? pctFinal(estado.saldo, f.capital) : null;
   const momento = new Date(ahora).toISOString();
   // Avance condicional: de dos peticiones a la vez con el mismo estado, solo una guarda la respuesta y mueve el reto. El
-  // cierre de la sesión y la cuenta del torneo van en el mismo lote: si algo falla, no queda nada a medias.
+  // cierre de la sesión y la cuenta del torneo van en el mismo lote: si algo falla, no queda nada a medias. Los topes de
+  // respuestas van dentro del INSERT (auditoría del 2026-11-04, §3.2.5), y el reto solo avanza si esta respuesta se guardó.
+  const topes = bajoLosTopes(usuario.id, ahora);
   const resultados = await env.DB.batch<FilaTorneo>([
     env.DB.prepare(
       `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada, riesgo)
        SELECT ?, ?, ?, 1, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM retos_fondeo WHERE sesion = ? AND respondidos = ? AND motivo IS NULL)
+         AND ${topes.sql}
        ON CONFLICT (sesion, setup) DO NOTHING`,
-    ).bind(usuario.id, f.sesion, setup, decision, despues.compra.r, despues.venta.r, momento, riesgoAplicado, f.sesion, f.respondidos),
+    ).bind(usuario.id, f.sesion, setup, decision, despues.compra.r, despues.venta.r, momento, riesgoAplicado, f.sesion, f.respondidos,
+           ...topes.valores),
     env.DB.prepare(
       `UPDATE retos_fondeo SET saldo = ?, saldo_dia = ?, dia = ?, respondidos = respondidos + 1, ultima = ?, motivo = ?, pct = ?, terminada = ?
-       WHERE sesion = ? AND respondidos = ? AND motivo IS NULL`,
-    ).bind(estado.saldo, estado.saldoDia, estado.dia, momento, final, pct, final ? momento : null, f.sesion, f.respondidos),
+       WHERE sesion = ? AND respondidos = ? AND motivo IS NULL
+         AND EXISTS (SELECT 1 FROM respuestas WHERE sesion = ? AND setup = ? AND creada = ?)`,
+    ).bind(estado.saldo, estado.saldoDia, estado.dia, momento, final, pct, final ? momento : null, f.sesion, f.respondidos, f.sesion, setup, momento),
     ...(final ? cierreDeSesion(env.DB, f.sesion, f.usuario, momento) : []),
     ...(t ? sentenciasJugadaTorneo(env.DB, f.sesion, t, entra, estado.saldo, final, ahora, { respondidos: f.respondidos + 1, ultima: momento }) : []),
   ]);
-  if (resultados[1].meta.changes === 0) {   // otra petición (otro dispositivo) se adelantó
+  if (resultados[1].meta.changes === 0) {   // otra petición (otro dispositivo) se adelantó, o saltó un tope
     f = (await filaDeReto(env.DB, f.sesion))!;
     if (await yaRespondido(f.sesion)) throw respondido(await respuestaGuardada(env, f, lista, setup, datos.direccion));
-    throw f.motivo ? cerrado() : new ErrorHttp(409, "fuera_de_turno", "Este no es el setup que toca");
+    if (f.motivo) throw cerrado();
+    if (f.respondidos !== datos.orden) throw new ErrorHttp(409, "fuera_de_turno", "Este no es el setup que toca");
+    await errorDeTope(env.DB, usuario.id);   // nadie se adelantó: no la guardó un tope
   }
   const cuenta = t ? resultados.at(-1)?.results[0] ?? t : null;   // la cuenta del torneo como quedó
   await puntuarPendientes(env.DB, usuario, ahora);   // el fondeo no puntúa (spec del 2026-10-29, §4.2): queda en «no puntúa»
   const nueva: FilaReto = { ...f, saldo: estado.saldo, saldo_dia: estado.saldoDia, dia: estado.dia, respondidos: estado.respondidos,
                             ultima: momento, motivo: final, pct, terminada: final ? momento : null };
-  const vista = cuenta ? await vistaTorneo(env.DB, cuenta, usuario.id, ahora) : undefined;
+  const vista = cuenta ? await vistaTorneo(env, cuenta, usuario.id, ahora) : undefined;
   const cuerpo: RespuestaReto = { despues: recortado(despues, lista, setup, datos.direccion), r, cambio, reto: estadoReto(nueva, lista, vista),
                                   ...conFinal(nueva), riesgo: riesgoAplicado };
   return json(cuerpo, 201);

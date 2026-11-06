@@ -2,7 +2,8 @@ import { periodoAnterior, periodoDe } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
-  decodificarSub, fila, idPrueba, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, token, vaciarTablasRangos,
+  decodificarSub, fila, idPrueba, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, sembrarFilas, token,
+  vaciarTablasRangos,
 } from "./ayudas";
 
 describe("preferencias en la cuenta", () => {
@@ -71,6 +72,33 @@ describe("fusión de un invitado en una cuenta", () => {
     expect(filas.results).toEqual([{ fecha: "2026-10-11", sesion: a }, { fecha: "2026-10-12", sesion: c }]);   // en la del 12 gana la cuenta
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM diarios_jugados WHERE usuario = ?").bind(idInv).first()).toEqual({ n: 0 });
     expect(await env.DB.prepare("SELECT usuario FROM suscripciones_push").first()).toEqual({ usuario: idCuenta });
+  });
+
+  it("la fusión no cuenta dos veces en «lo que hicieron todos» a quien jugó el mismo reto como invitado y con su cuenta (revisión final)", async () => {
+    const cuenta = await token();
+    const inv = await token({ proveedor: "anonymous" });
+    const [idCuenta, idInv] = [decodificarSub(cuenta), decodificarSub(inv)];
+    const ahora = new Date().toISOString();
+    const [s, t] = [fila(990_101, { reserva: 2 }), fila(990_102, { reserva: 2 })];
+    await sembrarFilas([s, t]);
+    const [a, b, c] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    const sesion = (id: string, usuario: string) =>
+      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'diario', 1, '{}', ?, 5)").bind(id, usuario, ahora);
+    const respuesta = (usuario: string, sesionId: string, setup: string, decision: string) => env.DB.prepare(
+      "INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada) VALUES (?, ?, ?, 1, ?, 1, -1, ?)",
+    ).bind(usuario, sesionId, setup, decision, ahora);
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO retos_diarios (fecha, numero, intento, creado) VALUES ('2026-10-11', 1, 'x', ?1), ('2026-10-12', 2, 'x', ?1)").bind(ahora),
+      // el 12, el mismo setup como invitado y con la cuenta (los dos entraron); el 11, otro solo como invitado (no entró)
+      env.DB.prepare("INSERT INTO retos_diarios_setups (fecha, orden, setup, jugadores, entraron) VALUES ('2026-10-11', 0, ?, 1, 0), ('2026-10-12', 0, ?, 2, 2)")
+        .bind(t.id, s.id),
+      sesion(a, idInv), sesion(b, idInv), sesion(c, idCuenta),
+      respuesta(idInv, a, t.id, "no_entraria"), respuesta(idInv, b, s.id, "entraria"), respuesta(idCuenta, c, s.id, "entraria"),
+    ]);
+    expect((await pedir("POST", "/api/cuenta/fusionar", { token: cuenta, cuerpo: { paseInvitado: inv } })).status).toBe(200);
+    const { results } = await env.DB.prepare("SELECT setup, jugadores, entraron FROM retos_diarios_setups WHERE setup IN (?, ?) ORDER BY fecha")
+      .bind(t.id, s.id).all();
+    expect(results).toEqual([{ setup: t.id, jugadores: 1, entraron: 0 }, { setup: s.id, jugadores: 1, entraron: 1 }]);
   });
 
   it.each([

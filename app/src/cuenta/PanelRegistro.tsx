@@ -3,7 +3,6 @@ import { type FormEvent, type ReactNode, useCallback, useMemo, useState } from "
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAvisar } from "../componentes/Avisos";
 import { Boton } from "../componentes/Boton";
-import { registroCompletado } from "../cookies/scripts";
 import { T } from "../textos";
 import { marcarBienvenidaVista } from "./bienvenida";
 import { type FinRegistro, esSinConexion, useCuenta } from "./Cuenta";
@@ -54,7 +53,6 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
       return;
     }
     marcarBienvenidaVista();
-    if (fin !== "entrada") registroCompletado();   // a los píxeles, si se aceptaron (spec del hito 11, §6.1)
     avisar(fin === "entrada" ? T.registro.entrada : T.registro.creada, "exito");
     onCerrar();
     if (pathname === "/bienvenida") navegar("/", { replace: true });

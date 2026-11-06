@@ -54,11 +54,15 @@ interface FilaInsignia { temporada: string; puntuacion: number; maxima: number; 
  * también ocupan su puesto, como en la lista).
  */
 export async function insigniasDe(db: D1Database, usuarioId: string): Promise<Insignia[]> {
+  // de los de delante solo importa si son menos de 10 (Leyenda): se cuentan como mucho 10, desde arriba por el índice de
+  // la clasificación, y no todos los jugadores de cada temporada en cada perfil (auditoría del 2026-11-04, §3.3.3)
   const { results } = await db.prepare(
     `SELECT t.temporada, t.puntuacion, t.maxima, (u.apodo IS NOT NULL AND u.oculto = 0) AS visible,
-       (SELECT COUNT(*) FROM temporadas_rango o LEFT JOIN usuarios v ON v.id = o.usuario
-        WHERE o.temporada = t.temporada AND ((v.apodo IS NOT NULL AND v.oculto = 0) OR o.usuario IS NULL) AND o.id <> t.id
-          AND (o.puntuacion > t.puntuacion OR (o.puntuacion = t.puntuacion AND o.alcanzado < t.alcanzado))) AS delante
+       (SELECT COUNT(*) FROM (
+          SELECT 1 FROM temporadas_rango o INDEXED BY temporadas_rango_ranking LEFT JOIN usuarios v ON v.id = o.usuario
+          WHERE o.temporada = t.temporada AND o.puntuacion >= t.puntuacion AND ((v.apodo IS NOT NULL AND v.oculto = 0) OR o.usuario IS NULL)
+            AND o.id <> t.id AND (o.puntuacion > t.puntuacion OR o.alcanzado < t.alcanzado)
+          LIMIT ${LEYENDAS})) AS delante
      FROM temporadas_rango t JOIN usuarios u ON u.id = t.usuario WHERE t.usuario = ? ORDER BY t.temporada DESC`,
   ).bind(usuarioId).all<FilaInsignia>();
   return results.map((f) => ({

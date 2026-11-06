@@ -49,6 +49,9 @@ export async function autenticar(request: Request, env: Env, claves: JWTVerifyGe
       console.error(error);
       throw new ErrorHttp(503, "acceso_caido", "El servicio de acceso no responde; inténtalo en un momento");
     }
+    // un pase caducado es uso normal (la app lo renueva y repite): con su propio código, el registro no apunta su IP
+    // (auditoría del 2026-11-04, §3.1.2); uno falso o de otro proyecto, sí
+    if (error instanceof errors.JWTExpired) throw new ErrorHttp(401, "token_caducado", "El pase ha caducado");
     throw new ErrorHttp(401, "token", "Token no válido");
   }
   await limitar(env.LIMITE_USUARIO, `usuario:${usuario.id}`);

@@ -3,7 +3,7 @@
  * al azar, mapa de tu ojo, puntos fuertes y débiles, revisión de un examen y percentil frente a otros exámenes.
  */
 import {
-  type Operacion2, type Umbrales, UMBRALES_EXAMEN, UMBRALES_MAPA, type Veredicto, veredictoNivel1, veredictoNivel2,
+  type Operacion2, type Umbrales, UMBRALES_EXAMEN, UMBRALES_MAPA, type Veredicto, semaforo, veredictoNivel1, veredictoNivel2,
 } from "./estadistica";
 
 export type Dimension = "activo" | "estrategia" | "tendencia" | "volatilidad" | "sesion" | "dificultad";
@@ -136,7 +136,24 @@ export function mapaDelOjo(ds: DecisionRevelada[], nivel: 1 | 2): { global: Vere
     return { dimension: g.dimension, valor: g.valor, decisiones: g.ds.length, faltan,
              veredicto: faltan > 0 ? null : veredictoDe(g.ds, nivel, UMBRALES_MAPA) };
   });
-  return { global: veredictoDe(delNivel, nivel), celdas };
+  return { global: veredictoDe(delNivel, nivel), celdas: corregirHolm(celdas, UMBRALES_MAPA.pVerde) };
+}
+
+/**
+ * Comparaciones múltiples (auditoría del 2026-11-04, §6.2): el mapa juzga unas 40 casillas a la vez y, mirando tantas,
+ * alguna saldría bien por puro azar. Con Holm-Bonferroni, la casilla de p más baja necesita p < alfa/m, la siguiente
+ * alfa/(m−1)… y en cuanto una no llega, ninguna de las demás es verde: así, al azar, alguna verde sale como mucho
+ * `alfa` de las veces. La que era verde y no aguanta la corrección pasa a amarilla («puede ser suerte»).
+ */
+function corregirHolm(celdas: CeldaMapa[], alfa: number): CeldaMapa[] {
+  const juzgadas = celdas.filter((c) => c.veredicto?.p != null).sort((a, b) => a.veredicto!.p! - b.veredicto!.p!);
+  const aguantan = new Set<CeldaMapa>();
+  for (const [k, c] of juzgadas.entries()) {
+    if (c.veredicto!.p! >= alfa / (juzgadas.length - k)) break;
+    aguantan.add(c);
+  }
+  return celdas.map((c) => (c.veredicto?.estado !== "verde" || aguantan.has(c) ? c
+    : { ...c, veredicto: { ...c.veredicto, estado: semaforo(c.veredicto.ventaja!, c.veredicto.p!, 0) } }));
 }
 
 export function construirRevision(ds: DecisionRevelada[], nivel: 1 | 2, tamano: number): RevisionExamen {

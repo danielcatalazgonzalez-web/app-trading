@@ -1,8 +1,10 @@
-import { TickMarkType, type UTCTimestamp } from "lightweight-charts";
+import type { TickMarkType, UTCTimestamp } from "lightweight-charts";
 
-/** Un lunes cualquiera: la librería necesita fechas, pero la app nunca las muestra (solo día de la semana y hora). */
+/**
+ * Un lunes cualquiera: la librería necesita fechas, pero la app nunca las muestra; tampoco el día de la semana, que el
+ * catálogo lleva fijo para no dar pistas de la fecha real (auditoría del 2026-11-04, §3.2.3). Solo la hora.
+ */
 const ANCLA = Date.UTC(2001, 0, 1) / 1000;
-const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const dos = (n: number) => String(n).padStart(2, "0");
 
 /** Momento del setup en la semana ficticia (dia_semana: 0 = lunes, en UTC). */
@@ -15,19 +17,14 @@ export function tiempoVela(momento: number, desfaseVela: number, desfaseMinutos:
   return (momento + desfaseVela + desfaseMinutos * 60) as UTCTimestamp;
 }
 
-export function textoHora(t: number, conHora = true): string {
+export function textoHora(t: number): string {
   const d = new Date(t * 1000);
-  const dia = DIAS[d.getUTCDay()];
-  return conHora ? `${dia} ${dos(d.getUTCHours())}:${dos(d.getUTCMinutes())}` : dia;
+  return `${dos(d.getUTCHours())}:${dos(d.getUTCMinutes())}`;
 }
 
-/** Marcas del eje de tiempo: nunca año, mes ni día del mes. */
-export function marcaEje(t: number, tipo: TickMarkType): string {
-  if (tipo === TickMarkType.Time || tipo === TickMarkType.TimeWithSeconds) {
-    const d = new Date(t * 1000);
-    return `${dos(d.getUTCHours())}:${dos(d.getUTCMinutes())}`;
-  }
-  return textoHora(t, false);
+/** Marcas del eje de tiempo: solo la hora (nunca año, mes, día del mes ni día de la semana; el cambio de día, «00:00»). */
+export function marcaEje(t: number, _tipo?: TickMarkType): string {
+  return textoHora(t);
 }
 
 /**

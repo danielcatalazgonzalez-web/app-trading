@@ -22,6 +22,8 @@ export default defineConfig(async () => {
     test: {
       include: ["test/**/*.test.ts"],
       setupFiles: ["./test/aplicar-migraciones.ts"],
+      // las pruebas que mueven muchas filas (mantenimiento, carreras, integridad) pasan de 5 s con la máquina cargada
+      testTimeout: 30_000,
     },
   };
 });

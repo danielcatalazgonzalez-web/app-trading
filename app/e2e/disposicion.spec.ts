@@ -1,5 +1,41 @@
 import { type Page, expect, test } from "@playwright/test";
-import { comoRegistrado } from "./ayudas";
+import { comoRegistrado, empezarReto } from "./ayudas";
+
+// cada tamaño con su cuenta: el segundo reto no se puede empezar con el primero a medias
+for (const [ancho, alto] of [[1366, 768], [1280, 720]]) {
+  test(`en un portátil de ${ancho}×${alto} se ve el gráfico del reto entero, sin el panel de riesgo encima (auditoría del 2026-11-04, §6.5.1)`, async ({ page, context }, info) => {
+    test.skip(info.project.name !== "ordenador", "es la pantalla de un portátil");
+    await comoRegistrado(context);
+    await page.setViewportSize({ width: ancho, height: alto });
+    await empezarReto(page);
+    const panel = page.getByRole("group", { name: "Tu decisión" });
+    await expect(panel).toBeVisible();
+    const medidas = await page.evaluate(() => {
+      const g = [...document.querySelectorAll("canvas")].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 200)[0];
+      return { arriba: g.top, abajo: g.bottom, izquierda: g.left, derecha: g.right, alto: innerHeight };
+    });
+    const p = (await panel.boundingBox())!;
+    // antes: el gráfico empezaba a 480 px y el panel, fijo abajo, dejaba ver 102 px de 392 (54 en 1280×720)
+    expect(medidas.abajo, "el gráfico cabe sin bajar").toBeLessThanOrEqual(medidas.alto);
+    const solapan = p.x < medidas.derecha && medidas.izquierda < p.x + p.width && p.y < medidas.abajo && medidas.arriba < p.y + p.height;
+    expect(solapan, "el panel no tapa el gráfico").toBe(false);
+  });
+}
+
+test("en un móvil pequeño, Inicio se abre arriba aunque se entre desde la bienvenida bajada (auditoría del 2026-11-04, §3.4.1)", async ({ page }, info) => {
+  test.skip(info.project.name !== "movil", "pasa en el móvil");
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/bienvenida");
+  const entrar = page.getByRole("button", { name: /Entrar sin cuenta/ });
+  await expect(entrar).toBeVisible();
+  // como quien la lee entera: baja hasta el final (en la auditoría, 323 px)
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  await entrar.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
 
 const PANTALLAS: [string, string][] = [
   ["/entrenar", "Entrenar"], ["/perfil", "Perfil"], ["/progreso", "Progreso"], ["/examenes", "Historial de exámenes"],

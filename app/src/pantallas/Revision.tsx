@@ -42,15 +42,24 @@ export function Revision() {
   if (estado.fase === "error") return <ErrorVista mensaje={T.revision.error} onReintentar={() => setIntento((i) => i + 1)} />;
   const { rev } = estado;
   const nombres = catalogo.estado === "listo" ? Object.fromEntries(catalogo.resumen.activos.map((a) => [a.id, a.nombre])) : {};
+  // los puntos de las respondidas más lo que restaron las que faltaban: es lo que cambia de verdad la puntuación
+  // (auditoría del 2026-11-04, §6.3: antes salía solo lo primero, −150 de un cambio de −455)
   const puntos = rev.puntos ?? {};
-  const totalPuntos = Object.keys(puntos).length > 0 ? Object.values(puntos).reduce((a, b) => a + b, 0) : null;
+  const deRespondidas = Object.values(puntos).reduce((a, b) => a + b, 0);
+  const faltaban = rev.puntosSinRespuesta && rev.puntosSinRespuesta.setups > 0 ? rev.puntosSinRespuesta : null;
+  const totalPuntos = Object.keys(puntos).length > 0 || faltaban ? deRespondidas + (faltaban?.puntos ?? 0) : null;
 
   return (
     <section className="pagina flex flex-col gap-6 py-6">
       <h1 className="font-titular text-4xl">{T.revision.titulo}</h1>
       <Veredicto veredicto={rev.veredicto} />
       {!rev.completa && <p className="text-sm text-gris">{T.revision.incompleto(rev.respondidas, rev.tamano)}</p>}
-      {totalPuntos !== null && <p className="text-sm">{T.rangos.totalExamen}: <CambioPuntos puntos={totalPuntos} /></p>}
+      {totalPuntos !== null && (
+        <p className="text-sm">
+          {T.rangos.totalExamen}: <CambioPuntos puntos={totalPuntos} />
+          {faltaban && <span className="text-tinta-2"> ({T.revision.desglosePuntos(deRespondidas, faltaban.puntos, faltaban.setups)})</span>}
+        </p>
+      )}
 
       <section aria-labelledby="numeros" className="flex flex-col gap-2">
         <h2 id="numeros" className={titulo}>{T.revision.numeros}</h2>

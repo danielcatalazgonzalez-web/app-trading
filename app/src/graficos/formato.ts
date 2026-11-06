@@ -25,6 +25,13 @@ export const formatearR = (r: number) => `${formatearNumero(r, 2)}${UNIDAD}R`;
 
 const conMiles = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0, useGrouping: "always" });
 
+/** Un entero con punto de miles siempre (también en las de 4 cifras: «1.085»), signo menos tipográfico y «+» si se pide. */
+export function formatearEntero(valor: number, conSigno = true): string {
+  const redondeado = Math.round(valor);
+  const signo = redondeado < 0 ? MENOS : conSigno && redondeado > 0 ? "+" : "";
+  return `${signo}${conMiles.format(Math.abs(redondeado))}`;
+}
+
 export type Moneda = "€" | "$";
 
 /**
@@ -33,9 +40,7 @@ export type Moneda = "€" | "$";
  */
 export function formatearDinero(valor: number, moneda: Moneda, conSigno = true): string {
   if (Math.abs(valor) < 10) return `${formatearNumero(valor, 2, conSigno)}${UNIDAD}${moneda}`;
-  const redondeado = Math.round(valor);
-  const signo = redondeado < 0 ? MENOS : conSigno ? "+" : "";
-  return `${signo}${conMiles.format(Math.abs(redondeado))}${UNIDAD}${moneda}`;
+  return `${formatearEntero(valor, conSigno)}${UNIDAD}${moneda}`;
 }
 
 export const formatearEuros = (euros: number, conSigno = true) => formatearDinero(euros, "€", conSigno);

@@ -25,6 +25,8 @@ def ficha(id_setup: str, salida: Path) -> dict:
     activo = ACTIVOS[fila["activo"]]
     signo = 1 if fila["direccion"] == "1" else -1
     entrada = float(fila["precio_entrada"])
+    # el «antes» lleva las distancias escaladas (auditoría del 2026-11-04, §3.2.3); un registro anterior no tiene escala
+    escala = float(fila.get("escala") or 1.0)
     return {
         "id": id_setup,
         "activo": activo.nombre,
@@ -34,7 +36,7 @@ def ficha(id_setup: str, salida: Path) -> dict:
         "direccion": "compra" if signo == 1 else "venta",
         "momento_utc": fila["momento_utc"],
         "precio_entrada": entrada,
-        "stop": round(entrada - signo * antes["stop"] * activo.tamano_unidad, 6),
-        "objetivo": round(entrada + signo * antes["objetivo"] * activo.tamano_unidad, 6),
+        "stop": round(entrada - signo * antes["stop"] / escala * activo.tamano_unidad, 6),
+        "objetivo": round(entrada + signo * antes["objetivo"] / escala * activo.tamano_unidad, 6),
         "reserva": reserva,
     }

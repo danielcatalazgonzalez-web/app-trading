@@ -1,6 +1,7 @@
 import { normalizarApodo, periodoAnterior, periodoDe, periodoDeClave } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
+import { tareaProgramada } from "../src/avisos";
 import type { Ranking } from "../src/rankings";
 import { pedir, token, vaciarTablasRangos } from "./ayudas";
 
@@ -178,6 +179,43 @@ it("con la caché, la lista se repite en 5 minutos pero tu fila no", async () =>
   expect(segunda.filas.map((f) => f.apodo)).toEqual([a.apodo, b.apodo]);   // la lista de antes
   expect(segunda.tu).toMatchObject({ puesto: 1, cifra: 60 });                 // tu fila, al momento
   expect((await ranking(b.t, "aciertos")).cuerpo!.filas.map((f) => f.apodo)).toEqual([b.apodo, a.apodo]);   // sin caché
+});
+
+// revisión final de la auditoría del 2026-11-04: la caché guardaba el apodo de quien borró su cuenta, sin plazo
+it("borrar la cuenta vacía las clasificaciones guardadas: el apodo de quien se fue no se queda en la base de datos", async () => {
+  const mes = periodoDe("mes", Date.now()).clave;
+  const [a, b] = [await jugador(), await jugador()];
+  await env.DB.prepare(`INSERT INTO aciertos_mes (usuario, mes, buenas, decisiones, pct, alcanzado) VALUES (?1, ?3, 45, 90, 50, ?4), (?2, ?3, 45, 90, 40, ?4)`)
+    .bind(a.id, b.id, mes, hace(1)).run();
+  expect((await ranking(b.t, "aciertos", "actual", { SIN_CACHE_RANKINGS: undefined })).cuerpo!.filas.map((f) => f.apodo)).toEqual([a.apodo, b.apodo]);
+  const conApodo = () => env.DB.prepare("SELECT COUNT(*) AS n FROM clasificaciones WHERE datos LIKE ?").bind(`%${a.apodo}%`).first<{ n: number }>();
+  expect((await conApodo())!.n).toBe(1);
+  expect((await pedir("DELETE", "/api/cuenta", { token: a.t })).status).toBe(204);
+  expect((await conApodo())!.n).toBe(0);
+});
+
+it("la tarea programada borra las clasificaciones guardadas hace más de un día", async () => {
+  const ahora = Date.now();
+  await env.DB.prepare("INSERT INTO clasificaciones (clave, generada, datos) VALUES ('vieja', ?, '{}'), ('nueva', ?, '{}')")
+    .bind(new Date(ahora - 25 * 3600_000).toISOString(), new Date(ahora - 3600_000).toISOString()).run();
+  await tareaProgramada(env, ahora, async () => new Response(null, { status: 201 }));
+  const { results } = await env.DB.prepare("SELECT clave FROM clasificaciones WHERE clave IN ('vieja', 'nueva')").all();
+  expect(results).toEqual([{ clave: "nueva" }]);
+});
+
+it("si no se puede guardar la clasificación (p. ej., demasiado grande para una fila), el ranking sale igual", async () => {
+  const mes = periodoDe("mes", Date.now()).clave;
+  const b = await jugador();
+  await env.DB.prepare("INSERT INTO aciertos_mes (usuario, mes, buenas, decisiones, pct, alcanzado) VALUES (?, ?, 45, 90, 40, ?)").bind(b.id, mes, hace(1)).run();
+  const falla = new Proxy(env.DB, { get(db, k) {
+    if (k === "prepare") return (sql: string) => (sql.includes("INSERT INTO clasificaciones")
+      ? { bind: () => ({ run: async () => { throw new Error("D1_ERROR: string or blob too big"); } }) } : db.prepare(sql));
+    const v = Reflect.get(db, k);
+    return typeof v === "function" ? v.bind(db) : v;
+  } });
+  const r = await ranking(b.t, "aciertos", "actual", { DB: falla, SIN_CACHE_RANKINGS: undefined });
+  expect(r.estado).toBe(200);
+  expect(r.cuerpo!.filas.map((f) => f.apodo)).toEqual([b.apodo]);
 });
 
 it("el invitado no ve rankings; tipo o periodo raros dan 400, y el reto diario ya no tiene ranking (spec del 2026-10-29, §4.5)", async () => {

@@ -153,11 +153,16 @@ function desfase(zona: string, instante: number): number {
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(instante / 1000) * 1000;
 }
 
-/** El instante UTC de una fecha y hora locales: se supone UTC y se corrige con el desfase, dos veces (cambios de hora). */
+/**
+ * El instante UTC de una fecha y hora locales: se supone UTC y se corrige con el desfase de antes y el de después de un
+ * cambio de hora. Si la hora no existe (el salto de primavera), justo después del salto, al este y al oeste de UTC
+ * (auditoría del 2026-11-04, §6.4.3): el más tardío de los dos.
+ */
 function instanteLocal(zona: string, fecha: string, hora: string): number {
   const supuesto = aDias(fecha) * DIA_MS + (Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5))) * 60_000;
   const primero = supuesto - desfase(zona, supuesto);
-  return supuesto - desfase(zona, primero);
+  const candidatos = [supuesto - desfase(zona, primero), primero];
+  return candidatos.find((t) => t + desfase(zona, t) === supuesto) ?? Math.max(...candidatos);
 }
 
 /** El próximo instante, estrictamente después de `desde`, en que son las `hora` («HH:MM») en la zona. */

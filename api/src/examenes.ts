@@ -12,9 +12,10 @@ import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import { azarDe } from "./catalogo";
 import type { Env } from "./env";
-import { ErrorHttp, ID_SESION, json } from "./http";
+import { ErrorHttp, ID_SESION, json, noEncontradoPorRegla } from "./http";
 import {
-  type Filtros, comprobarLimiteSesiones, distanciaDesde, porActivo, sentenciasSesionSetups, setupsAbiertos,
+  type Filtros, bajoTopeSesiones, comprobarLimiteSesiones, distanciaDesde, errorTopeSesiones, porActivo, reservadosEnOtras,
+  sentenciasSesionSetups, setupsReservados,
 } from "./sesiones";
 import { despuesDeDiario, despuesDeReserva } from "./diario";
 import { despuesDeReto } from "./fondeo-jugar";
@@ -54,7 +55,8 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
   const activos: (string | null)[] = filtros.activos?.length ? [...new Set(filtros.activos)] : [null];
   const cursores = activos.map((activo) => ({ activo, desde: inicio, vuelta: false, fin: false }));
   const cada = porActivo(cursores.length);
-  const abiertos = await setupsAbiertos(db, usuarioId);   // también cuentan como vistos (spec del hito 7, §6)
+  // también cuentan como vistos (spec del hito 7, §6), con lo que tiene en Entrenar sin contestar (auditoría del 2026-11-04, §3.2.1)
+  const abiertos = await setupsReservados(db, usuarioId);
   for (let tramo = 0; tramo < MAX_TRAMOS_EXAMEN && elegidos.length < tamano; tramo++) {
     const vivos = cursores.filter((c) => !c.fin);
     if (vivos.length === 0) break;
@@ -119,17 +121,21 @@ export async function crearExamen(env: Env, usuario: Usuario): Promise<Response>
     throw new ErrorHttp(422, "sin_setups", "No quedan setups suficientes para un examen", {}, { disponibles: ids.length });
   }
   const id = crypto.randomUUID();
+  const ahora = Date.now();
+  const tope = bajoTopeSesiones(usuario.id, ahora);
+  let guardada: D1Result;
   try {
-    await env.DB.batch([
-      env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'examen', ?, '{}', ?, ?)")
-        .bind(id, usuario.id, NIVEL_EXAMEN, new Date().toISOString(), TAMANO_EXAMEN),
-      ...sentenciasSesionSetups(env.DB, id, ids),
+    [guardada] = await env.DB.batch([
+      env.DB.prepare(`INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) SELECT ?, ?, 'examen', ?, '{}', ?, ? WHERE ${tope.sql}`)
+        .bind(id, usuario.id, NIVEL_EXAMEN, new Date(ahora).toISOString(), TAMANO_EXAMEN, ...tope.valores),
+      ...sentenciasSesionSetups(env.DB, id, ids, true),
     ]);
   } catch (e) {
     // dos peticiones a la vez pasaron la comprobación de arriba: el índice sesiones_examen_abierto solo deja guardar una
     if (String(e).includes("UNIQUE constraint failed: sesiones.usuario")) throw examenAbierto();
     throw e;
   }
+  if (guardada.meta.changes === 0) await errorTopeSesiones(env.DB, usuario.id);
   return json({ id, setups: ids }, 201);
 }
 
@@ -169,6 +175,12 @@ export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promis
   const [cierre] = await db.batch([
     db.prepare("UPDATE sesiones SET estado = 'terminada', terminada = ?, completa = ?, revision = ?, ventaja = ? WHERE id = ? AND estado = 'en_curso'")
       .bind(ahora, revision.completa ? 1 : 0, JSON.stringify(revision), revision.veredicto.ventaja, sesion.id),
+    // el recuento del percentil (auditoría del 2026-11-04, §3.3.3): un completo más con su ventaja, solo si lo cerró este lote
+    db.prepare(
+      `INSERT INTO ventajas_examen (nivel, tamano, ventaja, n)
+       SELECT nivel, tamano, ROUND(ventaja, 2), 1 FROM sesiones WHERE id = ? AND terminada = ? AND completa = 1 AND ventaja IS NOT NULL
+       ON CONFLICT (nivel, tamano, ventaja) DO UPDATE SET n = n + 1`,
+    ).bind(sesion.id, ahora),
     // los que faltan, con el examen ya cerrado; si otra petición los apuntó antes, no queda ninguno que añadir
     db.prepare(
       `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
@@ -185,24 +197,40 @@ export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promis
   return revision;
 }
 
-/** Los puntos de cada setup contestado del examen que puntuó (lo perdido con los que faltaban va en el cambio total). */
-async function puntosDe(db: D1Database, sesionId: string): Promise<Record<string, number>> {
-  const { results } = await db.prepare(`SELECT setup, puntos FROM respuestas WHERE sesion = ? AND puntua = 1 AND decision <> '${SIN_RESPUESTA}'`)
-    .bind(sesionId).all<{ setup: string; puntos: number }>();
-  return Object.fromEntries(results.map((f) => [f.setup, f.puntos]));
+/**
+ * Los puntos de cada setup contestado del examen que puntuó y, aparte, lo que restaron los que faltaban al cerrarlo
+ * incompleto: sin ellos, la revisión enseñaba menos de la mitad de lo perdido (auditoría del 2026-11-04, §6.3). Null si
+ * no faltaba ninguno (o aún no puntuó).
+ */
+async function puntosDe(db: D1Database, sesionId: string):
+  Promise<{ puntos: Record<string, number>; puntosSinRespuesta: { setups: number; puntos: number } | null }> {
+  const { results } = await db.prepare("SELECT setup, decision, puntos FROM respuestas WHERE sesion = ? AND puntua = 1")
+    .bind(sesionId).all<{ setup: string; decision: string; puntos: number }>();
+  const faltaban = results.filter((f) => f.decision === SIN_RESPUESTA);
+  return {
+    puntos: Object.fromEntries(results.filter((f) => f.decision !== SIN_RESPUESTA).map((f) => [f.setup, f.puntos])),
+    puntosSinRespuesta: faltaban.length ? { setups: faltaban.length, puntos: faltaban.reduce((a, f) => a + f.puntos, 0) } : null,
+  };
 }
 
+/**
+ * La posición frente a los demás exámenes completos del mismo tamaño y nivel, del recuento por ventaja (redondeada a la
+ * centésima de R) que se suma al cerrar cada uno: unos cientos de filas como mucho, y no todos los exámenes de la
+ * historia en cada cierre y cada revisión (auditoría del 2026-11-04, §3.3.3). El propio, si es completo, está en el
+ * recuento: se descuenta.
+ */
 async function posicionDe(db: D1Database, sesionId: string, nivel: number, tamano: number): Promise<{ percentil: number | null; comparables: number }> {
-  const propia = await db.prepare("SELECT ventaja, completa FROM sesiones WHERE id = ?").bind(sesionId)
-    .first<{ ventaja: number | null; completa: number }>();
-  const v = propia?.ventaja ?? null;
   const fila = await db.prepare(
-    `SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE ventaja < ?) AS debajo, COUNT(*) FILTER (WHERE ventaja = ?) AS iguales
-     FROM sesiones WHERE tipo = 'examen' AND nivel = ? AND tamano = ? AND completa = 1 AND ventaja IS NOT NULL AND id != ?`,
-  ).bind(v ?? 0, v ?? 0, nivel, tamano, sesionId).first<{ total: number; debajo: number; iguales: number }>();
-  const comparables = fila?.total ?? 0;
-  if (v === null || !propia?.completa) return { percentil: null, comparables };
-  return { percentil: percentil(fila!.debajo, fila!.iguales, comparables), comparables };
+    `WITH propia AS (SELECT ROUND(ventaja, 2) AS v, completa = 1 AND ventaja IS NOT NULL AS cuenta FROM sesiones WHERE id = ?)
+     SELECT (SELECT v FROM propia) AS v, COALESCE((SELECT cuenta FROM propia), 0) AS cuenta,
+            COALESCE(SUM(n), 0) AS total, COALESCE(SUM(n) FILTER (WHERE ventaja < (SELECT v FROM propia)), 0) AS debajo,
+            COALESCE(SUM(n) FILTER (WHERE ventaja = (SELECT v FROM propia)), 0) AS iguales
+     FROM ventajas_examen WHERE nivel = ? AND tamano = ?`,
+  ).bind(sesionId, nivel, tamano).first<{ v: number | null; cuenta: number; total: number; debajo: number; iguales: number }>();
+  const propio = fila?.cuenta ? 1 : 0;
+  const comparables = Math.max(0, (fila?.total ?? 0) - propio);
+  if (!fila || fila.v === null || !propio) return { percentil: null, comparables };
+  return { percentil: percentil(fila.debajo, Math.max(0, fila.iguales - 1), comparables), comparables };
 }
 
 async function examenDe(db: D1Database, usuario: Usuario, id: string): Promise<SesionExamen> {
@@ -221,7 +249,7 @@ export async function terminarExamen(env: Env, usuario: Usuario, id: string): Pr
   const s = await examenDe(env.DB, usuario, id);
   const revision = await cerrarExamen(env.DB, s);
   const { cambio } = await puntuarPendientes(env.DB, usuario, Date.now());
-  return json({ ...revision, id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), puntos: await puntosDe(env.DB, id),
+  return json({ ...revision, id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), ...await puntosDe(env.DB, id),
                 puntuacion: cambio });
 }
 
@@ -230,7 +258,7 @@ export async function verRevision(env: Env, usuario: Usuario, id: string): Promi
   const s = await examenDe(env.DB, usuario, id);
   if (s.estado !== "terminada" || !s.revision) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
   await puntuarPendientes(env.DB, usuario, Date.now());
-  return json({ ...JSON.parse(s.revision), id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), puntos: await puntosDe(env.DB, id) });
+  return json({ ...JSON.parse(s.revision), id, posicion: await posicionDe(env.DB, id, s.nivel, s.tamano), ...await puntosDe(env.DB, id) });
 }
 
 /** El examen a medias del usuario, para seguirlo desde cualquier dispositivo; 204 si no hay. */
@@ -253,7 +281,11 @@ export async function verResultado(env: Env, usuario: Usuario, sesion: string, s
     .bind(sesion, setup).first<{ puntos: number | null }>();
   // en un examen, el reto diario, el torneo semanal y un duelo, nada del resultado hasta cerrarlos
   const oculto = datos.tipo === "examen" || datos.tipo === "diario" || datos.tipo === "semanal" || datos.tipo === "duelo";
-  if (!respondido || (oculto && datos.estado !== "terminada")) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  if (!respondido) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  if (oculto && datos.estado !== "terminada") throw noEncontradoPorRegla();
+  // un duelo cerrado tampoco enseña lo que el jugador aún tiene por jugar en un examen, un reto u otro duelo (auditoría
+  // del 2026-11-04, §3.2.2): el rival pudo aceptarlo con esos setups ya reservados
+  if (datos.tipo === "duelo" && (await reservadosEnOtras(env.DB, usuario.id, [setup], [sesion])).size > 0) throw noEncontradoPorRegla();
   const { puntos } = respondido;
   if (datos.tipo === "diario") return json({ ...await despuesDeDiario(env, setup, datos.direccion), puntos });
   if (datos.tipo === "semanal") return json({ ...await despuesDeReserva(env, setup), direccion: datos.direccion, puntos });

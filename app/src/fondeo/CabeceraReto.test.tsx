@@ -14,7 +14,7 @@ describe("la cabecera del reto", () => {
     expect(tramo("saldo")).toHaveStyle({ width: "45%" });                 // 9900 $
     expect(tramo("stop")).toHaveStyle({ left: "45%", width: "5%" });      // de 9900 $ a 10.000 $
     expect(tramo("objetivo")).toHaveStyle({ left: "50%", width: "10%" }); // de 10.000 $ a 10.200 $
-    expect(screen.getByRole("img")).toHaveAccessibleName(/; si toca el stop, 9900\s\$; si toca el objetivo, 10\.200\s\$$/);
+    expect(screen.getByRole("img")).toHaveAccessibleName(/; si toca el stop, 9\.900\s\$; si toca el objetivo, 10\.200\s\$$/);
   });
 
   it("sin riesgo que enseñar (tras decidir), solo el saldo", () => {

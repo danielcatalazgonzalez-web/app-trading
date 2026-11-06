@@ -38,7 +38,8 @@ export interface VistaDuelo {
   otroTerminado: boolean;
   resultado: null | {
     tu: number; otro: number | null; azar: number; ganador: GanadorDuelo; anulados: string[];
-    setups: { setup: string; tu: string | null; otro: string | null; rCompra: number; rVenta: number }[];
+    /** R null: lo tienes aún por jugar en un examen, un reto u otro duelo; la API no la enseña hasta que lo cierres. */
+    setups: { setup: string; tu: string | null; otro: string | null; rCompra: number | null; rVenta: number | null }[];
   };
 }
 export interface FilaDuelo {
@@ -110,6 +111,8 @@ export interface Posicion {
   comparables: number;
 }
 export type RevisionConPosicion = RevisionExamen & { id: string; posicion: Posicion; puntos?: Record<string, number>;
+  /** Lo que restaron los que faltaban al cerrar un examen incompleto (auditoría del 2026-11-04, §6.3); null sin ninguno. */
+  puntosSinRespuesta?: { setups: number; puntos: number } | null;
   puntuacion?: CambioPuntuacion | null };
 
 export interface ExamenActual {

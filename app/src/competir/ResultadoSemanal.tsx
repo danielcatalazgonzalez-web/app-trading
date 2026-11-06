@@ -36,7 +36,7 @@ export function ResultadoSemanal() {
   }, [cliente, cuenta.anonimo, semana, intento]);
 
   const encabezado = <p className="etiqueta">{T.semanal.titulo} · {nombreSemana(semana)}</p>;
-  if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6">{encabezado}<BloqueoInvitado motivo={T.candados.competir} texto={T.candados.competir} /></section>;
+  if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6">{encabezado}<BloqueoInvitado motivo={T.candados.competir} texto={T.competir.invitado} /></section>;
   if (datos === "cargando") return <Cargando etiqueta={T.semanal.cargando} />;
   if (datos === "error") return <ErrorVista mensaje={T.semanal.error} onReintentar={() => setIntento((i) => i + 1)} />;
   if (datos === "abierto") return <Vacio icono={CalendarClock} titulo={T.semanal.titulo} texto={T.semanal.sinCerrar} />;

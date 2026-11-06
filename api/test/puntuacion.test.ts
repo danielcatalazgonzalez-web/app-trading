@@ -188,7 +188,8 @@ describe("examen", () => {
 
     const r = await terminar(t, e.id);
     expect(r.status).toBe(200);
-    const cuerpo = await r.json<{ puntos: Record<string, number>; puntuacion: Cambio; respondidas: number }>();
+    const cuerpo = await r.json<{ puntos: Record<string, number>; puntuacion: Cambio; respondidas: number;
+      puntosSinRespuesta: { setups: number; puntos: number } | null }>();
     // cada una es su propia partida, en el orden en que se respondió: el orden cambia el resultado; después, las 26 que
     // faltaban, cada una una partida perdida contra su setup (decidido el 2026-10-31)
     let u = INICIAL;
@@ -205,9 +206,14 @@ describe("examen", () => {
                                               despues: { puntuacion: Math.round(u.puntuacion), calibrando: null } });
     expect((await puntuacionDe(id))!.puntuacion).toBeCloseTo(u.puntuacion, 6);
     for (const x of respondidos) expect(await respuesta(e.id, x)).toEqual({ puntua: 1, puntos: esperados[x] });
+    // y, aparte, lo que restaron las 26 que faltaban: con lo de las contestadas, suma el cambio (auditoría del 2026-11-04, §6.3)
+    const deContestadas = Object.values(esperados).reduce((a, b) => a + b, 0);
+    expect(cuerpo.puntosSinRespuesta).toEqual({ setups: 26, puntos: cuerpo.puntuacion.cambio - deContestadas });
+    expect(cuerpo.puntosSinRespuesta!.puntos).toBeLessThan(0);
 
     const revision = await (await pedir("GET", `/api/sesiones/${e.id}/revision`, { token: t })).json();
     expect(revision.puntos).toEqual(esperados);
+    expect(revision.puntosSinRespuesta).toEqual(cuerpo.puntosSinRespuesta);
     expect(revision).not.toHaveProperty("puntuacion");
     const otra = await (await terminar(t, e.id)).json();   // idempotente: nada nuevo que puntuar
     expect(otra).toMatchObject({ puntos: esperados, puntuacion: null });
@@ -225,8 +231,9 @@ describe("examen", () => {
     for (const x of e.setups) expect(await respuesta(e.id, x)).toEqual({ puntua: null, puntos: null });
     expect(await puntuacionDe(id)).toBeNull();
 
-    const cuerpo = await (await terminar(t, e.id)).json<{ puntos: Record<string, number>; puntuacion: Cambio | null }>();
+    const cuerpo = await (await terminar(t, e.id)).json<{ puntos: Record<string, number>; puntuacion: Cambio | null; puntosSinRespuesta: unknown }>();
     expect(Object.keys(cuerpo.puntos).sort()).toEqual([...e.setups].sort());
+    expect(cuerpo.puntosSinRespuesta).toBeNull();   // completo: no faltaba ninguno
     const final = Math.round((await puntuacionDe(id))!.puntuacion);
     expect(cuerpo.puntuacion).toEqual({ cambio: final - 1500, antes: expect.objectContaining({ puntuacion: 1500, calibrando: 0 }),
                                         despues: expect.objectContaining({ puntuacion: final, calibrando: null }) });

@@ -16,8 +16,9 @@ export const NIVEL_EXAMEN: Nivel = 2;
 /** Lo que pide «empezar»: Entrenar (con `tipo` o sin él) elige nivel, tamaño y filtros; el examen no elige nada. */
 export type PedirSesion = { tipo: "examen" } | { tipo?: "entrenamiento"; nivel: Nivel; tamano: number; filtros: FiltrosSesion };
 /** Errores con los que el servidor nunca aceptará esa respuesta: petición no válida o setup inexistente. */
-// Respuestas que no se pueden resolver nunca: se marcan como fallidas y no se reintentan.
-const ERRORES_DEFINITIVOS = ["peticion", "no_encontrado", "examen_cerrado", "limite_invitado"];
+// Respuestas que no se pueden resolver nunca: se marcan como fallidas y no se reintentan. «reservado»: ese setup está en
+// tu examen, reto o duelo abierto, y Entrenar no lo enseña antes (auditoría del 2026-11-04, §3.2.1).
+const ERRORES_DEFINITIVOS = ["peticion", "no_encontrado", "examen_cerrado", "limite_invitado", "reservado"];
 
 export type FaseMotor = "sin_sesion" | "creando" | "en_curso" | "terminada";
 

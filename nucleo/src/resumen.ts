@@ -42,13 +42,14 @@ function posicion(lista: readonly string[], valor: string): number {
 }
 
 export function construirResumen(catalogos: { activo: string; estilo: string; setups: EntradaCatalogo[] }[],
-                                 activos: ActivoResumen[]): ResumenCatalogo {
+                                 activos: ActivoResumen[], reservados: ReadonlySet<string> = new Set()): ResumenCatalogo {
   const ids = activos.map((a) => a.id);
   const estrategias = Object.keys(ESTRATEGIAS);
   const cuentas = new Map<string, number>();
   let total = 0;
   for (const c of catalogos) {
     for (const s of c.setups) {
+      if (reservados.has(s.id)) continue;   // los de la reserva del reto diario y del torneo semanal no salen en Entrenar
       const e = s.etiquetas;
       const clave = [posicion(ids, c.activo), posicion(ESTILOS, c.estilo), posicion(estrategias, s.estrategia),
                      posicion(DIFICULTADES, e.dificultad), posicion(TENDENCIAS, e.tendencia),

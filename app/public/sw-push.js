@@ -14,10 +14,24 @@ self.addEventListener("push", (evento) => {
   }));
 });
 
+/**
+ * La dirección del aviso, siempre dentro de la app: una absoluta de otro sitio (o que no se entiende) se cambia por el reto
+ * diario. Los avisos solo los manda el servidor, pero así no depende de eso (auditoría del 2026-11-04, §3.1.7).
+ */
+function destinoDe(url) {
+  const diario = new URL("/diario", self.location.origin).href;
+  try {
+    const u = new URL(typeof url === "string" ? url : "/diario", self.location.origin);
+    return u.origin === self.location.origin ? u.href : diario;
+  } catch {
+    return diario;
+  }
+}
+
 // Al tocar el aviso: la ventana de la app que ya hubiera, llevada a la dirección del aviso; si no hay, una nueva.
 self.addEventListener("notificationclick", (evento) => {
   evento.notification.close();
-  const url = new URL(evento.notification.data?.url ?? "/diario", self.location.origin).href;
+  const url = destinoDe(evento.notification.data?.url);
   evento.waitUntil((async () => {
     const ventanas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const abierta = ventanas.find((v) => new URL(v.url).origin === self.location.origin);

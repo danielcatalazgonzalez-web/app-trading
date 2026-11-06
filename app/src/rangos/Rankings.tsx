@@ -6,7 +6,6 @@ import type { DetalleTorneo, FilaRanking, Privacidad, Ranking, TipoRanking, TuFi
 import { Boton } from "../componentes/Boton";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
 import { Cargando, ErrorVista } from "../componentes/Estados";
-import { useBarraPropia } from "../cookies/barraPropia";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { clasifica, formatearCaida, formatearPuntosCompetitivo, progresoCompetitivo, textoNoClasificado } from "../fondeo/competitivo";
@@ -127,7 +126,6 @@ export function Rankings() {
 
 function Lista({ tipo, datos, sinApodo }: { tipo: TipoRanking; datos: Ranking; sinApodo: boolean }) {
   const barra = useRef<HTMLDivElement>(null);
-  useBarraPropia(barra);   // el aviso de cookies se coloca encima
   const cerrado = datos.cierra !== null && Date.parse(datos.cierra) <= Date.now();
   return (
     <>
