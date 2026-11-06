@@ -153,9 +153,15 @@ async function clasificacion(env: LectorRankings, tipo: TipoRanking, periodo: st
     orden: results.map((f) => [f.valor, Date.parse(f.alcanzado), idCorto(f.usuario)]),
   };
   if (conCache) {
-    await env.DB.prepare(`INSERT INTO clasificaciones (clave, generada, datos) VALUES (?, ?, ?)
-                          ON CONFLICT (clave) DO UPDATE SET generada = excluded.generada, datos = excluded.datos`)
-      .bind(clave, iso(ahora), JSON.stringify(nueva)).run();
+    // si no se puede guardar (p. ej., con decenas de miles de jugadores pasa del máximo de una fila de D1, 2 MB), la
+    // clasificación sale igual, sin caché: mejor lenta que un 500 en rankings, perfiles y el Competitivo (revisión final)
+    try {
+      await env.DB.prepare(`INSERT INTO clasificaciones (clave, generada, datos) VALUES (?, ?, ?)
+                            ON CONFLICT (clave) DO UPDATE SET generada = excluded.generada, datos = excluded.datos`)
+        .bind(clave, iso(ahora), JSON.stringify(nueva)).run();
+    } catch (e) {
+      console.warn(JSON.stringify({ evento: "clasificacion_sin_guardar", clave, jugadores: nueva.total, error: String(e) }));
+    }
   }
   return nueva;
 }

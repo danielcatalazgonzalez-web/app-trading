@@ -15,11 +15,13 @@ ALFABETO = "abcdefghijkmnpqrstuvwxyz23456789"   # sin 0, 1, l ni o para evitar c
 
 # Lo que la app recibe no debe servir para encontrar el setup en los datos públicos (HistData, Binance) y saber cómo
 # acabó (auditoría del 2026-11-04, §3.2.3; decisión del autor: «todo»):
-# - el día de la semana es siempre el mismo y la hora va en punto: la gráfica sigue enseñando horas, pero ya no acotan
-#   la búsqueda;
+# - el día de la semana es siempre el mismo (la app ya no lo enseña). La hora sigue siendo la real: redondearla
+#   descuadraba las velas de 1 h, que van a su distancia real del momento. Ojo: esas distancias (y los huecos del fin
+#   de semana) aún dejan deducir el minuto y el día, así que el día fijo solo quita el dato directo;
 # - los precios (y el stop y el objetivo) van multiplicados por un factor fijo de cada setup, entre 0,8 y 1,25, que sale
-#   del secreto de los ids: la forma exacta de las velas ya no es una clave de búsqueda. La R no cambia (va en
-#   unidades de stop), y el registro privado guarda el factor para la ficha de auditoría;
+#   del secreto de los ids: el precio exacto ya no es una clave de búsqueda (la forma de las velas sí se puede buscar
+#   por correlación, así que esto lo encarece, no lo impide). La R no cambia (va en unidades de stop), y el registro
+#   privado guarda el factor para la ficha de auditoría;
 # - el volumen, relativo a su media en las velas del «antes»: el real, con 4 decimales, era una clave directa.
 DIA_FIJO = 2            # miércoles (0 = lunes)
 ESCALA_MIN, ESCALA_MAX = 0.8, 1.25
@@ -68,7 +70,7 @@ def documento_antes(s: SetupFinal, velas_antes: dict[str, pd.DataFrame], activo:
         "stop": round(s.dist_stop / activo.tamano_unidad * escala, activo.decimales),
         "objetivo": round(s.dist_objetivo / activo.tamano_unidad * escala, activo.decimales),
         "ratio": s.ratio,
-        "dia_semana": DIA_FIJO, "hora_utc": s.momento.strftime("%H:00"),
+        "dia_semana": DIA_FIJO, "hora_utc": s.momento.strftime("%H:%M"),
         "etiquetas": s.etiquetas,
         "velas": {tf: a_filas(v, s.momento, s.entrada, activo, escala, bases[tf]) for tf, v in velas_antes.items()},
     }

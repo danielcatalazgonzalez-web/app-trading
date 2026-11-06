@@ -18,6 +18,7 @@ export class ErrorHttp extends Error {
   codigo: CodigoError;
   cabeceras: Record<string, string>;
   extra: Record<string, unknown>;   // datos que acompañan al error (p. ej. «disponibles» en sin_setups)
+  usoNormal = false;                // una regla del juego, no un posible ataque: el registro no apunta la IP
   constructor(estado: number, codigo: CodigoError, mensaje: string, cabeceras: Record<string, string> = {},
               extra: Record<string, unknown> = {}) {
     super(mensaje);
@@ -90,6 +91,16 @@ export function conCabeceras(respuesta: Response, cabeceras: Record<string, stri
 }
 
 /** IP de quien llama; Cloudflare la pone en esta cabecera. */
+/**
+ * Un «no encontrado» que es una regla del juego (un setup reservado en otra partida, un resultado aún oculto): para la
+ * app, igual que cualquier 404; el registro no apunta la IP (auditoría del 2026-11-04, §3.1.2; revisión final).
+ */
+export function noEncontradoPorRegla(): ErrorHttp {
+  const e = new ErrorHttp(404, "no_encontrado", "No encontrado");
+  e.usoNormal = true;
+  return e;
+}
+
 export function ipDe(request: Request): string {
   return request.headers.get("CF-Connecting-IP") ?? "desconocida";
 }

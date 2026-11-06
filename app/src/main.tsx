@@ -1,7 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { recargarSiFaltaPieza } from "./piezas";
 import "./estilos.css";
+
+recargarSiFaltaPieza();
 
 createRoot(document.getElementById("raiz")!).render(
   <StrictMode>

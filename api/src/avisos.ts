@@ -227,6 +227,10 @@ export async function tareaProgramada(entorno: Env, ahora: number, hacerFetch: t
     ["borrar invitados inactivos", COSTE.invitados, async () => (invitadosBorrados = await borrarInvitadosInactivos(env, ahora))],
     // la medición (spec del hito 11, §7.2): un día cerrado por pasada o, sin días por cerrar, los eventos de más de 30 días
     ["cerrar las métricas", COSTE.metricas, () => cerrarMetricas(env.DB, ahora)],
+    // la caché de clasificaciones de más de un día: las de periodos pasados no se vuelven a pedir y guardaban apodos de
+    // cuentas ya borradas (revisión final de la auditoría del 2026-11-04)
+    ["vaciar las clasificaciones viejas", COSTE.clasificaciones, async () => (await env.DB.prepare("DELETE FROM clasificaciones WHERE generada < ?")
+      .bind(new Date(ahora - 86_400_000).toISOString()).run()).meta.changes > 0],
     // la temporada de rango: guardar y reiniciar, una vez por temporada (§5.5)
     ["cerrar la temporada de rango", COSTE.temporadaRango, () => cerrarTemporadaRango(env.DB, ahora)],
     // las cuentas del Competitivo de temporadas ya acabadas y, con todas cerradas, sus medallas (una vez)
@@ -261,7 +265,7 @@ export async function tareaProgramada(entorno: Env, ahora: number, hacerFetch: t
 const DUELOS_POR_PASADA = 2;
 /** Lo más que gasta cada paso del mantenimiento con trabajo de sobra (medido en test/mantenimiento.test.ts, con margen). */
 export const COSTE = {
-  invitados: 14, metricas: 6, temporadaRango: 10, temporadaTorneo: 14, medallas: 8, prepararSemanal: 6, cerrarSemanal: 14,
+  invitados: 14, metricas: 6, clasificaciones: 1, temporadaRango: 10, temporadaTorneo: 14, medallas: 8, prepararSemanal: 6, cerrarSemanal: 14,
   avisarSemanal: 10, duelos: 14, puntuarSemanal: 24,
 } as const;
 

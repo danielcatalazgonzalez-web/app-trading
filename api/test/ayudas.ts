@@ -246,7 +246,7 @@ export async function sembrarSemanal({ activos = 22, porActivo = 3, base = 70_00
 
 const TABLAS_RANGOS = ["apodos_retenidos", "puntuaciones", "puntuaciones_setups", "puntuaciones_dias", "aciertos_mes", "diario_semanas",
                        "torneos_fondeo", "dias_torneo", "temporadas_rango", "cierres", "semanales", "semanal_setups", "semanal_participantes",
-                       "duelos", "medallas"];
+                       "duelos", "medallas", "clasificaciones"];
 
 let apodos = 0;
 

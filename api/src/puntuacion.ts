@@ -33,7 +33,11 @@ const DIA_MS = 86_400_000;
 
 export type TipoSesion = "entrenamiento" | "examen" | "fondeo" | "diario" | "semanal" | "duelo";
 /** Una respuesta pendiente y ya revelada, con el tipo de su sesión. */
-export interface Pendiente { tipo: TipoSesion; d: DecisionRevelada }
+/**
+ * `anulado`: un setup del duelo anulado para quien aceptó (ya lo había visto o lo tenía en un examen, un reto u otro duelo
+ * abiertos): el duelo no le enseña su R, así que no cuenta como visto (revisión final de la auditoría del 2026-11-04).
+ */
+export interface Pendiente { tipo: TipoSesion; d: DecisionRevelada; anulado?: boolean }
 /** El usuario: su Glicko, las partidas jugadas y el instante de la última (ms), o null si no ha jugado ninguna. */
 export interface Jugador { glicko: Glicko; partidas: number; ultima: number | null }
 /** Un setup en un nivel. */
@@ -72,7 +76,7 @@ const iso = (instante: number) => new Date(instante).toISOString();
 export function jugarPendiente(f: Ficha, setups: Map<string, SetupJugado>, p: Pendiente, instante: number): Jugada {
   const { d } = p;
   if (!(TIPOS_QUE_PUNTUAN as readonly string[]).includes(p.tipo) || f.puntuados.has(d.setup)) {   // el examen y el torneo semanal (spec del hito 9, §6)
-    f.puntuados.add(d.setup);
+    if (!p.anulado) f.puntuados.add(d.setup);
     return { pendiente: p, puntua: 0, puntos: null };
   }
   const clave = claveSetup(d.setup, d.nivel);
@@ -120,15 +124,20 @@ interface Leido { pendientes: Pendiente[]; jugador: Jugador; setups: Map<string,
   temporada: { clave: string; inicio: string; vieja: boolean };   // vieja: la fila es de una temporada anterior y se reinicia antes de jugar
   maxima: number | null }
 
+/** La respuesta `r` es de un duelo que aceptó su usuario y ese setup quedó anulado para él (ver `Pendiente`). */
+const ANULADO_EN_DUELO = `EXISTS (SELECT 1 FROM duelos d WHERE d.rival = r.usuario AND d.sesion_rival = r.sesion
+                                                    AND instr(d.anulados, '"' || r.setup || '"') > 0)`;
+
 async function leer(db: D1Database, usuarioId: string, ahora: number): Promise<Leido | null> {
   // las reveladas: entrenamiento y fondeo al responder; examen y reto diario, con la sesión ya terminada. Por el índice
   // parcial: sin él, SQLite prefiere (usuario, creada) y recorre desde la más antigua todas las ya puntuadas
   const { results } = await db.prepare(
-    `SELECT ${COLUMNAS_DECISION}, s.tipo FROM respuestas r INDEXED BY respuestas_pendientes
+    `SELECT ${COLUMNAS_DECISION}, s.tipo, CASE WHEN s.tipo = 'duelo' THEN ${ANULADO_EN_DUELO} ELSE 0 END AS anulado
+     FROM respuestas r INDEXED BY respuestas_pendientes
      JOIN sesiones s ON s.id = r.sesion JOIN setups st ON st.id = r.setup
      WHERE r.usuario = ? AND r.puntua IS NULL AND (s.tipo IN ('entrenamiento', 'fondeo') OR s.estado = 'terminada')
      ORDER BY r.creada, r.id LIMIT ${MAX_PENDIENTES}`,
-  ).bind(usuarioId).all<FilaDecision & { tipo: TipoSesion }>();
+  ).bind(usuarioId).all<FilaDecision & { tipo: TipoSesion; anulado: number }>();
   if (results.length === 0) return null;
   const ids = [...new Set(results.map((f) => f.setup))];
   const mes = periodoDe("mes", ahora).clave;
@@ -137,8 +146,8 @@ async function leer(db: D1Database, usuarioId: string, ahora: number): Promise<L
     db.prepare(`SELECT setup, nivel, puntuacion, margen, volatilidad, partidas FROM puntuaciones_setups WHERE setup IN (${lista(ids.length)})`)
       .bind(...ids),
     // también los que no puntuaron (0): los que llegaron en una fusión (spec §18) o se vieron fuera del examen
-    db.prepare(`SELECT DISTINCT setup FROM respuestas WHERE usuario = ? AND puntua IS NOT NULL AND setup IN (${lista(ids.length)})`)
-      .bind(usuarioId, ...ids),
+    db.prepare(`SELECT DISTINCT setup FROM respuestas r WHERE usuario = ? AND puntua IS NOT NULL AND setup IN (${lista(ids.length)})
+                AND NOT ${ANULADO_EN_DUELO}`).bind(usuarioId, ...ids),
     db.prepare("SELECT buenas, decisiones, alcanzado FROM aciertos_mes WHERE usuario = ? AND mes = ?").bind(usuarioId, mes),
   ]);
   const filaUsuario = (usuario.results[0] as FilaPuntuacion | undefined) ?? null;
@@ -148,7 +157,7 @@ async function leer(db: D1Database, usuarioId: string, ahora: number): Promise<L
   const vieja = !!filaUsuario?.temporada && filaUsuario.temporada < actual.clave;
   const jugador = jugadorDe(filaUsuario);
   return {
-    pendientes: results.map((f) => ({ tipo: f.tipo, d: aDecision(f) })),
+    pendientes: results.map((f) => ({ tipo: f.tipo, d: aDecision(f), anulado: f.anulado === 1 })),
     jugador: vieja ? { ...jugador, glicko: reiniciar(jugador.glicko) } : jugador,
     temporada: { clave: actual.clave, inicio: iso(actual.inicio), vieja },
     maxima: vieja ? null : filaUsuario?.maxima ?? null,

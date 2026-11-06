@@ -59,11 +59,16 @@ def test_documento_antes_sin_resultados_ni_fechas():
     assert "100.0" not in texto   # el precio real de entrada no aparece
 
 
-def test_documento_antes_sin_el_dia_ni_los_minutos_reales():
-    # con el día y la hora exactos se acotaba la búsqueda de la fecha real (auditoría del 2026-11-04, §3.2.3)
-    doc = documento_antes(_setup(), {"M1": _velas()}, ACTIVO)
+def test_documento_antes_con_el_dia_fijo_y_las_velas_de_una_hora_en_punto():
+    # el día, fijo (auditoría del 2026-11-04, §3.2.3): mover días enteros no descuadra ninguna vela. La hora no se
+    # redondea: con la hora en punto y las velas a su distancia real, las de 1 h se pintaban a «:55» (revisión final)
+    h1 = pd.DataFrame({"open": [99.0], "high": [100.5], "low": [98.75], "close": [101.0], "volume": [1.0]},
+                      index=pd.DatetimeIndex([MOMENTO.floor("h") - pd.Timedelta(hours=1)], tz="UTC", name="tiempo"))
+    doc = documento_antes(_setup(), {"H1": h1}, ACTIVO)   # un setup de las 10:05 y su vela de 1 h de las 9:00
     assert doc["dia_semana"] == DIA_FIJO
-    assert doc["hora_utc"] == "10:00"
+    h, m = map(int, doc["hora_utc"].split(":"))
+    pintada = h * 3600 + m * 60 + doc["velas"]["H1"][0][0]   # donde la pinta la app: la hora del setup + su desfase
+    assert pintada % 3600 == 0
 
 
 def test_la_escala_de_cada_setup_es_fija_secreta_y_acotada():

@@ -146,6 +146,23 @@ it("un duelo cerrado no enseña la R de lo que el jugador tiene en un examen abi
   expect((await verDuelo(b.t, va.codigo)).resultado!.setups.every((s) => typeof s.rCompra === "number")).toBe(true);
 });
 
+it("un setup anulado en el duelo por estar en tu examen abierto sigue puntuando en el examen: en el duelo no viste su R (revisión final)", async () => {
+  await sembrar(30, { dificultad: "dificil" });
+  const [a, b] = [await conApodo(), await conApodo()];
+  const ex = await nuevoExamen(b.t);
+  const va = await crearDuelo(a.t);
+  const vb = await (await pedir("POST", `/api/duelos/${va.codigo}/aceptar`, { token: b.t })).json<VistaDuelo>();
+  const [x] = vb.tuSesion!.setups;
+  // primero en el duelo y después en el examen: al puntuar, la del duelo va antes
+  for (const s of vb.tuSesion!.setups) expect((await responder(b.t, vb.tuSesion!.sesion, s, "compra")).status).toBe(201);
+  for (const s of va.tuSesion!.setups) expect((await responder(a.t, va.tuSesion!.sesion, s, "venta")).status).toBe(201);
+  expect((await verDuelo(b.t, va.codigo)).estado).toBe("cerrado");
+  expect((await responder(b.t, ex.id, x, "compra")).status).toBe(201);
+  expect((await pedir("POST", `/api/sesiones/${ex.id}/terminar`, { token: b.t })).status).toBe(200);
+  const fila = await env.DB.prepare("SELECT puntua FROM respuestas WHERE sesion = ? AND setup = ?").bind(ex.id, x).first<{ puntua: number }>();
+  expect(fila).toEqual({ puntua: 1 });
+});
+
 it("si las dos últimas respuestas del examen llegan a la vez, el examen se cierra igual (§3.2.6)", async () => {
   await sembrar(30, { dificultad: "dificil" });
   const t = await token();

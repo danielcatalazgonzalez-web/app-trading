@@ -33,6 +33,14 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
     "SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ?1 AND setup NOT IN (SELECT setup FROM respuestas WHERE usuario = ?2)",
   ).bind(invitado.id, usuario.id).first<{ n: number }>();
   await env.DB.batch([
+    // el reto diario que jugó con las dos cuentas cuenta una vez en «lo que hicieron todos» (revisión final de la
+    // auditoría del 2026-11-04): se resta la respuesta del invitado que se borra justo después
+    env.DB.prepare(`UPDATE retos_diarios_setups SET jugadores = jugadores - 1,
+                      entraron = entraron - (SELECT COUNT(*) FROM respuestas r WHERE r.usuario = ?1 AND r.setup = retos_diarios_setups.setup
+                                                                                AND r.decision = 'entraria')
+                    WHERE setup IN (SELECT r.setup FROM respuestas r JOIN sesiones s ON s.id = r.sesion
+                                    WHERE r.usuario = ?1 AND s.tipo = 'diario' AND r.setup IN (SELECT setup FROM respuestas WHERE usuario = ?2))`)
+      .bind(invitado.id, usuario.id),
     env.DB.prepare("UPDATE respuestas SET usuario = ?2, puntua = 0 WHERE usuario = ?1 AND setup NOT IN (SELECT setup FROM respuestas WHERE usuario = ?2)")
       .bind(invitado.id, usuario.id),
     env.DB.prepare("DELETE FROM respuestas WHERE usuario = ?").bind(invitado.id),
@@ -109,6 +117,8 @@ export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number,
     registrado(`UPDATE apodos_retenidos SET dueno = NULL WHERE dueno ${en}`),
     registrado(`INSERT INTO apodos_retenidos (normal, dueno, hasta) SELECT apodo_normal, NULL, '${hasta}' FROM usuarios
      WHERE id ${en} AND apodo_normal IS NOT NULL ON CONFLICT (normal) DO UPDATE SET dueno = NULL, hasta = excluded.hasta`),
+    // la caché de clasificaciones lleva su apodo: se rehace sin él (revisión final de la auditoría del 2026-11-04)
+    registrado(`DELETE FROM clasificaciones WHERE EXISTS (SELECT 1 FROM usuarios WHERE id ${en})`),
     registrado(`DELETE FROM puntuaciones WHERE usuario ${en}`),
     registrado(`DELETE FROM puntuaciones_dias WHERE usuario ${en}`),
     registrado(`DELETE FROM dias_torneo WHERE usuario ${en}`),

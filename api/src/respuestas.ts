@@ -12,7 +12,7 @@ import { responderSemanal } from "./semanal";
 import { responderDuelo } from "./duelos";
 import { bajoLosTopes, errorDeTope } from "./limites";
 import { puntuarPendientes } from "./puntuacion";
-import { reservadosEnOtras } from "./sesiones";
+import { noReservadoEnOtras, reservadosEnOtras } from "./sesiones";
 import { datosDeSesion } from "./setups";
 
 export const DECISIONES: Record<1 | 2, readonly string[]> = {
@@ -43,22 +43,21 @@ export async function responder(request: Request, env: Env, usuario: Usuario, ha
   if (!DECISIONES[nivel].includes(decision)) throw new ErrorHttp(400, "peticion", "Decisión no válida para este nivel");
   const examen = datosSesion.tipo === "examen";
   if (examen && datosSesion.estado === "terminada") throw new ErrorHttp(409, "examen_cerrado", "Este examen ya está cerrado");
-  // Entrenar no enseña lo que otro modo abierto (examen, reto o duelo) tiene reservado (auditoría del 2026-11-04, §3.2.1)
-  if (!examen && (await reservadosEnOtras(env.DB, usuario.id, [setup], [sesion])).size > 0) {
-    throw new ErrorHttp(409, "reservado", "Este setup está en tu examen, reto o duelo abierto: lo verás allí");
-  }
   const despues = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${setup}.json.gz`);
   const resultado = { ...despues, direccion };   // la dirección de la estrategia: en el nivel 2 la app la explica
   const ahora = Date.now();
   // los topes (por minuto, por día y del invitado), dentro del propio INSERT: con varias a la vez no se pasan (§3.2.5)
   const topes = bajoLosTopes(usuario.id, ahora);
   const invitado = bajoTopeInvitado(usuario);
+  // y Entrenar no enseña lo que otro modo abierto (examen, reto o duelo) tiene reservado (auditoría del 2026-11-04,
+  // §3.2.1), mirado también dentro del INSERT
+  const libre = examen ? { sql: "1", valores: [] } : noReservadoEnOtras(usuario.id, setup, sesion);
   const insertar = env.DB.prepare(
     `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
-     SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${topes.sql} AND ${invitado.sql}
+     SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${topes.sql} AND ${invitado.sql} AND ${libre.sql}
      ON CONFLICT (sesion, setup) DO NOTHING`,
   ).bind(usuario.id, sesion, setup, nivel, decision, despues.compra.r, despues.venta.r, new Date(ahora).toISOString(),
-         ...topes.valores, ...invitado.valores);
+         ...topes.valores, ...invitado.valores, ...libre.valores);
   // en el examen, las respondidas se cuentan en el mismo lote, después de guardar: si las dos últimas llegan a la vez,
   // alguna de las dos lo cierra (auditoría del 2026-11-04, §3.2.6)
   const [guardada, hechas] = examen
@@ -67,7 +66,10 @@ export async function responder(request: Request, env: Env, usuario: Usuario, ha
   if (guardada.meta.changes === 0) {
     const previa = await env.DB.prepare("SELECT decision, puntos FROM respuestas WHERE sesion = ? AND setup = ?")
       .bind(sesion, setup).first<{ decision: string; puntos: number | null }>();
-    if (!previa) {   // no estaba respondido: no lo guardó un tope
+    if (!previa) {   // no estaba respondido: no lo guardó la reserva de otro modo o un tope
+      if (!examen && (await reservadosEnOtras(env.DB, usuario.id, [setup], [sesion])).size > 0) {
+        throw new ErrorHttp(409, "reservado", "Este setup está en tu examen, reto o duelo abierto: lo verás allí");
+      }
       await comprobarLimiteInvitado(env.DB, usuario);
       return errorDeTope(env.DB, usuario.id);
     }

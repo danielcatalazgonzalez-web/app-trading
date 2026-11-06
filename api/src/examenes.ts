@@ -12,7 +12,7 @@ import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
 import { azarDe } from "./catalogo";
 import type { Env } from "./env";
-import { ErrorHttp, ID_SESION, json } from "./http";
+import { ErrorHttp, ID_SESION, json, noEncontradoPorRegla } from "./http";
 import {
   type Filtros, bajoTopeSesiones, comprobarLimiteSesiones, distanciaDesde, errorTopeSesiones, porActivo, reservadosEnOtras,
   sentenciasSesionSetups, setupsReservados,
@@ -281,12 +281,11 @@ export async function verResultado(env: Env, usuario: Usuario, sesion: string, s
     .bind(sesion, setup).first<{ puntos: number | null }>();
   // en un examen, el reto diario, el torneo semanal y un duelo, nada del resultado hasta cerrarlos
   const oculto = datos.tipo === "examen" || datos.tipo === "diario" || datos.tipo === "semanal" || datos.tipo === "duelo";
-  if (!respondido || (oculto && datos.estado !== "terminada")) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  if (!respondido) throw new ErrorHttp(404, "no_encontrado", "No encontrado");
+  if (oculto && datos.estado !== "terminada") throw noEncontradoPorRegla();
   // un duelo cerrado tampoco enseña lo que el jugador aún tiene por jugar en un examen, un reto u otro duelo (auditoría
   // del 2026-11-04, §3.2.2): el rival pudo aceptarlo con esos setups ya reservados
-  if (datos.tipo === "duelo" && (await reservadosEnOtras(env.DB, usuario.id, [setup], [sesion])).size > 0) {
-    throw new ErrorHttp(404, "no_encontrado", "No encontrado");
-  }
+  if (datos.tipo === "duelo" && (await reservadosEnOtras(env.DB, usuario.id, [setup], [sesion])).size > 0) throw noEncontradoPorRegla();
   const { puntos } = respondido;
   if (datos.tipo === "diario") return json({ ...await despuesDeDiario(env, setup, datos.direccion), puntos });
   if (datos.tipo === "semanal") return json({ ...await despuesDeReserva(env, setup), direccion: datos.direccion, puntos });

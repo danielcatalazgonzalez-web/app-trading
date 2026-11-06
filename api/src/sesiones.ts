@@ -186,6 +186,18 @@ export async function setupsReservados(db: D1Database, usuarioId: string): Promi
  * De `setups`, los que el usuario tiene en otra sesión abierta de examen, reto o duelo (no en `propias`): esos no se
  * revelan en ningún otro sitio hasta que se cierre (auditoría del 2026-11-04, §3.2.1 y §3.2.2).
  */
+/**
+ * La misma condición que `reservadosEnOtras`, para un setup y dentro del propio INSERT: sin hueco entre mirar y guardar
+ * por el que se cuele un examen, un reto o un duelo creado justo en medio (revisión final de la auditoría del 2026-11-04).
+ */
+export function noReservadoEnOtras(usuarioId: string, setup: string, propia: string): { sql: string; valores: string[] } {
+  return {
+    sql: `NOT EXISTS (SELECT 1 FROM sesiones s JOIN sesion_setups ss ON ss.sesion = s.id
+           WHERE s.usuario = ? AND s.tipo IN ('examen', 'fondeo', 'duelo') AND s.estado = 'en_curso' AND s.id <> ? AND ss.setup = ?)`,
+    valores: [usuarioId, propia, setup],
+  };
+}
+
 export async function reservadosEnOtras(db: D1Database, usuarioId: string, setups: readonly string[],
                                         propias: readonly string[]): Promise<Set<string>> {
   if (setups.length === 0) return new Set();

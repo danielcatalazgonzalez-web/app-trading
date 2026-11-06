@@ -101,3 +101,33 @@ it("nadie pasa de 10 duelos abiertos aunque los cree a la vez", async () => {
   expect(rs.filter((r) => r.status === 201)).toHaveLength(2);
   expect(new Set(rs.filter((r) => r.status !== 201).map((r) => r.status))).toEqual(new Set([409]));
 });
+
+// revisión final: Entrenar miraba si el setup estaba reservado y luego guardaba; un examen creado justo en medio (con
+// más de 10 sesiones de Entrenar abiertas, la puerta 1 no lo ve) se llevaba un setup cuyo resultado ya se había enseñado
+it("si otro modo reserva el setup entre la comprobación y el guardado, Entrenar no lo guarda ni enseña su resultado", async () => {
+  await sembrar(5);
+  const t = await token();
+  const usuario = decodificarSub(t);
+  const s = await nuevaSesion(t, { tamano: 5 });
+  const [x] = s.setups;
+  const examen = crypto.randomUUID();
+  const reservar = () => env.DB.batch([
+    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'examen', 1, '{}', ?, 30)")
+      .bind(examen, usuario, new Date().toISOString()),
+    env.DB.prepare("INSERT INTO sesion_setups (sesion, setup, orden) VALUES (?, ?, 0)").bind(examen, x),
+  ]);
+  // el examen llega justo antes del INSERT de la respuesta
+  const enMedio = new Proxy(env.DB, { get(db, k) {
+    if (k === "prepare") {
+      return (sql: string) => (!sql.startsWith("INSERT INTO respuestas") ? db.prepare(sql) : {
+        bind: (...valores: unknown[]) => ({ run: async () => { await reservar(); return db.prepare(sql).bind(...valores).run(); } }),
+      });
+    }
+    const v = Reflect.get(db, k);
+    return typeof v === "function" ? v.bind(db) : v;
+  } });
+  const r = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: x, decision: "entraria" }, entorno: { DB: enMedio } });
+  expect(r.status).toBe(409);
+  expect(await r.json()).toMatchObject({ codigo: "reservado" });
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE sesion = ?").bind(s.id).first()).toEqual({ n: 0 });
+});

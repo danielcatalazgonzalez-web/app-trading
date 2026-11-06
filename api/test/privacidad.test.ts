@@ -5,6 +5,8 @@
  */
 import { env } from "cloudflare:workers";
 import { afterEach, expect, it, vi } from "vitest";
+import { noEncontradoPorRegla } from "../src/http";
+import { registrarRechazo } from "../src/registro";
 import { conApodo, decodificarSub, pedir, token } from "./ayudas";
 
 const IP = "203.0.113.9";
@@ -30,6 +32,24 @@ it("las reglas del juego (solo registrados, sin apodo, el tope del invitado) no 
   expect(await rechazos("GET", "/api/rankings/puntuacion", { token: invitado })).toEqual({ estado: 403, lineas: [] });
   const sinApodo = await conApodo({ apodo: null });
   expect(await rechazos("POST", "/api/duelos", { token: sinApodo.t })).toEqual({ estado: 403, lineas: [] });
+});
+
+// revisión final: la política dice que las negativas normales no apuntan la IP, y estas aún lo hacían
+it("tampoco un perfil que no está disponible ni un reto diario fuera de fecha", async () => {
+  const j = await conApodo();
+  expect(await rechazos("GET", "/api/perfiles/nadie_se_llama_asi", { token: j.t })).toEqual({ estado: 404, lineas: [] });
+  expect(await rechazos("GET", "/api/diario?fecha=2001-01-01", { token: j.t })).toEqual({ estado: 400, lineas: [] });
+});
+
+it("un 404 por una regla del juego (un setup reservado, un resultado aún oculto) no deja la IP; el de algo que no existe, sí", () => {
+  const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const peticion = new Request("https://app.test/api/sesiones/x/setups/y", { headers: { "CF-Connecting-IP": IP } });
+  const regla = noEncontradoPorRegla();
+  expect([regla.estado, regla.codigo]).toEqual([404, "no_encontrado"]);   // para la app, igual que cualquier 404
+  registrarRechazo(peticion, regla.estado, regla.message, regla.codigo, regla.usoNormal);
+  expect(aviso).not.toHaveBeenCalled();
+  registrarRechazo(peticion, 404, "No encontrado", "no_encontrado");
+  expect(String(aviso.mock.calls[0]?.[0])).toContain(IP);
 });
 
 it("un pase caducado (401) no deja la IP; uno de otro proyecto, sí", async () => {
