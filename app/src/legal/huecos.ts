@@ -14,6 +14,8 @@ export const HUECOS = {
   ubicacionDatos: "[DÓNDE GUARDA CLOUDFLARE LA BASE DE DATOS]",
   transferencias: "[TRANSFERENCIAS FUERA DE LA UE Y SUS GARANTÍAS]",
   tribunal: "[TRIBUNAL]",
+  // la vuelta atrás de D1 guarda 7 días con el plan gratuito y 30 con el de pago (auditoría del 2026-11-04, §3.5)
+  diasCopias: "[DÍAS DE LAS COPIAS DE SEGURIDAD: 7 CON EL PLAN GRATUITO, 30 CON EL DE PAGO]",
 } as const satisfies Record<string, string>;
 
 export type ClaveHueco = keyof typeof HUECOS;

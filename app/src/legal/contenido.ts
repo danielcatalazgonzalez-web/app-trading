@@ -77,7 +77,7 @@ const privacidad: PaginaLegal = {
       parrafos: ["Solo lo necesario para que la app funcione y para saber si se usa:"],
       lista: [
         "El identificador de tu cuenta, que crea el servicio de acceso al abrir la app por primera vez.",
-        "Tu email, solo si te registras. Lo guarda Google Firebase, el servicio de acceso; nuestra base de datos no lo tiene.",
+        "Tu email, solo si te registras; si entras con Google, también tu nombre y tu foto de Google. Los guarda Google Firebase, el servicio de acceso; nuestra base de datos no los tiene.",
         "Tu apodo, si eliges uno, y tus preferencias (tema, colores, gráficos, zona horaria).",
         "Tu actividad en la app: sesiones, respuestas, retos de fondeo, retos diarios, exámenes, puntuación, rango, medallas y duelos.",
         "Tu suscripción a los avisos del móvil, si los activas: la dirección que da el navegador para mandarlos, tu zona horaria y las horas que elijas.",
@@ -89,7 +89,7 @@ const privacidad: PaginaLegal = {
       id: "ip", titulo: "Lo que no guardamos",
       parrafos: [
         "Tu dirección IP no se guarda en nuestra base de datos. Cloudflare la usa al momento para la comprobación contra robots (Turnstile) y para limitar el número de peticiones.",
-        "Si el servidor rechaza una petición (por ejemplo, porque pasa del límite), el registro técnico de las peticiones rechazadas apunta la IP para detectar ataques. Ese registro se borra solo al cabo de unos días.",
+        "Si el servidor rechaza una petición que puede ser un abuso (por ejemplo, porque pasa del límite o lleva un pase falso), el registro técnico de las peticiones rechazadas apunta la IP para detectar ataques. Las negativas normales, como la primera visita, una regla del juego o un pase caducado, no la apuntan. Ese registro se borra solo al cabo de unos días.",
       ],
     },
     {
@@ -117,7 +117,7 @@ const privacidad: PaginaLegal = {
         "Tu cuenta, hasta que la borras.",
         `Una cuenta de invitado, hasta ${DIAS_INVITADO} días sin actividad; entonces se borra sola con todo lo suyo. Desde la app no se puede borrar antes (empezaría otra con ${MAX_INVITADO} setups de prueba), pero puedes pedirlo escribiendo a {email}.`,
         `Los eventos de uso con tu cuenta, ${DIAS_EVENTOS} días.`,
-        "Las copias de seguridad, 30 días.",
+        "Las copias de seguridad, {diasCopias} días.",
       ],
       parrafos: [],
     },
@@ -139,7 +139,7 @@ const privacidad: PaginaLegal = {
       id: "derechos", titulo: "Tus derechos",
       parrafos: [
         "Puedes pedir el acceso a tus datos, corregirlos, borrarlos, oponerte a un tratamiento, limitarlo o llevártelos a otro servicio (portabilidad).",
-        "Para borrarlo todo no hace falta pedir nada: «Borrar mi cuenta», en Perfil, lo borra al momento. Para lo demás, escribe a {email}. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).",
+        "Para borrarlo todo no hace falta pedir nada: «Borrar mi cuenta», en Perfil, borra al momento tus datos y lo que la app guarda en el dispositivo desde el que lo haces. Si entras con email y hace tiempo que no entras, Google Firebase pide entrar otra vez para quitar también tu acceso; la app te dice cómo. Para lo demás, escribe a {email}. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).",
       ],
     },
     {
@@ -228,7 +228,7 @@ const condiciones: PaginaLegal = {
     },
     {
       id: "baja", titulo: "Darte de baja",
-      parrafos: [`Puedes dejar de usar la app cuando quieras. «Borrar mi cuenta», en Perfil, lo borra todo al momento. Una cuenta de invitado se borra sola tras ${DIAS_INVITADO} días sin actividad, o antes si lo pides en {email}.`],
+      parrafos: [`Puedes dejar de usar la app cuando quieras. «Borrar mi cuenta», en Perfil, lo borra todo al momento (con email, puede que tengas que entrar otra vez para quitar también tu acceso). Una cuenta de invitado se borra sola tras ${DIAS_INVITADO} días sin actividad, o antes si lo pides en {email}.`],
     },
     {
       id: "ley", titulo: "Ley y tribunales",
