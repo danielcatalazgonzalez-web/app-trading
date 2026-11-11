@@ -90,6 +90,31 @@ describe("cliente de la API", () => {
     expect(llamadas).toHaveLength(1);
   });
 
+  const QUE_CREA: [string, (c: Cliente) => Promise<unknown>][] = [
+    ["una sesión", (c) => c.crearSesion({ tipo: "entrenamiento", nivel: 1, tamano: 20, filtros: {} })],
+    ["un duelo", (c) => c.crearDuelo()],
+    ["una revancha", (c) => c.revancha("abc")],
+  ];
+
+  it.each(QUE_CREA)("crear %s no se repite solo si se corta la conexión: pudo guardarse y saldría doble", async (_nombre, crear) => {
+    const { cliente, llamadas, esperas } = preparar([new TypeError("fetch failed"), respuesta(201, {})]);
+    await expect(crear(cliente)).rejects.toMatchObject({ codigo: "red" });
+    expect(llamadas).toHaveLength(1);
+    expect(esperas).toEqual([]);
+  });
+
+  it.each(QUE_CREA)("crear %s tampoco se repite si el servidor no contesta a tiempo", async (_nombre, crear) => {
+    const { cliente, llamadas } = preparar(["colgado", respuesta(201, {})]);
+    await expect(crear(cliente)).rejects.toMatchObject({ codigo: "tiempo" });
+    expect(llamadas).toHaveLength(1);
+  });
+
+  it.each(QUE_CREA)("crear %s sí se repite una vez si el servidor dice que ha fallado: ahí no se guardó nada", async (_nombre, crear) => {
+    const { cliente, llamadas } = preparar([respuesta(503, { codigo: "interno" }), respuesta(201, { id: "x" })]);
+    await crear(cliente);
+    expect(llamadas).toHaveLength(2);
+  });
+
   it("crear sesión sin setups da «sin_setups» sin reintentar", async () => {
     const { cliente, llamadas } = preparar([respuesta(422, { error: "Ningún setup cumple esos filtros", codigo: "sin_setups" })]);
     await expect(cliente.crearSesion({ tipo: "entrenamiento", nivel: 1, tamano: 20, filtros: {} })).rejects.toMatchObject({ codigo: "sin_setups" });
