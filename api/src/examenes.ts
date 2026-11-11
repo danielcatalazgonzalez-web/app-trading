@@ -169,39 +169,53 @@ export async function decisionesDeSesion(db: D1Database, sesionId: string): Prom
 
 export interface SesionExamen { id: string; usuario: string; nivel: 1 | 2; tamano: number; estado: string; revision: string | null }
 
+/** Las veces que el cierre vuelve a leer si entra una respuesta mientras cierra; cada una necesita otra respuesta nueva. */
+const INTENTOS_CIERRE = 3;
+
 /**
  * Cierra el examen con lo respondido, guarda la revisión y su ventaja, y sube la versión del progreso. Cada setup sin
  * contestar se apunta como «sin_respuesta» (cambio del 2026-10-31): al puntuar cuenta como fallado en el % y como
  * partida perdida, y no vuelve a salir. Idempotente. No puntúa: lo hace `terminarExamen`, que devuelve el cambio (si la
  * app no llega a pedirlo, las respuestas del examen ya cerrado están reveladas y puntúan en la siguiente llamada que puntúe).
+ *
+ * La revisión se calcula con las respuestas leídas, y el cierre solo vale si no ha entrado ninguna después (otra
+ * pestaña, otro dispositivo): si entró, se lee y se calcula otra vez. Sin eso, esa respuesta puntuaba sin salir en el
+ * veredicto (diagnóstico del 2026-11-11, fallo 8).
  */
 export async function cerrarExamen(db: D1Database, sesion: SesionExamen): Promise<RevisionExamen> {
   if (sesion.estado === "terminada" && sesion.revision) return JSON.parse(sesion.revision);
-  const revision = construirRevision(await decisionesDeSesion(db, sesion.id), sesion.nivel, sesion.tamano);
-  const ahora = new Date().toISOString();
-  const [cierre] = await db.batch([
-    db.prepare("UPDATE sesiones SET estado = 'terminada', terminada = ?, completa = ?, revision = ?, ventaja = ? WHERE id = ? AND estado = 'en_curso'")
-      .bind(ahora, revision.completa ? 1 : 0, JSON.stringify(revision), revision.veredicto.ventaja, sesion.id),
-    // el recuento del percentil (auditoría del 2026-11-04, §3.3.3): un completo más con su ventaja, solo si lo cerró este lote
-    db.prepare(
-      `INSERT INTO ventajas_examen (nivel, tamano, ventaja, n)
-       SELECT nivel, tamano, ROUND(ventaja, 2), 1 FROM sesiones WHERE id = ? AND terminada = ? AND completa = 1 AND ventaja IS NOT NULL
-       ON CONFLICT (nivel, tamano, ventaja) DO UPDATE SET n = n + 1`,
-    ).bind(sesion.id, ahora),
-    // los que faltan, con el examen ya cerrado; si otra petición los apuntó antes, no queda ninguno que añadir
-    db.prepare(
-      `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
-       SELECT s.usuario, ss.sesion, ss.setup, s.nivel, '${SIN_RESPUESTA}', 0, 0, ? FROM sesion_setups ss JOIN sesiones s ON s.id = ss.sesion
-       WHERE ss.sesion = ? AND s.estado = 'terminada' AND NOT EXISTS (SELECT 1 FROM respuestas r WHERE r.sesion = ss.sesion AND r.setup = ss.setup)`,
-    ).bind(ahora, sesion.id),
-  ]);
-  if (cierre.meta.changes === 1) {
-    await db.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ?").bind(sesion.usuario).run();
-  } else {   // otra petición lo cerró entretanto: vale lo que guardó ella
-    const guardada = await db.prepare("SELECT revision FROM sesiones WHERE id = ?").bind(sesion.id).first<{ revision: string }>();
-    return JSON.parse(guardada!.revision);
+  for (let intento = 0; intento < INTENTOS_CIERRE; intento++) {
+    const decisiones = await decisionesDeSesion(db, sesion.id);
+    const ultima = decisiones.reduce((a, d) => Math.max(a, d.id ?? 0), 0);
+    const revision = construirRevision(decisiones, sesion.nivel, sesion.tamano);
+    const ahora = new Date().toISOString();
+    const [cierre] = await db.batch([
+      db.prepare(
+        `UPDATE sesiones SET estado = 'terminada', terminada = ?, completa = ?, revision = ?, ventaja = ?
+         WHERE id = ? AND estado = 'en_curso' AND NOT EXISTS (SELECT 1 FROM respuestas r WHERE r.sesion = sesiones.id AND r.id > ?)`,
+      ).bind(ahora, revision.completa ? 1 : 0, JSON.stringify(revision), revision.veredicto.ventaja, sesion.id, ultima),
+      // el recuento del percentil (auditoría del 2026-11-04, §3.3.3): un completo más con su ventaja, solo si lo cerró este lote
+      db.prepare(
+        `INSERT INTO ventajas_examen (nivel, tamano, ventaja, n)
+         SELECT nivel, tamano, ROUND(ventaja, 2), 1 FROM sesiones WHERE id = ? AND terminada = ? AND completa = 1 AND ventaja IS NOT NULL
+         ON CONFLICT (nivel, tamano, ventaja) DO UPDATE SET n = n + 1`,
+      ).bind(sesion.id, ahora),
+      // los que faltan, con el examen ya cerrado; si otra petición los apuntó antes, no queda ninguno que añadir
+      db.prepare(
+        `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
+         SELECT s.usuario, ss.sesion, ss.setup, s.nivel, '${SIN_RESPUESTA}', 0, 0, ? FROM sesion_setups ss JOIN sesiones s ON s.id = ss.sesion
+         WHERE ss.sesion = ? AND s.estado = 'terminada' AND NOT EXISTS (SELECT 1 FROM respuestas r WHERE r.sesion = ss.sesion AND r.setup = ss.setup)`,
+      ).bind(ahora, sesion.id),
+    ]);
+    if (cierre.meta.changes === 1) {
+      await db.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ?").bind(sesion.usuario).run();
+      return revision;
+    }
+    // no lo cerró este lote: o lo cerró otra petición (vale lo que guardó ella) o entró una respuesta y hay que leer otra vez
+    const guardada = await db.prepare("SELECT revision FROM sesiones WHERE id = ? AND estado = 'terminada'").bind(sesion.id).first<{ revision: string }>();
+    if (guardada) return JSON.parse(guardada.revision);
   }
-  return revision;
+  throw new ErrorHttp(503, "interno", "No se ha podido cerrar el examen: inténtalo otra vez");
 }
 
 /**

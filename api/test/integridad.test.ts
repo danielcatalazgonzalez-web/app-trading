@@ -8,6 +8,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import { type FilaSetup, RESERVA_COMPETICION } from "../src/catalogo";
 import type { FilaDuelo, VistaDuelo } from "../src/duelos";
+import { cerrarExamen, type SesionExamen } from "../src/examenes";
 import {
   conApodo, fila, moverGrupo, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, sembrarMes, token, vaciarTablasRangos,
 } from "./ayudas";
@@ -244,4 +245,36 @@ it("si las dos últimas respuestas del examen llegan a la vez, el examen se cier
   const rs = await Promise.all(ex.setups.slice(28).map((s) => responder(t, ex.id, s, "venta")));
   expect(rs.map((r) => r.status)).toEqual([201, 201]);
   expect(await env.DB.prepare("SELECT estado FROM sesiones WHERE id = ?").bind(ex.id).first()).toEqual({ estado: "terminada" });
+});
+
+it("una respuesta que entra mientras se cierra el examen sale en su veredicto: no puntúa a escondidas", async () => {
+  await sembrarCompeticion(30, { dificultad: "dificil" });
+  const t = await token();
+  const ex = await nuevoExamen(t);
+  for (const s of ex.setups.slice(0, 10)) expect((await responder(t, ex.id, s, "compra")).status).toBe(201);
+  const sesion = await env.DB.prepare("SELECT id, usuario, nivel, tamano, estado, revision FROM sesiones WHERE id = ?").bind(ex.id).first<SesionExamen>();
+  // la respuesta 11 (otra pestaña, otro dispositivo) llega entre que el cierre lee las respondidas y lo guarda
+  let colada = false;
+  const db = new Proxy(env.DB, {
+    get(o, p) {
+      const v = Reflect.get(o, p);
+      if (p !== "batch") return typeof v === "function" ? v.bind(o) : v;
+      return async (sentencias: D1PreparedStatement[]) => {
+        if (!colada) {
+          colada = true;
+          expect((await responder(t, ex.id, ex.setups[10], "venta")).status).toBe(201);
+        }
+        return o.batch(sentencias);
+      };
+    },
+  });
+  const revision = await cerrarExamen(db, sesion!);
+  expect(colada).toBe(true);
+  expect(revision.respondidas).toBe(11);
+  const guardada = await env.DB.prepare("SELECT estado, revision FROM sesiones WHERE id = ?").bind(ex.id).first<{ estado: string; revision: string }>();
+  expect(guardada!.estado).toBe("terminada");
+  expect(JSON.parse(guardada!.revision)).toEqual(revision);
+  expect(revision.setups.find((s) => s.setup === ex.setups[10])).toMatchObject({ decision: "venta" });
+  // y las 19 que faltaban quedan apuntadas como sin respuesta: ni una más ni una menos
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM respuestas WHERE sesion = ? AND decision = 'sin_respuesta'").bind(ex.id).first()).toEqual({ n: 19 });
 });
