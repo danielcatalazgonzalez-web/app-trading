@@ -17,6 +17,13 @@ for (const modo of ["oscuro", "claro"] as const) {
       "/legal/privacidad", "/legal/competiciones"]) {
       test(`sin fallos graves de accesibilidad en ${ruta}`, async ({ page }) => {
         await page.goto(ruta);
+        if (ruta === "/rankings") {
+          // a una cuenta nueva se le ofrece el apodo en un diálogo que tapa el resto (también el título): unas veces se
+          // abría antes de mirar el título y otras después. Se mira con él abierto, se cierra y se mira la pantalla.
+          await expect(page.getByRole("dialog", { name: "Elige un apodo para los rankings" })).toBeVisible();
+          expect(await fallosGraves(page)).toEqual([]);
+          await page.getByRole("button", { name: "Ahora no" }).click();
+        }
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         expect(await fallosGraves(page)).toEqual([]);
       });
