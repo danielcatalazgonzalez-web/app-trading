@@ -120,7 +120,7 @@ function periodoPedido(d: Definicion, cual: "actual" | "anterior", ahora: number
 function aFila(tipo: TipoRanking, d: Definicion, f: FilaLeida, puesto: number): FilaRanking {
   const cifra = d.cifra(f.valor);
   const fila: FilaRanking = { puesto, apodo: f.usuario === null ? null : f.apodo, cifra };
-  if (tipo === "puntuacion" && puesto <= LEYENDAS && esLeyendable(rangoDe(f.valor).rango)) fila.leyenda = true;
+  if (tipo === "puntuacion" && puesto <= LEYENDAS && esLeyendable(rangoDe(cifra).rango)) fila.leyenda = true;   // la que se enseña, como en «Tu rango»
   if (tipo === "torneo") Object.assign(fila, detalleTorneo(f), { estado: f.estado });
   return fila;
 }
