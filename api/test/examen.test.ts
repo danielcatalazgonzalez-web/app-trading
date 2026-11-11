@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { elegirExamen, elegirNoVistos } from "../src/examenes";
 import {
-  TOPE_CONSULTAS, catalogo24, contarConsultas, decodificarSub, fila, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo,
+  TOPE_CONSULTAS, catalogo24, contarConsultas, decodificarSub, filaCompeticion, moverGrupo, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo,
   sembrarCompletos, sembrarFilas, sembrarMes, token,
 } from "./ayudas";
 
@@ -10,7 +10,7 @@ const DIA_MS = 86_400_000;
 
 /** `n` setups de esa dificultad desde `base`. */
 const deDificultad = (dificultad: string, base: number, n: number, activo = "xauusd") =>
-  Array.from({ length: n }, (_, i) => fila(base + i, { activo, dificultad }));
+  Array.from({ length: n }, (_, i) => filaCompeticion(base + i, { activo, dificultad }));
 const dificiles = (base: number, n: number, activo?: string) => deDificultad("dificil", base, n, activo);
 const medios = (base: number, n: number, activo?: string) => deDificultad("media", base, n, activo);
 
@@ -75,6 +75,7 @@ describe("examen", () => {
 
   it("con los difíciles agotados y casi todos los medios vistos, crearlo tampoco pasa del tope de consultas (pendiente del hito 9)", async () => {
     await sembrarFilas(catalogo24(60_000));
+    await moverGrupo(0, 1);
     // un tercio difíciles y un tercio medios, repartidos por todo el índice
     await env.DB.prepare("UPDATE setups SET dificultad = CASE azar % 3 WHEN 0 THEN 'dificil' WHEN 1 THEN 'media' ELSE 'facil' END").run();
     const t = await token();
@@ -114,8 +115,10 @@ describe("examen", () => {
   it("crea un examen solo con setups no vistos y responde sin resultado", async () => {
     await sembrarCompletos(dificiles(1, 80));
     const t = await token();
+    await moverGrupo(1, 0);
     const previa = await nuevaSesion(t, { tamano: 5, filtros: { dificultades: ["dificil"] } });
     for (const s of previa.setups) await responder(t, previa.id, s, "dudo");
+    await moverGrupo(0, 1);
     const e = await nuevoExamen(t);
     expect(e.setups).toHaveLength(30);
     expect(e.setups.some((s) => previa.setups.includes(s))).toBe(false);
@@ -205,6 +208,7 @@ describe("examen", () => {
     const lista = new Set((await env.DB.prepare("SELECT setup FROM sesion_setups WHERE sesion = ?").bind(id).all<{ setup: string }>())
       .results.map((f) => f.setup));
     expect(lista.size).toBe(40);
+    await moverGrupo(0, 1);
     const e = await nuevoExamen(t);
     expect([...e.setups].sort()).toEqual(otros.map((f) => f.id).sort());
   });

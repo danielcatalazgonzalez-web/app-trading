@@ -10,7 +10,7 @@ import {
 import { exigirRegistrado } from "./acceso";
 import { leerJsonGz } from "./almacen";
 import type { Usuario } from "./auth";
-import { azarDe } from "./catalogo";
+import { RESERVA_COMPETICION } from "./catalogo";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SESION, json, noEncontradoPorRegla } from "./http";
 import {
@@ -50,7 +50,7 @@ const cumple = (filtros: Filtros) => (f: FilaCandidato) =>
  * vio (por el índice de respuestas por usuario y setup): un tramo es una sola consulta, aunque lo haya visto casi todo.
  */
 export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros: Filtros, tamano: number,
-                                     inicio: number): Promise<string[]> {
+                                     inicio: number, reserva = 0): Promise<string[]> {
   const elegidos: string[] = [];
   const activos: (string | null)[] = filtros.activos?.length ? [...new Set(filtros.activos)] : [null];
   const cursores = activos.map((activo) => ({ activo, desde: inicio, vuelta: false, fin: false }));
@@ -64,7 +64,7 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
       `SELECT c.id, c.azar, c.activo, c.estilo, c.estrategia, c.tendencia, c.volatilidad, c.sesion, c.dificultad,
          EXISTS (SELECT 1 FROM respuestas r WHERE r.usuario = ? AND r.setup = c.id) AS visto
        FROM setups c INDEXED BY ${c.activo ? "setups_activo_azar" : "setups_azar"}
-       WHERE c.reserva = 0${c.activo ? " AND c.activo = ?" : ""} AND c.azar >= ?${c.vuelta ? " AND c.azar < ?" : ""}
+       WHERE c.reserva = ${reserva}${c.activo ? " AND c.activo = ?" : ""} AND c.azar >= ?${c.vuelta ? " AND c.azar < ?" : ""}
        ORDER BY c.azar LIMIT ${cada}`,
     ).bind(usuarioId, ...(c.activo ? [c.activo] : []), c.desde, ...(c.vuelta ? [inicio] : []))));
     // los de todos los activos, por distancia desde el punto de partida: así el examen los mezcla
@@ -90,17 +90,20 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
 
 /**
  * Los setups de un examen (spec del 2026-10-29, §4.3, con el cambio del 2026-10-31): difíciles que el usuario no haya visto
- * nunca y, si no llegan a 30, medios sin ver. Nunca uno ya visto: su resultado se puede consultar en Progreso. Puede
- * devolver menos de 30.
+ * nunca y, si no llegan a 30, medios sin ver, todos del grupo de competición (Entrenar no los sirve: `RESERVA_COMPETICION`).
+ * Nunca uno ya visto: su resultado se puede consultar en Progreso. Puede devolver menos de 30. Van por fecha, como en el
+ * Competitivo: el gráfico de un setup enseña lo anterior a él, así que solo puede enseñar cómo acabaron los ya contestados
+ * (y no se nota cuáles son medios).
  */
 export async function elegirExamen(db: D1Database, usuarioId: string, inicio: number): Promise<string[]> {
-  const dificiles = await elegirNoVistos(db, usuarioId, { dificultades: ["dificil"] }, TAMANO_EXAMEN, inicio);
-  const falta = TAMANO_EXAMEN - dificiles.length;
-  if (falta === 0) return dificiles;
-  const medios = await elegirNoVistos(db, usuarioId, { dificultades: ["media"] }, falta, inicio);
-  // todo el examen en el orden del azar del índice: así no se nota cuáles son medios
-  const distancia = (id: string) => distanciaDesde(inicio)(azarDe(id));
-  return [...dificiles, ...medios].sort((a, b) => distancia(a) - distancia(b));
+  const elegir = (dificultad: string, cuantos: number) =>
+    elegirNoVistos(db, usuarioId, { dificultades: [dificultad as "dificil" | "media"] }, cuantos, inicio, RESERVA_COMPETICION);
+  const dificiles = await elegir("dificil", TAMANO_EXAMEN);
+  const ids = dificiles.length < TAMANO_EXAMEN ? [...dificiles, ...await elegir("media", TAMANO_EXAMEN - dificiles.length)] : dificiles;
+  if (ids.length < TAMANO_EXAMEN) return ids;
+  const { results } = await db.prepare(`SELECT id FROM setups WHERE id IN (${ids.map(() => "?").join(", ")}) ORDER BY momento, id`)
+    .bind(...ids).all<{ id: string }>();
+  return results.map((f) => f.id);
 }
 
 const examenAbierto = () => new ErrorHttp(409, "examen_abierto", "Ya tienes un examen a medias: termínalo antes de empezar otro");

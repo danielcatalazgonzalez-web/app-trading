@@ -104,7 +104,7 @@ def _auditar(id_setup: str, salida: Path) -> None:
     print(f"Stop: {f['stop']}")
     print(f"Objetivo: {f['objetivo']}")
     if f["reserva"]:
-        print("Atención: es un setup de la reserva (nunca se usa en la fase 1).")
+        print("Atención: es un setup de la reserva (de ella salen el examen y el Competitivo).")
 
 
 if __name__ == "__main__":

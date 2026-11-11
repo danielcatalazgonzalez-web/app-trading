@@ -69,6 +69,7 @@ Separar practicar de demostrar:
   - No se elige activo, estilo, estrategia, dificultad, tamaño ni nivel.
   - Los indicadores siguen libres, como ahora.
 - **Elección de setups.**
+  - *(Cambiado el 2026-11-11, decisión del autor: todos salen del grupo de competición, `reserva = 1`, la antigua reserva del certificado, que Entrenar, el reto libre y los duelos no sirven: con una segunda cuenta se podía buscar en Entrenar el mismo setup y ver cómo acaba. El examen va por fecha, y el «antes» de un setup espera mientras quede sin contestar uno anterior del mismo activo.)*
   - Primero, difíciles que el usuario no haya visto nunca, ni en uno de sus exámenes o retos abiertos.
   - Si no llegan a 30 (difíciles agotados): se completa con medios que no haya visto, mezclados al azar. *(Cambiado el 2026-10-31 tras la revisión final: ya no vuelven los difíciles vistos hace 6 meses o más, porque su resultado se puede consultar en Progreso.)*
   - Si aun así no llegan a 30: el 422 «sin_setups» de siempre.

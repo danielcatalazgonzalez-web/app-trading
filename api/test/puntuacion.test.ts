@@ -9,6 +9,7 @@ import {
   TOPE_CONSULTAS, contarConsultas, decodificarSub, fila, idPrueba, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos,
   sembrarFilas, sembrarMes, sembrarReserva, token, vaciarTablasRangos,
 } from "./ayudas";
+import { RESERVA_COMPETICION } from "../src/catalogo";
 
 // El almacenamiento dura todo el fichero: cada prueba usa usuarios nuevos y setups de un activo propio («punNN»), y el
 // examen, que saca de todo el catálogo, solo ve los de la prueba.
@@ -38,7 +39,7 @@ async function setups(activo: string, base: number, n: number, cambios: Paramete
 }
 
 /** Lo que siembra una prueba para el examen, que solo saca difíciles. */
-const DIFICIL = { dificultad: "dificil" };
+const DIFICIL = { dificultad: "dificil", reserva: RESERVA_COMPETICION } as const;
 
 /**
  * Una sesión de nivel 2 con sus respuestas pendientes, puesta a mano (como las que deja un invitado al registrarse o un
@@ -365,7 +366,8 @@ describe("los setups sin contestar de un examen cerrado (decidido el 2026-10-31)
   });
 
   it("no cuentan para el límite de respuestas por minuto: tras «Terminar ahora» se sigue entrenando", async () => {
-    await setups("pun38", 14_000, 31, DIFICIL);
+    await setups("pun38", 14_000, 30, DIFICIL);
+    await setups("pun38", 14_050, 1);   // el de Entrenar, del catálogo público
     const t = await token();
     const e = await nuevoExamen(t);
     expect((await responder(t, e.id, e.setups[0], "compra")).status).toBe(201);

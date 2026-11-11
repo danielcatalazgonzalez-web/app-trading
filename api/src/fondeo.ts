@@ -10,6 +10,7 @@ import {
 import { z } from "zod";
 import { exigirRegistrado } from "./acceso";
 import type { Usuario } from "./auth";
+import { RESERVA_COMPETICION } from "./catalogo";
 import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
 import { bajoTopeSesiones, comprobarLimiteSesiones, errorTopeSesiones, sentenciasSesionSetups, setupsReservados } from "./sesiones";
@@ -192,7 +193,7 @@ async function elegirMes(db: D1Database, usuarioId: string, activos: string[], e
 
 /**
  * La lista del competitivo (spec del hito 8, §17): difíciles al azar de todos los activos y estilos, sin los vistos ni los
- * de un examen o reto abiertos. Recorre un tramo del índice (reserva, azar) desde un punto al azar y, si no basta, da la
+ * de un examen o reto abiertos, del grupo de competición (Entrenar no los sirve: `RESERVA_COMPETICION`). Recorre un tramo del índice (reserva, azar) desde un punto al azar y, si no basta, da la
  * vuelta desde el principio (como Entrenar). Null si no llegan a los 50 que hacen falta para clasificar.
  */
 async function listaDelTorneo(db: D1Database, usuarioId: string): Promise<{ lista: CandidatoReto[]; desde: string; hasta: string } | null> {
@@ -202,7 +203,7 @@ async function listaDelTorneo(db: D1Database, usuarioId: string): Promise<{ list
   const tramo = (operador: ">=" | "<", cuantos: number) => db.prepare(
     `SELECT c.id, c.activo, c.momento, c.cierre FROM (
        SELECT id, activo, momento, cierre, dificultad, azar FROM setups INDEXED BY setups_azar
-       WHERE reserva = 0 AND azar ${operador} ? ORDER BY azar LIMIT ${VENTANA_TORNEO}
+       WHERE reserva = ${RESERVA_COMPETICION} AND azar ${operador} ? ORDER BY azar LIMIT ${VENTANA_TORNEO}
      ) c WHERE c.dificultad = 'dificil' AND c.momento IS NOT NULL AND c.cierre IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM respuestas r WHERE r.usuario = ? AND r.setup = c.id)
      ORDER BY c.azar LIMIT ?`,

@@ -6,10 +6,10 @@
 import { SETUPS_DUELO } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
-import type { FilaSetup } from "../src/catalogo";
+import { type FilaSetup, RESERVA_COMPETICION } from "../src/catalogo";
 import type { FilaDuelo, VistaDuelo } from "../src/duelos";
 import {
-  conApodo, fila, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, sembrarMes, token, vaciarTablasRangos,
+  conApodo, fila, moverGrupo, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, sembrarMes, token, vaciarTablasRangos,
 } from "./ayudas";
 
 const ZONA = "Europe/Madrid";
@@ -23,6 +23,8 @@ async function sembrar(n: number, cambios: Partial<FilaSetup> = {}): Promise<str
   await sembrarCompletos(filas);
   return filas.map((f) => f.id);
 }
+/** `n` setups más del grupo del examen y del Competitivo, con sus ficheros. */
+const sembrarCompeticion = (n: number, cambios: Partial<FilaSetup> = {}) => sembrar(n, { ...cambios, reserva: RESERVA_COMPETICION });
 const comunes = (a: string[], b: string[]) => a.filter((x) => b.includes(x));
 const setupsDe = async (sesion: string) =>
   (await env.DB.prepare("SELECT setup FROM sesion_setups WHERE sesion = ?").bind(sesion).all<{ setup: string }>()).results.map((f) => f.setup);
@@ -39,6 +41,7 @@ it("el Competitivo no saca los setups de las sesiones de Entrenar abiertas (arn�
   const t = await token();
   const reservados: string[] = [];
   for (let k = 0; k < 2; k++) reservados.push(...(await nuevaSesion(t, { nivel: 1, tamano: 50, filtros: { dificultades: ["dificil"] } })).setups);
+  await moverGrupo(0, 1);
   const r = await pedir("POST", "/api/fondeo", { token: t, cuerpo: { modo: "torneo", zona: ZONA } });
   expect(r.status).toBe(201);
   expect(comunes(await setupsDe((await r.json<{ id: string }>()).id), reservados)).toEqual([]);
@@ -50,6 +53,7 @@ it("el examen no saca los setups de una sesión de Entrenar abierta (arnés C)",
   const t = await token();
   const e = await nuevaSesion(t, { nivel: 2, tamano: 50, filtros: { dificultades: ["dificil"] } });
   expect([...e.setups].sort()).toEqual([...dificiles].sort());
+  await moverGrupo(0, 1);
   const ex = await nuevoExamen(t);
   expect(comunes(ex.setups, e.setups)).toEqual([]);
 });
@@ -72,7 +76,7 @@ it("el duelo no saca los setups de las sesiones de Entrenar abiertas de quien re
 });
 
 it("en Entrenar no se puede mirar un setup que está en el Competitivo abierto (arnés A, por una carrera)", async () => {
-  await sembrarMes({ activo: "integc", base: siguienteBase(), n: 80, dificultad: "dificil" });
+  await sembrarMes({ activo: "integc", base: siguienteBase(), n: 80, dificultad: "dificil", reserva: RESERVA_COMPETICION });
   await sembrar(5);
   const t = await token();
   const c = await pedir("POST", "/api/fondeo", { token: t, cuerpo: { modo: "torneo", zona: ZONA } });
@@ -122,14 +126,16 @@ it("lo que enseña un duelo cerrado no vuelve a salir en el examen (arnés B)", 
   expect(delInvitado.resultado!.setups.every((s) => s.tu === null)).toBe(true);
   const lista = await (await pedir("GET", "/api/duelos", { token: a.t })).json<{ duelos: FilaDuelo[] }>();
   expect(lista.duelos.find((d) => d.codigo === va.codigo)).toMatchObject({ tuTerminado: false, otroTerminado: false });
+  await moverGrupo(0, 1);
   const ex = await nuevoExamen(a.t);
   expect(comunes(ex.setups, va.tuSesion!.setups)).toEqual([]);
 });
 
 it("un duelo cerrado no enseña la R de lo que el jugador tiene en un examen abierto, hasta que lo cierra (variante)", async () => {
-  await sembrar(30, { dificultad: "dificil" });
+  await sembrarCompeticion(30, { dificultad: "dificil" });
   const [a, b] = [await conApodo(), await conApodo()];
   const ex = await nuevoExamen(b.t);   // el rival, con un examen abierto que tiene los 30
+  await moverGrupo(1, 0);
   const va = await crearDuelo(a.t);
   const vb = await (await pedir("POST", `/api/duelos/${va.codigo}/aceptar`, { token: b.t })).json<VistaDuelo>();
   expect(comunes(va.tuSesion!.setups, ex.setups)).toHaveLength(SETUPS_DUELO);
@@ -147,9 +153,10 @@ it("un duelo cerrado no enseña la R de lo que el jugador tiene en un examen abi
 });
 
 it("un setup anulado en el duelo por estar en tu examen abierto sigue puntuando en el examen: en el duelo no viste su R (revisión final)", async () => {
-  await sembrar(30, { dificultad: "dificil" });
+  await sembrarCompeticion(30, { dificultad: "dificil" });
   const [a, b] = [await conApodo(), await conApodo()];
   const ex = await nuevoExamen(b.t);
+  await moverGrupo(1, 0);
   const va = await crearDuelo(a.t);
   const vb = await (await pedir("POST", `/api/duelos/${va.codigo}/aceptar`, { token: b.t })).json<VistaDuelo>();
   const [x] = vb.tuSesion!.setups;
@@ -163,8 +170,74 @@ it("un setup anulado en el duelo por estar en tu examen abierto sigue puntuando 
   expect(fila).toEqual({ puntua: 1 });
 });
 
+it("el examen solo saca setups del grupo de competición, aunque queden públicos sin ver", async () => {
+  const publicos = await sembrar(40, { dificultad: "dificil" });
+  const competicion = await sembrarCompeticion(30, { dificultad: "dificil" });
+  const ex = await nuevoExamen(await token());
+  expect([...ex.setups].sort()).toEqual([...competicion].sort());
+  expect(comunes(ex.setups, publicos)).toEqual([]);
+});
+
+it("una segunda cuenta no encuentra en Entrenar los setups del examen de la primera, ni con sus mismos filtros", async () => {
+  const delExamen = await sembrarCompeticion(30, { activo: "intbus", estrategia: "bollinger", dificultad: "dificil" });
+  const publicos = await sembrar(5, { activo: "intbus", estrategia: "bollinger", dificultad: "dificil" });
+  const ex = await nuevoExamen(await token());
+  expect([...ex.setups].sort()).toEqual([...delExamen].sort());
+  const otra = await nuevaSesion(await token(), { nivel: 1, tamano: 50, filtros: { activos: ["intbus"], estrategias: ["bollinger"], dificultades: ["dificil"] } });
+  expect([...otra.setups].sort()).toEqual([...publicos].sort());
+});
+
+it("el Competitivo solo saca setups del grupo de competición, y Entrenar no los sirve", async () => {
+  const competicion = await sembrarMes({ activo: "intcom", base: siguienteBase(), n: 60, dificultad: "dificil", reserva: RESERVA_COMPETICION });
+  const publicos = await sembrarMes({ activo: "intpub", base: siguienteBase(), n: 60, dificultad: "dificil" });
+  const c = await pedir("POST", "/api/fondeo", { token: await token(), cuerpo: { modo: "torneo", zona: ZONA } });
+  expect(c.status).toBe(201);
+  const lista = await setupsDe((await c.json<{ id: string }>()).id);
+  expect(lista.length).toBeGreaterThanOrEqual(50);
+  expect(comunes(lista, competicion.map((f) => f.id))).toHaveLength(lista.length);
+  expect(comunes(lista, publicos.map((f) => f.id))).toEqual([]);
+  const otra = await nuevaSesion(await token(), { nivel: 1, tamano: 50, filtros: { dificultades: ["dificil"] } });
+  expect(comunes(otra.setups, competicion.map((f) => f.id))).toEqual([]);
+});
+
+/**
+ * 30 setups del grupo de competición con fecha, cada uno de otro activo salvo los de las posiciones `gemelos` (por fecha,
+ * de la más antigua a la más reciente). Devuelve sus ids en ese orden; el id no lo sigue: el primero sembrado es el más reciente.
+ */
+async function examenConFechas(gemelos: number[] = []): Promise<string[]> {
+  const inicio = siguienteBase();
+  const filas = Array.from({ length: 30 }, (_, i) => fila(inicio + i, {
+    reserva: RESERVA_COMPETICION, dificultad: "dificil", activo: gemelos.includes(29 - i) ? "intgem" : `intf${String(i).padStart(2, "0")}`,
+    momento: new Date(Date.UTC(2026, 0, 30 - i, 12)).toISOString().replace(/\.\d{3}Z$/, "Z"),
+  }));
+  await sembrarCompletos(filas);
+  return [...filas].reverse().map((f) => f.id);
+}
+
+it("el examen va por fecha: un setup posterior nunca sale antes que uno anterior", async () => {
+  const porFecha = await examenConFechas();
+  const ex = await nuevoExamen(await token());
+  expect(ex.setups).toEqual(porFecha);
+});
+
+it("el «antes» de un setup no se entrega mientras haya otro anterior del mismo activo sin contestar: enseñaría cómo acabó", async () => {
+  const porFecha = await examenConFechas([2, 3]);
+  const t = await token();
+  const ex = await nuevoExamen(t);
+  expect(ex.setups).toEqual(porFecha);
+  const antes = (setup: string) => pedir("GET", `/api/sesiones/${ex.id}/setups/${setup}/antes`, { token: t });
+  // el primero de los dos sí, y uno posterior de otro activo también: su gráfico no enseña nada de lo pendiente
+  expect((await antes(ex.setups[2])).status).toBe(200);
+  expect((await antes(ex.setups[4])).status).toBe(200);
+  const r = await antes(ex.setups[3]);
+  expect(r.status).toBe(403);
+  expect(await r.json()).toMatchObject({ codigo: "limite_descargas" });
+  expect((await responder(t, ex.id, ex.setups[2], "compra")).status).toBe(201);
+  expect((await antes(ex.setups[3])).status).toBe(200);
+});
+
 it("si las dos últimas respuestas del examen llegan a la vez, el examen se cierra igual (§3.2.6)", async () => {
-  await sembrar(30, { dificultad: "dificil" });
+  await sembrarCompeticion(30, { dificultad: "dificil" });
   const t = await token();
   const ex = await nuevoExamen(t);
   for (const s of ex.setups.slice(0, 28)) expect((await responder(t, ex.id, s, "compra")).status).toBe(201);

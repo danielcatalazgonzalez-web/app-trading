@@ -6,7 +6,7 @@
 import { CALIBRACION, MIN_DECISIONES_ACIERTOS, fechaUtc, normalizarApodo, periodoAnterior, periodoDe } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { beforeAll, expect, it } from "vitest";
-import { conApodo, medirFilas, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, fila, sembrarReserva, token } from "./ayudas";
+import { conApodo, filaCompeticion, medirFilas, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, fila, sembrarReserva, token } from "./ayudas";
 
 const N = 1000;
 const ahora = Date.now();
@@ -95,7 +95,7 @@ it("el percentil del examen no cuenta todos los exámenes completos de la histor
      SELECT 'ex' || ? || '-' || value, 'c' || (value % ${N}), 'examen', 2, '{}', ?, 30, 'terminada', 1, (value % 300) / 100.0 - 1.5 FROM json_each(?)`,
   ).bind(k, iso(ahora - 86_400_000), JSON.stringify(Array.from({ length: 20 }, (_, i) => i + k * 20)))));
   await retirarCatalogo();
-  await sembrarCompletos(Array.from({ length: 30 }, (_, i) => fila(700_000 + i, { dificultad: "dificil" })));
+  await sembrarCompletos(Array.from({ length: 30 }, (_, i) => filaCompeticion(700_000 + i, { dificultad: "dificil" })));
   const t = await token();
   const ex = await nuevoExamen(t);
   for (const s of ex.setups) expect((await responder(t, ex.id, s, "compra")).status).toBe(201);

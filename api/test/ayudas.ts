@@ -4,7 +4,7 @@ import { type JWTVerifyGetKey, SignJWT, createLocalJWKSet, exportJWK, generateKe
 import { SQL_ALTA } from "../src/auth";
 import { crearApp } from "../src/app";
 import type { Env } from "../src/env";
-import { type FilaSetup, SQL_INSERTAR_SETUP, azarDe, valoresFila } from "../src/catalogo";
+import { type FilaSetup, RESERVA_COMPETICION, SQL_INSERTAR_SETUP, azarDe, valoresFila } from "../src/catalogo";
 import { type SetupAntes, type SetupDespues, normalizarApodo, periodoAnterior, periodoDe } from "@app/nucleo";
 
 const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
@@ -102,6 +102,9 @@ export function fila(i: number, cambios: Partial<FilaSetup> = {}): FilaSetup {
   };
 }
 
+/** Como `fila`, del grupo del que salen el examen y el Competitivo. */
+export const filaCompeticion = (i: number, cambios: Partial<FilaSetup> = {}): FilaSetup => fila(i, { reserva: RESERVA_COMPETICION, ...cambios });
+
 const ESTRATEGIAS_REALES = ["cruce_medias", "rebote_rsi", "cruce_macd", "bollinger", "ruptura_rango", "retroceso_tendencia"];
 
 /** Catálogo de 24 activos («act00»…«act23») con 500 setups cada uno, unos 83 por estrategia (spec del hito 10, §8 bis). */
@@ -163,11 +166,19 @@ export async function nuevoExamen(t: string): Promise<{ id: string; setups: stri
 }
 
 /**
- * Saca del catálogo público (reserva 1) lo que sembraron antes las otras pruebas del fichero, que comparten el
- * almacenamiento: el examen saca de todo el catálogo, así solo puede sacar lo que siembre la prueba.
+ * Saca del catálogo público y del grupo del examen y el Competitivo lo que sembraron antes las otras pruebas del fichero, que comparten el
+ * almacenamiento: así solo pueden salir los setups que siembre la prueba. El 9 no significa nada: es «retirado».
  */
 export async function retirarCatalogo(): Promise<void> {
-  await env.DB.prepare("UPDATE setups SET reserva = 1 WHERE reserva = 0").run();
+  await env.DB.prepare("UPDATE setups SET reserva = 9 WHERE reserva IN (0, 1)").run();
+}
+
+/**
+ * Cambia de grupo lo sembrado (0, público; 1, examen y Competitivo). Hoy ningún setup puede estar en los dos, pero las
+ * defensas entre modos tienen que aguantar si un cambio del catálogo mueve alguno: las pruebas lo simulan así.
+ */
+export async function moverGrupo(desde: 0 | 1, hasta: 0 | 1): Promise<void> {
+  await env.DB.prepare("UPDATE setups SET reserva = ? WHERE reserva = ?").bind(hasta, desde).run();
 }
 
 /** El «sub» (id de usuario) de un pase de prueba, sin verificar la firma. */
@@ -185,12 +196,14 @@ export function responder(t: string, sesion: string, setup: string, decision: st
  * ficheros. El «después» da `r(i)` a la compra (la dirección de la estrategia) y lo contrario a la venta.
  */
 export async function sembrarMes(o: { activo: string; base: number; n: number; desde?: string; cadaMin?: number; cierre?: number;
-  estilo?: string; dificultad?: string; r?: (i: number) => number; despues?: (f: FilaSetup, i: number) => SetupDespues }): Promise<FilaSetup[]> {
+  estilo?: string; dificultad?: string; reserva?: FilaSetup["reserva"]; r?: (i: number) => number;
+  despues?: (f: FilaSetup, i: number) => SetupDespues }): Promise<FilaSetup[]> {
   const desde = Date.parse(o.desde ?? "2024-03-01T00:00:00Z");
   const cada = (o.cadaMin ?? 720) * 60_000;
   const r = o.r ?? (() => 1);
   const filas = Array.from({ length: o.n }, (_, i) => fila(o.base + i, {
     activo: o.activo, estilo: o.estilo ?? "intradia", cierre: o.cierre ?? 60, ...(o.dificultad ? { dificultad: o.dificultad } : {}),
+    ...(o.reserva !== undefined ? { reserva: o.reserva } : {}),
     momento: new Date(desde + i * cada).toISOString().replace(/\.\d{3}Z$/, "Z"),
   }));
   await sembrarFilas(filas);

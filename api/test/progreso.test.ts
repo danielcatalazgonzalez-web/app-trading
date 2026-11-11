@@ -1,11 +1,11 @@
 import type { DecisionRevelada } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { decodificarSub, fila, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, token } from "./ayudas";
+import { decodificarSub, fila, filaCompeticion, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, token } from "./ayudas";
 
 describe("repaso: resultado de un setup", () => {
   it("no con el examen abierto; sí cerrado y respondido; en Entrenamiento solo lo respondido", async () => {
-    await sembrarCompletos(Array.from({ length: 80 }, (_, i) => fila(i + 1, { dificultad: "dificil" })));
+    await sembrarCompletos(Array.from({ length: 80 }, (_, i) => (i < 40 ? filaCompeticion : fila)(i + 1, { dificultad: "dificil" })));
     const t = await token();
     const e = await nuevoExamen(t);
     await responder(t, e.id, e.setups[0], "compra");
@@ -27,8 +27,8 @@ describe("repaso: resultado de un setup", () => {
 
 describe("decisiones reveladas para el progreso", () => {
   it("solo reveladas, la primera por setup, con categorías y versión", async () => {
-    await retirarCatalogo();   // el examen saca de todo el catálogo: así solo ve los 30 difíciles de aquí
-    await sembrarCompletos([...Array.from({ length: 80 }, (_, i) => fila(i + 100)), ...Array.from({ length: 30 }, (_, i) => fila(i + 200, { dificultad: "dificil" }))]);
+    await retirarCatalogo();   // así el examen solo ve los 30 difíciles de aquí
+    await sembrarCompletos([...Array.from({ length: 80 }, (_, i) => fila(i + 100)), ...Array.from({ length: 30 }, (_, i) => filaCompeticion(i + 200, { dificultad: "dificil" }))]);
     const t = await token();
     const sub = decodificarSub(t);
     const s = await nuevaSesion(t, { tamano: 2, filtros: { dificultades: ["facil"] } });
