@@ -14,7 +14,7 @@ import { RESERVA_COMPETICION } from "./catalogo";
 import type { Env } from "./env";
 import { ErrorHttp, ID_SESION, json, noEncontradoPorRegla } from "./http";
 import {
-  type Filtros, bajoTopeSesiones, comprobarLimiteSesiones, distanciaDesde, errorTopeSesiones, porActivo, reservadosEnOtras,
+  type Filtros, VENTANA, bajoTopeSesiones, comprobarLimiteSesiones, distanciaDesde, errorTopeSesiones, porActivo, reservadosEnOtras,
   sentenciasSesionSetups, setupsReservados,
 } from "./sesiones";
 import { despuesDeDiario, despuesDeReserva } from "./diario";
@@ -24,6 +24,8 @@ import { puntuarPendientes } from "./puntuacion";
 import { datosDeSesion } from "./setups";
 
 export const MAX_TRAMOS_EXAMEN = 6;   // como mucho 6 × VENTANA filas del índice por examen
+/** Filas del índice que mira el primer tramo por cada setup que se busca: en el examen, algo menos de un tercio son difíciles. */
+const FILAS_POR_SETUP = 8;
 /** El examen, igual para todos (spec del 2026-10-29, §4.3): ni el tamaño ni el nivel se eligen. */
 export const TAMANO_EXAMEN = 30;
 export const NIVEL_EXAMEN = 2;
@@ -54,12 +56,14 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
   const elegidos: string[] = [];
   const activos: (string | null)[] = filtros.activos?.length ? [...new Set(filtros.activos)] : [null];
   const cursores = activos.map((activo) => ({ activo, desde: inicio, vuelta: false, fin: false }));
-  const cada = porActivo(cursores.length);
   // también cuentan como vistos (spec del hito 7, §6), con lo que tiene en Entrenar sin contestar (auditoría del 2026-11-04, §3.2.1)
   const abiertos = await setupsReservados(db, usuarioId);
   for (let tramo = 0; tramo < MAX_TRAMOS_EXAMEN && elegidos.length < tamano; tramo++) {
     const vivos = cursores.filter((c) => !c.fin);
     if (vivos.length === 0) break;
+    // el primer tramo es corto (casi siempre basta) y cada uno dobla al anterior, hasta VENTANA: los tramos siguen uno tras
+    // otro, así que salen los mismos setups y solo se leen menos filas
+    const cada = porActivo(cursores.length, Math.min(VENTANA, tamano * FILAS_POR_SETUP * 2 ** tramo));
     const respuestas = await db.batch<FilaCandidato & { visto: number }>(vivos.map((c) => db.prepare(
       `SELECT c.id, c.azar, c.activo, c.estilo, c.estrategia, c.tendencia, c.volatilidad, c.sesion, c.dificultad,
          EXISTS (SELECT 1 FROM respuestas r WHERE r.usuario = ? AND r.setup = c.id) AS visto
