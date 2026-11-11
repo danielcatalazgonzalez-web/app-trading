@@ -253,7 +253,8 @@ export async function tareaProgramada(entorno: Env, ahora: number, hacerFetch: t
     // los duelos que caducaron sin terminar (§8)
     ["caducar los duelos", COSTE.duelos, () => caducarDuelos(env, ahora, DUELOS_POR_PASADA)],
     // lo último: cada uno puntúa también al entrar en la app, y la tarea recoge a los que no vuelven
-    ["puntuar el torneo semanal", COSTE.puntuarSemanal, () => puntuarSemanal(env.DB, ahora)],
+    ["puntuar el torneo semanal", COSTE.puntuarSemanal,
+     () => puntuarSemanal(env.DB, ahora, PUNTUAR_POR_PASADA, () => medido.consultas() + COSTE.puntuarOtroSemanal <= PRESUPUESTO_PASADA)],
   ];
   for (const [nombre, coste, hacer] of mantenimiento) {
     if (medido.consultas() + coste <= PRESUPUESTO_PASADA) await paso(nombre, hacer, 0);
@@ -266,8 +267,10 @@ const DUELOS_POR_PASADA = 2;
 /** Lo más que gasta cada paso del mantenimiento con trabajo de sobra (medido en test/mantenimiento.test.ts, con margen). */
 export const COSTE = {
   invitados: 14, metricas: 6, clasificaciones: 1, temporadaRango: 10, temporadaTorneo: 14, medallas: 8, prepararSemanal: 6, cerrarSemanal: 14,
-  avisarSemanal: 10, duelos: 14, puntuarSemanal: 24,
+  avisarSemanal: 10, duelos: 14, puntuarSemanal: 24, puntuarOtroSemanal: 16,   // cada participante más: 12 medidas, con margen
 } as const;
+/** Participantes del torneo semanal que puede puntuar una pasada, si les llega el presupuesto. */
+const PUNTUAR_POR_PASADA = 4;
 
 /** De día en la zona de la suscripción (de 9 a 22): los avisos del torneo no salen de madrugada. */
 const DE_DIA = { desde: 9, hasta: 22 };

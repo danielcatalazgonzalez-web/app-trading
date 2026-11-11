@@ -187,8 +187,8 @@ export async function responderSemanal(env: Env, usuario: Usuario, datos: DatosS
 }
 
 /**
- * Participantes que la tarea programada puntúa en cada pasada (spec §7.3): uno, que puede costar unas 20 consultas (una
- * por cada día con partidas); el resto, en las siguientes o en su propia petición.
+ * Participantes que `puntuarSemanal` mira como mucho si no se le dice otra cosa (spec §7.3). La tarea programada pide más y
+ * va parando según su presupuesto (cada uno cuesta unas 12 consultas); el resto, en las siguientes o en su propia petición.
  */
 export const LOTE_PUNTUAR_SEMANAL = 1;
 const CACHE_SEGUNDOS = 300;
@@ -285,10 +285,10 @@ export async function cerrarSemanal(env: Env, semana: string, ahora: number): Pr
 /**
  * La puntuación de los torneos cerrados, por tandas (spec §7.3): primero marca de una vez a quien ya no tiene nada
  * pendiente en su sesión (puntuó al entrar en la app); luego, cada participante sin puntuar puntúa lo suyo con
- * `puntuarPendientes`, como un examen cerrado, y queda marcado cuando ya no le queda nada. Devuelve cuántos ha marcado
- * o mirado.
+ * `puntuarPendientes`, como un examen cerrado, y queda marcado cuando ya no le queda nada. `otroMas` dice si cabe uno más
+ * tras el primero (el presupuesto de la tarea). Devuelve cuántos ha marcado o mirado.
  */
-export async function puntuarSemanal(db: D1Database, ahora: number, lote = LOTE_PUNTUAR_SEMANAL): Promise<number> {
+export async function puntuarSemanal(db: D1Database, ahora: number, lote = LOTE_PUNTUAR_SEMANAL, otroMas: () => boolean = () => true): Promise<number> {
   const marcados = await db.prepare(
     `UPDATE semanal_participantes SET puntuado = 1 WHERE puntuado = 0 AND usuario IS NOT NULL
        AND semana IN (SELECT semana FROM semanales WHERE cerrado IS NOT NULL)
@@ -298,12 +298,15 @@ export async function puntuarSemanal(db: D1Database, ahora: number, lote = LOTE_
     `SELECT p.id, p.usuario, p.sesion FROM semanal_participantes p JOIN semanales w ON w.semana = p.semana
      WHERE p.puntuado = 0 AND w.cerrado IS NOT NULL AND p.usuario IS NOT NULL ORDER BY p.id LIMIT ?`,
   ).bind(lote).all<{ id: number; usuario: string; sesion: string }>();
+  let mirados = 0;
   for (const p of results) {
+    if (mirados > 0 && !otroMas()) break;
     await puntuarPendientes(db, { id: p.usuario, anonimo: false }, ahora);
     await db.prepare("UPDATE semanal_participantes SET puntuado = 1 WHERE id = ? AND NOT EXISTS (SELECT 1 FROM respuestas WHERE sesion = ? AND puntua IS NULL)")
       .bind(p.id, p.sesion).run();
+    mirados++;
   }
-  return marcados.meta.changes + results.length;
+  return marcados.meta.changes + mirados;
 }
 
 export interface FilaSemanal { puesto: number; apodo: string | null; cifra: number; medalla: PuestoMedalla | null }
