@@ -38,6 +38,11 @@ export function sentenciasReservaDiario(porActivo = POR_ACTIVO_DIARIO): string[]
  * diario sirve del más antiguo al más reciente. Así ningún gráfico del reto, de Entrenar, del examen, del fondeo ni de un
  * duelo llega al tramo del torneo, y el «después» del reto se recorta en el primero del torneo (la cola es la misma). Más
  * de un año de torneos a uno por activo y semana.
+ *
+ * Ojo, desde el 2026-11-11 eso ya no vale para el examen ni para el Competitivo: salen del grupo de competición
+ * (`RESERVA_COMPETICION`), que es posterior a este bloque, y sus gráficos (400 velas por temporalidad) sí llegan a él y
+ * al del reto diario. No llevan fechas ni precios reales, así que haría falta alinear las velas por su forma con un
+ * programa; es un límite conocido, pendiente de decisión del autor antes de publicar (revisión del 2026-11-11, hallazgo 3).
  */
 export const POR_ACTIVO_SEMANAL = 60;
 

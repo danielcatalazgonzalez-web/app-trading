@@ -40,6 +40,19 @@ export async function datosDeSesion(db: D1Database, usuario: Usuario, sesion: st
   return fila;
 }
 
+/**
+ * En un examen, que va por fecha: si queda sin contestar un setup anterior del mismo activo. El gráfico de este (hasta D1)
+ * enseñaría cómo acabó aquel, así que su «antes» espera.
+ */
+async function anteriorSinContestar(db: D1Database, sesion: string, setup: string, orden: number): Promise<boolean> {
+  const fila = await db.prepare(
+    `SELECT 1 AS si FROM sesion_setups ss JOIN setups st ON st.id = ss.setup
+     WHERE ss.sesion = ?1 AND ss.orden < ?2 AND st.activo = (SELECT activo FROM setups WHERE id = ?3)
+       AND NOT EXISTS (SELECT 1 FROM respuestas r WHERE r.sesion = ss.sesion AND r.setup = ss.setup) LIMIT 1`,
+  ).bind(sesion, orden, setup).first();
+  return fila !== null;
+}
+
 export async function entregarAntes(env: Env, usuario: Usuario, sesion: string, setup: string): Promise<Response> {
   const datos = await datosDeSesion(env.DB, usuario, sesion, setup);
   if (datos.tipo === "fondeo") {
@@ -55,6 +68,10 @@ export async function entregarAntes(env: Env, usuario: Usuario, sesion: string, 
     // reservado en un examen, un reto o un duelo abiertos: contestarlo aquí lo revelaría (auditoría del 2026-11-04,
     // §3.2.1). Con 404 la app lo salta, como un setup que ya no existe.
     throw noEncontradoPorRegla();
+  } else if (datos.tipo === "examen" && await anteriorSinContestar(env.DB, sesion, setup, datos.orden)) {
+    // con su propio código: la app espera a enviar esa respuesta (o lo salta si aquel ya no se va a contestar) y no lo
+    // confunde con el tope de descargas, que da la sesión por atascada
+    throw new ErrorHttp(403, "espera_anterior", "Responde antes el setup anterior de este activo");
   }
   const doc = await leerJsonGz<SetupAntes>(env.SETUPS, `antes/${setup}.json.gz`);
   if (datos.nivel === 2) delete doc.direccion;   // en «Dirección» el usuario elige el lado sin pista

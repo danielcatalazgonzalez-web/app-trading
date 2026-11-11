@@ -51,6 +51,8 @@ export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boo
       // o sin setups, la API dice por qué
       if (e instanceof ErrorApi && e.codigo === "sin_apodo") setSinApodo(true);
       else avisar(e instanceof ErrorApi && MOTIVOS_CREAR.includes(e.codigo) ? e.message : T.duelo.errorCrear, "aviso");
+      // sin respuesta del servidor el duelo pudo guardarse (no se repite solo): se pide la lista otra vez para que salga
+      if (e instanceof ErrorApi && (e.codigo === "red" || e.codigo === "tiempo")) cliente.misDuelos().then(setDatos).catch(() => {});
     } finally {
       setCreando(false);
     }

@@ -132,8 +132,11 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     );
   }
 
-  /** Petición con pase, renovación del pase ante 401, alta ante «sin_alta» y reintentos ante fallos pasajeros. */
-  async function pedir<T>(metodo: string, ruta: string, cuerpo: unknown, reintentos: number, aceptar: number[] = []):
+  /**
+   * Petición con pase, renovación del pase ante 401, alta ante «sin_alta» y reintentos ante fallos pasajeros. Con `creaAlgo`,
+   * si se corta la conexión o no llega la respuesta a tiempo no se repite: pudo guardarse, y saldría dos veces.
+   */
+  async function pedir<T>(metodo: string, ruta: string, cuerpo: unknown, reintentos: number, aceptar: number[] = [], creaAlgo = false):
       Promise<{ estado: number; datos: T }> {
     let forzarPase = false;
     let altaHecha = false;
@@ -158,7 +161,8 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
         if (!(e instanceof ErrorApi)) throw e;
         error = e;
       }
-      if (error.pasajero && fallos < reintentos) {
+      const pudoGuardarse = creaAlgo && (error.codigo === "red" || error.codigo === "tiempo");
+      if (error.pasajero && fallos < reintentos && !pudoGuardarse) {
         await esperar(ESPERAS_GET[Math.min(fallos, ESPERAS_GET.length - 1)]);
         fallos++;
         continue;
@@ -174,7 +178,7 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
       const r = await unaVez("POST", "/api/alta", { turnstile }, false);
       if (!r.ok) throw await aError(r);
     },
-    crearSesion: async (peticion) => (await pedir<SesionCreada>("POST", "/api/sesiones", peticion, 1)).datos,
+    crearSesion: async (peticion) => (await pedir<SesionCreada>("POST", "/api/sesiones", peticion, 1, [], true)).datos,
     antes: async (sesion, setup) =>
       (await pedir<SetupAntes>("GET", `/api/sesiones/${encodeURIComponent(sesion)}/setups/${encodeURIComponent(setup)}/antes`, undefined, 3)).datos,
     async responder(sesion, setup, decision) {
@@ -240,10 +244,10 @@ export function crearCliente(opciones: OpcionesCliente): Cliente {
     semanal: () => leer<EstadoSemanal>("/api/semanal"),
     empezarSemanal: async () => (await pedir<SesionSemanal>("POST", "/api/semanal", undefined, 1)).datos,
     clasificacionSemanal: (semana) => leer<ClasificacionSemanal>(`/api/semanal/${encodeURIComponent(semana)}`),
-    crearDuelo: async () => (await pedir<VistaDuelo>("POST", "/api/duelos", undefined, 1)).datos,
+    crearDuelo: async () => (await pedir<VistaDuelo>("POST", "/api/duelos", undefined, 1, [], true)).datos,
     duelo: (codigo) => leer<VistaDuelo>(`/api/duelos/${encodeURIComponent(codigo)}`),
     aceptarDuelo: async (codigo) => (await pedir<VistaDuelo>("POST", `/api/duelos/${encodeURIComponent(codigo)}/aceptar`, undefined, 1)).datos,
     misDuelos: () => leer<{ duelos: FilaDuelo[]; balance: { ganados: number; empatados: number; perdidos: number } }>("/api/duelos"),
-    revancha: async (codigo) => (await pedir<VistaDuelo>("POST", `/api/duelos/${encodeURIComponent(codigo)}/revancha`, undefined, 1)).datos,
+    revancha: async (codigo) => (await pedir<VistaDuelo>("POST", `/api/duelos/${encodeURIComponent(codigo)}/revancha`, undefined, 1, [], true)).datos,
   };
 }

@@ -89,7 +89,7 @@ Todas se calculan en la temporalidad de entrada. El setup ocurre al cierre de la
 **Control del tamaño del catálogo:**
 - No se genera un setup nuevo del mismo activo, estilo y estrategia mientras el anterior sigue abierto.
 - Objetivo: entre 50.000 y 100.000 setups, equilibrados por activo, estilo y estrategia. Si sobran, se muestrea.
-- Un 10 % del catálogo queda **reservado** y nunca se usa en la fase 1, para el examen certificado de la fase 2.
+- Un 10 % del catálogo queda **reservado** y nunca se usa en la fase 1, para el examen certificado de la fase 2. *(Cambiado el 2026-11-11, decisión del autor: de esa reserva salen ahora el examen y el Competitivo; el certificado tendrá que hacerse con un tramo de datos posterior.)*
   - La reserva es el **tramo más reciente** de cada activo, no una muestra al azar. Así ningún fichero público, que siempre termina en el momento de su setup, contiene velas posteriores al inicio de la reserva ni, por tanto, sus resultados.
   - Cuando se añadan meses nuevos, la reserva pasa al nuevo tramo final y la antigua puede publicarse.
 

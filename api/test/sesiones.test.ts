@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { VENTANA, elegirSetups } from "../src/sesiones";
 import {
-  TOPE_CONSULTAS, catalogo24, contarConsultas, fila, nuevaSesion, nuevoExamen, pedir, retirarCatalogo, sembrarCompletos, sembrarFilas, sembrarMes,
+  TOPE_CONSULTAS, catalogo24, contarConsultas, fila, moverGrupo, nuevaSesion, nuevoExamen, pedir, retirarCatalogo, sembrarCompletos, sembrarFilas, sembrarMes,
   token,
 } from "./ayudas";
 
@@ -175,7 +175,7 @@ describe("elegirSetups", () => {
 
 describe("Entrenar y los setups de un examen o un reto abiertos", () => {
   it("Entrenar no saca setups de un reto ni de un examen abiertos", async () => {
-    await retirarCatalogo();   // el examen saca de todo el catálogo: así solo saca de «fon11»
+    await retirarCatalogo();   // así el examen solo saca de «fon11»
     await sembrarMes({ activo: "fon10", base: 720_000, n: 40 });   // 20 días: el reto se los queda todos
     const t = await token();
     expect((await pedir("POST", "/api/fondeo", { token: t, cuerpo: { capital: 10_000, estilo: "intradia", activos: ["fon10"] } })).status).toBe(201);
@@ -184,7 +184,9 @@ describe("Entrenar y los setups de un examen o un reto abiertos", () => {
     expect(await r.json()).toMatchObject({ codigo: "sin_setups" });
 
     await sembrarCompletos(Array.from({ length: 40 }, (_, i) => fila(721_000 + i, { activo: "fon11", dificultad: "dificil" })));
+    await moverGrupo(0, 1);
     const examen = await nuevoExamen(t);
+    await moverGrupo(1, 0);
     const s = await nuevaSesion(t, { tamano: 50, filtros: { activos: ["fon11"] } });
     expect(s.setups).toHaveLength(10);
     expect(s.setups.filter((x) => examen.setups.includes(x))).toEqual([]);

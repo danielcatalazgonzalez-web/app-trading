@@ -2,7 +2,7 @@ import { periodoAnterior, periodoDe } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
-  decodificarSub, fila, idPrueba, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, sembrarFilas, token,
+  decodificarSub, fila, filaCompeticion, idPrueba, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, sembrarFilas, token,
   vaciarTablasRangos,
 } from "./ayudas";
 
@@ -190,8 +190,8 @@ describe("borrar la cuenta", () => {
 
   it("borra la puntuación y los totales del periodo en curso; los de periodos cerrados quedan sin dueño (spec del hito 8, §7.3)", async () => {
     await vaciarTablasRangos();
-    await retirarCatalogo();   // el examen saca de todo el catálogo: así solo ve estos
-    await sembrarCompletos(Array.from({ length: 30 }, (_, i) => fila(300 + i, { activo: "bor01", dificultad: "dificil" })));
+    await retirarCatalogo();   // así el examen solo ve estos
+    await sembrarCompletos(Array.from({ length: 30 }, (_, i) => filaCompeticion(300 + i, { activo: "bor01", dificultad: "dificil" })));
     const t = await token();
     const sub = decodificarSub(t);
     const subOtro = decodificarSub(await token());

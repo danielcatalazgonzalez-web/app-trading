@@ -12,11 +12,18 @@ export interface FilaSetup {
   sesion: string;
   dificultad: string;
   indicadores: string;   // JSON
-  reserva: 0 | 1 | 2;   // 0 público, 1 certificado, 2 reto diario (hito 6)
+  reserva: 0 | 1 | 2;   // 0 público, 1 examen y Competitivo (RESERVA_COMPETICION), 2 reto diario y torneo semanal
   azar: number;
   momento: string | null;   // privados (reto de fondeo): nunca salen de la API
   cierre: number | null;
 }
+
+/**
+ * El grupo del que salen el examen y el Competitivo: los setups más recientes de cada activo, que Entrenar, el reto libre y
+ * los duelos no sirven nunca. Si no, con una segunda cuenta se busca en Entrenar el mismo setup (activo, estrategia y
+ * etiquetas están a la vista y son justo sus filtros) y se ve cómo acaba antes de jugarlo (decisión del autor del 2026-11-11).
+ */
+export const RESERVA_COMPETICION = 1;
 
 /** Número pseudoaleatorio fijo (FNV-1a de 31 bits) para elegir setups al azar sin recorrer la tabla. */
 export function azarDe(id: string): number {

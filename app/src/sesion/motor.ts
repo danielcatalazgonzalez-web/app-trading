@@ -34,6 +34,7 @@ export interface EstadoMotor {
   examenCerrado: boolean;                           // el examen en curso ya está cerrado en el servidor (p. ej. desde otro dispositivo)
   sinConexion: boolean;
   ritmo: boolean;                                   // el servidor pidió ir más despacio (límite por minuto): se espera y sigue solo
+  errorEnvio: ErrorApi | null;                      // el último envío de la cola que falló sin ser un corte (se reintenta): cerrar el examen no lo espera
   pendientes: number;                               // respuestas en la cola (de esta sesión o de anteriores)
 }
 
@@ -63,6 +64,14 @@ function conCambio(s: SesionGuardada, setup: string, cambio: Partial<RespuestaGu
 /** Respuestas que el servidor ya tiene de esta sesión (las de antes, en otro dispositivo, más las enviadas desde aquí). */
 const enviadasDe = (s: SesionGuardada) =>
   (s.respondidasPrevias ?? 0) + Object.values(s.respuestas).filter((r) => r.estado === "enviada").length;
+/**
+ * Si de los setups anteriores al de la posición `p` ya no queda ninguno por contestar ni por enviar: cada uno está
+ * enviado (aquí o en otro dispositivo), saltado o fallido.
+ */
+const anterioresResueltos = (s: SesionGuardada, p: number) => s.ids.slice(0, p).every((id, i) => {
+  const r = s.respuestas[id];
+  return r ? r.estado !== "pendiente" : s.saltados.includes(id) || i < s.indice;
+});
 
 /**
  * Lógica de una sesión de entrenamiento, sin React: guarda todo en el dispositivo, mantiene descargados los
@@ -71,7 +80,7 @@ const enviadasDe = (s: SesionGuardada) =>
 export class MotorSesion {
   private estado: EstadoMotor = {
     cargado: false, fase: "sin_sesion", sesion: null, aparcadas: [], antes: {}, errorCreacion: null,
-    limiteDia: false, limiteInvitado: false, examenCerrado: false, sinConexion: false, ritmo: false, pendientes: 0,
+    limiteDia: false, limiteInvitado: false, examenCerrado: false, sinConexion: false, ritmo: false, errorEnvio: null, pendientes: 0,
   };
   private readonly oyentes = new Set<(estado: EstadoMotor) => void>();
   private readonly oyentesLlegada = new Set<(setup: string) => void>();
@@ -189,8 +198,16 @@ export class MotorSesion {
   async terminarExamen(): Promise<{ id: string; puntuacion: CambioPuntuacion | null }> {
     const s = this.estado.sesion;
     if (!s || s.tipo !== "examen") throw new Error("No hay ningún examen en curso");
+    // el tope del día o el error de antes pueden haber pasado: se prueba otra vez ya (si siguen, el servidor lo dirá)
+    if (this.estado.limiteDia || this.estado.errorEnvio) {
+      this.emitir({ limiteDia: false, errorEnvio: null });
+      this.despertar?.();
+    }
     while (this.cola.some((e) => e.sesion === s.id)) {
       if (this.estado.sinConexion) throw new ErrorApi(0, "red", "No hay conexión con el servidor");
+      // lo que no se arregla esperando se dice: sin esto, la pantalla se quedaba cargando para siempre
+      if (this.estado.limiteDia) throw new ErrorApi(429, "limite_dia", "Has llegado al máximo de setups de hoy");
+      if (this.estado.errorEnvio) throw this.estado.errorEnvio;
       const cambio = this.siguienteCambio();
       void this.enviarCola();
       await cambio;
@@ -285,6 +302,7 @@ export class MotorSesion {
 
   /** Reintenta ya los envíos y descargas pendientes (p. ej. al volver la conexión). */
   reanudar(): void {
+    if (this.estado.limiteDia) this.emitir({ limiteDia: false });   // pasa con las horas; si no ha pasado, el servidor lo dirá otra vez
     this.despertar?.();
     void this.enviarCola();
     void this.precargar();
@@ -318,7 +336,7 @@ export class MotorSesion {
         try {
           const respuesta = await this.dep.cliente.responder(envio.sesion, envio.setup, envio.decision);
           fallos = 0;
-          this.emitir({ sinConexion: false, ritmo: false });
+          this.emitir({ sinConexion: false, ritmo: false, errorEnvio: null });
           // En un examen solo llega la confirmación: el resultado se ve al cerrarlo.
           await this.quitarDeCola(envio, "ok" in respuesta ? { estado: "enviada" } : { estado: "enviada", resultado: respuesta });
           void this.precargar();
@@ -343,10 +361,12 @@ export class MotorSesion {
           if (error?.codigo === "examen_cerrado") this.emitir({ examenCerrado: true });
           if (error && ERRORES_DEFINITIVOS.includes(error.codigo)) {
             await this.quitarDeCola(envio, { estado: "fallida" });   // 400/404: ese setup no se puede resolver
+            void this.precargar();   // en un examen, el que esperaba por este ya no tiene a qué esperar
             continue;
           }
           // Sin red, sin respuesta, servidor caído, pase o alta por rehacer…: la respuesta no se pierde, se reintenta.
           if (!error || error.pasajero) this.emitir({ sinConexion: true });
+          else this.emitir({ errorEnvio: error });
           await this.dormir(ESPERAS_COLA[Math.min(fallos, ESPERAS_COLA.length - 1)]);
           fallos++;
         }
@@ -397,6 +417,7 @@ export class MotorSesion {
             this.emitir({ antes: { ...this.estado.antes, [id]: guardado } });
             continue;
           }
+          const enviadasAlPedir = enviadasDe(this.estado.sesion ?? s);
           try {
             const antes = await this.dep.cliente.antes(s.id, id);
             if (this.estado.sesion?.id !== s.id) {   // la sesión cambió mientras tanto: se descarta y se sigue con la nueva
@@ -412,7 +433,18 @@ export class MotorSesion {
               await this.saltar(id);
               continue;
             }
-            if (error?.codigo === "limite_descargas") {
+            if (error?.codigo === "espera_anterior") {
+              // En un examen: el servidor no entrega este hasta tener la respuesta de uno anterior del mismo activo.
+              const ahora = this.estado.sesion;
+              if (ahora?.id !== s.id || enviadasDe(ahora) !== enviadasAlPedir) {
+                this.repetirPrecarga = true;   // llegó tarde: mientras tanto se envió una respuesta; se pide otra vez
+              } else if (anterioresResueltos(ahora, p)) {
+                // ese anterior ya no se va a contestar (saltado o fallido): este tampoco se puede ver; el examen sigue
+                await this.saltar(id);
+                continue;
+              }
+              // si no, el anterior está en pantalla o en la cola: se pedirá al enviarse su respuesta
+            } else if (error?.codigo === "limite_descargas") {
               // El servidor cuenta menos respuestas que nosotros y nada queda por enviar: no se puede avanzar.
               if (p === this.estado.sesion?.indice && this.cola.length === 0) this.emitir({ fase: "terminada" });
             } else if (esDeRitmo(error)) {

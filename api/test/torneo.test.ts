@@ -4,6 +4,7 @@ import { filaDeReto } from "../src/fondeo";
 import type { MotivoFinal } from "@app/nucleo";
 import { anotarJugadaTorneo, cerrarTemporada, estadoTrasFinal, filaTorneo, finTemporada, temporadaActual } from "../src/torneo";
 import { pedir, sembrarMes, token, vaciarTablasRangos } from "./ayudas";
+import { RESERVA_COMPETICION as reserva } from "../src/catalogo";
 
 type InfoTorneo = { temporada: string; cierra: string; dias: number; diasMinimos: number; setups: number; setupsMinimos: number; pct: number;
   caida: number; puntos: number; puesto: number | null; total: number; motivo: string | null };
@@ -27,7 +28,7 @@ async function inscribir(o: { r?: (i: number) => number; zona?: string; n?: numb
   const t = await token({ sub: usuario });
   const activo = `tor${base}`;
   await retirarDificiles();
-  await sembrarMes({ activo, base, n: o.n ?? 60, r: o.r, dificultad: "dificil" });
+  await sembrarMes({ activo, base, n: o.n ?? 60, r: o.r, dificultad: "dificil", reserva });
   base += 100;
   const r = await pedir("POST", "/api/fondeo", { token: t, cuerpo: cuerpoTorneo(o.zona) });
   expect(r.status).toBe(201);
@@ -66,9 +67,9 @@ it("inscribirse: 100.000 $ para todos, modo torneo y la fila de la temporada con
 it("la cuenta: difíciles al azar de todos los activos y estilos, sin fáciles ni vistos, en orden de fecha", async () => {
   const usuario = crypto.randomUUID();
   const t = await token({ sub: usuario });
-  const intradia = await sembrarMes({ activo: "torm01", base: 778_000, n: 30, dificultad: "dificil" });
-  const swing = await sembrarMes({ activo: "torm02", base: 778_100, n: 30, dificultad: "dificil", estilo: "swing", desde: "2019-06-01T00:00:00Z" });
-  await sembrarMes({ activo: "torm03", base: 778_200, n: 30, dificultad: "facil" });
+  const intradia = await sembrarMes({ activo: "torm01", base: 778_000, n: 30, dificultad: "dificil", reserva });
+  const swing = await sembrarMes({ activo: "torm02", base: 778_100, n: 30, dificultad: "dificil", estilo: "swing", desde: "2019-06-01T00:00:00Z", reserva });
+  await sembrarMes({ activo: "torm03", base: 778_200, n: 30, dificultad: "facil", reserva });
   await pedir("GET", "/api/yo", { token: t });   // crea el usuario
   const vista = intradia[0].id;
   const sesion = crypto.randomUUID();
@@ -89,7 +90,7 @@ it("la cuenta: difíciles al azar de todos los activos y estilos, sin fáciles n
 
 it("no se eligen activos, estilo ni capital; la zona tiene que ser válida y hacen falta 50 difíciles sin ver", async () => {
   const t = await token();
-  await sembrarMes({ activo: "torz01", base: 779_000, n: 49, dificultad: "dificil" });
+  await sembrarMes({ activo: "torz01", base: 779_000, n: 49, dificultad: "dificil", reserva });
   const pedirTorneo = (cuerpo: Record<string, unknown>) => pedir("POST", "/api/fondeo", { token: t, cuerpo });
   for (const extra of [{ capital: 10_000 }, { estilo: "intradia" }, { activos: ["torz01"] }]) {
     expect((await pedirTorneo({ ...cuerpoTorneo(), ...extra })).status).toBe(400);
@@ -104,7 +105,7 @@ it("una inscripción por temporada, también tras perderla; un reto libre abiert
   const usuario = crypto.randomUUID();
   const t = await token({ sub: usuario });
   await sembrarMes({ activo: "torl01", base: 779_200, n: 30 });
-  await sembrarMes({ activo: "tort01", base: 779_300, n: 60, dificultad: "dificil" });
+  await sembrarMes({ activo: "tort01", base: 779_300, n: 60, dificultad: "dificil", reserva });
   const libre = await pedir("POST", "/api/fondeo", { token: t, cuerpo: { capital: 10_000, estilo: "intradia", activos: ["torl01"] } });
   expect(libre.status).toBe(201);
   const torneo = await pedir("POST", "/api/fondeo", { token: t, cuerpo: cuerpoTorneo("UTC") });

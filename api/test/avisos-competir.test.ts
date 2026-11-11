@@ -2,7 +2,7 @@ import { HORAS_DUELO, SETUPS_DUELO, fechaLocal, periodoAnterior, periodoDe } fro
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import { crearApp } from "../src/app";
-import { avisarSemanal, tareaProgramada } from "../src/avisos";
+import { PRESUPUESTO_PASADA, avisarSemanal, tareaProgramada } from "../src/avisos";
 import type { VistaDuelo } from "../src/duelos";
 import type { Env } from "../src/env";
 import {
@@ -130,7 +130,7 @@ it("con todo por hacer, cada pasada de la tarea programada cabe en el tope de co
     if (avisadosEn < 0 && await todos("avisado")) avisadosEn = k;
     if (puntuadosEn < 0 && await todos("puntuado")) puntuadosEn = k;
   }
-  expect(Math.max(...porPasada)).toBeLessThanOrEqual(TOPE_CONSULTAS);
+  expect(Math.max(...porPasada)).toBeLessThanOrEqual(PRESUPUESTO_PASADA);
   // el aviso del lunes no espera a que la tarea los puntúe a todos: cada uno puntúa también al entrar (revisión final)
   expect(avisadosEn).toBeGreaterThanOrEqual(0);
   expect(avisadosEn).toBeLessThan(puntuadosEn);

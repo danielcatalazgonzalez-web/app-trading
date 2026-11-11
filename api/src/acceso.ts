@@ -6,8 +6,9 @@ import type { Filtros } from "./sesiones";
 export const MAX_INVITADO = 20;
 export const TAMANO_INVITADO = 10;   // el invitado juega en sesiones de 10 como mucho: dos tandas
 
+/** Cuenta como mucho `MAX_INVITADO`, que es con lo único que se compara: así `GET /yo` no recorre todas las respuestas de una cuenta con miles. */
 const SQL_RESPONDIDAS =
-  "SELECT COUNT(*) AS n FROM respuestas r JOIN sesiones s ON s.id = r.sesion WHERE r.usuario = ? AND s.tipo NOT IN ('diario', 'duelo')";
+  `SELECT COUNT(*) AS n FROM (SELECT 1 FROM respuestas r JOIN sesiones s ON s.id = r.sesion WHERE r.usuario = ? AND s.tipo NOT IN ('diario', 'duelo') LIMIT ${MAX_INVITADO})`;
 
 /** Las respuestas que cuentan para el límite del invitado: las del reto diario y las de los duelos no (spec del hito 6, §6, y del hito 9, §8). */
 export async function contarRespondidas(db: D1Database, usuarioId: string): Promise<number> {

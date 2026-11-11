@@ -6,7 +6,10 @@
 import { CALIBRACION, MIN_DECISIONES_ACIERTOS, fechaUtc, normalizarApodo, periodoAnterior, periodoDe } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { beforeAll, expect, it } from "vitest";
-import { conApodo, medirFilas, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, fila, sembrarReserva, token } from "./ayudas";
+import {
+  conApodo, decodificarSub, fila, filaCompeticion, idPrueba, medirFilas, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, sembrarFilas,
+  sembrarReserva, token,
+} from "./ayudas";
 
 const N = 1000;
 const ahora = Date.now();
@@ -95,11 +98,40 @@ it("el percentil del examen no cuenta todos los exámenes completos de la histor
      SELECT 'ex' || ? || '-' || value, 'c' || (value % ${N}), 'examen', 2, '{}', ?, 30, 'terminada', 1, (value % 300) / 100.0 - 1.5 FROM json_each(?)`,
   ).bind(k, iso(ahora - 86_400_000), JSON.stringify(Array.from({ length: 20 }, (_, i) => i + k * 20)))));
   await retirarCatalogo();
-  await sembrarCompletos(Array.from({ length: 30 }, (_, i) => fila(700_000 + i, { dificultad: "dificil" })));
+  await sembrarCompletos(Array.from({ length: 30 }, (_, i) => filaCompeticion(700_000 + i, { dificultad: "dificil" })));
   const t = await token();
   const ex = await nuevoExamen(t);
   for (const s of ex.setups) expect((await responder(t, ex.id, s, "compra")).status).toBe(201);
   expect(await filasDe(`/api/sesiones/${ex.id}/revision`, t)).toBeLessThan(500);
+});
+
+it("«yo» no recorre todas las respuestas de quien lleva muchas: ese recuento solo le importa al invitado, que no pasa de 20 (medido: 2 filas por respuesta, en cada apertura)", async () => {
+  await sembrarFilas(Array.from({ length: 300 }, (_, i) => fila(740_000 + i)));
+  const t = await token();
+  const usuario = decodificarSub(t);
+  const sesion = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano, estado) VALUES (?, ?, 'entrenamiento', 1, '{}', ?, 300, 'terminada')")
+      .bind(sesion, usuario, iso(ahora - 40 * 86_400_000)),
+    env.DB.prepare(`INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada, puntua)
+                    SELECT ?, ?, id, 1, 'dudo', 1, -1, ?, 0 FROM setups WHERE activo = 'xauusd' AND id >= ? ORDER BY id LIMIT 300`)
+      .bind(usuario, sesion, iso(ahora - 40 * 86_400_000), idPrueba(740_000)),
+  ]);
+  expect(await filasDe("/api/yo", t)).toBeLessThan(60);
+});
+
+it("crear un examen o un duelo no lee la ventana entera del índice si con el principio basta (medido: unas 1.200 y 1.000 filas)", async () => {
+  await retirarCatalogo();
+  await sembrarFilas(Array.from({ length: 3000 }, (_, i) => filaCompeticion(750_000 + i, { dificultad: i % 3 ? "facil" : "dificil" })));
+  await sembrarFilas(Array.from({ length: 3000 }, (_, i) => fila(760_000 + i)));
+  const crear = async (ruta: string, t: string, cuerpo?: unknown) => {
+    const m = medirFilas();
+    const r = await pedir("POST", ruta, { token: t, cuerpo, entorno: { DB: m.db } });
+    expect(r.status).toBe(201);
+    return m.filas();
+  };
+  expect(await crear("/api/sesiones", await token(), { tipo: "examen" })).toBeLessThan(600);
+  expect(await crear("/api/duelos", (await conApodo()).t)).toBeLessThan(300);
 });
 
 it("el resultado del reto diario no cuenta todas las respuestas de sus setups", async () => {

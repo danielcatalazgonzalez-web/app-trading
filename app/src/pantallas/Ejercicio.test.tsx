@@ -357,6 +357,24 @@ describe("sesión: estados atascados (revisión final)", () => {
     expect(await screen.findByRole("heading", { name: "Límite de hoy" })).toBeInTheDocument();
   });
 
+  it("con el límite diario, al volver a la app se prueba otra vez a enviar: el tope pasa con las horas", async () => {
+    let conTope = true;
+    const responder = vi.fn(async (_s: string, setup: string) => {
+      if (conTope) throw new ErrorApi(429, "limite_dia", "…", 3600);
+      return resultadoFalso(setup);
+    });
+    renderizar("/entrenar", {
+      cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
+    expect(await screen.findByText(/Has llegado al máximo de 200 setups de hoy/)).toBeInTheDocument();
+    conTope = false;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => expect(screen.queryByText(/Has llegado al máximo de 200 setups de hoy/)).not.toBeInTheDocument());
+    expect(responder).toHaveBeenCalledTimes(2);
+  });
+
   it("«Otra sesión» no se puede pulsar dos veces mientras se crea", async () => {
     let llamadas = 0;
     renderizar("/entrenar", {
@@ -443,6 +461,25 @@ describe("ejercicio en modo examen", () => {
     await userEvent.click(within(dialogo).getByRole("button", { name: "Terminar el examen" }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/examenes/e1"));
     expect(terminarExamen).toHaveBeenCalledWith("e1");
+  });
+
+  it("si el tope del día no deja enviar las respuestas, al cerrar lo dice en vez de quedarse cargando", async () => {
+    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
+    const terminarExamen = vi.fn(async () => ({ id: "e1" }) as never);
+    renderizar("/entrenar", {
+      cliente: {
+        crearSesion: async () => ({ id: "e1", setups: [IDS[0]] }),
+        antes: async (_s, setup) => antesFalso(setup),
+        responder: async () => { throw new ErrorApi(429, "limite_dia", "…", 3600); },
+        terminarExamen,
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^No operar/ }));
+    expect(await screen.findByRole("heading", { name: "Límite de hoy" })).toBeInTheDocument();
+    expect(screen.getByText(/mañana podrás terminar el examen/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(terminarExamen).not.toHaveBeenCalled();
   });
 
   it("al responder el último, se cierra solo y lleva a la revisión", async () => {

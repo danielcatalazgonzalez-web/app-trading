@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { fila, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, token } from "./ayudas";
+import { filaCompeticion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, token } from "./ayudas";
 
 /**
  * Rehace el recuento del percentil desde las sesiones, como la migración 0016: las pruebas que meten exámenes a mano
@@ -26,7 +26,7 @@ it("posición con 50 exámenes comparables (empates a la mitad) y aislamiento en
   await env.DB.batch([examen(2, 30, 0, 0.9), examen(2, 60, 1, 0.9), examen(1, 30, 1, 0.9)]);
 
   await retirarCatalogo();
-  await sembrarCompletos(Array.from({ length: 40 }, (_, i) => fila(i + 1, { dificultad: "dificil" })));
+  await sembrarCompletos(Array.from({ length: 40 }, (_, i) => filaCompeticion(i + 1, { dificultad: "dificil" })));
   const t = await token();
   const e = await nuevoExamen(t);
   for (const s of e.setups) await responder(t, e.id, s, "compra");
@@ -42,7 +42,7 @@ it("posición con 50 exámenes comparables (empates a la mitad) y aislamiento en
 it("el recuento del percentil se suma al cerrar un examen completo y se resta al borrar la cuenta", async () => {
   await retirarCatalogo();
   await env.DB.prepare("DELETE FROM ventajas_examen").run();
-  await sembrarCompletos(Array.from({ length: 60 }, (_, i) => fila(5000 + i, { dificultad: "dificil" })));
+  await sembrarCompletos(Array.from({ length: 60 }, (_, i) => filaCompeticion(5000 + i, { dificultad: "dificil" })));
   const total = async () => (await env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM ventajas_examen WHERE nivel = 2 AND tamano = 30")
     .first<{ n: number }>())!.n;
   const [a, b] = [await token(), await token()];
@@ -54,7 +54,7 @@ it("el recuento del percentil se suma al cerrar un examen completo y se resta al
   // uno incompleto no suma
   const c = await token();
   await retirarCatalogo();
-  await sembrarCompletos(Array.from({ length: 30 }, (_, i) => fila(6000 + i, { dificultad: "dificil" })));
+  await sembrarCompletos(Array.from({ length: 30 }, (_, i) => filaCompeticion(6000 + i, { dificultad: "dificil" })));
   const incompleto = await nuevoExamen(c);
   await responder(c, incompleto.id, incompleto.setups[0], "compra");
   expect((await pedir("POST", `/api/sesiones/${incompleto.id}/terminar`, { token: c })).status).toBe(200);

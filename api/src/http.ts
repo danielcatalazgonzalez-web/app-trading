@@ -4,7 +4,7 @@ export const ID_SESION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3
 export const MAX_CUERPO = 10_000;   // bytes
 
 export type CodigoError =
-  | "peticion" | "token" | "sin_alta" | "turnstile" | "limite_descargas" | "no_encontrado" | "respondido"
+  | "peticion" | "token" | "sin_alta" | "turnstile" | "limite_descargas" | "espera_anterior" | "no_encontrado" | "respondido"
   | "sin_setups" | "limite_ritmo" | "limite_sesiones" | "limite_minuto" | "limite_dia" | "interno" | "acceso_caido"
   | "solo_registrados" | "limite_invitado" | "examen_abierto" | "examen_cerrado" | "pase_invitado"
   | "apodo_formato" | "apodo_no_permitido" | "apodo_cogido" | "apodo_plazo" | "perfil_no_disponible"

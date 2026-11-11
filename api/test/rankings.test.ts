@@ -1,4 +1,4 @@
-import { normalizarApodo, periodoAnterior, periodoDe, periodoDeClave } from "@app/nucleo";
+import { normalizarApodo, periodoAnterior, periodoDe, periodoDeClave, rangoDe } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import { tareaProgramada } from "../src/avisos";
@@ -82,6 +82,16 @@ it("Leyenda: solo los 10 primeros que sean al menos Experto", async () => {
   const rango = await (await pedir("GET", "/api/yo/rango", { token: jugadores[0].t })).json<{ leyenda: boolean }>();
   expect(rango.leyenda).toBe(true);
   expect((await (await pedir("GET", "/api/yo/rango", { token: jugadores[11].t })).json<{ leyenda: boolean }>()).leyenda).toBe(false);
+});
+
+it("Leyenda sale de la puntuación que se enseña, la redondeada: a medio punto del corte, la lista y «Tu rango» dicen lo mismo", async () => {
+  expect(rangoDe(1887).rango).toBe("experto");
+  expect(rangoDe(1886.6).rango).toBe("avanzado");
+  const j = await jugador();
+  await puntuar(j.id, 1886.6);   // se enseña 1887
+  const { cuerpo } = await ranking(j.t, "puntuacion");
+  expect(cuerpo!.filas[0]).toMatchObject({ apodo: j.apodo, cifra: 1887, leyenda: true });
+  expect((await (await pedir("GET", "/api/yo/rango", { token: j.t })).json<{ leyenda: boolean }>()).leyenda).toBe(true);
 });
 
 it("competitivo: ordena por puntos (rentabilidad − ½ caída), el perdido no sale y al cerrar hacen falta 50 setups en 10 días", async () => {

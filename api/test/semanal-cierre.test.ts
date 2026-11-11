@@ -1,6 +1,8 @@
 import { type DecisionRevelada, SETUPS_SEMANAL, periodoAnterior, periodoDe, periodoDeClave } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
+import { PRESUPUESTO_PASADA, tareaProgramada } from "../src/avisos";
+import type { Env } from "../src/env";
 import { cerrarSemanal, puntuarSemanal, type ClasificacionSemanal } from "../src/semanal";
 import { TOPE_CONSULTAS, conApodo, contarConsultas, pedir, responder, sembrarSemanal, vaciarTablasRangos } from "./ayudas";
 
@@ -121,6 +123,22 @@ it("el cierre es idempotente", async () => {
   expect(await cerrarSemanal(env, SEMANA, TRAS_EL_FIN - 120_000)).toBe(false);   // ni antes del fin
   expect(await cuenta("SELECT COUNT(*) AS n FROM respuestas")).toBe(respuestas);
   expect(await cuenta("SELECT COUNT(*) AS n FROM medallas")).toBe(1);
+});
+
+it("en cada pasada la tarea puntúa a todos los que caben en su presupuesto, no a uno solo (con 96 pasadas al día, a más de 672 por semana no llegaba)", async () => {
+  await preparar();
+  for (let i = 0; i < 5; i++) await juega(["compra", "venta"]);
+  await cerrar();
+  const pasada = async (k: number) => {
+    const { db, consultas } = contarConsultas();
+    await tareaProgramada({ ...env, DB: db } as unknown as Env, TRAS_EL_FIN + k * 900_000, (async () => new Response(null, { status: 201 })) as typeof fetch);
+    expect(consultas()).toBeLessThanOrEqual(PRESUPUESTO_PASADA);
+  };
+  const puntuados = () => cuenta("SELECT COUNT(*) AS n FROM semanal_participantes WHERE puntuado = 1");
+  await pasada(1);   // la primera tras el cierre gasta su presupuesto en lo demás (temporada, avisos)
+  const antes = await puntuados();
+  await pasada(2);
+  expect(await puntuados() - antes).toBeGreaterThanOrEqual(2);
 });
 
 it("tras el cierre, el torneo puntúa como el examen, por la tarea en tandas o por la primera petición del usuario, sin puntuar dos veces", async () => {

@@ -130,6 +130,7 @@ export const T = {
     seguir: "Seguir respondiendo",
     cerrando: "Cerrando el examen…",
     errorCerrar: "No se pudo cerrar el examen: no hay conexión. Tus respuestas están guardadas; inténtalo de nuevo.",
+    limiteCerrar: "Has llegado al máximo de 200 setups de hoy y aún faltan respuestas por enviar. Están guardadas en este dispositivo: mañana podrás terminar el examen.",
   },
   candados: {
     nivel2: "Regístrate gratis para usar el nivel 2",
@@ -716,7 +717,7 @@ export const T = {
     perdida: "Perdida",
     caida: (pct: string) => `caída ${pct}`,
     ayudaTorneo: "Puntos: tu rentabilidad menos la mitad de tu peor caída (lo máximo que bajó tu saldo desde el más alto). Al cerrar la temporada solo cuentan quienes jugaron 50 setups en 10 días distintos.",
-    ayudaAciertos: `Tus respuestas buenas en los exámenes y el torneo del mes: comprar si ganaba la compra, vender si ganaba la venta y no operar si no ganaba ninguna. Al azar se acierta un ${Math.round(PCT_AZAR_NIVEL2)} %, así que un 50 % es muy bueno. Hacen falta ${MIN_DECISIONES_ACIERTOS} decisiones de examen o del torneo en el mes.`,
+    ayudaAciertos: `Tus respuestas buenas en los exámenes y el torneo del mes: comprar si ganaba la compra, vender si ganaba la venta y no operar si no ganaba ninguna. Al azar se acierta un ${Math.round(PCT_AZAR_NIVEL2)} %, así que un 50 % es muy bueno. Hacen falta ${MIN_DECISIONES_ACIERTOS} decisiones de examen o del torneo en el mes. Cada decisión cuenta en el mes en que terminas el examen o en que cierra el torneo.`,
     queEs: "¿Qué es?",
     cargando: "Cargando el ranking",
     error: "No se pudo cargar el ranking.",

@@ -66,7 +66,7 @@ const COLUMNAS: Record<keyof Filtros, string> = {
 };
 
 /** Filas del índice que mira cada activo en un tramo cuando los filtros eligen activos (spec del hito 10, §8 bis). */
-export const porActivo = (k: number) => Math.ceil(VENTANA / k);
+export const porActivo = (k: number, ventana = VENTANA) => Math.ceil(ventana / k);
 
 /** Distancia desde el punto de partida, dando la vuelta al final: ordena juntos los tramos de varios activos. */
 export const distanciaDesde = (inicio: number) => (azar: number) => (azar - inicio + 2 ** 31) % 2 ** 31;
