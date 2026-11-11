@@ -268,7 +268,7 @@ const competiciones: PaginaLegal = {
       id: "rankings", titulo: "Rankings",
       lista: [
         `Puntuación: de la temporada. Sales si terminaste la calibración y jugaste en los últimos 30 días. Los ${LEYENDAS} primeros que sean al menos Experto son Leyenda.`,
-        `% de aciertos: del mes, con lo que aciertas en el examen y el torneo. Hacen falta ${MIN_DECISIONES_ACIERTOS} decisiones en el mes. Al azar se acierta un 33 %.`,
+        `% de aciertos: del mes, con lo que aciertas en el examen y el torneo. Hacen falta ${MIN_DECISIONES_ACIERTOS} decisiones en el mes; cada una cuenta en el mes en que terminas el examen o en que cierra el torneo. Al azar se acierta un 33 %.`,
         "Competitivo: el ranking del reto de fondeo Competitivo (más abajo).",
       ],
       parrafos: [],

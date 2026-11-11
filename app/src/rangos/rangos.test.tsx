@@ -133,6 +133,8 @@ describe("Rankings", () => {
     const ayuda = screen.getByText(/Al azar se acierta un 33\s%/);
     expect(ayuda).toHaveTextContent(/90 decisiones de examen/);
     expect(ayuda).toHaveTextContent(/un 50\s% es muy bueno/);
+    // el mes que cuenta es el del cierre, no el de la respuesta (un examen empezado el 31 y acabado el 1 va al mes nuevo)
+    expect(ayuda).toHaveTextContent("Cada decisión cuenta en el mes en que terminas el examen o en que cierra el torneo.");
   });
 
   it("puntuación: sin ningún examen tu fila lo pide; calibrando, dice los setups de examen que faltan (Review Focus 1)", async () => {
