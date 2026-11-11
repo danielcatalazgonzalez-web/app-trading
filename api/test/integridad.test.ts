@@ -221,6 +221,13 @@ it("el examen va por fecha: un setup posterior nunca sale antes que uno anterior
   expect(ex.setups).toEqual(porFecha);
 });
 
+it("un setup sin fecha va el último del examen: su gráfico no puede enseñar cómo acabó uno que aún no se ha contestado", async () => {
+  const porFecha = await examenConFechas();
+  await env.DB.prepare("UPDATE setups SET momento = NULL WHERE id = ?").bind(porFecha[12]).run();
+  const ex = await nuevoExamen(await token());
+  expect(ex.setups).toEqual([...porFecha.slice(0, 12), ...porFecha.slice(13), porFecha[12]]);
+});
+
 it("el «antes» de un setup no se entrega mientras haya otro anterior del mismo activo sin contestar: enseñaría cómo acabó", async () => {
   const porFecha = await examenConFechas([2, 3]);
   const t = await token();

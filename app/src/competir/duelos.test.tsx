@@ -194,6 +194,22 @@ describe("retar y la tarjeta de duelos", () => {
     expect(router.state.location.pathname).toBe("/duelo/nuevoduelonuevo2");
   });
 
+  it("si se corta la conexión al crear el duelo, la lista se vuelve a pedir: si se guardó, sale y no se crea otro", async () => {
+    const crearDuelo = vi.fn(async () => { throw new ErrorApi(0, "red", "No hay conexión con el servidor"); });
+    const guardado = fila({ codigo: "otroduelootroduel", otro: null, rol: "retador", otroTerminado: false, tuTerminado: true });
+    const misDuelos = vi.fn()
+      .mockResolvedValueOnce({ duelos: [], balance: { ganados: 0, empatados: 0, perdidos: 0 } })
+      .mockResolvedValue({ duelos: [guardado], balance: { ganados: 0, empatados: 0, perdidos: 0 } });
+    renderizar("/competir", { cliente: {
+      semanal: async () => { throw new Error("sin red"); }, rango: async () => { throw new Error("sin red"); }, miFila: async () => { throw new Error("sin red"); },
+      misDuelos, crearDuelo,
+    } });
+    const tarjeta = (await screen.findByRole("heading", { name: "Duelos" })).closest("section")!;
+    await userEvent.click(within(tarjeta).getByRole("button", { name: "Retar a alguien" }));
+    expect(await within(tarjeta).findByRole("link", { name: /Esperando rival/ })).toHaveAttribute("href", "/duelo/otroduelootroduel");
+    expect(crearDuelo).toHaveBeenCalledTimes(1);
+  });
+
   it("«Retar a alguien» dice por qué no se pudo: sin apodo, con 10 abiertos o sin setups (revisión final)", async () => {
     const crearDuelo = vi.fn(async () => { throw new ErrorApi(403, "sin_apodo", "Elige un apodo para retar a alguien"); });
     renderizar("/competir", { cliente: {

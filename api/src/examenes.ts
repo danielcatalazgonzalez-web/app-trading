@@ -105,7 +105,8 @@ export async function elegirExamen(db: D1Database, usuarioId: string, inicio: nu
   const dificiles = await elegir("dificil", TAMANO_EXAMEN);
   const ids = dificiles.length < TAMANO_EXAMEN ? [...dificiles, ...await elegir("media", TAMANO_EXAMEN - dificiles.length)] : dificiles;
   if (ids.length < TAMANO_EXAMEN) return ids;
-  const { results } = await db.prepare(`SELECT id FROM setups WHERE id IN (${ids.map(() => "?").join(", ")}) ORDER BY momento, id`)
+  // uno sin fecha (no hay ninguno en el catálogo), al final: no se sabe a cuáles enseñaría
+  const { results } = await db.prepare(`SELECT id FROM setups WHERE id IN (${ids.map(() => "?").join(", ")}) ORDER BY momento IS NULL, momento, id`)
     .bind(...ids).all<{ id: string }>();
   return results.map((f) => f.id);
 }
