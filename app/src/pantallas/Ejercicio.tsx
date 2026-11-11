@@ -4,6 +4,7 @@ import { AnimatePresence } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
 import { Navigate, useNavigate } from "react-router";
+import { ErrorApi } from "../api/cliente";
 import type { Decision, Nivel } from "../api/tipos";
 import { useAvisar } from "../componentes/Avisos";
 import { BarraDecision } from "../componentes/BarraDecision";
@@ -61,7 +62,7 @@ export function Ejercicio() {
   const seccion = useRef<HTMLElement>(null);
   const [confirmar, setConfirmar] = useState(false);
   const [abandonar, setAbandonar] = useState(false);
-  const [cierre, setCierre] = useState<"cerrando" | "error" | null>(null);
+  const [cierre, setCierre] = useState<"cerrando" | "error" | "limite" | null>(null);
   const navegar = useNavigate();
 
   const s = estado.sesion;
@@ -110,8 +111,8 @@ export function Ejercicio() {
     try {
       const { id: idExamen, puntuacion } = await motor.terminarExamen();
       navegar(`/examenes/${idExamen}`, { replace: true, state: { puntuacion } });
-    } catch {
-      setCierre("error");
+    } catch (e) {
+      setCierre(e instanceof ErrorApi && e.codigo === "limite_dia" ? "limite" : "error");
     }
   }, [motor, navegar]);
 
@@ -150,6 +151,10 @@ export function Ejercicio() {
   if (!estado.cargado) return <Cargando forma="ejercicio" etiqueta={T.ejercicio.cargando} />;
   // Mientras se cierra el examen el motor ya no tiene sesión: esta pantalla manda hasta ir a la revisión.
   if (cierre === "cerrando" || (examenAcabado && cierre === null)) return <Cargando etiqueta={T.examen.cerrando} />;
+  if (cierre === "limite") {
+    return <Vacio icono={CalendarClock} titulo={T.ejercicio.limiteDiaTitulo} texto={T.examen.limiteCerrar}
+      accion={<Boton variante="tinta" onClick={() => void cerrarExamen()}>{T.comun.reintentar}</Boton>} />;
+  }
   if (cierre === "error") {
     return <Vacio icono={WifiOff} titulo={T.ejercicio.sinConexionTitulo} texto={T.examen.errorCerrar}
       accion={<Boton variante="tinta" onClick={() => void cerrarExamen()}>{T.comun.reintentar}</Boton>} />;

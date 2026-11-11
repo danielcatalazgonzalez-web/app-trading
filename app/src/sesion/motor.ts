@@ -34,6 +34,7 @@ export interface EstadoMotor {
   examenCerrado: boolean;                           // el examen en curso ya está cerrado en el servidor (p. ej. desde otro dispositivo)
   sinConexion: boolean;
   ritmo: boolean;                                   // el servidor pidió ir más despacio (límite por minuto): se espera y sigue solo
+  errorEnvio: ErrorApi | null;                      // el último envío de la cola que falló sin ser un corte (se reintenta): cerrar el examen no lo espera
   pendientes: number;                               // respuestas en la cola (de esta sesión o de anteriores)
 }
 
@@ -71,7 +72,7 @@ const enviadasDe = (s: SesionGuardada) =>
 export class MotorSesion {
   private estado: EstadoMotor = {
     cargado: false, fase: "sin_sesion", sesion: null, aparcadas: [], antes: {}, errorCreacion: null,
-    limiteDia: false, limiteInvitado: false, examenCerrado: false, sinConexion: false, ritmo: false, pendientes: 0,
+    limiteDia: false, limiteInvitado: false, examenCerrado: false, sinConexion: false, ritmo: false, errorEnvio: null, pendientes: 0,
   };
   private readonly oyentes = new Set<(estado: EstadoMotor) => void>();
   private readonly oyentesLlegada = new Set<(setup: string) => void>();
@@ -189,8 +190,16 @@ export class MotorSesion {
   async terminarExamen(): Promise<{ id: string; puntuacion: CambioPuntuacion | null }> {
     const s = this.estado.sesion;
     if (!s || s.tipo !== "examen") throw new Error("No hay ningún examen en curso");
+    // el tope del día o el error de antes pueden haber pasado: se prueba otra vez ya (si siguen, el servidor lo dirá)
+    if (this.estado.limiteDia || this.estado.errorEnvio) {
+      this.emitir({ limiteDia: false, errorEnvio: null });
+      this.despertar?.();
+    }
     while (this.cola.some((e) => e.sesion === s.id)) {
       if (this.estado.sinConexion) throw new ErrorApi(0, "red", "No hay conexión con el servidor");
+      // lo que no se arregla esperando se dice: sin esto, la pantalla se quedaba cargando para siempre
+      if (this.estado.limiteDia) throw new ErrorApi(429, "limite_dia", "Has llegado al máximo de setups de hoy");
+      if (this.estado.errorEnvio) throw this.estado.errorEnvio;
       const cambio = this.siguienteCambio();
       void this.enviarCola();
       await cambio;
@@ -285,6 +294,7 @@ export class MotorSesion {
 
   /** Reintenta ya los envíos y descargas pendientes (p. ej. al volver la conexión). */
   reanudar(): void {
+    if (this.estado.limiteDia) this.emitir({ limiteDia: false });   // pasa con las horas; si no ha pasado, el servidor lo dirá otra vez
     this.despertar?.();
     void this.enviarCola();
     void this.precargar();
@@ -318,7 +328,7 @@ export class MotorSesion {
         try {
           const respuesta = await this.dep.cliente.responder(envio.sesion, envio.setup, envio.decision);
           fallos = 0;
-          this.emitir({ sinConexion: false, ritmo: false });
+          this.emitir({ sinConexion: false, ritmo: false, errorEnvio: null });
           // En un examen solo llega la confirmación: el resultado se ve al cerrarlo.
           await this.quitarDeCola(envio, "ok" in respuesta ? { estado: "enviada" } : { estado: "enviada", resultado: respuesta });
           void this.precargar();
@@ -347,6 +357,7 @@ export class MotorSesion {
           }
           // Sin red, sin respuesta, servidor caído, pase o alta por rehacer…: la respuesta no se pierde, se reintenta.
           if (!error || error.pasajero) this.emitir({ sinConexion: true });
+          else this.emitir({ errorEnvio: error });
           await this.dormir(ESPERAS_COLA[Math.min(fallos, ESPERAS_COLA.length - 1)]);
           fallos++;
         }

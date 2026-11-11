@@ -130,6 +130,7 @@ export const T = {
     seguir: "Seguir respondiendo",
     cerrando: "Cerrando el examen…",
     errorCerrar: "No se pudo cerrar el examen: no hay conexión. Tus respuestas están guardadas; inténtalo de nuevo.",
+    limiteCerrar: "Has llegado al máximo de 200 setups de hoy y aún faltan respuestas por enviar. Están guardadas en este dispositivo: mañana podrás terminar el examen.",
   },
   candados: {
     nivel2: "Regístrate gratis para usar el nivel 2",

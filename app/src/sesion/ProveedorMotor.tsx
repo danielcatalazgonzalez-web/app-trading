@@ -15,8 +15,16 @@ export function ProveedorMotor({ children, crear = crearPorDefecto }: { children
   useEffect(() => {
     void motor.cargar();
     const alVolver = () => motor.reanudar();
+    // el tope del día pasa con las horas, sin ningún aviso: al volver a la app se prueba otra vez
+    const alVerse = () => {
+      if (document.visibilityState === "visible" && motor.obtener().limiteDia) motor.reanudar();
+    };
     window.addEventListener("online", alVolver);
-    return () => window.removeEventListener("online", alVolver);
+    document.addEventListener("visibilitychange", alVerse);
+    return () => {
+      window.removeEventListener("online", alVolver);
+      document.removeEventListener("visibilitychange", alVerse);
+    };
   }, [motor]);
   return <Contexto.Provider value={{ motor, estado }}>{children}</Contexto.Provider>;
 }

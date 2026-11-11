@@ -257,6 +257,73 @@ describe("motor de sesión", () => {
     await expect(m.terminarExamen()).rejects.toMatchObject({ codigo: "red" });
   });
 
+  /** Cerrar el examen con un límite de tiempo: si se queda esperando, da «colgado» en vez de agotar el tiempo de la prueba. */
+  const cerrarSinColgarse = (m: MotorSesion) =>
+    Promise.race([m.terminarExamen().catch((e: unknown) => e), new Promise((listo) => setTimeout(() => listo("colgado"), 200))]);
+
+  it("terminarExamen con el tope del día lo dice (no se queda cargando) y las respuestas siguen guardadas", async () => {
+    const f = clienteFalso();
+    f.fallarSiempre(new ErrorApi(429, "limite_dia", "Has llegado al máximo de setups de hoy"));
+    const cliente = { ...f.cliente, crearSesion: async () => ({ id: "e1", setups: ["a", "b"] }) };
+    const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ tipo: "examen" });
+    await m.responder("dudo");
+    await hasta(() => m.obtener().limiteDia);
+    expect(await cerrarSinColgarse(m)).toMatchObject({ codigo: "limite_dia" });
+    expect(m.obtener()).toMatchObject({ pendientes: 1, fase: "en_curso", sesion: { id: "e1" } });
+  });
+
+  it("terminarExamen vuelve a probar: pasado el tope del día, manda lo que quedaba y cierra", async () => {
+    const f = clienteFalso();
+    f.fallarSiempre(new ErrorApi(429, "limite_dia", "Has llegado al máximo de setups de hoy"));
+    const cliente = { ...f.cliente, crearSesion: async () => ({ id: "e1", setups: ["a", "b"] }), terminarExamen: async () => ({}) as never };
+    const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ tipo: "examen" });
+    await m.responder("dudo");
+    expect(await cerrarSinColgarse(m)).toMatchObject({ codigo: "limite_dia" });
+    f.fallarSiempre(null);
+    expect(await cerrarSinColgarse(m)).toEqual({ id: "e1", puntuacion: null });
+    expect(m.obtener()).toMatchObject({ pendientes: 0, fase: "sin_sesion", limiteDia: false });
+  });
+
+  it("terminarExamen con un error que no es de red tampoco se queda esperando", async () => {
+    const f = clienteFalso();
+    f.fallarSiempre(new ErrorApi(403, "prohibido", "No puedes hacer esto"));
+    const cliente = { ...f.cliente, crearSesion: async () => ({ id: "e1", setups: ["a"] }) };
+    const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ tipo: "examen" });
+    await m.responder("dudo");
+    expect(await cerrarSinColgarse(m)).toMatchObject({ codigo: "prohibido" });
+  });
+
+  it("volver a la app reintenta lo que el tope del día había parado", async () => {
+    const f = clienteFalso();
+    f.fallarSiempre(new ErrorApi(429, "limite_dia", "Has llegado al máximo de setups de hoy"));
+    const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    await m.responder("dudo");
+    await hasta(() => m.obtener().limiteDia);
+    f.fallarSiempre(null);
+    m.reanudar();
+    await hasta(() => m.obtener().pendientes === 0);
+    expect(m.obtener().limiteDia).toBe(false);
+  });
+
+  it("examen: un setup que el servidor aún no entrega (uno anterior del mismo activo sin enviar) se pide al enviar la respuesta", async () => {
+    const f = clienteFalso();
+    f.erroresAntes.set("b", new ErrorApi(403, "limite_descargas", "Responde los setups que ya tienes antes de descargar más"));
+    const cliente = { ...f.cliente, crearSesion: async () => ({ id: "e1", setups: ["a", "b"] }), responder: async () => ({ ok: true as const }) };
+    const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ tipo: "examen" });
+    await hasta(() => f.llamadas.antes.includes("b"));
+    expect(m.obtener().fase).toBe("en_curso");
+    expect(m.obtener().antes.b).toBeUndefined();
+    f.erroresAntes.delete("b");
+    await m.responder("compra");
+    await hasta(() => !!m.obtener().antes.b);
+    expect(m.obtener().fase).toBe("en_curso");
+  });
+
   it("continuarExamen rehace la sesión en el primer setup sin responder", async () => {
     const f = clienteFalso();
     const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
