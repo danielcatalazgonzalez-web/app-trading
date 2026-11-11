@@ -66,6 +66,8 @@ async function hasta(condicion: () => boolean) {
 }
 const esperarNunca = () => new Promise<void>(() => {});   // la cola queda dormida hasta reanudar()
 const RED = new ErrorApi(0, "red", "sin red");
+/** El «antes» de un examen que espera a que se conteste uno anterior del mismo activo. */
+const ESPERA = new ErrorApi(403, "espera_anterior", "Responde antes el setup anterior de este activo");
 
 describe("motor de sesión", () => {
   it("al empezar crea la sesión y descarga los 5 primeros setups (no más)", async () => {
@@ -311,16 +313,82 @@ describe("motor de sesión", () => {
 
   it("examen: un setup que el servidor aún no entrega (uno anterior del mismo activo sin enviar) se pide al enviar la respuesta", async () => {
     const f = clienteFalso();
-    f.erroresAntes.set("b", new ErrorApi(403, "limite_descargas", "Responde los setups que ya tienes antes de descargar más"));
+    f.erroresAntes.set("b", ESPERA);
     const cliente = { ...f.cliente, crearSesion: async () => ({ id: "e1", setups: ["a", "b"] }), responder: async () => ({ ok: true as const }) };
     const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
     await m.empezar({ tipo: "examen" });
     await hasta(() => f.llamadas.antes.includes("b"));
+    for (let i = 0; i < 5; i++) await pausa();
     expect(m.obtener().fase).toBe("en_curso");
     expect(m.obtener().antes.b).toBeUndefined();
+    expect(m.obtener().sesion?.saltados).toEqual([]);   // el anterior está en pantalla, sin contestar: se espera, no se salta
     f.erroresAntes.delete("b");
     await m.responder("compra");
     await hasta(() => !!m.obtener().antes.b);
+    expect(m.obtener().fase).toBe("en_curso");
+  });
+
+  it("examen: si la espera llega tarde, con la respuesta anterior ya enviada, no da el examen por terminado: lo pide otra vez", async () => {
+    const f = clienteFalso();
+    // el «antes» de b se pide a la vez que se envía la respuesta de a, y el servidor lo mira antes de guardarla
+    let rechazarB: (e: ErrorApi) => void = () => {};
+    let confirmarA: () => void = () => {};
+    let pedidasB = 0;
+    const cliente: Cliente = {
+      ...f.cliente,
+      crearSesion: async () => ({ id: "e1", setups: ["a", "b", "c"] }),
+      responder: () => new Promise((si) => { confirmarA = () => si({ ok: true as const }); }),
+      antes: async (_s, setup) => {
+        if (setup !== "b") return antesFalso(setup);
+        pedidasB++;
+        if (pedidasB === 1) throw ESPERA;                                          // al empezar: a está sin contestar
+        if (pedidasB === 2) return new Promise((_, no) => { rechazarB = no; });   // en vuelo mientras llega la respuesta de a
+        return antesFalso(setup);
+      },
+    };
+    const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ tipo: "examen" });
+    const avisos: string[] = [];   // ni «terminada» ni «sin conexión» en ningún momento
+    m.suscribir((e) => { if (e.fase !== "en_curso" || e.sinConexion) avisos.push(e.sinConexion ? "sin conexión" : e.fase); });
+    await hasta(() => pedidasB === 1);
+    await m.responder("compra");
+    await m.siguiente();   // el examen pasa al siguiente sin esperar al servidor
+    await hasta(() => pedidasB === 2);
+    confirmarA();
+    await hasta(() => m.obtener().sesion?.respuestas.a?.estado === "enviada" && m.obtener().pendientes === 0);
+    rechazarB(ESPERA);
+    await hasta(() => !!m.obtener().antes.b);
+    expect(avisos).toEqual([]);
+    expect(m.obtener().sesion?.saltados).toEqual([]);
+    expect(m.actual()).toBe("b");
+  });
+
+  it("examen: si el anterior del mismo activo no se pudo descargar (404), el que espera por él se salta y el examen sigue", async () => {
+    const f = clienteFalso();
+    f.erroresAntes.set("a", new ErrorApi(404, "no_encontrado", "No encontrado"));
+    f.erroresAntes.set("b", ESPERA);
+    const cliente = { ...f.cliente, crearSesion: async () => ({ id: "e1", setups: ["a", "b", "c"] }), responder: async () => ({ ok: true as const }) };
+    const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ tipo: "examen" });
+    await hasta(() => !!m.obtener().antes.c);
+    expect(m.obtener().sesion?.saltados).toEqual(["a", "b"]);
+    expect(m.actual()).toBe("c");
+    expect(m.obtener().fase).toBe("en_curso");
+  });
+
+  it("examen: si la respuesta del anterior no se pudo guardar (400), el que espera por él se salta y el examen sigue", async () => {
+    const f = clienteFalso();
+    f.erroresAntes.set("b", ESPERA);
+    const cliente = { ...f.cliente, crearSesion: async () => ({ id: "e1", setups: ["a", "b", "c"] }),
+      responder: async (_s: string, setup: string) => { if (setup === "a") throw new ErrorApi(400, "peticion", "Petición no válida"); return { ok: true as const }; } };
+    const m = new MotorSesion({ cliente, almacen: almacenMemoria(), esperar: esperarNunca });
+    await m.empezar({ tipo: "examen" });
+    await hasta(() => f.llamadas.antes.includes("b"));
+    await m.responder("compra");
+    await m.siguiente();
+    await hasta(() => m.obtener().sesion?.respuestas.a?.estado === "fallida");
+    await hasta(() => m.actual() === "c" && !!m.obtener().antes.c);
+    expect(m.obtener().sesion?.saltados).toEqual(["b"]);
     expect(m.obtener().fase).toBe("en_curso");
   });
 

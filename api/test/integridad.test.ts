@@ -232,7 +232,7 @@ it("el «antes» de un setup no se entrega mientras haya otro anterior del mismo
   expect((await antes(ex.setups[4])).status).toBe(200);
   const r = await antes(ex.setups[3]);
   expect(r.status).toBe(403);
-  expect(await r.json()).toMatchObject({ codigo: "limite_descargas" });
+  expect(await r.json()).toMatchObject({ codigo: "espera_anterior" });
   expect((await responder(t, ex.id, ex.setups[2], "compra")).status).toBe(201);
   expect((await antes(ex.setups[3])).status).toBe(200);
 });

@@ -406,6 +406,7 @@ Mientras tanto se ve «Preparando tu cuenta…».
 | `sin_setups` (422) | Estado vacío de 5.3 |
 | `limite_sesiones` (429) | «Has creado muchas sesiones seguidas. Podrás crear otra en X min.» |
 | `limite_descargas` (403) | No se muestra; la app espera a que se registre una respuesta |
+| `espera_anterior` (403) | *(Añadido el 2026-11-11.)* Solo en el examen: ese setup espera a que se conteste uno anterior del mismo activo. No se muestra; la app lo pide otra vez al enviar esa respuesta, o lo salta si aquel ya no se va a contestar |
 | `acceso_caido` (503) | «El servicio de acceso no responde. Inténtalo en un momento.» (sin cerrar la sesión) |
 | `interno` (500), red | «No hay conexión con el servidor» + «Reintentar» |
 

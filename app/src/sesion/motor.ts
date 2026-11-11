@@ -64,6 +64,14 @@ function conCambio(s: SesionGuardada, setup: string, cambio: Partial<RespuestaGu
 /** Respuestas que el servidor ya tiene de esta sesión (las de antes, en otro dispositivo, más las enviadas desde aquí). */
 const enviadasDe = (s: SesionGuardada) =>
   (s.respondidasPrevias ?? 0) + Object.values(s.respuestas).filter((r) => r.estado === "enviada").length;
+/**
+ * Si de los setups anteriores al de la posición `p` ya no queda ninguno por contestar ni por enviar: cada uno está
+ * enviado (aquí o en otro dispositivo), saltado o fallido.
+ */
+const anterioresResueltos = (s: SesionGuardada, p: number) => s.ids.slice(0, p).every((id, i) => {
+  const r = s.respuestas[id];
+  return r ? r.estado !== "pendiente" : s.saltados.includes(id) || i < s.indice;
+});
 
 /**
  * Lógica de una sesión de entrenamiento, sin React: guarda todo en el dispositivo, mantiene descargados los
@@ -353,6 +361,7 @@ export class MotorSesion {
           if (error?.codigo === "examen_cerrado") this.emitir({ examenCerrado: true });
           if (error && ERRORES_DEFINITIVOS.includes(error.codigo)) {
             await this.quitarDeCola(envio, { estado: "fallida" });   // 400/404: ese setup no se puede resolver
+            void this.precargar();   // en un examen, el que esperaba por este ya no tiene a qué esperar
             continue;
           }
           // Sin red, sin respuesta, servidor caído, pase o alta por rehacer…: la respuesta no se pierde, se reintenta.
@@ -408,6 +417,7 @@ export class MotorSesion {
             this.emitir({ antes: { ...this.estado.antes, [id]: guardado } });
             continue;
           }
+          const enviadasAlPedir = enviadasDe(this.estado.sesion ?? s);
           try {
             const antes = await this.dep.cliente.antes(s.id, id);
             if (this.estado.sesion?.id !== s.id) {   // la sesión cambió mientras tanto: se descarta y se sigue con la nueva
@@ -423,7 +433,18 @@ export class MotorSesion {
               await this.saltar(id);
               continue;
             }
-            if (error?.codigo === "limite_descargas") {
+            if (error?.codigo === "espera_anterior") {
+              // En un examen: el servidor no entrega este hasta tener la respuesta de uno anterior del mismo activo.
+              const ahora = this.estado.sesion;
+              if (ahora?.id !== s.id || enviadasDe(ahora) !== enviadasAlPedir) {
+                this.repetirPrecarga = true;   // llegó tarde: mientras tanto se envió una respuesta; se pide otra vez
+              } else if (anterioresResueltos(ahora, p)) {
+                // ese anterior ya no se va a contestar (saltado o fallido): este tampoco se puede ver; el examen sigue
+                await this.saltar(id);
+                continue;
+              }
+              // si no, el anterior está en pantalla o en la cola: se pedirá al enviarse su respuesta
+            } else if (error?.codigo === "limite_descargas") {
               // El servidor cuenta menos respuestas que nosotros y nada queda por enviar: no se puede avanzar.
               if (p === this.estado.sesion?.indice && this.cola.length === 0) this.emitir({ fase: "terminada" });
             } else if (esDeRitmo(error)) {

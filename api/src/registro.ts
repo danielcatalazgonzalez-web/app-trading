@@ -8,7 +8,7 @@ const USO_NORMAL = new Set([409, 422]);   // ya respondido y sin setups: no son 
  * fuera de fecha) y un pase caducado, que la app renueva sola. Los 404 de una regla del juego llegan con `usoNormal`.
  */
 const CODIGOS_DE_USO_NORMAL = new Set<CodigoError>([
-  "sin_alta", "solo_registrados", "limite_invitado", "limite_descargas", "sin_apodo", "oculto", "no_es_para_ti", "token_caducado",
+  "sin_alta", "solo_registrados", "limite_invitado", "limite_descargas", "espera_anterior", "sin_apodo", "oculto", "no_es_para_ti", "token_caducado",
   "perfil_no_disponible", "fecha_fuera",
 ]);
 

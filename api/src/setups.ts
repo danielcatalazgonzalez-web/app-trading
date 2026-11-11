@@ -69,7 +69,9 @@ export async function entregarAntes(env: Env, usuario: Usuario, sesion: string, 
     // §3.2.1). Con 404 la app lo salta, como un setup que ya no existe.
     throw noEncontradoPorRegla();
   } else if (datos.tipo === "examen" && await anteriorSinContestar(env.DB, sesion, setup, datos.orden)) {
-    throw new ErrorHttp(403, "limite_descargas", "Responde los setups que ya tienes antes de descargar más");
+    // con su propio código: la app espera a enviar esa respuesta (o lo salta si aquel ya no se va a contestar) y no lo
+    // confunde con el tope de descargas, que da la sesión por atascada
+    throw new ErrorHttp(403, "espera_anterior", "Responde antes el setup anterior de este activo");
   }
   const doc = await leerJsonGz<SetupAntes>(env.SETUPS, `antes/${setup}.json.gz`);
   if (datos.nivel === 2) delete doc.direccion;   // en «Dirección» el usuario elige el lado sin pista
