@@ -17,11 +17,11 @@ export async function dibujarTarjeta(r: ResultadoDiario, enlace: string): Promis
   const estilo = getComputedStyle(document.documentElement);
   const color = (nombre: string, otro: string) => estilo.getPropertyValue(nombre).trim() || otro;
   const c = {
-    suelo: color("--suelo", "#000000"), papel: color("--papel", "#0c0c0c"), tinta: color("--tinta", "#fafafa"), gris: color("--gris", "#9e9e9e"),
-    linea: color("--linea", "#232323"), sube: color("--sube", "#7fc4a5"), baja: color("--baja", "#e08a80"), hundido: color("--hundido", "#171717"),
+    suelo: color("--suelo", "#0d0c0a"), papel: color("--papel", "#171614"), tinta: color("--tinta", "#f6f5f2"), gris: color("--gris", "#b7b4af"),
+    linea: color("--linea", "#2d2b28"), sube: color("--sube", "#7ae3d6"), baja: color("--baja", "#fe9376"), hundido: color("--hundido", "#22201d"),
   };
   await Promise.all([
-    document.fonts?.load('180px "Instrument Serif"'), document.fonts?.load('600 34px "Archivo Variable"'), document.fonts?.load('96px "JetBrains Mono Variable"'),
+    document.fonts?.load('180px "Instrument Serif"'), document.fonts?.load('600 34px "Archivo Variable"'),
   ].map((p) => p?.catch(() => undefined)));
 
   const lienzo = document.createElement("canvas");
@@ -62,10 +62,10 @@ export async function dibujarTarjeta(r: ResultadoDiario, enlace: string): Promis
 
   // la R total y el enlace
   ctx.fillStyle = r.rTotal > 0 ? c.sube : r.rTotal < 0 ? c.baja : c.tinta;
-  ctx.font = '120px "JetBrains Mono Variable", ui-monospace, monospace';
+  ctx.font = '600 120px "Archivo Variable", system-ui, sans-serif';
   ctx.fillText(rTarjeta(r.rTotal), 90, 820);
   ctx.fillStyle = c.gris;
-  ctx.font = '36px "JetBrains Mono Variable", ui-monospace, monospace';
+  ctx.font = '36px "Archivo Variable", system-ui, sans-serif';
   ctx.fillText(enlace.replace(/^https?:\/\//, ""), 96, 960);
 
   return new Promise((resolver, rechazar) =>

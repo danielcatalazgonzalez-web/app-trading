@@ -145,6 +145,17 @@ describe("Rankings", () => {
     expect(await screen.findByRole("status", { name: "Tu fila" })).toHaveTextContent("Calibrando: te faltan 13 setups de examen");
   });
 
+  it("puntuación: tu fila lleva la barra hacia la siguiente división (1719 es el corte de Avanzado II); en otra pestaña, no (DESIGN.md, fase 1b)", async () => {
+    renderizar("/rankings", { cliente: { ranking: async () => datos({}), rango: async () => rangoYo({ siguiente: 1719 }) } });   // la API lo redondea arriba
+    const fila = await screen.findByRole("status", { name: "Tu fila" });
+    const barra = await within(fila).findByRole("progressbar", { name: /^Hacia Avanzado\sII$/ });
+    expect(barra).toHaveAttribute("aria-valuenow", "58");   // faltan 35 de los ≈84 puntos de una división
+    expect(fila).toHaveTextContent(/Te faltan 35\spuntos para Avanzado\sII/);
+    await userEvent.click(screen.getByRole("radio", { name: "Aciertos" }));
+    await screen.findByRole("status", { name: "Tu fila" });
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
   it("en una temporada cerrada sin los mínimos, tu fila dice «No clasificado» con lo que llevabas", async () => {
     renderizar("/rankings", { cliente: { ranking: async (tipo: string) => datos(tipo === "torneo" ? { tipo: "torneo", periodo: "2026-T4",
       cierra: "2026-09-01T00:00:00.000Z", filas: [], tu: { puesto: null, total: 0, cifra: 2, motivo: "no_clasificado", pct: 2, caida: 0, dias: 12, setups: 49 } } : {}) } });

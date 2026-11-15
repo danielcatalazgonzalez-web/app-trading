@@ -98,7 +98,7 @@ export function Grafico(p: PropsGrafico) {
       layout: {
         background: { type: ColorType.Solid, color: c.fondo }, textColor: c.texto,
         // sin el logo encima del gráfico: la atribución que pide la licencia está en Legal, con su enlace
-        fontFamily: "'JetBrains Mono Variable', monospace", fontSize: 11, attributionLogo: false,
+        fontFamily: "'Archivo Variable', system-ui, sans-serif", fontSize: 11, attributionLogo: false,
         panes: { separatorColor: c.cuadricula, separatorHoverColor: c.cuadricula, enableResize: false },
       },
       grid: { vertLines: { color: c.cuadricula, visible: p.cuadricula }, horzLines: { color: c.cuadricula, visible: p.cuadricula } },

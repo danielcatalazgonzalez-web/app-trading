@@ -50,7 +50,7 @@ export function CabeceraReto({ reto, accion, previsto = null }: {
       <div className="flex items-baseline justify-between gap-3">
         <p className="flex flex-col">
           <span className="etiqueta">{T.fondeo.saldo}</span>
-          <span className="cifras font-titular text-3xl leading-none">{formatearDolares(reto.saldo)}</span>
+          <span className="cifras text-3xl leading-none font-semibold tracking-[-0.02em]">{formatearDolares(reto.saldo)}</span>
         </p>
         <p className="flex flex-col items-end">
           <span className="etiqueta">{T.fondeo.hoy}</span>

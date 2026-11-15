@@ -21,10 +21,19 @@ describe("colores de los gráficos", () => {
     }
   });
 
-  it("por defecto, los del estilo editorial: fondo blanco, verde y rojo apagados y acento en tinta", () => {
-    expect(coloresGrafico({}, false)).toMatchObject({ fondo: "#ffffff", sube: "#3f7d63", baja: "#a8534a", acento: "#0a0a0a" });
-    expect(coloresGrafico({}, true)).toMatchObject({ fondo: "#0c0c0c", cuadricula: "#171717", texto: "#9e9e9e", sube: "#6fb393", baja: "#d27b70", acento: "#fafafa" });
+  it("por defecto, los de «Tinta y mercado» (tabla del gráfico de DESIGN.md): papel, verde azulado, rojo anaranjado y tinta", () => {
+    expect(coloresGrafico({}, false)).toMatchObject({ fondo: "#ffffff", cuadricula: "#f1efec", texto: "#66635e", sube: "#04736a", baja: "#b34121", acento: "#161310" });
+    expect(coloresGrafico({}, true)).toMatchObject({ fondo: "#171614", cuadricula: "#22201d", texto: "#b7b4af", sube: "#7ae3d6", baja: "#fe9376", acento: "#f6f5f2" });
     expect(coloresGrafico({}, true)).toEqual(COLORES_GRAFICO.oscuro);
+  });
+  it("el índigo sustituye al cian, que se confundía con el nuevo verde azulado", () => {
+    expect(COLORES_GRAFICO.claro.lineas[5]).toBe("#263d97");
+    expect(COLORES_GRAFICO.oscuro.lineas[5]).toBe("#6b8cee");
+  });
+  it("colores para daltónicos: velas en azul y naranja; los colores a mano siguen mandando", () => {
+    expect(coloresGrafico({}, false, true)).toMatchObject({ sube: "#0060a6", baja: "#ad5004", fondo: "#ffffff" });
+    expect(coloresGrafico({}, true, true)).toMatchObject({ sube: "#69c1fc", baja: "#fb9f44", fondo: "#171614" });
+    expect(coloresGrafico({ sube: "#000000" }, true, true)).toMatchObject({ sube: "#000000", baja: "#fb9f44" });
   });
   it("los colores elegidos a mano mandan", () => {
     const c = coloresGrafico({ sube: "#000000", fondo: "#fafafa" }, true);

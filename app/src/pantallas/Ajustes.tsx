@@ -12,6 +12,7 @@ import { Grafico } from "../graficos/Grafico";
 import { coloresGrafico } from "../graficos/temas";
 import type { ColoresAMano, ModoAnimacion, ModoTema, TresGraficos } from "../preferencias";
 import { T } from "../textos";
+import { BOLITA, INTERRUPTOR } from "../componentes/estiloInterruptor";
 
 const TEMPORALIDADES: Temporalidad[] = ["M1", "M5", "M15", "M30", "H1", "H4", "D1"];
 const INDICADORES_EJEMPLO: IndicadorGrafico[] = [{ tipo: "ema", periodo: 9 }, { tipo: "ema", periodo: 21 }];
@@ -34,11 +35,21 @@ function nombreActual(zona: string): string {
   }
 }
 
+/** Interruptor de Radix con el aspecto del sistema: carril con borde de control y pieza con la sombra Pulgar. */
+function Interruptor({ id, activo, onCambiar, descrito }: { id: string; activo: boolean; onCambiar: (v: boolean) => void; descrito?: string }) {
+  return (
+    <Switch.Root id={id} checked={activo} onCheckedChange={onCambiar} aria-describedby={descrito}
+      className={INTERRUPTOR}>
+      <Switch.Thumb className={BOLITA} />
+    </Switch.Root>
+  );
+}
+
 export function Ajustes() {
   const { preferencias: p, cambiar } = usePreferencias();
   const oscuro = useModoOscuro();
   const movil = useEsMovil();
-  const colores = useMemo(() => coloresGrafico(p.aMano, oscuro), [p.aMano, oscuro]);
+  const colores = useMemo(() => coloresGrafico(p.aMano, oscuro, p.daltonico), [p.aMano, oscuro, p.daltonico]);
   const ejemplo = useMemo(setupDeEjemplo, []);
   const zonas = useMemo(() => [...new Set(Intl.supportedValuesOf("timeZone").map(nombreActual))].sort(), []);
   const zonaDispositivo = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -69,18 +80,22 @@ export function Ajustes() {
         <h2 id="colores" className={titulo}>{T.ajustes.elegirColores}</h2>
         <div className="flex flex-col gap-3 rounded-xl border border-linea bg-papel p-4">
           <div className="flex items-center justify-between gap-2 text-sm">
+            <span className="flex flex-col gap-0.5">
+              <label htmlFor="daltonico">{T.ajustes.daltonico}</label>
+              <span id="daltonico-nota" className="text-xs text-gris">{T.ajustes.daltonicoNota}</span>
+            </span>
+            <Interruptor id="daltonico" descrito="daltonico-nota" activo={p.daltonico} onCambiar={(daltonico) => cambiar({ daltonico })} />
+          </div>
+          <div className="flex items-center justify-between gap-2 text-sm">
             <label htmlFor="cuadricula">{T.ajustes.mostrarCuadricula}</label>
-            <Switch.Root id="cuadricula" checked={p.cuadricula} onCheckedChange={(cuadricula) => cambiar({ cuadricula })}
-              className="relative h-6 w-11 shrink-0 cursor-pointer rounded-full border border-linea bg-hundido transition-colors data-[state=checked]:bg-tinta">
-              <Switch.Thumb className="block h-5 w-5 translate-x-0.5 rounded-full bg-papel shadow transition-transform data-[state=checked]:translate-x-[1.3rem]" />
-            </Switch.Root>
+            <Interruptor id="cuadricula" activo={p.cuadricula} onCambiar={(cuadricula) => cambiar({ cuadricula })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {CAMPOS.filter((campo) => campo !== "cuadricula" || p.cuadricula).map((campo) => (
               <label key={campo} className="flex items-center justify-between gap-2 text-sm">
                 {T.ajustes[campo]}
                 <input type="color" value={colores[campo]} onChange={(e) => cambiar({ aMano: { ...p.aMano, [campo]: e.target.value } })}
-                  className="h-8 w-12 cursor-pointer rounded border border-linea bg-papel" />
+                  className="h-8 w-12 cursor-pointer rounded-lg border border-linea-fuerte bg-papel" />
               </label>
             ))}
           </div>
@@ -112,7 +127,7 @@ export function Ajustes() {
       <section className="flex flex-col gap-2">
         <h2 className={titulo}>{T.ajustes.zona}</h2>
         <select aria-label={T.ajustes.zona} value={p.zonaHoraria} onChange={(e) => cambiar({ zonaHoraria: e.target.value })}
-          className="rounded-lg border border-linea bg-papel px-3 py-2 text-sm text-tinta">
+          className="rounded-xl border border-linea-fuerte bg-papel px-3 py-2 text-sm text-tinta">
           <option value="dispositivo">{T.ajustes.zonaDispositivo(zonaDispositivo)}</option>
           {zonas.map((z) => <option key={z} value={z}>{z}</option>)}
         </select>

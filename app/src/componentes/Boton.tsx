@@ -6,7 +6,8 @@ export type VarianteBoton = "principal" | "secundario" | "tinta" | "fantasma" | 
 
 const VARIANTES: Record<VarianteBoton, string> = {
   principal: "bg-tinta text-suelo hover:bg-tinta-2",
-  secundario: "border border-linea bg-papel text-tinta hover:bg-hundido",
+  // sobre papel, el borde es lo único que lo delimita: pasa a línea fuerte (3:1, DESIGN.md)
+  secundario: "border border-linea in-[.bg-papel]:border-linea-fuerte bg-papel text-tinta hover:bg-hundido",
   tinta: "bg-tinta text-suelo hover:brightness-110",
   fantasma: "text-gris hover:bg-hundido hover:text-tinta",
   enlace: "text-gris hover:text-tinta",                  // solo se ilumina el texto, sin recuadro

@@ -65,7 +65,7 @@ export function Perfil() {
           {T.diario.historialTitulo}
           {racha > 0 && (
             <span className="flex items-center gap-1 text-sm text-tinta-2">
-              <Flame aria-hidden size={16} strokeWidth={1.75} className="text-aviso" /><span className="cifras">{T.diario.racha(racha)}</span>
+              <Flame aria-hidden size={16} className="text-aviso" /><span className="cifras">{T.diario.racha(racha)}</span>
             </span>
           )}
         </Fila>

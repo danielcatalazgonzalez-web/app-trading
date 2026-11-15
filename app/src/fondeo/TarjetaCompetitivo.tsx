@@ -38,9 +38,9 @@ export function TarjetaCompetitivo() {
   const destino = sinCuenta ? "/fondeo?modo=competitivo" : perdida ? "/rankings" : "/fondeo/competitivo";
 
   return (
-    <Link to={destino} className="flex w-full gap-4 rounded-2xl border border-tinta bg-papel p-5 text-left hover:bg-hundido">
+    <Link to={destino} className="flex w-full gap-4 rounded-2xl border border-linea bg-papel p-5 text-left transition-colors duration-160 hover:bg-hundido">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
-        <Trophy aria-hidden strokeWidth={1.5} className="size-5 text-tinta" />
+        <Trophy aria-hidden className="size-5 text-tinta" />
       </span>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="flex flex-wrap items-baseline gap-x-2">

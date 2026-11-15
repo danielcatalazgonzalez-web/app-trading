@@ -15,7 +15,8 @@ export function ProveedorPreferencias({ children }: { children: ReactNode }) {
     const html = document.documentElement;
     html.classList.toggle("claro", preferencias.modo === "claro");
     html.classList.toggle("oscuro", preferencias.modo === "oscuro");
-  }, [preferencias.modo]);
+    html.classList.toggle("daltonico", preferencias.daltonico);
+  }, [preferencias.modo, preferencias.daltonico]);
   return <Contexto.Provider value={{ preferencias, cambiar }}>{children}</Contexto.Provider>;
 }
 

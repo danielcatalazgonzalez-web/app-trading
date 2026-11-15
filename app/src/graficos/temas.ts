@@ -11,15 +11,23 @@ export interface ColoresGrafico {
 }
 
 /**
- * Los del estilo editorial, en claro y en oscuro: velas en verde y rojo apagados, acento en tinta e indicadores
+ * Los de «Tinta y mercado» (DESIGN.md, tabla del gráfico), en claro y en oscuro: velas en verde azulado y rojo anaranjado, acento en tinta e indicadores
  * en negro, gris y seis tonos sobrios que se distinguen entre sí y de las velas (ni verdes ni rojos): con cuenta se
  * ponen varias medias a la vez. El usuario cambia las velas y el fondo a mano en Ajustes.
  */
 export const COLORES_GRAFICO: { claro: ColoresGrafico; oscuro: ColoresGrafico } = {
-  claro: { fondo: "#ffffff", cuadricula: "#f1f1f1", texto: "#6b6b6b", sube: "#3f7d63", baja: "#a8534a", acento: "#0a0a0a", lineas: ["#0a0a0a", "#8a8a8a", "#5b7bb5", "#a07c4a", "#7e5fae", "#2f8a9a", "#b08a1e", "#b5548c"] },
-  oscuro: { fondo: "#0c0c0c", cuadricula: "#171717", texto: "#9e9e9e", sube: "#6fb393", baja: "#d27b70", acento: "#fafafa", lineas: ["#fafafa", "#9e9e9e", "#8fa9dd", "#c9a877", "#b79fd8", "#74c3d1", "#e3c26b", "#e29bc6"] },
+  claro: { fondo: "#ffffff", cuadricula: "#f1efec", texto: "#66635e", sube: "#04736a", baja: "#b34121", acento: "#161310", lineas: ["#161310", "#66635e", "#5b7bb5", "#a07c4a", "#7e5fae", "#263d97", "#b08a1e", "#b5548c"] },
+  oscuro: { fondo: "#171614", cuadricula: "#22201d", texto: "#b7b4af", sube: "#7ae3d6", baja: "#fe9376", acento: "#f6f5f2", lineas: ["#f6f5f2", "#b7b4af", "#8fa9dd", "#c9a877", "#b79fd8", "#6b8cee", "#e3c26b", "#e29bc6"] },
 };
 
-export function coloresGrafico(aMano: ColoresAMano, oscuro: boolean): ColoresGrafico {
-  return { ...COLORES_GRAFICO[oscuro ? "oscuro" : "claro"], ...aMano };
+/** El preajuste «Colores para daltónicos» (DESIGN.md): azul y naranja para las velas, como los tokens de la interfaz. */
+export const VELAS_DALTONICO: { claro: Pick<ColoresGrafico, "sube" | "baja">; oscuro: Pick<ColoresGrafico, "sube" | "baja"> } = {
+  claro: { sube: "#0060a6", baja: "#ad5004" },
+  oscuro: { sube: "#69c1fc", baja: "#fb9f44" },
+};
+
+/** El tema del gráfico: el del modo, con las velas del preajuste para daltónicos si está activo; los colores a mano ganan. */
+export function coloresGrafico(aMano: ColoresAMano, oscuro: boolean, daltonico = false): ColoresGrafico {
+  const modo = oscuro ? "oscuro" : "claro";
+  return { ...COLORES_GRAFICO[modo], ...(daltonico ? VELAS_DALTONICO[modo] : {}), ...aMano };
 }

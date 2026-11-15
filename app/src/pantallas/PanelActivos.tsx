@@ -19,7 +19,7 @@ export function PanelActivos({ activos, elegidos, onCambiar, maximo }:
     <div className="flex flex-col gap-4">
       <input type="search" aria-label={T.filtros.buscar} placeholder={T.filtros.buscarEjemplo} value={texto}
         onChange={(e) => setTexto(e.target.value)}
-        className="rounded-lg border border-linea bg-papel px-3 py-2 text-sm text-tinta placeholder:text-gris" />
+        className="rounded-xl border border-linea-fuerte bg-papel px-3 py-2 text-sm text-tinta placeholder:text-gris" />
       {familias.length === 0 && <p className="text-sm text-gris">{T.filtros.sinResultados}</p>}
       {familias.map((familia) => {
         const ids = visibles.filter((a) => a.familia === familia).map((a) => a.id);

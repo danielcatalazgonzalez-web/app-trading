@@ -59,7 +59,7 @@ export function HistorialDiario() {
       <h1 className="font-titular text-4xl">{T.diario.historialTitulo}</h1>
       {racha && (
         <p className="flex items-center gap-2 text-sm font-bold">
-          <Flame aria-hidden size={18} strokeWidth={1.75} className="text-aviso" />
+          <Flame aria-hidden size={18} className="text-aviso" />
           <span className="cifras">{T.diario.rachaLinea(T.diario.racha(racha.actual), racha.maxima)}</span>
         </p>
       )}

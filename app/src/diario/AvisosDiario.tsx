@@ -5,9 +5,10 @@ import { T } from "../textos";
 import { type AjustesAvisos, guardarAjustesAvisos, leerAjustesAvisos } from "./ajustesAvisos";
 import { activarAvisos, avisosActivos, desactivarAvisos, permisoAvisos, soporteAvisos } from "./avisos";
 import { zonaDispositivo } from "./fecha";
+import { BOLITA, INTERRUPTOR } from "../componentes/estiloInterruptor";
 
-const interruptor = "relative h-6 w-11 shrink-0 cursor-pointer rounded-full border border-linea bg-hundido transition-colors disabled:cursor-default disabled:opacity-50 data-[state=checked]:bg-tinta";
-const bolita = "block h-5 w-5 translate-x-0.5 rounded-full bg-papel shadow transition-transform data-[state=checked]:translate-x-[1.3rem]";
+const interruptor = INTERRUPTOR;
+const bolita = BOLITA;
 
 /**
  * «Avisos del reto diario» en Ajustes (spec del hito 6, §8): el interruptor, la hora del aviso (9:00 por defecto) y el
@@ -115,7 +116,7 @@ export function AvisosDiario() {
             <label htmlFor="hora-aviso">{T.diario.horaAviso}</label>
             <input id="hora-aviso" type="time" step={300} value={ajustes.horaAviso} disabled={denegado}
               onChange={(e) => e.target.value && void cambiar({ horaAviso: e.target.value })}
-              className="cifras rounded-lg border border-linea bg-papel px-3 py-1.5 text-sm text-tinta" />
+              className="cifras rounded-xl border border-linea-fuerte bg-papel px-3 py-1.5 text-sm text-tinta" />
           </div>
           <div className="flex items-center justify-between gap-2 text-sm">
             <label htmlFor="recordatorio-diario">{T.diario.recordatorio}</label>

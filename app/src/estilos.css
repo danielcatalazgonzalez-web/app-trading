@@ -2,58 +2,95 @@
 @import "@fontsource/instrument-serif/400.css";
 @import "@fontsource/instrument-serif/400-italic.css";
 @import "@fontsource-variable/archivo";
-@import "@fontsource-variable/jetbrains-mono";
-
 /*
- * Estilo editorial (26-09-2026, sustituye a «Papel y oro»): blancos, negros y grises, con titulares en
- * Instrument Serif. El único color es el semántico (sube, baja y aviso), en tonos apagados. El acento es la
- * propia tinta. Todo texto llega al contraste AA (4,5:1) sobre suelo, papel, hundido y los fondos suaves.
+ * «Tinta y mercado» (DESIGN.md, fase 1b del pulido, 15-11-2026): grafito cálido sobre papel, titulares en Instrument
+ * Serif y todo lo demás en Archivo, cifras tabulares incluidas. El color solo significa mercado (sube, baja), rango y
+ * aviso. Los valores salen de la cabecera de DESIGN.md, que es la única fuente; cada par cumple WCAG 2 AA y APCA.
  */
 :root {
-  --suelo: #fafafa; --papel: #ffffff; --hundido: #f1f1f1;
-  --tinta: #0a0a0a; --tinta-2: #3d3d3d; --gris: #6b6b6b; --linea: #e6e6e6;
-  --acento: #0a0a0a; --acento-texto: #0a0a0a; --acento-suave: rgb(10 10 10 / 0.06);
-  --sube: #2f6b53; --sube-suave: #e9f1ed; --baja: #9a4a42; --baja-suave: #f6eae8;
-  --aviso: #7a5a1e; --aviso-suave: #f5efe3;
-  --sobre-color: #ffffff;
-  --velo: rgb(10 10 10 / 0.5);   /* tras un diálogo: oscurece, también en oscuro (nunca un velo claro) */
+  --suelo: oklch(0.982 0.003 80); --papel: oklch(1 0 0); --hundido: oklch(0.953 0.004 80);
+  --linea: oklch(0.905 0.005 80); --linea-fuerte: oklch(0.62 0.006 80);
+  --gris: oklch(0.5 0.008 80); --tinta-2: oklch(0.36 0.008 80); --tinta: oklch(0.19 0.008 80);
+  --acento: var(--tinta); --acento-texto: var(--tinta); --acento-suave: oklch(0.19 0.008 80 / 0.06);
+  --sobre-color: oklch(1 0 0);
+  --sube: oklch(0.5 0.09 185); --sube-suave: oklch(0.955 0.025 185);
+  --baja: oklch(0.53 0.155 36); --baja-suave: oklch(0.955 0.022 36);
+  --aviso: oklch(0.5 0.1 75); --aviso-suave: oklch(0.955 0.03 85);
+  --velo: oklch(0.155 0.004 80 / 0.5);   /* tras un diálogo: oscurece, también en oscuro (nunca un velo claro) */
+  --rango-bronce: oklch(0.52 0.09 55); --rango-plata: oklch(0.52 0.035 245);
+  --rango-oro: oklch(0.56 0.11 88); --rango-amatista: oklch(0.5 0.16 305);
+  --sombra-pulgar: 0 1px 2px oklch(0.19 0.008 80 / 0.12);
+  --sombra-flotante: 0 2px 6px oklch(0.19 0.008 80 / 0.06), 0 12px 32px oklch(0.19 0.008 80 / 0.12);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not(.claro) {
-    --suelo: #000000; --papel: #0c0c0c; --hundido: #171717;
-    --tinta: #fafafa; --tinta-2: #d4d4d4; --gris: #9e9e9e; --linea: #232323;
-    --acento: #fafafa; --acento-texto: #fafafa; --acento-suave: rgb(250 250 250 / 0.08);
-    --sube: #7fc4a5; --sube-suave: #0f1c16; --baja: #e08a80; --baja-suave: #231211;
-    --aviso: #d9b574; --aviso-suave: #231c0e;
-    --sobre-color: #000000;
-    --velo: rgb(0 0 0 / 0.7);
+    --suelo: oklch(0.155 0.004 80); --papel: oklch(0.2 0.005 80); --hundido: oklch(0.245 0.006 80);
+    --linea: oklch(0.29 0.006 80); --linea-fuerte: oklch(0.54 0.007 80);
+    --gris: oklch(0.77 0.008 80); --tinta-2: oklch(0.88 0.006 80); --tinta: oklch(0.97 0.004 80);
+    --acento-suave: oklch(0.97 0.004 80 / 0.08);
+    --sobre-color: oklch(0.155 0.004 80);
+    --sube: oklch(0.85 0.1 185); --sube-suave: oklch(0.26 0.035 185);
+    --baja: oklch(0.77 0.14 36); --baja-suave: oklch(0.26 0.045 36);
+    --aviso: oklch(0.82 0.11 85); --aviso-suave: oklch(0.27 0.04 85);
+    --velo: oklch(0 0 0 / 0.7);
+    --rango-bronce: oklch(0.72 0.085 55); --rango-plata: oklch(0.8 0.03 245);
+    --rango-oro: oklch(0.84 0.125 90); --rango-amatista: oklch(0.76 0.12 305);
+    --sombra-pulgar: 0 1px 2px oklch(0 0 0 / 0.5);
+    --sombra-flotante: 0 12px 32px oklch(0 0 0 / 0.55);
     color-scheme: dark;
   }
 }
 :root.oscuro {
-  --suelo: #000000; --papel: #0c0c0c; --hundido: #171717;
-  --tinta: #fafafa; --tinta-2: #d4d4d4; --gris: #9e9e9e; --linea: #232323;
-  --acento: #fafafa; --acento-texto: #fafafa; --acento-suave: rgb(250 250 250 / 0.08);
-  --sube: #7fc4a5; --sube-suave: #0f1c16; --baja: #e08a80; --baja-suave: #231211;
-  --aviso: #d9b574; --aviso-suave: #231c0e;
-  --sobre-color: #000000;
-  --velo: rgb(0 0 0 / 0.7);
+  --suelo: oklch(0.155 0.004 80); --papel: oklch(0.2 0.005 80); --hundido: oklch(0.245 0.006 80);
+  --linea: oklch(0.29 0.006 80); --linea-fuerte: oklch(0.54 0.007 80);
+  --gris: oklch(0.77 0.008 80); --tinta-2: oklch(0.88 0.006 80); --tinta: oklch(0.97 0.004 80);
+  --acento-suave: oklch(0.97 0.004 80 / 0.08);
+  --sobre-color: oklch(0.155 0.004 80);
+  --sube: oklch(0.85 0.1 185); --sube-suave: oklch(0.26 0.035 185);
+  --baja: oklch(0.77 0.14 36); --baja-suave: oklch(0.26 0.045 36);
+  --aviso: oklch(0.82 0.11 85); --aviso-suave: oklch(0.27 0.04 85);
+  --velo: oklch(0 0 0 / 0.7);
+  --rango-bronce: oklch(0.72 0.085 55); --rango-plata: oklch(0.8 0.03 245);
+  --rango-oro: oklch(0.84 0.125 90); --rango-amatista: oklch(0.76 0.12 305);
+  --sombra-pulgar: 0 1px 2px oklch(0 0 0 / 0.5);
+  --sombra-flotante: 0 12px 32px oklch(0 0 0 / 0.55);
   color-scheme: dark;
+}
+/* Ajuste «Colores para daltónicos»: azul y naranja en lugar de verde y rojo, en los dos temas. */
+:root.daltonico {
+  --sube: oklch(0.48 0.14 250); --sube-suave: oklch(0.955 0.025 250);
+  --baja: oklch(0.54 0.15 50); --baja-suave: oklch(0.955 0.03 60);
+}
+@media (prefers-color-scheme: dark) {
+  :root.daltonico:not(.claro) {
+    --sube: oklch(0.78 0.12 240); --sube-suave: oklch(0.26 0.04 245);
+    --baja: oklch(0.78 0.15 62); --baja-suave: oklch(0.27 0.045 60);
+  }
+}
+:root.oscuro.daltonico {
+  --sube: oklch(0.78 0.12 240); --sube-suave: oklch(0.26 0.04 245);
+  --baja: oklch(0.78 0.15 62); --baja-suave: oklch(0.27 0.045 60);
 }
 
 @theme inline {
   --color-suelo: var(--suelo); --color-papel: var(--papel); --color-hundido: var(--hundido);
-  --color-tinta: var(--tinta); --color-tinta-2: var(--tinta-2); --color-gris: var(--gris); --color-linea: var(--linea);
+  --color-linea: var(--linea); --color-linea-fuerte: var(--linea-fuerte);
+  --color-tinta: var(--tinta); --color-tinta-2: var(--tinta-2); --color-gris: var(--gris);
   --color-velo: var(--velo);
   --color-acento: var(--acento); --color-acento-texto: var(--acento-texto); --color-acento-suave: var(--acento-suave);
   --color-sube: var(--sube); --color-sube-suave: var(--sube-suave);
   --color-baja: var(--baja); --color-baja-suave: var(--baja-suave);
   --color-aviso: var(--aviso); --color-aviso-suave: var(--aviso-suave);
   --color-sobre-color: var(--sobre-color);
+  --color-rango-bronce: var(--rango-bronce); --color-rango-plata: var(--rango-plata);
+  --color-rango-oro: var(--rango-oro); --color-rango-amatista: var(--rango-amatista);
   --font-titular: "Instrument Serif", Georgia, serif;
   --font-texto: "Archivo Variable", system-ui, sans-serif;
-  --font-cifras: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-cifras: "Archivo Variable", system-ui, sans-serif;
+  --ease-salida: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-pulgar: var(--sombra-pulgar);
+  --shadow-flotante: var(--sombra-flotante);
 }
 
 html, body { background: var(--suelo); color: var(--tinta); }
@@ -64,7 +101,12 @@ body { margin: 0; font-family: var(--font-texto); -webkit-font-smoothing: antial
 @utility etiqueta {
   font-family: var(--font-texto); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gris);
 }
+/* La regla de las cifras quietas: todo número que cambie o se alinee, con cifras tabulares (en Archivo, sin monoespaciada). */
 .cifras { font-family: var(--font-cifras); font-variant-numeric: tabular-nums; }
+/* Cifra grande (DESIGN.md): el resultado de un setup y los totales que presiden una pantalla. Nunca en la serif. */
+@utility cifra-grande {
+  font-family: var(--font-cifras); font-variant-numeric: tabular-nums; font-size: 2.25rem; font-weight: 600; line-height: 1; letter-spacing: -0.02em;
+}
 /* Pantalla de una columna (Entrenar, Perfil, Progreso…): todas del mismo ancho y, en el ordenador, centradas bajo la
    cabecera. Inicio, el ejercicio, el reto y el repaso usan todo el ancho. */
 @utility pagina {

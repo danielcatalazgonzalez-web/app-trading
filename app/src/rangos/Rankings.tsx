@@ -1,8 +1,9 @@
-import { CALIBRACION } from "@app/nucleo";
+import { CALIBRACION, CORTES, rangoDe } from "@app/nucleo";
 import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import type { DetalleTorneo, FilaRanking, Privacidad, Ranking, TipoRanking, TuFila } from "../api/tipos";
+import type { DetalleTorneo, FilaRanking, Privacidad, RangoYo, Ranking, TipoRanking, TuFila } from "../api/tipos";
+import { BarraProgreso } from "../componentes/BarraProgreso";
 import { Boton } from "../componentes/Boton";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
 import { Cargando, ErrorVista } from "../componentes/Estados";
@@ -14,7 +15,8 @@ import { UNIDAD, formatearNumero } from "../graficos/formato";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 import { CampoApodo } from "./CampoApodo";
-import { fechaCierre, formatearPuntuacion } from "./formato";
+import { fechaCierre, formatearPuntuacion, nombreDivision } from "./formato";
+import { InsigniaRango } from "./InsigniaRango";
 
 const OFRECIDO = "apodo-ofrecido";
 
@@ -41,6 +43,14 @@ function textoTuFila(tu: TuFila): string {
   return typeof motivo === "function" ? motivo(tu.falta ?? 0) : motivo;
 }
 
+/** Lo que va de la división actual a la siguiente (cada división ocupa un tercio del ancho entre cortes), de 0 a 1. */
+function haciaSiguiente(r: RangoYo): { valor: number; falta: number; nombre: string } | null {
+  if (r.calibrando !== null || r.leyenda || r.siguiente === null) return null;
+  const ancho = (CORTES.a - CORTES.b) / 3;
+  const siguiente = rangoDe(r.siguiente);
+  return { valor: 1 - (r.siguiente - r.puntuacion) / ancho, falta: r.siguiente - r.puntuacion, nombre: nombreDivision(siguiente.rango, siguiente.division) };
+}
+
 /**
  * Rankings (spec del hito 8, §5 y §9): tres pestañas (el reto diario no tiene ranking, spec del 2026-10-29, §4.5), el
  * periodo actual y el anterior, los 100 primeros y tu fila fija abajo. El invitado solo ve el candado. La primera vez
@@ -55,6 +65,7 @@ export function Rankings() {
   const [intento, setIntento] = useState(0);
   const [privacidad, setPrivacidad] = useState<Privacidad | null>(null);
   const [ofrecer, setOfrecer] = useState(false);
+  const [rango, setRango] = useState<RangoYo | null>(null);   // para la barra de «Tu fila» hacia el siguiente rango
 
   useEffect(() => {
     if (cuenta.anonimo) return;
@@ -65,6 +76,15 @@ export function Rankings() {
       vivo = false;
     };
   }, [cliente, cuenta.anonimo, tipo, periodo, intento]);
+
+  useEffect(() => {
+    if (cuenta.anonimo) return;
+    let vivo = true;
+    cliente.rango().then((r) => vivo && setRango(r)).catch(() => {});   // sin él, «Tu fila» va sin barra
+    return () => {
+      vivo = false;
+    };
+  }, [cliente, cuenta.anonimo, intento]);
 
   // sin apodo, se ofrece aunque aún no cumpla los requisitos de la pestaña (spec del hito 8, §9)
   useEffect(() => {
@@ -106,7 +126,8 @@ export function Rankings() {
       {datos === "cargando" && <Cargando etiqueta={T.rankings.cargando} />}
       {datos === "error" && <ErrorVista mensaje={T.rankings.error} onReintentar={() => setIntento((i) => i + 1)} />}
       {datos !== "cargando" && datos !== "error" && (
-        <Lista tipo={tipo} datos={datos} sinApodo={privacidad ? privacidad.apodo === null : datos.tu.motivo === "sin_apodo"} />
+        <Lista tipo={tipo} datos={datos} sinApodo={privacidad ? privacidad.apodo === null : datos.tu.motivo === "sin_apodo"}
+          progreso={tipo === "puntuacion" && periodo === "actual" && rango ? haciaSiguiente(rango) : null} />
       )}
       <Dialog.Root open={ofrecer && privacidad !== null} onOpenChange={(abierto) => !abierto && setOfrecer(false)}>
         <Dialog.Portal>
@@ -124,7 +145,9 @@ export function Rankings() {
   );
 }
 
-function Lista({ tipo, datos, sinApodo }: { tipo: TipoRanking; datos: Ranking; sinApodo: boolean }) {
+function Lista({ tipo, datos, sinApodo, progreso }: {
+  tipo: TipoRanking; datos: Ranking; sinApodo: boolean; progreso: ReturnType<typeof haciaSiguiente>;
+}) {
   const barra = useRef<HTMLDivElement>(null);
   const cerrado = datos.cierra !== null && Date.parse(datos.cierra) <= Date.now();
   return (
@@ -138,7 +161,7 @@ function Lista({ tipo, datos, sinApodo }: { tipo: TipoRanking; datos: Ranking; s
         </ol>
       )}
       <div ref={barra} aria-label={T.rankings.tuFila} role="status"
-        className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-tinta bg-papel px-4 py-3 text-sm md:bottom-4">
+        className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-tinta bg-papel px-4 py-3 text-sm shadow-flotante md:bottom-4">
         <span className="font-bold">{textoTuFila(datos.tu)}</span>
         {datos.tu.cifra !== null && <span className="cifras">{formatearCifra(tipo, datos.tu.cifra)}</span>}
         {/* en la temporada en curso: lo que lleva para clasificar al cerrarla */}
@@ -146,6 +169,12 @@ function Lista({ tipo, datos, sinApodo }: { tipo: TipoRanking; datos: Ranking; s
           <span className="cifras w-full text-xs text-tinta-2">
             {clasifica(datos.tu.dias, datos.tu.setups ?? 0) ? T.torneo.clasifica
               : `${T.torneo.paraClasificar} ${progresoCompetitivo(datos.tu.dias, datos.tu.setups ?? 0)}`}
+          </span>
+        )}
+        {progreso && (
+          <span className="flex w-full flex-col gap-1.5 pt-1">
+            <BarraProgreso valor={progreso.valor} etiqueta={T.rangos.haciaSiguiente(progreso.nombre)} />
+            <span className="cifras text-xs text-tinta-2">{T.rangos.falta(progreso.falta, progreso.nombre)}</span>
           </span>
         )}
         {sinApodo && <Link to="/ajustes" className="w-full text-sm underline">{T.rankings.eligeApodo}</Link>}
@@ -165,7 +194,7 @@ function Fila({ tipo, f }: { tipo: TipoRanking; f: FilaRanking }) {
         <span className="flex min-w-0 flex-col">
           <span className="flex items-center gap-2">
             <span className={cn("font-bold", f.apodo === null && "font-normal italic text-gris")}>{f.apodo ?? T.rankings.cuentaBorrada}</span>
-            {f.leyenda && <span className="rounded-full bg-acento-suave px-2 py-0.5 text-[11px] font-bold text-acento-texto">{T.rangos.leyenda}</span>}
+            {f.leyenda && <InsigniaRango leyenda />}
           </span>
           {detalle && <span className="cifras text-xs text-gris">{detalle}</span>}
         </span>

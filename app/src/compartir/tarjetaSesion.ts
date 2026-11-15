@@ -85,12 +85,11 @@ const UTIL = ANCHO - 2 * MARGEN;
 const HUECO = 24;
 /** Los colores de la maqueta: la tarjeta es siempre oscura, tenga la app el tema que tenga. */
 const C = {
-  fondo: "#0c0c0c", caja: "#171717", linea: "#232323", tinta: "#fafafa", tinta2: "#d4d4d4", gris: "#9e9e9e",
-  sube: "#7fc4a5", baja: "#e08a80", acierto: "#2f6b53", fallo: "#9a4a42", dudo: "#3d3d3d",
+  fondo: "#171614", caja: "#22201d", linea: "#2d2b28", tinta: "#f6f5f2", tinta2: "#d9d7d3", gris: "#b7b4af",
+  sube: "#7ae3d6", baja: "#fe9376", acierto: "#04736a", fallo: "#b34121", dudo: "#3f3d38",
 };
 const SERIF = '"Instrument Serif", Georgia, serif';
 const SANS = '"Archivo Variable", system-ui, sans-serif';
-const MONO = '"JetBrains Mono Variable", ui-monospace, monospace';
 
 /** «+4,2 R» o «−0,8 R», como la tarjeta del reto diario. */
 const rTarjeta = (r: number) => {
@@ -138,7 +137,7 @@ function caja(ctx: CanvasRenderingContext2D, x: number, y: number, ancho: number
   lineas(ctx, c.rotulo.toUpperCase(), dentro, 2).forEach((l, i) => ctx.fillText(l, x + 36, y + 58 + i * 34));
   ctx.letterSpacing = "0px";
   ctx.fillStyle = c.colorValor ?? C.tinta;
-  ajustar(ctx, c.valor, (t) => `${t}px ${MONO}`, c.tamanoValor, dentro);
+  ajustar(ctx, c.valor, (t) => `600 ${t}px ${SANS}`, c.tamanoValor, dentro);
   ctx.fillText(c.valor, x + 36, y + (c.nota ? alto - 70 : alto - 40));
   if (c.nota) {
     ctx.fillStyle = C.gris;
@@ -151,7 +150,7 @@ function caja(ctx: CanvasRenderingContext2D, x: number, y: number, ancho: number
 export async function dibujarTarjeta(d: DatosTarjeta): Promise<Blob> {
   await Promise.all([
     document.fonts?.load(`120px ${SERIF}`), document.fonts?.load(`italic 44px ${SERIF}`), document.fonts?.load(`600 28px ${SANS}`),
-    document.fonts?.load(`36px ${SANS}`), document.fonts?.load(`88px ${MONO}`),
+    document.fonts?.load(`36px ${SANS}`),
   ].map((p) => p?.catch(() => undefined)));
   const lienzo = document.createElement("canvas");
   lienzo.width = ANCHO;

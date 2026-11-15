@@ -15,7 +15,7 @@ function Cifra({ titulo, valor, detalle }: { titulo: string; valor: string; deta
   return (
     <div className="rounded-xl bg-hundido p-4">
       <p className="text-xs text-gris">{titulo}</p>
-      <p className="font-titular text-4xl">{valor}</p>
+      <p className="cifra-grande mt-1">{valor}</p>
       {detalle && <p className="cifras text-xs text-gris">{detalle}</p>}
     </div>
   );

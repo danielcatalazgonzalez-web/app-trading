@@ -22,13 +22,27 @@ describe("ajustes", () => {
     renderizar("/ajustes");
     expect(await screen.findByRole("heading", { name: "Colores de los gráficos" })).toBeInTheDocument();   // un nombre, como las demás secciones
     expect(screen.queryByRole("radio", { name: /Papel y oro|TradingView|Monocromo|Daltónicos/ })).not.toBeInTheDocument();
-    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#6fb393");   // oscuro por defecto: el verde del modo oscuro
+    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#7ae3d6");   // oscuro por defecto: el verde del modo oscuro
     fireEvent.input(screen.getByLabelText("Velas que suben"), { target: { value: "#000000" } });
     expect(guardadas().aMano).toEqual({ sube: "#000000" });
     expect(screen.getByTestId("vista-previa")).toHaveTextContent("#000000");
     await userEvent.click(screen.getByRole("button", { name: "Restablecer" }));
     expect(guardadas().aMano).toEqual({});
-    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#6fb393");
+    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#7ae3d6");
+  });
+
+  it("colores para daltónicos: apagado por defecto; al activarlo se guarda, marca la raíz y cambia las velas", async () => {
+    renderizar("/ajustes");
+    const interruptor = await screen.findByRole("switch", { name: "Colores para daltónicos" });
+    expect(interruptor).not.toBeChecked();
+    expect(interruptor).toHaveAccessibleDescription("Azul y naranja en lugar de verde y rojo, en el gráfico y en toda la app.");
+    await userEvent.click(interruptor);
+    expect(interruptor).toBeChecked();
+    expect(guardadas().daltonico).toBe(true);
+    expect(document.documentElement).toHaveClass("daltonico");
+    expect(screen.getByTestId("vista-previa")).toHaveTextContent("#69c1fc");
+    await userEvent.click(interruptor);
+    expect(document.documentElement).not.toHaveClass("daltonico");
   });
 
   it("cuadrícula: quitada por defecto y sin su color; al activarla se guarda y aparece su color", async () => {

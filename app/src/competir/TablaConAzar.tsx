@@ -25,7 +25,7 @@ export function TablaConAzar({ filas, azar, etiqueta }: { filas: FilaConAzar[]; 
           return (
             <li key="azar" className={cn(clase, "bg-hundido text-tinta-2")}>
               <span className="flex min-w-0 items-center gap-3">
-                <span className="flex w-8 shrink-0 justify-end"><Dices aria-hidden size={16} strokeWidth={1.5} /></span>
+                <span className="flex w-8 shrink-0 justify-end"><Dices aria-hidden size={16} /></span>
                 <span className="italic">{T.competir.azar}</span>
               </span>
               <span className="cifras shrink-0">{formatearRCompeticion(azar)}</span>
@@ -37,7 +37,7 @@ export function TablaConAzar({ filas, azar, etiqueta }: { filas: FilaConAzar[]; 
             <span className="flex min-w-0 items-center gap-3">
               <span className="cifras w-8 shrink-0 text-right text-gris">{f.puesto ?? ""}</span>
               <span className={cn("truncate font-bold", f.apagado && "font-normal italic text-gris")}>{f.nombre}</span>
-              {f.medalla && <Medal role="img" aria-label={T.competir.medallas[f.medalla]} size={16} strokeWidth={1.75}
+              {f.medalla && <Medal role="img" aria-label={T.competir.medallas[f.medalla]} size={16}
                 className={cn("shrink-0", f.medalla === 1 ? "text-aviso" : f.medalla === 2 ? "text-gris" : "text-tinta-2")} />}
             </span>
             <span className="cifras shrink-0 font-bold">{formatearRCompeticion(f.cifra)}</span>

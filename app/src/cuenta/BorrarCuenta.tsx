@@ -39,7 +39,7 @@ export function BorrarCuenta() {
           <label className="flex flex-col gap-1 text-sm">
             {T.borrar.confirmar}
             <input value={texto} onChange={(e) => setTexto(e.target.value)} autoComplete="off" spellCheck={false}
-              className="rounded-xl border border-linea bg-papel px-3 py-2 font-bold tracking-widest" />
+              className="rounded-xl border border-linea-fuerte bg-papel px-3 py-2 font-bold tracking-widest" />
           </label>
           {error && <p role="alert" className="rounded-xl bg-baja-suave p-3 text-sm text-baja">{error}</p>}
           <div className="flex flex-wrap gap-2">
