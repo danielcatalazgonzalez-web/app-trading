@@ -7,8 +7,6 @@ import { activarAvisos, avisosActivos, desactivarAvisos, permisoAvisos, soporteA
 import { zonaDispositivo } from "./fecha";
 import { BOLITA, INTERRUPTOR } from "../componentes/estiloInterruptor";
 
-const interruptor = INTERRUPTOR;
-const bolita = BOLITA;
 
 /**
  * «Avisos del reto diario» en Ajustes (spec del hito 6, §8): el interruptor, la hora del aviso (9:00 por defecto) y el
@@ -106,8 +104,8 @@ export function AvisosDiario() {
           <div className="flex items-center justify-between gap-2 text-sm">
             <p className="text-tinta-2">{T.diario.avisosNota}</p>
             <Switch.Root aria-labelledby="avisos-diario" checked={activos} disabled={denegado || ocupado} onCheckedChange={(si) => void alPulsar(si)}
-              className={interruptor}>
-              <Switch.Thumb className={bolita} />
+              className={INTERRUPTOR}>
+              <Switch.Thumb className={BOLITA} />
             </Switch.Root>
           </div>
           {denegado && <p role="status" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.diario.avisosDenegados}</p>}
@@ -121,8 +119,8 @@ export function AvisosDiario() {
           <div className="flex items-center justify-between gap-2 text-sm">
             <label htmlFor="recordatorio-diario">{T.diario.recordatorio}</label>
             <Switch.Root id="recordatorio-diario" checked={ajustes.recordatorio} disabled={denegado}
-              onCheckedChange={(recordatorio) => void cambiar({ recordatorio })} className={interruptor}>
-              <Switch.Thumb className={bolita} />
+              onCheckedChange={(recordatorio) => void cambiar({ recordatorio })} className={INTERRUPTOR}>
+              <Switch.Thumb className={BOLITA} />
             </Switch.Root>
           </div>
         </>

@@ -28,7 +28,7 @@ export function TarjetaDiario() {
     : { texto: T.diario.jugar, a: "/diario" };
   return (
     // la única tarjeta destacada de Inicio (DESIGN.md), y solo mientras el reto de hoy está por hacer
-    <section aria-labelledby="reto-diario" data-destacada={estado.completado ? undefined : ""}
+    <section aria-labelledby="reto-diario"
       className={cn("flex flex-wrap items-center gap-4 rounded-2xl border bg-papel p-5", estado.completado ? "border-linea" : "border-tinta")}>
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
         <CalendarCheck aria-hidden className="size-5 text-tinta" />

@@ -7,8 +7,6 @@ import { T } from "../textos";
 import { CampoApodo } from "./CampoApodo";
 import { BOLITA, INTERRUPTOR } from "../componentes/estiloInterruptor";
 
-const interruptor = INTERRUPTOR;
-const bolita = BOLITA;
 
 /** «Rankings y privacidad» en Ajustes (spec del hito 8, §7.1): el apodo, ocultarse y la cuenta pública. Solo registrados. */
 export function PrivacidadRankings() {
@@ -55,8 +53,8 @@ export function PrivacidadRankings() {
             <p className="text-tinta-2">{nota}</p>
           </div>
           <Switch.Root id={`interruptor-${campo}`} aria-labelledby={`privacidad-${campo}`} checked={privacidad[campo]}
-            onCheckedChange={(v) => void cambiar(campo, v)} className={interruptor}>
-            <Switch.Thumb className={bolita} />
+            onCheckedChange={(v) => void cambiar(campo, v)} className={INTERRUPTOR}>
+            <Switch.Thumb className={BOLITA} />
           </Switch.Root>
         </div>
       ))}
