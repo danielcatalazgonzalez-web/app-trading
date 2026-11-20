@@ -29,11 +29,18 @@ Genera los setups de la app a partir del histórico de 1 minuto.
   - `salida/<id>/privado/tiempos.json` tiene el momento (UTC) y el cierre (minutos hasta que se resuelve la operación de la estrategia) de cada setup, también de los de la reserva. Lo usa el reto de fondeo; la API nunca lo entrega.
   - `salida/<id>/auditoria.csv` y los `informe.json` se quedan en este ordenador: contienen fechas y precios reales. El informe de cada activo lleva un `lote` nuevo en cada generación, que el cargador de la API usa para saber qué ha cambiado.
   - `salida/activos.json` (lista de activos para la app, con sus alias) y `salida/informe.json` (el resumen de todos, con avisos) se reescriben al final de cada `generar`.
+- **Reserva y colchón:** el 10 % más reciente de cada activo es la reserva (examen y Competitivo). Sus gráficos (400 velas por temporalidad; las D1 llegan ~560 días atrás) enseñan lo anterior, así que ningún setup público se resuelve dentro de eso: se descartan los que acaban después de la vela más antigua que enseña un gráfico en el inicio de la reserva (`colchon` en el informe de cada grupo; `inicio_alcance` en el de cada activo). La reserva no cambia por ello. Spec: `docs/superpowers/specs/2026-11-20-fugas-setups-design.md`.
 - **Comprobar la hora** (`scripts/comprobar_horario.py`): muestra las pausas diarias de cada activo en la hora de su mercado, en enero y en julio. Si la pausa se mueve una hora entre invierno y verano, la conversión a UTC de ese activo está mal.
 
 ## Pruebas
 
     uv run --directory fabrica pytest
+
+## Medir las fugas entre setups
+
+    uv run --directory fabrica python scripts/medir_fugas.py --json salida/fugas.json
+
+Hace de atacante con lo que da la app: busca la forma de las velas de un setup dentro de los gráficos de otros, sin fechas ni precios reales, y cuenta cuántos resultados del examen, el Competitivo, el reto diario y el torneo semanal se pueden decidir así. `--fugas 1,2,3,5` elige qué medir y `--activos` limita los activos. Tarda ~15 minutos con los 22.
 
 ## Primera ejecución (22 de septiembre de 2026)
 
@@ -61,6 +68,18 @@ Genera los setups de la app a partir del histórico de 1 minuto.
     - El EUR/USD abre el domingo a las 17:00 de Nueva York en el 99,3 % de las semanas.
   - **Frente a Binance:** PAXG en el oro y EUR/USDT en el EUR/USD, con diferencias medianas del 0,33 % y el 0,09 %. Es solo una referencia: esos pares se separan del precio real.
 - **Pendiente:** comparar con Dukascopy algunos setups de 2019 a 2021, cuando levante el bloqueo por exceso de peticiones.
+
+## Ejecución con el colchón (20 de noviembre de 2026)
+
+    uv run --directory fabrica fabrica generar --activos todos --hasta 2026-09-01
+
+- **Setups:** 131.937 (antes 132.000). La reserva, 600 por activo, tiene exactamente los mismos ids que antes en los 22.
+- **Públicos:** 450 por grupo en todos menos el swing del DAX (`ger40`): cruce de medias 428 y rebote en el RSI 409. Es el activo con menos histórico tras el colchón (su reserva empieza en abril de 2026).
+- **Colchón:** entre 18.349 (Brent) y 32.215 (Bitcoin) candidatos descartados por activo. El alcance de los gráficos de la reserva empieza entre junio y diciembre de 2024 según el activo.
+- **Dificultad:** fácil 23.203 (17,6 %), media 68.964 (52,3 %) y difícil 39.770 (30,1 %).
+- **Tamaño:** 36,2 KB por setup de media, 4,67 GB en total y 5,81 GB estimados para el catálogo previsto.
+- **Avisos:** ninguno.
+- **Fugas:** ver la spec del 2026-11-20, §9.
 
 ## Comparar un setup con TradingView
 
