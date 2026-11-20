@@ -16,8 +16,8 @@ export default defineConfig({
         short_name: "Le ganas al azar",
         description: "Entrena tu criterio de trader con setups reales y compáralo con el azar.",
         lang: "es",
-        theme_color: "#000000",
-        background_color: "#000000",
+        theme_color: "#0d0c0a",      // el suelo oscuro de DESIGN.md
+        background_color: "#0d0c0a",
         display: "standalone",
         start_url: "/",
         icons: [
