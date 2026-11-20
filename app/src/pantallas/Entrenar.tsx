@@ -157,7 +157,7 @@ export function Entrenar() {
                   </Etiqueta>
                 ))}
                 {panel("activos", T.filtros.activos,
-                  <button type="button" aria-label={T.filtros.anadirActivo} className="rounded-full border border-dashed border-acento px-2.5 py-0.5 text-sm font-bold text-acento-texto">+</button>,
+                  <button type="button" aria-label={T.filtros.anadirActivo} className="rounded-full border border-dashed border-linea-fuerte px-2.5 py-0.5 text-sm font-bold text-tinta-2 hover:border-tinta hover:text-tinta">+</button>,
                   <PanelActivos activos={resumen.activos} elegidos={f.activos} onCambiar={(activos) => cambiarFiltros({ activos: unaSiInvitado(activos, f.activos) })} />)}
               </div>
             </div>

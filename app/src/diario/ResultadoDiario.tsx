@@ -76,13 +76,13 @@ export function ResultadoDiario() {
       <dl className="grid grid-cols-2 gap-3">
         <div className="rounded-xl border border-linea bg-papel p-4">
           <dt className="etiqueta">{T.diario.rTotal}</dt>
-          <dd className={cn("cifras mt-1 font-titular text-3xl leading-none", tono(r.rTotal))}>{formatearR(r.rTotal)}</dd>
+          <dd className={cn("cifra-grande mt-1", tono(r.rTotal))}>{formatearR(r.rTotal)}</dd>
         </div>
         <div className="rounded-xl border border-linea bg-papel p-4">
           <dt className="etiqueta">{T.diario.tuRacha}</dt>
           <dd className="mt-1 flex flex-col gap-1">
-            <span className="cifras font-titular text-3xl leading-none">{T.diario.racha(r.racha)}</span>
-            <span className="cifras text-xs text-gris">{T.diario.rachaMaxima(r.rachaMaxima)}</span>
+            <span className="cifra-grande">{T.diario.racha(r.racha)}</span>
+            <span className="text-xs text-gris">{T.diario.rachaMaxima(r.rachaMaxima)}</span>
           </dd>
         </div>
       </dl>
@@ -120,7 +120,7 @@ export function ResultadoDiario() {
                       <span className="absolute inset-y-0 left-0 rounded-full bg-tinta" style={{ width: `${pct}%` }} />
                     </span>
                     <span aria-hidden="true" className="cifras shrink-0 text-xs font-bold">{pct}{"\u00a0"}%</span>
-                    <span className="cifras shrink-0 text-xs text-gris">{T.diario.jugadores(s.jugadores)}</span>
+                    <span className="shrink-0 text-xs text-gris">{T.diario.jugadores(s.jugadores)}</span>
                   </span>
                 </Link>
               </li>

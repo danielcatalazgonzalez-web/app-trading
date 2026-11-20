@@ -31,7 +31,7 @@ export function ProveedorAvisos({ children, duracion = 4000 }: { children: React
         <AnimatePresence mode="popLayout">
           {avisos.map((a) => (
             <motion.div key={a.id} role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}
-              className={cn("rounded-xl px-4 py-2 text-sm font-bold shadow-lg", TONOS[a.tono])}>
+              className={cn("rounded-xl px-4 py-2 text-sm font-bold shadow-flotante", TONOS[a.tono])}>
               {a.texto}
             </motion.div>
           ))}

@@ -11,7 +11,7 @@ import {
 } from "./datos";
 import { formatearNumero } from "./formato";
 import { MarcoSetup, ZonaDespues } from "./marco";
-import type { ColoresGrafico } from "./temas";
+import { type ColoresGrafico, textoSobre } from "./temas";
 import { marcaEje, momentoSetup, textoHora, tiempoVela } from "./tiempo";
 
 export interface ToqueResultado { minutos: number; lado: "objetivo" | "stop" }
@@ -98,7 +98,7 @@ export function Grafico(p: PropsGrafico) {
       layout: {
         background: { type: ColorType.Solid, color: c.fondo }, textColor: c.texto,
         // sin el logo encima del gráfico: la atribución que pide la licencia está en Legal, con su enlace
-        fontFamily: "'JetBrains Mono Variable', monospace", fontSize: 11, attributionLogo: false,
+        fontFamily: "'Archivo Variable', system-ui, sans-serif", fontSize: 11, attributionLogo: false,
         panes: { separatorColor: c.cuadricula, separatorHoverColor: c.cuadricula, enableResize: false },
       },
       grid: { vertLines: { color: c.cuadricula, visible: p.cuadricula }, horzLines: { color: c.cuadricula, visible: p.cuadricula } },
@@ -141,6 +141,11 @@ export function Grafico(p: PropsGrafico) {
       serie.createPriceLine({
         price: l.precio, title: p.titulos ? l.titulo : "", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true,
         color: l.tipo === "objetivo" ? c.sube : l.tipo === "stop" ? c.baja : c.texto,
+        // DESIGN.md (Gráfico, Niveles): la etiqueta del eje en el color de su línea con texto «sobre-color»; la de la
+        // entrada, en hundido con tinta-2
+        ...(l.tipo === "entrada"
+          ? { axisLabelColor: c.etiquetaEntrada, axisLabelTextColor: c.textoEntrada }
+          : { axisLabelTextColor: textoSobre(l.tipo === "objetivo" ? c.sube : c.baja) }),
       });
     }
     const ultima = velasAntes[velasAntes.length - 1];

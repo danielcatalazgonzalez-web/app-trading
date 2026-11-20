@@ -217,8 +217,10 @@ export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
     <Latido senal={revelacion.senal} reducir={reducir} />
     {/* En pantallas anchas, dos columnas: la gráfica a la izquierda y, a la derecha, los datos del setup y el panel de riesgo.
         Con el panel fijo abajo, en un portátil de 1366×768 la gráfica quedaba tapada casi entera al abrir cada setup
-        (auditoría del 2026-11-04, §6.5.1). En el móvil, como antes: todo en una columna y el panel fijo abajo. */}
-    <section ref={seccion} className="flex flex-col gap-4 py-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-x-6 lg:gap-y-4">
+        (auditoría del 2026-11-04, §6.5.1). La última fila se lleva el alto que sobra, para que el panel vaya justo bajo los
+        datos y sus botones se vean sin bajar; al bajar a las otras gráficas, se queda pegado arriba. En el móvil, como antes:
+        todo en una columna y el panel fijo abajo. */}
+    <section ref={seccion} className="flex flex-col gap-4 py-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-6 lg:gap-y-4">
       <div className="lg:col-span-2">
       {/* tras decidir sigue en el día del setup que se ve, con el saldo nuevo (al revelarse: antes chafaría el final), hasta «Siguiente» */}
       <CabeceraReto reto={respuesta && revelacion.revelado ? { ...reto, saldo: respuesta.datos.reto.saldo, torneo: respuesta.datos.reto.torneo ?? reto.torneo } : reto} previsto={previsto} accion={(
@@ -260,7 +262,7 @@ export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
             <>
               {/* sin puntos: el fondeo no puntúa (spec del 2026-10-29, §4.2) */}
               <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelacion.tarjetaAnimada} reducir={reducir} moneda="$" />
-              <p className="cifras text-sm text-gris">{T.fondeo.saldoNuevo(formatearDolares(respuesta.datos.reto.saldo))}</p>
+              <p className="text-sm text-gris">{T.fondeo.saldoNuevo(formatearDolares(respuesta.datos.reto.saldo))}</p>
             </>
           )}
           <Aparece retraso={reducir ? 0 : 280} reducir={reducir} className="flex flex-wrap gap-2">

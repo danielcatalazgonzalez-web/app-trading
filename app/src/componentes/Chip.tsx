@@ -7,7 +7,7 @@ export function Chip({ activo, onClick, children, ...resto }: { activo: boolean;
   & Omit<ComponentPropsWithRef<"button">, "onClick" | "children">) {
   return (
     <button type="button" aria-pressed={activo} onClick={onClick} {...resto}
-      className={cn("rounded-full border px-3 py-1.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-linea",
+      className={cn("rounded-full border px-3 py-1.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-linea duration-160",
         activo ? "border-tinta bg-tinta text-suelo" : "border-linea bg-papel text-tinta hover:border-gris")}>
       {children}
     </button>

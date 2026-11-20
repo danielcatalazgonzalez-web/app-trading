@@ -56,7 +56,7 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
   const movil = useEsMovil();
   const caja = useRef<HTMLElement>(null);
   const alto = useAltoMovil(caja, antes.id);
-  const colores = useMemo(() => coloresGrafico(preferencias.aMano, oscuro), [preferencias.aMano, oscuro]);
+  const colores = useMemo(() => coloresGrafico(preferencias.aMano, oscuro, preferencias.daltonico), [preferencias.aMano, oscuro, preferencias.daltonico]);
   const desfase = useMemo(() => desfaseMinutos(preferencias.zonaHoraria), [preferencias.zonaHoraria]);
   const tfs = preferencias.graficos[antes.estilo];
 
@@ -104,7 +104,7 @@ export function PanelGraficos({ antes, nivel, resultado, lado, animar, saltar, i
             </button>
           ))}
         </div>
-        <span className="cifras ml-auto shrink-0 text-[11px] text-gris">{antes.unidad}</span>
+        <span className="ml-auto shrink-0 text-[11px] text-gris">{antes.unidad}</span>
       </div>
       <Grafico key={`${antes.id}-${i}-${tfs[i]}`} antes={antes} temporalidad={tfs[i]}
         despues={despuesDe(tfs[i])}

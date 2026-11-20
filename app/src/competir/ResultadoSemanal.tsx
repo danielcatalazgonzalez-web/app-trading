@@ -55,7 +55,7 @@ export function ResultadoSemanal() {
         {tu ? (
           <>
             <h1 className="font-titular text-5xl leading-none">{tu.puesto !== null ? T.semanal.puesto(tu.puesto, total) : T.semanal.sinPuesto}</h1>
-            <p className="cifras text-lg">{formatearRCompeticion(tu.cifra)} · {T.semanal.aciertos(tu.buenas, tu.decisiones.length)}</p>
+            <p className="text-lg">{formatearRCompeticion(tu.cifra)} · {T.semanal.aciertos(tu.buenas, tu.decisiones.length)}</p>
             {tu.puntos !== null && <p className="flex items-center gap-2 text-sm text-tinta-2">{T.semanal.puntosRango} <CambioPuntos puntos={tu.puntos} /></p>}
             <p className="text-sm text-tinta-2">{tu.cifra > azar ? T.semanal.leGanaste(formatearDiferenciaR(tu.cifra - azar)) : T.semanal.noLeGanaste}</p>
           </>
@@ -82,7 +82,7 @@ export function ResultadoSemanal() {
                       </span>
                     </span>
                     {total > 0 && g && (
-                      <span className="cifras text-xs text-gris">
+                      <span className="text-xs text-gris">
                         {T.semanal.gente(porcentaje(g.compras, total), porcentaje(g.ventas, total), porcentaje(g.noOperar, total))}
                       </span>
                     )}

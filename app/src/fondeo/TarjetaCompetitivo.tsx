@@ -38,9 +38,9 @@ export function TarjetaCompetitivo() {
   const destino = sinCuenta ? "/fondeo?modo=competitivo" : perdida ? "/rankings" : "/fondeo/competitivo";
 
   return (
-    <Link to={destino} className="flex w-full gap-4 rounded-2xl border border-tinta bg-papel p-5 text-left hover:bg-hundido">
+    <Link to={destino} className="flex w-full gap-4 rounded-2xl border border-linea bg-papel p-5 text-left transition-colors duration-160 hover:bg-hundido">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
-        <Trophy aria-hidden strokeWidth={1.5} className="size-5 text-tinta" />
+        <Trophy aria-hidden className="size-5 text-tinta" />
       </span>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="flex flex-wrap items-baseline gap-x-2">
@@ -51,13 +51,13 @@ export function TarjetaCompetitivo() {
         {perdida && cierra && <span className="text-sm text-tinta-2">{T.torneo.perdidaTexto(fechaInicio(cierra))}</span>}
         {!sinCuenta && !perdida && tu.puesto !== null && (
           <>
-            <span className="cifras font-bold">
+            <span className="font-bold">
               {tu.motivo === null ? T.torneo.puesto(tu.puesto, tu.total) : T.torneo.estarias(tu.puesto, tu.total)}
             </span>
-            <span className="cifras text-sm text-tinta-2">
+            <span className="text-sm text-tinta-2">
               {T.torneo.puntos(formatearPuntosCompetitivo(tu.cifra ?? 0))} · {formatearPct(tu.pct ?? 0)} · {T.rankings.caida(formatearCaida(tu.caida ?? 0))}
             </span>
-            <span className="cifras text-xs text-gris">
+            <span className="text-xs text-gris">
               {clasifica(tu.dias ?? 0, tu.setups ?? 0) ? T.torneo.clasifica
                 : `${T.torneo.paraClasificar} ${progresoCompetitivo(tu.dias ?? 0, tu.setups ?? 0)}`}
               {cierra && <> · {T.torneo.cierra(fechaCierre(cierra))}</>}

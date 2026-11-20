@@ -5,9 +5,8 @@ import type { Privacidad } from "../api/tipos";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { T } from "../textos";
 import { CampoApodo } from "./CampoApodo";
+import { BOLITA, INTERRUPTOR } from "../componentes/estiloInterruptor";
 
-const interruptor = "relative h-6 w-11 shrink-0 cursor-pointer rounded-full border border-linea bg-hundido transition-colors disabled:cursor-default disabled:opacity-50 data-[state=checked]:bg-tinta";
-const bolita = "block h-5 w-5 translate-x-0.5 rounded-full bg-papel shadow transition-transform data-[state=checked]:translate-x-[1.3rem]";
 
 /** «Rankings y privacidad» en Ajustes (spec del hito 8, §7.1): el apodo, ocultarse y la cuenta pública. Solo registrados. */
 export function PrivacidadRankings() {
@@ -54,8 +53,8 @@ export function PrivacidadRankings() {
             <p className="text-tinta-2">{nota}</p>
           </div>
           <Switch.Root id={`interruptor-${campo}`} aria-labelledby={`privacidad-${campo}`} checked={privacidad[campo]}
-            onCheckedChange={(v) => void cambiar(campo, v)} className={interruptor}>
-            <Switch.Thumb className={bolita} />
+            onCheckedChange={(v) => void cambiar(campo, v)} className={INTERRUPTOR}>
+            <Switch.Thumb className={BOLITA} />
           </Switch.Root>
         </div>
       ))}

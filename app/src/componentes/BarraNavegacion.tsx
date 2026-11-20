@@ -22,7 +22,7 @@ export function BarraNavegacion() {
             <NavLink to={a} end={a === "/"}
               className={({ isActive }) => cn("flex flex-col items-center gap-0.5 px-2 py-2 text-xs md:flex-row md:gap-2 md:rounded-full md:px-4 md:text-sm",
                 isActive ? "font-bold text-tinta md:bg-hundido" : "text-gris hover:text-tinta")}>
-              <Icono size={20} strokeWidth={1.5} aria-hidden="true" className="md:size-4" />
+              <Icono size={20} aria-hidden="true" className="md:size-4" />
               {texto}
             </NavLink>
           </li>

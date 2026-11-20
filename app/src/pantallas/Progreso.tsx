@@ -70,7 +70,7 @@ function MapaDelOjo({ mapa, nombres }: { mapa: Mapa; nombres: Record<string, str
     <>
       <section aria-labelledby="global" className="flex flex-col gap-2 rounded-2xl border border-linea bg-papel p-5">
         <h2 id="global" className="etiqueta">{T.progreso.global}</h2>
-        <p className="cifras text-sm text-gris">{T.progreso.decisiones(mapa.global.n)}</p>
+        <p className="text-sm text-gris">{T.progreso.decisiones(mapa.global.n)}</p>
         <Veredicto veredicto={mapa.global} />
       </section>
       <div className="flex flex-col gap-2">
@@ -88,7 +88,7 @@ function MapaDelOjo({ mapa, nombres }: { mapa: Mapa; nombres: Record<string, str
                 <li key={c.valor} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                   <span className="flex flex-col">
                     <span className="font-bold">{etiquetaValor(dimension, c.valor, nombres)}</span>
-                    <span className="cifras text-xs text-gris">{T.progreso.decisiones(c.decisiones)}</span>
+                    <span className="text-xs text-gris">{T.progreso.decisiones(c.decisiones)}</span>
                   </span>
                   {c.veredicto ? <Veredicto veredicto={c.veredicto} tamano="pequeno" /> : <span className="text-sm text-gris">{T.progreso.faltan(c.faltan)}</span>}
                 </li>

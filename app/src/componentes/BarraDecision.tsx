@@ -9,10 +9,11 @@ const OPCIONES: Record<Nivel, { decision: Decision; tecla: string; estilo: "no" 
   1: [{ decision: "no_entraria", tecla: "N", estilo: "no" }, { decision: "dudo", tecla: "D", estilo: "duda" }, { decision: "entraria", tecla: "S", estilo: "si" }],
   2: [{ decision: "venta", tecla: "V", estilo: "no" }, { decision: "no_operar", tecla: "N", estilo: "duda" }, { decision: "compra", tecla: "C", estilo: "si" }],
 };
+/** La regla de la decisión neutral (DESIGN.md): las tres pesan lo mismo; el color solo dice el sentido. */
 const ESTILOS = {
-  no: "border-baja bg-papel text-baja hover:bg-baja-suave",
-  duda: "border-linea bg-papel text-tinta hover:bg-hundido",
-  si: "border-sube bg-sube text-sobre-color hover:brightness-105",
+  no: "border-baja/50 bg-baja-suave text-baja hover:border-baja",
+  duda: "border-linea-fuerte bg-papel text-tinta hover:border-tinta",
+  si: "border-sube/50 bg-sube-suave text-sube hover:border-sube",
 };
 const SALIDA = [0.22, 1, 0.36, 1] as const;
 
@@ -60,9 +61,9 @@ export function BarraDecision({ nivel, animada = true, desactivada = false, onDe
             whileTap={{ scale: 0.95 }}
             animate={elegida === null ? { opacity: 1, scale: 1 } : elegida === o.decision ? { opacity: 1, scale: 1.03 } : { opacity: 0.25, scale: 0.97 }}
             transition={{ duration: 0.16, ease: SALIDA }}
-            className={cn("flex flex-col items-center gap-0.5 rounded-xl border px-2 py-3 text-sm font-bold disabled:opacity-50", ESTILOS[o.estilo])}>
+            className={cn("flex flex-col items-center gap-0.5 rounded-full border px-2 py-3 text-sm font-bold transition-colors duration-160 disabled:opacity-50", ESTILOS[o.estilo])}>
             <span>{T.decisiones[o.decision]}</span>
-            <kbd className="hidden font-texto text-[11px] font-normal opacity-70 md:block">{o.tecla}</kbd>
+            <kbd className="hidden font-texto text-[11px] font-normal md:block">{o.tecla}</kbd>
           </motion.button>
         ))}
       </div>

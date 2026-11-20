@@ -12,17 +12,18 @@ import { cn } from "../utilidades/cn";
 import { GraficaPuntuacion } from "./GraficaPuntuacion";
 import { Insignias } from "./Insignias";
 import { formatearPuntuacion, nombreDivision, nombreRango, nombreTemporada } from "./formato";
+import { PuntoRango } from "./InsigniaRango";
 
 const W = CORTES.a - CORTES.b;
 const DIA_MS = 86_400_000;
 /** La escalera: dónde empieza cada rango (Principiante, por debajo de Intermedio). */
 const ESCALERA = [
-  { nombre: T.rangos.leyenda, desde: null },
-  { nombre: T.rangos.nombres.maestro, desde: CORTES.a + 2 * W },
-  { nombre: T.rangos.nombres.experto, desde: CORTES.a + W },
-  { nombre: T.rangos.nombres.avanzado, desde: CORTES.a },
-  { nombre: T.rangos.nombres.intermedio, desde: CORTES.b },
-  { nombre: T.rangos.nombres.principiante, desde: null },
+  { nombre: T.rangos.leyenda, rango: null, desde: null },
+  { nombre: T.rangos.nombres.maestro, rango: "maestro", desde: CORTES.a + 2 * W },
+  { nombre: T.rangos.nombres.experto, rango: "experto", desde: CORTES.a + W },
+  { nombre: T.rangos.nombres.avanzado, rango: "avanzado", desde: CORTES.a },
+  { nombre: T.rangos.nombres.intermedio, rango: "intermedio", desde: CORTES.b },
+  { nombre: T.rangos.nombres.principiante, rango: "principiante", desde: null },
 ] as const;
 
 /**
@@ -86,7 +87,10 @@ export function TuRango() {
             return (
               <li key={e.nombre} aria-current={actual ? "true" : undefined}
                 className={cn("flex justify-between px-4 py-2.5 text-sm", actual && "bg-hundido font-bold")}>
-                <span>{e.nombre}</span>
+                <span className="flex items-center gap-2.5">
+                  {e.rango ? <PuntoRango rango={e.rango} /> : <span aria-hidden="true" className="size-[7px] shrink-0 rounded-full bg-tinta" />}
+                  {e.nombre}
+                </span>
                 <span className="cifras text-gris">{e.desde === null ? "" : formatearPuntuacion(Math.ceil(e.desde))}</span>
               </li>
             );
@@ -94,7 +98,7 @@ export function TuRango() {
         </ol>
       </section>
       <Insignias insignias={rango.insignias} />
-      <p className="border-l-2 border-acento pl-3 text-sm text-tinta-2">{T.rangos.frase}</p>
+      <p className="border-l-2 border-tinta pl-3 text-sm text-tinta-2">{T.rangos.frase}</p>
     </section>
   );
 }

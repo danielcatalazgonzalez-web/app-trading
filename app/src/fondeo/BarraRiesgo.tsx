@@ -70,8 +70,8 @@ export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sin
   const indice = indiceRiesgo(riesgo, pasos);
   const tono = (encendida: boolean) =>
     elegida === null ? { opacity: 1, scale: 1 } : encendida ? { opacity: 1, scale: 1.03 } : { opacity: 0.25, scale: 0.97 };
-  const redondo = "flex size-10 shrink-0 items-center justify-center rounded-full border border-linea bg-papel text-tinta hover:bg-hundido disabled:opacity-40";
-  const boton = "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-2.5 text-sm leading-tight font-bold disabled:opacity-50";
+  const redondo = "flex size-10 shrink-0 items-center justify-center rounded-full border border-linea-fuerte bg-papel text-tinta hover:bg-hundido disabled:opacity-40";
+  const boton = "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full border px-2 py-2.5 text-sm leading-tight font-bold transition-colors duration-160 disabled:opacity-50";
   return (
     <>
     <div aria-hidden="true" className="-mt-4 lg:hidden" style={{ height: Math.max(0, alto - 152) }} />   {/* -mt-4: sin el hueco del flex */}
@@ -80,7 +80,7 @@ export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sin
       initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
       exit={{ y: "100%", opacity: 0, transition: { duration: 0.2, delay: 0.08, ease: SALIDA } }}
       transition={{ duration: 0.36, ease: SALIDA }}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-papel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:static lg:col-start-2 lg:row-start-3 lg:rounded-2xl lg:border lg:p-4 lg:backdrop-blur-none">
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-papel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:sticky lg:top-4 lg:col-start-2 lg:row-start-3 lg:rounded-2xl lg:border lg:p-4 lg:backdrop-blur-none">
       <div className="mx-auto flex max-w-3xl flex-col gap-2.5">
         {desactivada && <p role="status" className="text-center text-xs text-aviso">{T.fondeo.sinConexion}</p>}
         <motion.div animate={{ opacity: elegida === null ? 1 : 0.25 }} transition={{ duration: 0.16, ease: SALIDA }} className="flex flex-col gap-2">
@@ -106,7 +106,7 @@ export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sin
           </div>
           <div aria-live="polite" className="flex flex-col gap-1 text-center text-xs">
             {posicion && (
-              <p className="cifras text-gris">
+              <p className="text-gris">
                 {T.fondeo.lotes(formatearNumero(posicion.lotes, 2, false))}
                 <span className={cn(masQueElSaldo && "text-aviso")}>{T.fondeo.margen(formatearDinero(posicion.margen, "$", false), masQueElSaldo)}</span>
               </p>
@@ -114,18 +114,18 @@ export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sin
             {aviso && <p className="text-baja">{T.fondeo.avisoLimite[aviso]}</p>}
           </div>
         </motion.div>
-        <div className="grid grid-cols-[1fr_1.6fr] gap-2">
+        <div className="grid grid-cols-2 gap-2">   {/* la regla de la decisión neutral: las dos pesan lo mismo */}
           <motion.button type="button" disabled={desactivada} onClick={() => decidir(null)}
             whileTap={{ scale: 0.95 }} animate={tono(elegida?.riesgo === null)} transition={{ duration: 0.16, ease: SALIDA }}
-            className={`${boton} border-baja bg-papel text-baja hover:bg-baja-suave`}>
+            className={`${boton} border-baja/50 bg-baja-suave text-baja hover:border-baja`}>
             <span className="text-center">{T.fondeo.noEntrar}</span>
-            <kbd className="hidden font-texto text-[11px] font-normal opacity-70 md:block">N</kbd>
+            <kbd className="hidden font-texto text-[11px] font-normal md:block">N</kbd>
           </motion.button>
           <motion.button type="button" disabled={desactivada} onClick={() => decidir(riesgo)}
             whileTap={{ scale: 0.95 }} animate={tono(elegida !== null && elegida.riesgo !== null)} transition={{ duration: 0.16, ease: SALIDA }}
-            className={`${boton} border-sube bg-sube text-sobre-color hover:brightness-105`}>
+            className={`${boton} border-sube/50 bg-sube-suave text-sube hover:border-sube`}>
             <span>{T.fondeo.entrarCon(etiquetaRiesgo(riesgo))}</span>
-            <kbd className="hidden font-texto text-[11px] font-normal opacity-90 md:block">Enter</kbd>   {/* al 70 %, sobre el verde claro no llega a 4,5:1 */}
+            <kbd className="hidden font-texto text-[11px] font-normal md:block">Enter</kbd>
           </motion.button>
         </div>
       </div>

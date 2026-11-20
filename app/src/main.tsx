@@ -1,3 +1,4 @@
+import { LucideProvider } from "lucide-react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -8,6 +9,9 @@ recargarSiFaltaPieza();
 
 createRoot(document.getElementById("raiz")!).render(
   <StrictMode>
-    <App />
+    {/* un solo trazo para todos los iconos (DESIGN.md, Iconos) */}
+    <LucideProvider strokeWidth={1.75}>
+      <App />
+    </LucideProvider>
   </StrictMode>,
 );

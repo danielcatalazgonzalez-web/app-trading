@@ -31,7 +31,7 @@ export function Medallas({ medallas, etiqueta }: { medallas: MedallaVista[]; eti
       <ol aria-labelledby={id} className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
         {medallas.map((m) => (
           <li key={`${m.tipo}-${m.periodo}`} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-            <Medal aria-hidden size={16} strokeWidth={1.75} className={cn("shrink-0", TONO[m.puesto])} />
+            <Medal aria-hidden size={16} className={cn("shrink-0", TONO[m.puesto])} />
             <span className="font-bold">{T.competir.medallas[m.puesto]}</span>
             <span className="text-tinta-2">{origen(m)}</span>
           </li>
@@ -77,7 +77,7 @@ export function TarjetaMedallas() {
   return (
     <section aria-labelledby="tarjeta-medallas" className="flex gap-4 rounded-2xl border border-linea bg-papel p-5">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
-        <Medal aria-hidden strokeWidth={1.5} className="size-5 text-tinta" />
+        <Medal aria-hidden className="size-5 text-tinta" />
       </span>
       <div className="flex min-w-0 flex-col gap-1">
         <h2 id="tarjeta-medallas" className="font-titular text-2xl leading-none">{T.competir.medallasTitulo}</h2>

@@ -65,7 +65,7 @@ export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boo
   return (
     <section aria-labelledby="tarjeta-duelos" className="flex gap-4 rounded-2xl border border-linea bg-papel p-5">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
-        <Swords aria-hidden strokeWidth={1.5} className="size-5 text-tinta" />
+        <Swords aria-hidden className="size-5 text-tinta" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
         <h2 id="tarjeta-duelos" className="font-titular text-2xl leading-none">{T.duelo.titulo}</h2>

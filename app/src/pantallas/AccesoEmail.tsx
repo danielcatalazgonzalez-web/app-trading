@@ -48,7 +48,7 @@ export function AccesoEmail() {
         <form onSubmit={enviar} className="flex flex-col gap-2">
           <label className="flex flex-col gap-1 text-sm">
             {T.accesoEmail.pideEmail}
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-xl border border-linea bg-papel px-3 py-2" />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded-xl border border-linea-fuerte bg-papel px-3 py-2" />
           </label>
           <Boton type="submit" variante="principal">{T.accesoEmail.continuar}</Boton>
         </form>

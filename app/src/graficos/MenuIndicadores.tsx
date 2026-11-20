@@ -53,7 +53,7 @@ function FilaIndicador({ tipo: t, activos, claves, invitado, desactivado, idSinV
 
   const otro = (
     <button type="button" aria-label={T.graficos.otroDe(t.nombre)} aria-expanded={editando} onClick={() => { setEditando(!editando); setError(null); }}
-      className="flex items-center gap-1 rounded-full border border-dashed border-gris px-3 py-1.5 text-sm text-tinta-2 hover:border-tinta hover:text-tinta">
+      className="flex items-center gap-1 rounded-full border border-dashed border-linea-fuerte px-3 py-1.5 text-sm text-tinta-2 hover:border-tinta hover:text-tinta">
       {T.graficos.otro}{invitado && <IconoCandado />}
     </button>
   );
@@ -82,7 +82,7 @@ function FilaIndicador({ tipo: t, activos, claves, invitado, desactivado, idSinV
               {c.etiqueta}
               <input inputMode={c.decimales ? "decimal" : "numeric"} value={valores[c.clave]} autoComplete="off"
                 onChange={(e) => setValores({ ...valores, [c.clave]: e.target.value })}
-                className="cifras w-20 rounded-lg border border-linea bg-hundido px-2 py-1.5 text-sm text-tinta" />
+                className="cifras w-20 rounded-xl border border-linea-fuerte bg-papel px-2 py-1.5 text-sm text-tinta" />
             </label>
           ))}
           <Boton type="submit" variante="tinta" className="px-4 py-1.5">{T.graficos.anadir}</Boton>
@@ -123,7 +123,7 @@ export function MenuIndicadores({ activos, conjunto = [], tonos, onQuitar, onAna
     <div role="group" aria-label={T.graficos.indicadores}
       className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 [&>*]:shrink-0">
       <PanelDesplegable titulo={T.graficos.indicadores} abierto={abierto} onCambiar={(a) => { setAbierto(a); if (!a) setBusqueda(""); }}
-        disparador={<button type="button" className="rounded-full border border-dashed border-acento px-3 py-1 text-xs font-bold text-acento-texto">{T.graficos.anadirIndicador}</button>}>
+        disparador={<button type="button" className="rounded-full border border-dashed border-linea-fuerte px-3 py-1 text-xs font-bold text-tinta-2 hover:border-tinta hover:text-tinta">{T.graficos.anadirIndicador}</button>}>
         {invitado && (
           <div className="mb-3 flex flex-col items-start gap-2 rounded-lg bg-hundido p-3 text-sm text-tinta-2">
             <p>{T.graficos.unoInvitado}</p>
@@ -140,7 +140,7 @@ export function MenuIndicadores({ activos, conjunto = [], tonos, onQuitar, onAna
         <div className="sticky -top-4 z-10 -mx-4 -mt-3 mb-1 bg-papel px-4 pt-3 pb-2">
           <input type="search" aria-label={T.graficos.buscar} placeholder={T.graficos.buscar} value={busqueda} autoComplete="off"
             onChange={(e) => setBusqueda(e.target.value)}
-            className="w-full rounded-lg border border-linea bg-hundido px-3 py-2 text-sm text-tinta placeholder:text-gris" />
+            className="w-full rounded-xl border border-linea-fuerte bg-papel px-3 py-2 text-sm text-tinta placeholder:text-gris" />
         </div>
         {grupos.length === 0 && <p className="text-sm text-gris">{T.graficos.sinResultados}</p>}
         <div className="flex flex-col gap-4">

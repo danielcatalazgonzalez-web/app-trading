@@ -21,7 +21,7 @@ export function ContadorInvitado() {
   if (!estado.anonimo) return null;
   const quedan = quedanInvitado(estado.respondidos);
   return (
-    <Link to="/perfil" aria-label={T.invitado.quedan(quedan)} className="cifras rounded-full bg-hundido px-2.5 py-1 text-xs text-tinta-2">
+    <Link to="/perfil" aria-label={T.invitado.quedan(quedan)} className="rounded-full bg-hundido px-2.5 py-1 text-xs text-tinta-2">
       {quedan} de {MAX_INVITADO}
     </Link>
   );

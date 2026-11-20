@@ -33,7 +33,7 @@ export function TarjetaResultado({ vista, explicacion, animar = false, reducir =
         <p className="text-sm text-gris">{vista.titular}</p>
         {/* con dinero: el importe en grande y la R (la que usa el veredicto frente al azar) debajo, en pequeño */}
         <div className={cn("flex flex-col items-end", vista.r > 0 ? "text-sube" : vista.r < 0 ? "text-baja" : "text-tinta")}>
-          <p className="font-titular text-4xl leading-none">
+          <p className="cifra-grande">
             {vista.importe === null
               ? <CifraAnimada valor={vista.r} formatear={formatearR} animar={contar} />
               : <CifraAnimada valor={vista.importe} formatear={dinero} animar={contar} />}

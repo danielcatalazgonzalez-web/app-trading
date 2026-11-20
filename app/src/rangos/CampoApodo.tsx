@@ -68,7 +68,7 @@ export function CampoApodo({ privacidad, onGuardado }: { privacidad: Privacidad;
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-sm font-bold">{T.apodo.etiqueta}</label>
       <input id={id} value={texto} onChange={(e) => setTexto(e.target.value.trim())} maxLength={20} autoComplete="off" spellCheck={false}
-        aria-describedby={`${id}-ayuda`} className="rounded-lg border border-linea bg-papel px-3 py-2 text-tinta" />
+        aria-describedby={`${id}-ayuda`} className="rounded-xl border border-linea-fuerte bg-papel px-3 py-2 text-tinta" />
       <p id={`${id}-ayuda`} aria-live="polite" className={estado === "libre" ? "text-sm text-sube" : MENSAJE[estado] && estado !== "comprobando" ? "text-sm text-baja" : "text-sm text-gris"}>
         {MENSAJE[estado] ?? T.apodo.ayuda}
       </p>

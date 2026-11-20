@@ -73,9 +73,9 @@ export function Inicio() {
 
   const tarjetaExamen = (
     <button type="button" onClick={() => { cambiar({ modoSesion: "examen" }); navegar("/entrenar"); }}
-      className="flex w-full gap-4 rounded-2xl border border-tinta bg-papel p-5 text-left hover:bg-hundido">
+      className="flex w-full gap-4 rounded-2xl border border-linea bg-papel p-5 text-left transition-colors duration-160 hover:bg-hundido">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
-        <ClipboardCheck aria-hidden strokeWidth={1.5} className="size-5 text-tinta" />
+        <ClipboardCheck aria-hidden className="size-5 text-tinta" />
       </span>
       <span className="flex flex-col gap-1">
         <span className="flex items-center gap-2 font-titular text-2xl leading-none">{T.inicio.examenTitulo}{cuenta.anonimo && <IconoCandado />}</span>
@@ -86,13 +86,13 @@ export function Inicio() {
 
   const tarjetaReto = (
     <button type="button" onClick={() => navegar(reto ? "/fondeo/jugar" : "/fondeo")}
-      className="flex w-full gap-4 rounded-2xl border border-tinta bg-papel p-5 text-left hover:bg-hundido">
+      className="flex w-full gap-4 rounded-2xl border border-linea bg-papel p-5 text-left transition-colors duration-160 hover:bg-hundido">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
-        <Wallet aria-hidden strokeWidth={1.5} className="size-5 text-tinta" />
+        <Wallet aria-hidden className="size-5 text-tinta" />
       </span>
       <span className="flex flex-col gap-1">
         <span className="flex items-center gap-2 font-titular text-2xl leading-none">{T.fondeo.titulo}{cuenta.anonimo && <IconoCandado />}</span>
-        <span className={reto ? "cifras text-sm text-tinta-2" : "text-sm text-tinta-2"}>
+        <span className="text-sm text-tinta-2">
           {reto ? T.fondeo.continuar(formatearDolares(reto.saldo), reto.dia, reto.dias) : T.fondeo.tarjetaTexto}
         </span>
       </span>
@@ -128,7 +128,7 @@ export function Inicio() {
               <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <span className="flex flex-col">
                   <span className="font-bold">{T.inicio.sesion(s.numero ?? 1)}</span>
-                  <span className="cifras text-sm text-gris">{detalleSesion(s, nombres)}</span>
+                  <span className="text-sm text-gris">{detalleSesion(s, nombres)}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
                   <Boton variante="secundario" aria-label={T.inicio.seguirSesion(s.numero ?? 1)} onClick={() => void seguirSesion(s.id)}>

@@ -17,7 +17,7 @@ export function ControlSegmentado<V extends string>({ etiqueta, id, opciones, va
           <ToggleGroup.Item key={o.valor} value={o.valor}
             className="relative rounded-lg px-3 py-2 text-sm font-bold text-gris transition-colors data-[state=on]:text-tinta">
             {valor === o.valor && (
-              <motion.span layoutId={`segmento-${id}`} className="absolute inset-0 rounded-lg bg-papel shadow-sm"
+              <motion.span layoutId={`segmento-${id}`} className="absolute inset-0 rounded-lg bg-papel shadow-pulgar"
                 transition={{ type: "spring", bounce: 0.2, duration: 0.35 }} />
             )}
             <span className="relative flex flex-col items-center">

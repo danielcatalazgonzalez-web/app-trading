@@ -6,6 +6,7 @@ import { datosTarjeta, dibujarTarjeta } from "../compartir/tarjetaSesion";
 import { Boton } from "../componentes/Boton";
 import { Descargo } from "../componentes/Descargo";
 import { Cargando } from "../componentes/Estados";
+import { usePreferencias } from "../contexto/Preferencias";
 import { estadisticas } from "../estadisticas";
 import { formatearEuros, formatearR } from "../graficos/formato";
 import { useMotor } from "../sesion/ProveedorMotor";
@@ -15,8 +16,8 @@ function Cifra({ titulo, valor, detalle }: { titulo: string; valor: string; deta
   return (
     <div className="rounded-xl bg-hundido p-4">
       <p className="text-xs text-gris">{titulo}</p>
-      <p className="font-titular text-4xl">{valor}</p>
-      {detalle && <p className="cifras text-xs text-gris">{detalle}</p>}
+      <p className="cifra-grande mt-1 text-[clamp(1.375rem,6vw,2.25rem)]!">{valor}</p>   {/* dos columnas en el móvil: «+12.345 €» cabe */}
+      {detalle && <p className="text-xs text-gris">{detalle}</p>}
     </div>
   );
 }
@@ -25,6 +26,7 @@ export function Resumen() {
   const { motor, estado } = useMotor();
   const navegar = useNavigate();
   const catalogo = useResumenCatalogo();   // los nombres de los activos, para la tarjeta
+  const { preferencias } = usePreferencias();
   const [tarjeta, setTarjeta] = useState<"creando" | "descargada" | "error" | null>(null);
   const sesion = estado.sesion;
   const resumenCatalogo = catalogo.estado === "listo" ? catalogo.resumen : null;
@@ -36,10 +38,10 @@ export function Resumen() {
     if (!sesion || catalogo.estado === "cargando") return;
     const datos = datosTarjeta(sesion, new Date(), nombres);
     if (datos.decisiones === 0) return;
-    const actual: { promesa: Promise<Blob>; imagen?: Blob } = { promesa: dibujarTarjeta(datos) };
+    const actual: { promesa: Promise<Blob>; imagen?: Blob } = { promesa: dibujarTarjeta(datos, preferencias.daltonico) };
     actual.promesa.then((imagen) => { actual.imagen = imagen; }, () => undefined);   // un fallo se cuenta al pulsar
     dibujo.current = actual;
-  }, [sesion, catalogo.estado, resumenCatalogo]);   // `nombres` sale de `resumenCatalogo`
+  }, [sesion, catalogo.estado, resumenCatalogo, preferencias.daltonico]);   // `nombres` sale de `resumenCatalogo`
   if (!estado.cargado) return <Cargando etiqueta={T.resumen.cargando} />;
   const s = sesion;
   if (!s) return <Navigate to="/entrenar" replace />;

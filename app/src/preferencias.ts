@@ -27,6 +27,7 @@ export interface Preferencias {
   modo: ModoTema;
   aMano: ColoresAMano;
   cuadricula: boolean;
+  daltonico: boolean;           // «Colores para daltónicos»: azul y naranja en lugar de verde y rojo (DESIGN.md)
   animacion: ModoAnimacion;
   graficos: { intradia: TresGraficos; swing: TresGraficos };
   zonaHoraria: string;          // "dispositivo" o una zona IANA
@@ -50,6 +51,7 @@ export const PREFERENCIAS_INICIALES: Preferencias = {
   modo: "oscuro",               // petición del autor (26-09-2026): la app, en negro por defecto
   aMano: {},
   cuadricula: false,
+  daltonico: false,
   animacion: "sistema",
   graficos: { intradia: ["M1", "M15", "H1"], swing: ["H1", "H4", "D1"] },
   zonaHoraria: "dispositivo",
@@ -108,6 +110,7 @@ export function leerPreferencias(almacen?: Pick<Storage, "getItem">): Preferenci
     modo: uno(g.modo, MODOS, i.modo),
     aMano,
     cuadricula: g.cuadricula === true,
+    daltonico: g.daltonico === true,
     animacion: uno(g.animacion, ANIMACIONES, i.animacion),
     graficos: { intradia: tres(graficos.intradia, i.graficos.intradia), swing: tres(graficos.swing, i.graficos.swing) },
     zonaHoraria: zonaValida(g.zonaHoraria) ? g.zonaHoraria : "dispositivo",

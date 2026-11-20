@@ -1,4 +1,5 @@
 import type { SetupAntes } from "@app/nucleo";
+import { BarraProgreso } from "../componentes/BarraProgreso";
 import { CalendarClock, Hourglass, WifiOff, X } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -16,6 +17,7 @@ import { Latido } from "../componentes/Latido";
 import { TarjetaResultado } from "../componentes/TarjetaResultado";
 import { usePreferencias, useSinAnimarResultado } from "../contexto/Preferencias";
 import { useCuenta } from "../cuenta/Cuenta";
+import { cn } from "../utilidades/cn";
 import { quedanInvitado } from "../cuenta/invitado";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { explicar } from "../explicacion";
@@ -38,13 +40,11 @@ function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen, acc
   return (
     <header className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <span className="cifras shrink-0 text-xs text-gris">{examen ? T.examen.cabecera(posicion, total) : `${posicion} / ${total}`}</span>
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-hundido">
-          <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${(posicion / total) * 100}%` }} />
-        </div>
+        <span className={cn("shrink-0 text-xs text-gris", !examen && "cifras")}>{examen ? T.examen.cabecera(posicion, total) : `${posicion} / ${total}`}</span>
+        <BarraProgreso valor={posicion / total} etiqueta={examen ? T.examen.cabecera(posicion, total) : `${posicion} / ${total}`} className="flex-1" />
         {accion}
       </div>
-      {porLlegar && <p className="cifras -mt-2 text-xs text-gris">{T.ejercicio.porLlegar(pendientes)}</p>}
+      {porLlegar && <p className="-mt-2 text-xs text-gris">{T.ejercicio.porLlegar(pendientes)}</p>}
       <DatosSetup antes={antes} nivel={nivel} zona={zona} />
     </header>
   );

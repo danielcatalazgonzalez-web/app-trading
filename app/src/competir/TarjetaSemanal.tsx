@@ -32,9 +32,9 @@ export function TarjetaSemanal() {
 
   if (cuenta.anonimo || !estado) return null;
   return (
-    <section aria-labelledby="tarjeta-semanal" className="flex gap-4 rounded-2xl border border-tinta bg-papel p-5">
+    <section aria-labelledby="tarjeta-semanal" className="flex gap-4 rounded-2xl border border-linea bg-papel p-5">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
-        <Flag aria-hidden strokeWidth={1.5} className="size-5 text-tinta" />
+        <Flag aria-hidden className="size-5 text-tinta" />
       </span>
       <div className="flex min-w-0 flex-col items-start gap-1">
         <h2 id="tarjeta-semanal" className="font-titular text-2xl leading-none">{T.semanal.titulo}</h2>

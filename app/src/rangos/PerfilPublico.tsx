@@ -16,6 +16,7 @@ import { GraficaPuntuacion } from "./GraficaPuntuacion";
 import { Insignias } from "./Insignias";
 import { formatearCifra } from "./Rankings";
 import { formatearPuntuacion, nombreRango } from "./formato";
+import { InsigniaRango } from "./InsigniaRango";
 
 const pct = (v: number) => `${formatearNumero(v, 2)}${UNIDAD}%`;
 
@@ -49,8 +50,12 @@ export function PerfilPublico() {
     <section className="pagina flex flex-col gap-6 py-6">
       <header className="flex flex-col gap-1">
         <h1 className="font-titular text-4xl wrap-anywhere">{perfil.apodo}</h1>
-        <p className="text-lg">{nombreRango(perfil.rango)}
-          {perfil.rango.calibrando === null && <span className="cifras ml-2 text-tinta-2">{formatearPuntuacion(perfil.rango.puntuacion)}</span>}</p>
+        {perfil.rango.calibrando === null ? (
+          <p className="flex flex-wrap items-center gap-2 text-lg">
+            <InsigniaRango rango={perfil.rango.rango} division={perfil.rango.division} leyenda={perfil.rango.leyenda} />
+            <span className="cifras text-tinta-2">{formatearPuntuacion(perfil.rango.puntuacion)}</span>
+          </p>
+        ) : <p className="text-lg">{nombreRango(perfil.rango)}</p>}
       </header>
       <section aria-labelledby="sus-rankings" className="flex flex-col gap-2">
         <h2 id="sus-rankings" className="etiqueta">{T.perfilPublico.rankings}</h2>
@@ -59,7 +64,7 @@ export function PerfilPublico() {
             {perfil.rankings.map((r) => (
               <li key={r.tipo} className="flex justify-between gap-3 px-4 py-3 text-sm">
                 <span className="font-bold">{T.rankings.pestanas[r.tipo]}</span>
-                <span className="cifras">{T.perfilPublico.puesto(r.puesto, r.total)} · {formatearCifra(r.tipo, r.cifra)}</span>
+                <span>{T.perfilPublico.puesto(r.puesto, r.total)} · {formatearCifra(r.tipo, r.cifra)}</span>
               </li>
             ))}
           </ul>

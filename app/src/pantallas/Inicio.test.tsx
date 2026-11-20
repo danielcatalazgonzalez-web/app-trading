@@ -41,12 +41,12 @@ describe("inicio: tarjeta del reto de fondeo", () => {
   const reto = { id: "r1", capital: 1_000_000, estilo: "intradia" as const, activos: ["xauusd"], saldo: 1_042_000, saldoInicioDia: 1_000_000,
     dia: 7, dias: 22, hoy: 3, hoyTotal: 5, respondidos: 30, total: 110, setupActual: "s7" };
 
-  it("la tarjeta del reto sin reto abierto usa la letra del texto; con reto, la de las cifras", async () => {
+  it("la tarjeta del reto es texto corrido, con reto o sin él: no lleva la clase de las cifras", async () => {
     const sin = renderizar("/");
     expect(await screen.findByText(/^Una cuenta de 10\.000 a 200\.000 \$/)).not.toHaveClass("cifras");
     sin.unmount();
     renderizar("/", { cliente: { retoActual: async () => reto } });
-    expect(await screen.findByText(/^Continuar reto · 10\.420 \$/)).toHaveClass("cifras");
+    expect(await screen.findByText(/^Continuar reto · 10\.420 \$/)).not.toHaveClass("cifras");
   });
 
   it("con un reto abierto, «Continuar reto · 10.420 $ · Día 7 de 22» lleva a jugar", async () => {

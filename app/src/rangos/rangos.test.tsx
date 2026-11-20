@@ -145,6 +145,17 @@ describe("Rankings", () => {
     expect(await screen.findByRole("status", { name: "Tu fila" })).toHaveTextContent("Calibrando: te faltan 13 setups de examen");
   });
 
+  it("puntuación: tu fila lleva la barra hacia la siguiente división (1719 es el corte de Avanzado II); en otra pestaña, no (DESIGN.md, fase 1b)", async () => {
+    renderizar("/rankings", { cliente: { ranking: async () => datos({}), rango: async () => rangoYo({ siguiente: 1719 }) } });   // la API lo redondea arriba
+    const fila = await screen.findByRole("status", { name: "Tu fila" });
+    const barra = await within(fila).findByRole("progressbar", { name: /^Hacia Avanzado\sII$/ });
+    expect(barra).toHaveAttribute("aria-valuenow", "58");   // faltan 35 de los ≈84 puntos de una división
+    expect(fila).toHaveTextContent(/Te faltan 35\spuntos para Avanzado\sII/);
+    await userEvent.click(screen.getByRole("radio", { name: "Aciertos" }));
+    await screen.findByRole("status", { name: "Tu fila" });
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
   it("en una temporada cerrada sin los mínimos, tu fila dice «No clasificado» con lo que llevabas", async () => {
     renderizar("/rankings", { cliente: { ranking: async (tipo: string) => datos(tipo === "torneo" ? { tipo: "torneo", periodo: "2026-T4",
       cierra: "2026-09-01T00:00:00.000Z", filas: [], tu: { puesto: null, total: 0, cifra: 2, motivo: "no_clasificado", pct: 2, caida: 0, dias: 12, setups: 49 } } : {}) } });
@@ -212,7 +223,9 @@ describe("temporadas (spec del hito 9, §5.6)", () => {
     expect(await screen.findByText(`Temporada ${nombreTemporada("2026-T6")} · acaba en 23 días`)).toBeInTheDocument();
     expect(screen.getByText(/^Mejor de la temporada: Avanzado\sII$/)).toBeInTheDocument();
     const insignias = within(screen.getByRole("list", { name: "Tus temporadas" })).getAllByRole("listitem");
-    expect(insignias.map((l) => l.textContent)).toEqual([
+    // lo que se lee: sin la copia oculta del brillo de Leyenda
+    const leido = (l: HTMLElement) => { const c = l.cloneNode(true) as HTMLElement; c.querySelectorAll("[aria-hidden=true]").forEach((e) => e.remove()); return c.textContent; };
+    expect(insignias.map(leido)).toEqual([
       `Temporada ${nombreTemporada("2026-T5")}${nombreDivision("experto", 2)}`, `Temporada ${nombreTemporada("2026-T4")}Leyenda`,
     ]);
   });
