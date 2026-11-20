@@ -10,7 +10,7 @@ recargarSiFaltaPieza();
 createRoot(document.getElementById("raiz")!).render(
   <StrictMode>
     {/* un solo trazo para todos los iconos (DESIGN.md, Iconos) */}
-    <LucideProvider>
+    <LucideProvider strokeWidth={1.75}>
       <App />
     </LucideProvider>
   </StrictMode>,
