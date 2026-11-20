@@ -15,11 +15,17 @@ export function PuntoRango({ rango }: { rango: Rango }) {
 
 /**
  * Insignia de rango (DESIGN.md): píldora de 22 px con el punto del color del rango y «Avanzado II»; Leyenda invierte
- * (tinta con texto de suelo) y no lleva punto. Sin `rango`, solo Leyenda (las filas del ranking no traen el rango).
+ * (tinta con texto de suelo), no lleva punto y es el único texto con el brillo que recorre las letras. Sin `rango`, solo Leyenda (las filas del ranking no traen el rango).
  */
 export function InsigniaRango({ rango, division, leyenda, className }: { rango?: Rango; division?: Division; leyenda: boolean; className?: string }) {
   const base = "inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-[9px] text-xs leading-none font-semibold whitespace-nowrap";
-  if (leyenda) return <span className={cn(base, "bg-tinta text-suelo", className)}>{T.rangos.leyenda}</span>;
+  if (leyenda) {
+    return (
+      <span className={cn(base, "bg-tinta text-suelo", className)}>
+        <span className="brillo-leyenda" data-texto={T.rangos.leyenda}>{T.rangos.leyenda}</span>
+      </span>
+    );
+  }
   if (!rango || !division) return null;
   return (
     <span className={cn(base, "border border-linea bg-papel text-tinta-2", className)}>
