@@ -114,7 +114,7 @@ export function Ajustes() {
               <label key={i} className="flex flex-col gap-1 text-xs text-gris">
                 {T.ajustes.grafico(T.filtros.estilos[estilo], i + 1)}
                 <select value={tf} onChange={(e) => cambiarGrafico(estilo, i, e.target.value as Temporalidad)}
-                  className="cifras rounded-lg border border-linea bg-papel px-2 py-2 text-sm text-tinta">
+                  className="cifras rounded-lg border border-linea-fuerte bg-papel px-2 py-2 text-sm text-tinta">
                   {TEMPORALIDADES.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
               </label>

@@ -50,7 +50,7 @@ export function Perfil() {
           </>
         ) : (
           <>
-            <p className="font-titular text-2xl wrap-anywhere">{estado.email ?? estado.nombre}</p>
+            <p className="text-lg font-bold wrap-anywhere">{estado.email ?? estado.nombre}</p>   {/* un dato, no un titular: en Archivo (Title pequeño) */}
             <ApodoPerfil />
           </>
         )}
