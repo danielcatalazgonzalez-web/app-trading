@@ -84,7 +84,7 @@ const MARGEN = 80;
 const UTIL = ANCHO - 2 * MARGEN;
 const HUECO = 24;
 /** Los colores de la maqueta: la tarjeta es siempre oscura, tenga la app el tema que tenga. */
-const C = {
+const COLORES = {
   fondo: "#171614", caja: "#22201d", linea: "#2d2b28", tinta: "#f6f5f2", tinta2: "#d9d7d3", gris: "#b7b4af",
   sube: "#7ae3d6", baja: "#fe9376", acierto: "#04736a", fallo: "#b34121", dudo: "#3f3d38",
 };
@@ -126,28 +126,32 @@ function ajustar(ctx: CanvasRenderingContext2D, texto: string, fuente: (tamano: 
 /** Una caja de cifras: el rótulo (en una o dos líneas), el valor y una nota debajo. */
 function caja(ctx: CanvasRenderingContext2D, x: number, y: number, ancho: number, alto: number,
               c: { rotulo: string; valor: string; colorValor?: string; tamanoValor: number; nota?: string }) {
-  ctx.fillStyle = C.caja;
+  ctx.fillStyle = COLORES.caja;
   ctx.beginPath();
   ctx.roundRect(x, y, ancho, alto, 32);
   ctx.fill();
   const dentro = ancho - 2 * 36;
-  ctx.fillStyle = C.gris;
+  ctx.fillStyle = COLORES.gris;
   ctx.font = `600 24px ${SANS}`;
   ctx.letterSpacing = "4px";
   lineas(ctx, c.rotulo.toUpperCase(), dentro, 2).forEach((l, i) => ctx.fillText(l, x + 36, y + 58 + i * 34));
   ctx.letterSpacing = "0px";
-  ctx.fillStyle = c.colorValor ?? C.tinta;
+  ctx.fillStyle = c.colorValor ?? COLORES.tinta;
   ajustar(ctx, c.valor, (t) => `600 ${t}px ${SANS}`, c.tamanoValor, dentro);
   ctx.fillText(c.valor, x + 36, y + (c.nota ? alto - 70 : alto - 40));
   if (c.nota) {
-    ctx.fillStyle = C.gris;
+    ctx.fillStyle = COLORES.gris;
     ctx.font = `28px ${SANS}`;
     ctx.fillText(c.nota, x + 36, y + alto - 30);
   }
 }
 
 /** La imagen de la tarjeta: un PNG de 1080 × 1350 (4:5, se lee bien en el móvil y en historias) con las letras de la app. */
-export async function dibujarTarjeta(d: DatosTarjeta): Promise<Blob> {
+/** El preajuste «Colores para daltónicos» (DESIGN.md) también en la tarjeta: azul y naranja en lugar de verde y rojo. */
+const C_DALTONICO = { sube: "#69c1fc", baja: "#fb9f44", acierto: "#0060a6", fallo: "#ad5004" };
+
+export async function dibujarTarjeta(d: DatosTarjeta, daltonico = false): Promise<Blob> {
+  const C = daltonico ? { ...COLORES, ...C_DALTONICO } : COLORES;
   await Promise.all([
     document.fonts?.load(`120px ${SERIF}`), document.fonts?.load(`italic 44px ${SERIF}`), document.fonts?.load(`600 28px ${SANS}`),
     document.fonts?.load(`36px ${SANS}`),

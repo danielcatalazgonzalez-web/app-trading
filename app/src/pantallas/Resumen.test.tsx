@@ -67,7 +67,7 @@ describe("la tarjeta de la sesión en el resumen (spec del 2026-10-29, §4.6)", 
     await userEvent.click(screen.getByRole("button", { name: "Compartir tarjeta" }));
     expect(tarjeta.dibujar).toHaveBeenCalledWith(expect.objectContaining({
       eleccion: "Oro · Nivel 1", aciertos: 1, decisiones: 2, pct: 50, pctAzar: 50, casillas: ["acierto", "fallo"], entradas: 1,
-    }));
+    }), false);   // sin el preajuste para daltónicos
     expect(tarjeta.compartir).toHaveBeenCalledWith(await tarjeta.dibujar.mock.results[0].value, expect.stringMatching(/^tarjeta-entrenar-\d{4}-\d{2}-\d{2}\.png$/));
     expect(await screen.findByText("Tarjeta descargada")).toBeInTheDocument();
   });
