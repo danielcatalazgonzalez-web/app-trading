@@ -223,7 +223,9 @@ describe("temporadas (spec del hito 9, §5.6)", () => {
     expect(await screen.findByText(`Temporada ${nombreTemporada("2026-T6")} · acaba en 23 días`)).toBeInTheDocument();
     expect(screen.getByText(/^Mejor de la temporada: Avanzado\sII$/)).toBeInTheDocument();
     const insignias = within(screen.getByRole("list", { name: "Tus temporadas" })).getAllByRole("listitem");
-    expect(insignias.map((l) => l.textContent)).toEqual([
+    // lo que se lee: sin la copia oculta del brillo de Leyenda
+    const leido = (l: HTMLElement) => { const c = l.cloneNode(true) as HTMLElement; c.querySelectorAll("[aria-hidden=true]").forEach((e) => e.remove()); return c.textContent; };
+    expect(insignias.map(leido)).toEqual([
       `Temporada ${nombreTemporada("2026-T5")}${nombreDivision("experto", 2)}`, `Temporada ${nombreTemporada("2026-T4")}Leyenda`,
     ]);
   });

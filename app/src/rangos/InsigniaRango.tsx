@@ -22,7 +22,7 @@ export function InsigniaRango({ rango, division, leyenda, className }: { rango?:
   if (leyenda) {
     return (
       <span className={cn(base, "bg-tinta text-suelo", className)}>
-        <span className="brillo-leyenda" data-texto={T.rangos.leyenda}>{T.rangos.leyenda}</span>
+        <span className="brillo-leyenda">{T.rangos.leyenda}<span aria-hidden="true" className="brillo-leyenda-luz">{T.rangos.leyenda}</span></span>
       </span>
     );
   }

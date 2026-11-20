@@ -131,11 +131,10 @@ body { margin: 0; font-family: var(--font-texto); -webkit-font-smoothing: antial
 .deslizador:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--acento); outline-offset: 4px; }
 .deslizador:focus-visible::-moz-range-thumb { outline: 2px solid var(--acento); outline-offset: 4px; }
 /* El brillo de Leyenda (DESIGN.md, Movimiento): una franja más apagada recorre las letras cada 2,5 s. Va en una copia
-   del texto encima (::after), así el texto real conserva su color y su contraste
-   (y `/ ""` lo deja fuera del nombre accesible, para que no se lea dos veces). Con «reducir movimiento», quieto. */
+   del texto encima, oculta a los lectores de pantalla: el texto real conserva su color, su contraste y su nombre. */
 .brillo-leyenda { position: relative; }
-.brillo-leyenda::after {
-  content: attr(data-texto); content: attr(data-texto) / ""; position: absolute; inset: 0; pointer-events: none;
+.brillo-leyenda-luz {
+  position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(110deg, transparent 40%, color-mix(in oklch, var(--suelo) 45%, var(--gris)) 50%, transparent 60%);
   background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: brillo-leyenda 2.5s linear infinite;
@@ -143,5 +142,5 @@ body { margin: 0; font-family: var(--font-texto); -webkit-font-smoothing: antial
 @keyframes brillo-leyenda { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-  .brillo-leyenda::after { animation: none; content: none; }
+  .brillo-leyenda-luz { display: none; }
 }

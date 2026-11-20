@@ -29,8 +29,9 @@ export async function registrarseConGoogle(page: Page, boton: string | RegExp = 
 
 export async function fallosGraves(page: Page) {
   // con la pantalla quieta: a media entrada (opacidad baja) o con el latido del borde encima, el contraste medido no es
-  // el que se lee
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"), null, { timeout: 10_000 });
+  // el que se lee. Las que no acaban nunca (el brillo de Leyenda, en una copia oculta del texto) no se esperan.
+  await page.waitForFunction(() => document.getAnimations()
+    .every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY), null, { timeout: 10_000 });
   // los avisos entran con motion (no con la Web Animations API): hasta que no se ven del todo, el contraste medido miente
   await page.waitForFunction(() => [...document.querySelectorAll("[role=status].shadow-lg")].every((e) => getComputedStyle(e).opacity === "1"),
     null, { timeout: 10_000 });
