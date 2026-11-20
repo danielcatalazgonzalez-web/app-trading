@@ -70,8 +70,8 @@ sigue siendo la misma, con los mismos setups y los mismos ids.
   lados más las 20 velas de margen, como `MARGEN_VELAS_DESPUES` en `_generar_en`) acaba antes de `inicio_alcance`. Los
   demás se descartan y se cuentan en el informe como `colchon` en su grupo. El informe del activo apunta también
   `inicio_alcance` (es local, como `inicio_reserva`).
-- La muestra pública (`_muestra`) se elige después, entre los que quedan. Siguen saliendo 450 por grupo si hay
-  candidatos: el grupo más justo, ger40 swing rebote_rsi, tiene unos 520.
+- La muestra pública (`_muestra`) se elige después, entre los que quedan. Sale con 450 por grupo si hay candidatos, y
+  con los que haya si no: tras regenerar, el swing del DAX se queda en 428 y 409 (§9).
 - El alcance usa la misma constante que los gráficos (`VELAS_ANTES`): si cambia una, cambia la otra.
 
 **Lo que no cambia:** la API. El reto diario sigue siendo el bloque de los 220 públicos más recientes de cada activo y
