@@ -63,7 +63,7 @@ export function Revision() {
 
       <section aria-labelledby="numeros" className="flex flex-col gap-2">
         <h2 id="numeros" className={titulo}>{T.revision.numeros}</h2>
-        <p className="cifras text-sm text-tinta-2">
+        <p className="text-sm text-tinta-2">
           {T.revision.decisiones(rev.veredicto.n)} · {T.revision.operaciones(rev.veredicto.operaciones)}
           {rev.rMedia !== null && <> · {T.revision.rMedia(formatearR(rev.rMedia))}</>}
         </p>

@@ -191,7 +191,7 @@ function ResultadoDuelo({ v, codigo }: { v: VistaDuelo; codigo: string }) {
       <header className="flex flex-col gap-1">
         <p className="etiqueta">{T.duelo.tituloUno}</p>
         <h1 className="font-titular text-5xl leading-none">{titulo}</h1>
-        {r.otro !== null && <p className="cifras text-lg">{T.duelo.marcador(formatearRCompeticion(r.tu), formatearRCompeticion(r.otro))}</p>}
+        {r.otro !== null && <p className="text-lg">{T.duelo.marcador(formatearRCompeticion(r.tu), formatearRCompeticion(r.otro))}</p>}
         <p className="text-sm text-tinta-2">{sobreAzar}</p>
       </header>
       <TablaConAzar filas={filas} azar={r.azar} etiqueta={T.duelo.resultado} />
@@ -206,8 +206,8 @@ function ResultadoDuelo({ v, codigo }: { v: VistaDuelo; codigo: string }) {
             const contenido = (
               <span className="flex flex-col gap-0.5">
                 <span className="text-gris">{T.revision.setup(i + 1)}{anulados.has(s.setup) && <> · {T.duelo.anulado}</>}</span>
-                <span className="cifras">{T.duelo.decision(T.duelo.tu, s.tu ? T.decisiones[s.tu] ?? s.tu : T.duelo.sinContestar)}{conR(s.tu)}</span>
-                <span className="cifras text-tinta-2">{T.duelo.decision(suNombre, s.otro ? T.decisiones[s.otro] ?? s.otro : T.duelo.sinContestar)}{conR(s.otro)}</span>
+                <span>{T.duelo.decision(T.duelo.tu, s.tu ? T.decisiones[s.tu] ?? s.tu : T.duelo.sinContestar)}{conR(s.tu)}</span>
+                <span className="text-tinta-2">{T.duelo.decision(suNombre, s.otro ? T.decisiones[s.otro] ?? s.otro : T.duelo.sinContestar)}{conR(s.otro)}</span>
                 {oculto && <span className="text-gris">{T.duelo.oculto}</span>}
               </span>
             );

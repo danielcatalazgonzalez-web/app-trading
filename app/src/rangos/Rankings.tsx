@@ -166,7 +166,7 @@ function Lista({ tipo, datos, sinApodo, progreso }: {
         {datos.tu.cifra !== null && <span className="cifras">{formatearCifra(tipo, datos.tu.cifra)}</span>}
         {/* en la temporada en curso: lo que lleva para clasificar al cerrarla */}
         {tipo === "torneo" && !cerrado && datos.tu.dias !== undefined && datos.tu.motivo !== "perdida" && (
-          <span className="cifras w-full text-xs text-tinta-2">
+          <span className="w-full text-xs text-tinta-2">
             {clasifica(datos.tu.dias, datos.tu.setups ?? 0) ? T.torneo.clasifica
               : `${T.torneo.paraClasificar} ${progresoCompetitivo(datos.tu.dias, datos.tu.setups ?? 0)}`}
           </span>
@@ -174,7 +174,7 @@ function Lista({ tipo, datos, sinApodo, progreso }: {
         {progreso && (
           <span className="flex w-full flex-col gap-1.5 pt-1">
             <BarraProgreso valor={progreso.valor} etiqueta={T.rangos.haciaSiguiente(progreso.nombre)} />
-            <span className="cifras text-xs text-tinta-2">{T.rangos.falta(progreso.falta, progreso.nombre)}</span>
+            <span className="text-xs text-tinta-2">{T.rangos.falta(progreso.falta, progreso.nombre)}</span>
           </span>
         )}
         {sinApodo && <Link to="/ajustes" className="w-full text-sm underline">{T.rankings.eligeApodo}</Link>}
@@ -196,7 +196,7 @@ function Fila({ tipo, f }: { tipo: TipoRanking; f: FilaRanking }) {
             <span className={cn("font-bold", f.apodo === null && "font-normal italic text-gris")}>{f.apodo ?? T.rankings.cuentaBorrada}</span>
             {f.leyenda && <InsigniaRango leyenda />}
           </span>
-          {detalle && <span className="cifras text-xs text-gris">{detalle}</span>}
+          {detalle && <span className="text-xs text-gris">{detalle}</span>}
         </span>
       </span>
       <span className="cifras shrink-0 font-bold">{formatearCifra(tipo, f.cifra)}</span>

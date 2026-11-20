@@ -40,7 +40,7 @@ export function TarjetaDiario() {
       {estado.racha > 0 && (
         <p className="flex items-center gap-1.5 text-sm font-bold">
           <Flame aria-hidden size={18} className="text-aviso" />
-          <span className="cifras">{T.diario.racha(estado.racha)}</span>
+          <span>{T.diario.racha(estado.racha)}</span>
         </p>
       )}
       <BotonEnlace to={accion.a} variante={estado.completado ? "secundario" : "principal"}>{accion.texto}</BotonEnlace>

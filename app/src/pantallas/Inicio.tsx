@@ -92,7 +92,7 @@ export function Inicio() {
       </span>
       <span className="flex flex-col gap-1">
         <span className="flex items-center gap-2 font-titular text-2xl leading-none">{T.fondeo.titulo}{cuenta.anonimo && <IconoCandado />}</span>
-        <span className={reto ? "cifras text-sm text-tinta-2" : "text-sm text-tinta-2"}>
+        <span className="text-sm text-tinta-2">
           {reto ? T.fondeo.continuar(formatearDolares(reto.saldo), reto.dia, reto.dias) : T.fondeo.tarjetaTexto}
         </span>
       </span>
@@ -128,7 +128,7 @@ export function Inicio() {
               <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <span className="flex flex-col">
                   <span className="font-bold">{T.inicio.sesion(s.numero ?? 1)}</span>
-                  <span className="cifras text-sm text-gris">{detalleSesion(s, nombres)}</span>
+                  <span className="text-sm text-gris">{detalleSesion(s, nombres)}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
                   <Boton variante="secundario" aria-label={T.inicio.seguirSesion(s.numero ?? 1)} onClick={() => void seguirSesion(s.id)}>

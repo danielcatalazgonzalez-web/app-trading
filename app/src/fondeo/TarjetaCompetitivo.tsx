@@ -51,13 +51,13 @@ export function TarjetaCompetitivo() {
         {perdida && cierra && <span className="text-sm text-tinta-2">{T.torneo.perdidaTexto(fechaInicio(cierra))}</span>}
         {!sinCuenta && !perdida && tu.puesto !== null && (
           <>
-            <span className="cifras font-bold">
+            <span className="font-bold">
               {tu.motivo === null ? T.torneo.puesto(tu.puesto, tu.total) : T.torneo.estarias(tu.puesto, tu.total)}
             </span>
-            <span className="cifras text-sm text-tinta-2">
+            <span className="text-sm text-tinta-2">
               {T.torneo.puntos(formatearPuntosCompetitivo(tu.cifra ?? 0))} · {formatearPct(tu.pct ?? 0)} · {T.rankings.caida(formatearCaida(tu.caida ?? 0))}
             </span>
-            <span className="cifras text-xs text-gris">
+            <span className="text-xs text-gris">
               {clasifica(tu.dias ?? 0, tu.setups ?? 0) ? T.torneo.clasifica
                 : `${T.torneo.paraClasificar} ${progresoCompetitivo(tu.dias ?? 0, tu.setups ?? 0)}`}
               {cierra && <> · {T.torneo.cierra(fechaCierre(cierra))}</>}

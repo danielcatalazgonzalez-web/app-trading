@@ -87,15 +87,15 @@ export function FinalReto() {
       </header>
       {t ? (
         <div className="flex flex-col gap-1">
-          <p className="cifras text-lg">{T.torneo.rentabilidad(formatearPct(t.pct))} · {T.torneo.caida(formatearCaida(t.caida))}</p>
-          <p className="cifras text-sm text-tinta-2">{progresoCompetitivo(t.dias, t.setups)}</p>
+          <p className="text-lg">{T.torneo.rentabilidad(formatearPct(t.pct))} · {T.torneo.caida(formatearCaida(t.caida))}</p>
+          <p className="text-sm text-tinta-2">{progresoCompetitivo(t.dias, t.setups)}</p>
           {t.motivo === "no_clasificado" ? <p className="font-bold">{textoNoClasificado(t.dias, t.setups)}</p>
-            : t.motivo !== "perdida" && t.puesto !== null && <p className="cifras font-bold">{T.torneo.puesto(t.puesto, t.total)}</p>}
+            : t.motivo !== "perdida" && t.puesto !== null && <p className="font-bold">{T.torneo.puesto(t.puesto, t.total)}</p>}
         </div>
       ) : (
         <>
           {catalogo.estado !== "cargando" && <p className="font-bold">{textoMes(f.desde, f.hasta, f.activos.map((a) => nombres[a] ?? a))}</p>}
-          <p className="cifras text-lg">{T.fondeo.habrias(cambio, formatearDolares(Math.abs(cambio)), formatearPct(f.pct))}</p>
+          <p className="text-lg">{T.fondeo.habrias(cambio, formatearDolares(Math.abs(cambio)), formatearPct(f.pct))}</p>
         </>
       )}
       <CurvaSaldo capital={f.capital} curva={f.curva} objetivo={f.modo !== "torneo"} />
@@ -103,7 +103,7 @@ export function FinalReto() {
       <Veredicto veredicto={rev.veredicto} />
       <section aria-labelledby="numeros" className="flex flex-col gap-2">
         <h2 id="numeros" className="etiqueta">{T.revision.numeros}</h2>
-        <p className="cifras text-sm text-tinta-2">
+        <p className="text-sm text-tinta-2">
           {T.revision.decisiones(rev.veredicto.n)} · {T.revision.operaciones(rev.veredicto.operaciones)}
           {rev.rMedia !== null && <> · {T.revision.rMedia(formatearR(rev.rMedia))}</>}
         </p>

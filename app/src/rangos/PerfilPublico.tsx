@@ -64,7 +64,7 @@ export function PerfilPublico() {
             {perfil.rankings.map((r) => (
               <li key={r.tipo} className="flex justify-between gap-3 px-4 py-3 text-sm">
                 <span className="font-bold">{T.rankings.pestanas[r.tipo]}</span>
-                <span className="cifras">{T.perfilPublico.puesto(r.puesto, r.total)} · {formatearCifra(r.tipo, r.cifra)}</span>
+                <span>{T.perfilPublico.puesto(r.puesto, r.total)} · {formatearCifra(r.tipo, r.cifra)}</span>
               </li>
             ))}
           </ul>

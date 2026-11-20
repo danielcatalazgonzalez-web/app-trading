@@ -110,7 +110,7 @@ export function JugarDiario() {
   return (
     <section ref={seccion} className="flex flex-col gap-4 py-4">
       <header className="flex items-center gap-3">
-        <span className="cifras shrink-0 text-xs text-gris">{T.diario.cabecera(reto.numero, indice + 1)}</span>
+        <span className="shrink-0 text-xs text-gris">{T.diario.cabecera(reto.numero, indice + 1)}</span>
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-hundido">
           <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${((indice + 1) / reto.setups.length) * 100}%` }} />
         </div>

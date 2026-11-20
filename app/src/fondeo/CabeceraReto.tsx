@@ -32,7 +32,7 @@ export function CabeceraReto({ reto, accion, previsto = null }: {
   return (
     <header className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
-        <span className="cifras flex-1 text-xs text-gris">
+        <span className="flex-1 text-xs text-gris">
           {torneo ? T.torneo.setupN(reto.respondidos + 1) : T.fondeo.dia(reto.dia, reto.dias, reto.hoy, reto.hoyTotal)}
         </span>
         {accion}
@@ -40,10 +40,10 @@ export function CabeceraReto({ reto, accion, previsto = null }: {
       {reto.torneo && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gris">
           <span className="rounded-full bg-tinta px-2 py-0.5 font-bold text-papel">{T.torneo.distintivo}</span>
-          {reto.torneo.puesto !== null && <span className="cifras font-bold text-tinta">{T.torneo.puesto(reto.torneo.puesto, reto.torneo.total)}</span>}
-          <span className="cifras">{T.torneo.puntos(formatearPuntosCompetitivo(reto.torneo.puntos))}</span>
-          <span className="cifras">{T.torneo.dias(reto.torneo.dias, reto.torneo.diasMinimos)}</span>
-          <span className="cifras">{T.torneo.setups(reto.torneo.setups, reto.torneo.setupsMinimos)}</span>
+          {reto.torneo.puesto !== null && <span className="font-bold text-tinta">{T.torneo.puesto(reto.torneo.puesto, reto.torneo.total)}</span>}
+          <span>{T.torneo.puntos(formatearPuntosCompetitivo(reto.torneo.puntos))}</span>
+          <span>{T.torneo.dias(reto.torneo.dias, reto.torneo.diasMinimos)}</span>
+          <span>{T.torneo.setups(reto.torneo.setups, reto.torneo.setupsMinimos)}</span>
           <span>{T.torneo.cierra(fechaCierre(reto.torneo.cierra))}</span>
         </p>
       )}

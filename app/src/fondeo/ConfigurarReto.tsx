@@ -192,7 +192,7 @@ function TarjetaAbierto({ modo, reto, varios }: { modo: ModoReto; reto: EstadoRe
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-tinta bg-papel p-5">
       <p className="font-bold">{torneo ? T.torneo.tuCuenta : varios ? T.torneo.tuLibre : T.fondeo.aMedias}</p>
-      <p className="cifras text-tinta-2">
+      <p className="text-tinta-2">
         {formatearDolares(reto.saldo)} · {reto.torneo
           ? `${T.torneo.puntos(formatearPuntosCompetitivo(reto.torneo.puntos))} · ${progresoCompetitivo(reto.torneo.dias, reto.torneo.setups)}`
           : T.fondeo.diaDe(reto.dia, reto.dias)}

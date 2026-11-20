@@ -115,7 +115,7 @@ export function JugarOculto({ titulo, cabecera, cargar, alAcabar, salir }: {
   return (
     <section ref={seccion} className="flex flex-col gap-4 py-4">
       <header className="flex items-center gap-3">
-        <span className="cifras shrink-0 text-xs text-gris">{cabecera(indice + 1, partida.setups.length)}</span>
+        <span className="shrink-0 text-xs text-gris">{cabecera(indice + 1, partida.setups.length)}</span>
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-hundido">
           <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${((indice + 1) / partida.setups.length) * 100}%` }} />
         </div>

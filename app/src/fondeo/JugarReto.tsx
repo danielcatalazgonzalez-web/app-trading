@@ -260,7 +260,7 @@ export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
             <>
               {/* sin puntos: el fondeo no puntúa (spec del 2026-10-29, §4.2) */}
               <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} animar={revelacion.tarjetaAnimada} reducir={reducir} moneda="$" />
-              <p className="cifras text-sm text-gris">{T.fondeo.saldoNuevo(formatearDolares(respuesta.datos.reto.saldo))}</p>
+              <p className="text-sm text-gris">{T.fondeo.saldoNuevo(formatearDolares(respuesta.datos.reto.saldo))}</p>
             </>
           )}
           <Aparece retraso={reducir ? 0 : 280} reducir={reducir} className="flex flex-wrap gap-2">

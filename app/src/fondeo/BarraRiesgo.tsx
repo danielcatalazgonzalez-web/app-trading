@@ -106,7 +106,7 @@ export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sin
           </div>
           <div aria-live="polite" className="flex flex-col gap-1 text-center text-xs">
             {posicion && (
-              <p className="cifras text-gris">
+              <p className="text-gris">
                 {T.fondeo.lotes(formatearNumero(posicion.lotes, 2, false))}
                 <span className={cn(masQueElSaldo && "text-aviso")}>{T.fondeo.margen(formatearDinero(posicion.margen, "$", false), masQueElSaldo)}</span>
               </p>

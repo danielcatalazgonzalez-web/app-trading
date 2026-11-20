@@ -21,7 +21,7 @@ export function PuntosFuertes({ fuerte, debil, nombres }: { fuerte: CategoriaVen
     <div className="flex flex-col gap-2 rounded-xl bg-hundido p-4">
       <p className="text-xs text-gris">{nombre}</p>
       <p className="font-bold">{etiquetaCategoria(c.dimension, c.valor, nombres)}</p>
-      <p className="cifras text-sm text-tinta-2">{formatearR(c.ventaja)} · {T.revision.decisiones(c.decisiones)}</p>
+      <p className="text-sm text-tinta-2">{formatearR(c.ventaja)} · {T.revision.decisiones(c.decisiones)}</p>
       <Boton variante="secundario" className="self-start" onClick={() => practicar(c)}>{T.revision.practicar}</Boton>
     </div>
   );
