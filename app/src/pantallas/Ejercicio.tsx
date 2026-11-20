@@ -1,4 +1,5 @@
 import type { SetupAntes } from "@app/nucleo";
+import { BarraProgreso } from "../componentes/BarraProgreso";
 import { CalendarClock, Hourglass, WifiOff, X } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
@@ -40,9 +41,7 @@ function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen, acc
     <header className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
         <span className={cn("shrink-0 text-xs text-gris", !examen && "cifras")}>{examen ? T.examen.cabecera(posicion, total) : `${posicion} / ${total}`}</span>
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-hundido">
-          <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${(posicion / total) * 100}%` }} />
-        </div>
+        <BarraProgreso valor={posicion / total} etiqueta={examen ? T.examen.cabecera(posicion, total) : `${posicion} / ${total}`} className="flex-1" />
         {accion}
       </div>
       {porLlegar && <p className="-mt-2 text-xs text-gris">{T.ejercicio.porLlegar(pendientes)}</p>}

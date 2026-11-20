@@ -1,4 +1,5 @@
 import type { SetupAntes } from "@app/nucleo";
+import { BarraProgreso } from "../componentes/BarraProgreso";
 import { CalendarX, WifiOff, X } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -111,9 +112,7 @@ export function JugarDiario() {
     <section ref={seccion} className="flex flex-col gap-4 py-4">
       <header className="flex items-center gap-3">
         <span className="shrink-0 text-xs text-gris">{T.diario.cabecera(reto.numero, indice + 1)}</span>
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-hundido">
-          <div className="h-full rounded-full bg-acento transition-[width]" style={{ width: `${((indice + 1) / reto.setups.length) * 100}%` }} />
-        </div>
+        <BarraProgreso valor={(indice + 1) / reto.setups.length} etiqueta={T.diario.cabecera(reto.numero, indice + 1)} className="flex-1" />
         <button type="button" aria-label={T.diario.salir} title={T.diario.salir} onClick={() => navegar("/")}
           className="-mr-2 shrink-0 rounded-lg p-2 text-gris hover:bg-hundido hover:text-tinta">
           <X size={18} aria-hidden="true" />
