@@ -112,3 +112,24 @@ Se vuelve a pasar `medir_fugas.py` con el catálogo nuevo:
 
 Los límites de D1 del plan gratuito, el mapa del ojo, los puntos del examen incompleto, el formato de dólares y el
 hito 3b.
+
+## 9. Resultado (catálogo regenerado el 2026-11-20)
+
+Mismo script y mismos parámetros (`fabrica/scripts/medir_fugas.py`, L = 24, umbral 0,9995), los 22 activos.
+
+| | Antes | Después |
+|---|---|---|
+| Fuga 2, torneo semanal (peor caso) | 74,0 % decididos, 99,6 % aciertos | **0 localizados** de 1.320 |
+| Fuga 2, reto diario (peor caso) | 46,0 % decididos, 99,8 % aciertos | **0 localizados** de 3.520 |
+| Fuga 2, solo D1 / solo H4 y D1 | 11–13 % / 43–46 % | 0 / 0 |
+| Fuga 2 tras 1, 3 y 10 exámenes | semanal 27 %, 48 %, 58 % | 0, 0, 0 |
+| Fuga 1, peor caso | 99,6 % decididos, 99,2 % aciertos | 99,4 %, 99,3 % (límite aceptado) |
+| Fuga 1, una cuenta: exámenes 2, 6 y 12 | 22 %, 55 %, 67 % | 22 %, 56 %, 67 % |
+| Fuga 1, tras 200 del Competitivo: examen 1 y 12 | 60 %, 81 % | 60 %, 81 % |
+| Fuga 3 | 125 de 125, únicos, 1 ms | igual (límite aceptado) |
+| Fuga 5 | 4.224 difíciles, 22 días | igual (límite aceptado) |
+
+- La reserva tiene los mismos 600 ids por activo que antes. Los públicos siguen en 450 por grupo salvo el swing del DAX
+  (428 y 409), y el catálogo pasa de 132.000 a 131.937 setups.
+- Las decisiones que quedan (todas de la fuga 1) salen casi siempre de M1–M15: H1, H4 y D1 deciden 7 de 4.191, frente
+  a 437 de 5.160 antes. Las de esas temporalidades largas eran casi todas de la fuga 2.

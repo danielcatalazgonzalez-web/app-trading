@@ -39,10 +39,10 @@ export function sentenciasReservaDiario(porActivo = POR_ACTIVO_DIARIO): string[]
  * duelo llega al tramo del torneo, y el «después» del reto se recorta en el primero del torneo (la cola es la misma). Más
  * de un año de torneos a uno por activo y semana.
  *
- * Ojo, desde el 2026-11-11 eso ya no vale para el examen ni para el Competitivo: salen del grupo de competición
- * (`RESERVA_COMPETICION`), que es posterior a este bloque, y sus gráficos (400 velas por temporalidad) sí llegan a él y
- * al del reto diario. No llevan fechas ni precios reales, así que haría falta alinear las velas por su forma con un
- * programa; es un límite conocido, pendiente de decisión del autor antes de publicar (revisión del 2026-11-11, hallazgo 3).
+ * El examen y el Competitivo salen del grupo de competición (`RESERVA_COMPETICION`), que es posterior a este bloque. Sus
+ * gráficos (400 velas por temporalidad; las D1 llegan ~560 días atrás) no llegan a él ni al del reto diario: la fábrica
+ * deja un colchón y ningún público se resuelve dentro de lo que enseñan (spec del 2026-11-20, fugas entre setups, §4;
+ * medido con `fabrica/scripts/medir_fugas.py`).
  */
 export const POR_ACTIVO_SEMANAL = 60;
 
