@@ -33,6 +33,18 @@ DIFICULTADES = ("facil", "media", "dificil")
 MAX_FALTA_DATOS = pd.Timedelta(days=31)   # aviso si los datos de un activo acaban antes que esto del final
 
 
+def fin_despues(s: SetupFinal) -> pd.Timestamp:
+    """Hasta dónde llega el «después» de un setup: el fin del más lento de sus dos lados más el margen de velas."""
+    margen = pd.Timedelta(minutes=MARGEN_VELAS_DESPUES * MINUTOS_TF[ESTILOS[s.estilo].tf_entrada])
+    return max(s.compra.fin, s.venta.fin) + margen
+
+
+def inicio_alcance(m1: pd.DataFrame, series: dict[str, Serie], corte: pd.Timestamp) -> pd.Timestamp:
+    """La vela más antigua que enseña el «antes» de un setup en el corte (la D1 número VELAS_ANTES hacia atrás, o la
+    primera de los datos si no hay tantas). Los «antes» de la reserva, del corte en adelante, empiezan después."""
+    return min(v.index[0] for v in antes(m1, series, corte, VELAS_ANTES).values() if len(v))
+
+
 def _muestra(setups: list[SetupFinal], n: int) -> list[SetupFinal]:
     """Hasta n setups, elegidos por su id (pseudoaleatorio y estable), en orden cronológico."""
     if len(setups) <= n:
@@ -105,10 +117,19 @@ def generar_activo(activo: Activo, m1: pd.DataFrame, desde: pd.Timestamp, hasta:
     momentos = sorted(s.momento for candidatos, _ in grupos.values() for s in candidatos)
     corte = momentos[int(len(momentos) * (1 - FRACCION_RESERVA))] if momentos else None
     info["inicio_reserva"] = corte.isoformat() if corte is not None else None
+    # Colchón (spec del 2026-11-20, fugas entre setups, §4): al revés, los gráficos de la reserva (400 velas, las D1 llegan
+    # ~560 días atrás) sí enseñan lo anterior al corte. Ningún público, y el reto diario y el torneo semanal son los
+    # públicos más recientes, puede resolverse dentro de eso: su «después» entero acaba antes de la vela más antigua que
+    # enseña un «antes» en el corte. El corte no se mueve: la reserva sale igual.
+    alcance = inicio_alcance(m1, series, corte) if corte is not None else None
+    info["inicio_alcance"] = alcance.isoformat() if alcance is not None else None
     max_reserva = round(max_por_grupo * FRACCION_RESERVA)
     elegidos: list[SetupFinal] = []
     for (estilo_id, est_id), (candidatos, cuenta) in grupos.items():
-        publicos = _muestra([s for s in candidatos if s.momento < corte], max_por_grupo - max_reserva)
+        previos = [s for s in candidatos if s.momento < corte]
+        fuera = [s for s in previos if fin_despues(s) <= alcance]
+        cuenta["colchon"] = len(previos) - len(fuera)
+        publicos = _muestra(fuera, max_por_grupo - max_reserva)
         reserva = _muestra([s for s in candidatos if s.momento >= corte], max_reserva)
         for s in reserva:
             s.reserva = True
@@ -152,11 +173,10 @@ def _generar_en(activo: Activo, desde: pd.Timestamp, hasta: pd.Timestamp, max_po
     dificultades: Counter = Counter()
     bytes_totales = 0
     for s in setups:
-        margen = pd.Timedelta(minutes=MARGEN_VELAS_DESPUES * MINUTOS_TF[ESTILOS[s.estilo].tf_entrada])
-        hasta_despues = max(s.compra.fin, s.venta.fin) + margen
+        hasta_despues = fin_despues(s)
         # precios escalados por setup y volumen relativo (auditoría del 2026-11-04, §3.2.3): las velas de después con
         # la misma escala y las bases del «antes», para que sigan a las de antes
-        velas_antes = antes(m1, series, s.momento)
+        velas_antes = antes(m1, series, s.momento, VELAS_ANTES)
         escala = escala_de(secreto, s.id)
         doc_antes = documento_antes(s, velas_antes, activo, escala)
         doc_despues = documento_despues(s, despues(m1, series, s.momento, hasta_despues), activo, escala, bases_volumen(velas_antes))

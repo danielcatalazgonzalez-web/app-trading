@@ -13,10 +13,12 @@ import pytest
 from sinteticos import m1_sintetico
 
 from fabrica import config
+from fabrica import generar as generar_mod
 from fabrica.calidad import cruza_cierre, hay_hueco, horarios_por_anio
 from fabrica.cli import main
 from fabrica.config import Activo
-from fabrica.generar import escribir_generales, generar_activo
+from fabrica.generar import escribir_generales, fin_despues, generar_activo
+from fabrica.ventanas import antes, preparar_series
 
 PRUEBA = Activo("prueba", "Prueba", "divisas", "dukascopy", "prueba", "pips", 0.0001, 1, 1.0)
 PRUEBA2 = dataclasses.replace(PRUEBA, id="prueba2", nombre="Prueba 2", alias=("p2",))
@@ -24,6 +26,16 @@ DESDE = pd.Timestamp("2020-01-01", tz="UTC")
 HASTA = pd.Timestamp("2020-02-20", tz="UTC")
 SECRETO = b"secreto-de-prueba"
 CLAVES_ETIQUETAS = {"tendencia", "volatilidad", "sesion", "dificultad", "puntos_dificultad", "indicadores"}
+VELAS_CORTAS = 10
+
+
+@pytest.fixture(scope="module", autouse=True)
+def velas_antes_cortas():
+    """Gráficos de 10 velas: con 400 D1, el colchón (lo que enseñan los gráficos de la reserva) se comería los 13 meses
+    de datos sintéticos y no quedaría ningún público."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(generar_mod, "VELAS_ANTES", VELAS_CORTAS)
+        yield
 
 
 @pytest.fixture(scope="module")
@@ -66,6 +78,37 @@ def test_la_reserva_es_el_tramo_mas_reciente(resultado):
     assert publicos and reserva
     # ningún fichero público (que acaba en su momento) puede contener el futuro de un setup de la reserva
     assert max(s.momento for s in publicos) < min(s.momento for s in reserva)
+
+
+def test_ningun_publico_se_resuelve_dentro_de_un_grafico_de_la_reserva(resultado, m1):
+    setups, info = resultado
+    series = preparar_series(m1)
+    reserva = [s for s in setups if s.reserva]
+    publicos = [s for s in setups if not s.reserva]
+    assert publicos and reserva
+    # la vela más antigua que enseña el «antes» de algún setup de la reserva (examen y Competitivo)
+    inicio = min(v.index[0] for r in reserva for v in antes(m1, series, r.momento, VELAS_CORTAS).values() if len(v))
+    alcance = pd.Timestamp(info["inicio_alcance"])
+    assert alcance <= inicio
+    assert all(fin_despues(s) <= alcance for s in publicos)
+    assert sum(g["colchon"] for grupos in info["estilos"].values() for g in grupos.values()) > 0
+
+
+def test_la_reserva_no_cambia_con_el_colchon(m1, monkeypatch):
+    def reserva(velas):
+        monkeypatch.setattr(generar_mod, "VELAS_ANTES", velas)
+        setups, _ = generar_activo(PRUEBA, m1, DESDE, HASTA, 15, SECRETO, {"estilos": {}})
+        return {s.id for s in setups if s.reserva}
+
+    assert reserva(2) == reserva(VELAS_CORTAS)
+
+
+def test_sin_historico_suficiente_el_alcance_es_la_primera_vela(m1, monkeypatch):
+    monkeypatch.setattr(generar_mod, "VELAS_ANTES", 5000)
+    info = {"estilos": {}}
+    setups, _ = generar_activo(PRUEBA, m1, DESDE, HASTA, 15, SECRETO, info)
+    assert info["inicio_alcance"] == m1.index[0].isoformat()
+    assert setups and all(s.reserva for s in setups)
 
 
 def test_los_ids_no_cambian_al_ampliar_el_periodo(m1):
@@ -162,7 +205,7 @@ def test_orden_generar_escribe_todos_los_ficheros(monkeypatch, tmp_path, carpeta
         assert not {"compra", "venta", "r", "toca"} & set(doc)
         assert not re.search(r"\d{4}-\d{2}-\d{2}", json.dumps(doc))
         assert (salida / "privado" / "despues" / f"{id_}.json.gz").exists()
-        assert all(len(v) <= 400 for v in doc["velas"].values())
+        assert all(len(v) <= VELAS_CORTAS for v in doc["velas"].values())
     for id_ in reserva:
         assert (salida / "privado" / "reserva" / "antes" / f"{id_}.json.gz").exists()
         assert not (salida / "publico" / "antes" / f"{id_}.json.gz").exists()
@@ -173,7 +216,7 @@ def test_orden_generar_escribe_todos_los_ficheros(monkeypatch, tmp_path, carpeta
     assert re.fullmatch(r"[0-9a-f]{16}", propio["lote"])
     assert pd.Timestamp(propio["generado"]).tzinfo is not None
     assert (propio["desde"], propio["hasta"]) == ("2020-01-01", "2020-02-20")
-    assert (propio["max_por_grupo"], propio["velas_antes"]) == (10, 400)
+    assert (propio["max_por_grupo"], propio["velas_antes"]) == (10, VELAS_CORTAS)
     assert propio["setups"] == len(publicos) + len(reserva)
 
 
