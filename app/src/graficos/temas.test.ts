@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLORES_GRAFICO, coloresGrafico } from "./temas";
+import { COLORES_GRAFICO, SOBRE_COLOR, coloresGrafico, textoSobre } from "./temas";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -40,5 +40,19 @@ describe("colores de los gráficos", () => {
     expect(c.sube).toBe("#000000");
     expect(c.fondo).toBe("#fafafa");
     expect(c.baja).toBe(COLORES_GRAFICO.oscuro.baja);
+  });
+  it("etiquetas de nivel (DESIGN.md): texto «sobre-color» sobre objetivo y stop; la entrada, hundido con tinta-2", () => {
+    for (const modo of ["claro", "oscuro"] as const) {
+      const c = COLORES_GRAFICO[modo];
+      expect(textoSobre(c.sube)).toBe(SOBRE_COLOR[modo]);
+      expect(textoSobre(c.baja)).toBe(SOBRE_COLOR[modo]);
+      expect(c.etiquetaEntrada).toBe(c.cuadricula);
+    }
+    expect(COLORES_GRAFICO.claro.textoEntrada).toBe("#3f3d38");
+    expect(COLORES_GRAFICO.oscuro.textoEntrada).toBe("#d9d7d3");
+  });
+  it("con unas velas elegidas a mano, el texto de la etiqueta sigue leyéndose", () => {
+    expect(textoSobre("#ffff00")).toBe(SOBRE_COLOR.oscuro);
+    expect(textoSobre("#000080")).toBe(SOBRE_COLOR.claro);
   });
 });

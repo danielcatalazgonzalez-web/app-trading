@@ -483,6 +483,8 @@ La librería y el selector de color del navegador necesitan hexadecimal. Estos s
 | `hundido` | `#f1efec` | `#22201d` |
 | `gris` | `#66635e` | `#b7b4af` |
 | `tinta` | `#161310` | `#f6f5f2` |
+| `tinta-2` | `#3f3d38` | `#d9d7d3` |
+| `sobre-color` | `#ffffff` | `#0d0c0a` |
 | `sube` | `#04736a` | `#7ae3d6` |
 | `baja` | `#b34121` | `#fe9376` |
 | `daltonico-sube` | `#0060a6` | `#69c1fc` |
