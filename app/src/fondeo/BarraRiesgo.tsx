@@ -80,7 +80,7 @@ export function BarraRiesgo({ reto, riesgo, onRiesgo, posicion, desactivada, sin
       initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
       exit={{ y: "100%", opacity: 0, transition: { duration: 0.2, delay: 0.08, ease: SALIDA } }}
       transition={{ duration: 0.36, ease: SALIDA }}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-papel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:static lg:col-start-2 lg:row-start-3 lg:rounded-2xl lg:border lg:p-4 lg:backdrop-blur-none">
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-papel/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:sticky lg:top-4 lg:col-start-2 lg:row-start-3 lg:rounded-2xl lg:border lg:p-4 lg:backdrop-blur-none">
       <div className="mx-auto flex max-w-3xl flex-col gap-2.5">
         {desactivada && <p role="status" className="text-center text-xs text-aviso">{T.fondeo.sinConexion}</p>}
         <motion.div animate={{ opacity: elegida === null ? 1 : 0.25 }} transition={{ duration: 0.16, ease: SALIDA }} className="flex flex-col gap-2">
