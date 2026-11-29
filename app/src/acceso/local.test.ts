@@ -53,7 +53,7 @@ describe("acceso local: registro, entrada en otra cuenta y borrado", () => {
     expect(cuentas["yo@prueba.local"]).toBe(sub);
     expect(acceso.datos()).toMatchObject({ anonimo: false, email: "yo@prueba.local" });
     await acceso.pase(false);
-    expect(pases.at(-1)).toEqual({ sub, proveedor: "google.com", email: "yo@prueba.local" });
+    expect(pases.at(-1)).toEqual({ sub, proveedor: "google.com", email: "yo@prueba.local", autenticadoEn: 0 });
   });
 
   it("si el email ya tiene cuenta, entra en ella y devuelve el pase del invitado", async () => {

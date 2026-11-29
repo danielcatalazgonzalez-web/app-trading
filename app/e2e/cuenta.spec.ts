@@ -68,6 +68,15 @@ test("borrar una cuenta con email: un enlace nuevo al correo, abrirlo, BORRAR y 
   const enlace = await page.evaluate(() => localStorage.getItem("acceso-local-enlace"));
   expect(enlace).toMatch(/^\/acceso\/email\?borrar=1&/);
   await page.goto(enlace!);
+  await expect(page.getByRole("dialog").getByLabel("Escribe BORRAR para confirmar")).toBeVisible();
+  // recargar no vuelve a abrir BORRAR (el aviso del enlace se usa una vez): hay que pedir otro enlace
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Perfil" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Enviarme el enlace" }).click();
+  await expect(page.getByRole("dialog").getByText(/^Te hemos enviado un enlace a e2e-/)).toBeVisible();
+  await page.goto((await page.evaluate(() => localStorage.getItem("acceso-local-enlace")))!);
   const confirmar = page.getByRole("dialog");
   await confirmar.getByLabel("Escribe BORRAR para confirmar").fill("BORRAR");
   await confirmar.getByRole("button", { name: "Borrar para siempre" }).click();

@@ -14,6 +14,8 @@ export interface OpcionesDesdeFuera {
   urlR2: string;
   /** Para preguntar a Cloudflare si el bucket tiene la dirección pública r2.dev activada. */
   api: { cuenta: string; token: string; bucket: string };
+  /** La clave pública de los avisos que se mandó como secreto: si el Worker la da, los secretos llegaron. */
+  vapidPublica: string;
 }
 
 /** Las cabeceras del bloque «/*» de un fichero _headers de Cloudflare. */
@@ -73,9 +75,15 @@ export async function comprobarDesdeFuera(origen: string, o: OpcionesDesdeFuera)
     }
     return null;
   });
+  await comprobar("Los secretos del Worker han llegado", async () => {
+    const r = await pedir("/api/push/clave");
+    const { clave } = (await r.json().catch(() => ({}))) as { clave?: string };
+    return r.status === 200 && clave === o.vapidPublica ? null : `/api/push/clave responde ${r.status} sin la clave mandada`;
+  });
   await comprobar("R2 no entrega objetos sin firma", async () => {
+    // 400/401/403: rechazada por no ir firmada; un 404 diría que la dirección o el bucket no son los buenos
     const r = await o.fetch(o.urlR2);
-    return r.status >= 400 ? null : `responde ${r.status} sin firma`;
+    return [400, 401, 403].includes(r.status) ? null : `responde ${r.status} sin firma`;
   });
   await comprobar("R2 sin dirección pública (r2.dev)", async () => {
     const { cuenta, bucket, token } = o.api;

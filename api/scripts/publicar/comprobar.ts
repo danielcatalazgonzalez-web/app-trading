@@ -18,7 +18,7 @@ export interface Wrangler {
   r2_buckets: { binding: string; bucket_name: string; jurisdiction?: string }[];
   ratelimits: Limitador[];
   assets?: { directory: string; not_found_handling?: string; run_worker_first?: string[] };
-  observability?: { enabled: boolean };
+  observability?: { enabled: boolean; logs?: { invocation_logs?: boolean } };
 }
 
 export interface Configuracion {
@@ -121,6 +121,9 @@ export function problemasConfiguracion({ produccion: p, base, envApp }: Configur
   if (r2?.binding !== "SETUPS" || r2.bucket_name !== base.r2_buckets[0].bucket_name) mal("r2_buckets no es el bucket de los setups");
   if (r2?.jurisdiction !== "eu") mal("r2_buckets[0].jurisdiction tiene que ser «eu» (datos en la UE)");
   if (p.observability?.enabled !== true) mal("observability.enabled tiene que ser true (registros del Worker)");
+  else if (p.observability.logs?.invocation_logs !== false) {
+    mal("observability.logs.invocation_logs tiene que ser false: la petición del enlace del email lleva un código de acceso en la URL");
+  }
   if (p.preview_urls !== false) mal("preview_urls tiene que ser false");
   if (p.workers_dev !== true) mal("workers_dev tiene que ser true");
   return problemas;

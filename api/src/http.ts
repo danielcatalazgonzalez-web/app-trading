@@ -6,7 +6,7 @@ export const MAX_CUERPO = 10_000;   // bytes
 export type CodigoError =
   | "peticion" | "token" | "sin_alta" | "turnstile" | "limite_descargas" | "espera_anterior" | "no_encontrado" | "respondido"
   | "sin_setups" | "limite_ritmo" | "limite_sesiones" | "limite_minuto" | "limite_dia" | "interno" | "acceso_caido"
-  | "solo_registrados" | "limite_invitado" | "examen_abierto" | "examen_cerrado" | "pase_invitado"
+  | "solo_registrados" | "identificacion_caducada" | "limite_invitado" | "examen_abierto" | "examen_cerrado" | "pase_invitado"
   | "apodo_formato" | "apodo_no_permitido" | "apodo_cogido" | "apodo_plazo" | "perfil_no_disponible"
   | "reto_abierto" | "sin_meses" | "fuera_de_turno" | "reto_cerrado" | "fecha_fuera" | "fecha_pasada" | "sin_reto" | "sin_avisos"
   | "ya_inscrito" | "zona" | "temporada_cerrada" | "semanal_cerrado" | "sin_semanal" | "sin_apodo" | "oculto"

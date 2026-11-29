@@ -39,7 +39,7 @@ export interface ValorCuenta {
   cerrarSesion(): Promise<void>;
   /** Volver a identificarse antes de borrar: Google al momento, email con un enlace; «cancelado» si se cierra Google. */
   reidentificar(): Promise<"listo" | "enlace_enviado" | "cancelado">;
-  completarReidentificacion(url: string): Promise<void>;
+  completarReidentificacion(url: string, email?: string | null): Promise<void>;
   /** Con la identificación de hace menos de 5 minutos (si no, ErrorIdentificacionCaducada y no se borra nada). */
   borrar(): Promise<void>;
 }
@@ -137,7 +137,7 @@ function accesoDiferido(promesa: Promise<Acceso>, alta: Promise<void>, provision
     cerrarSesion: () => con((a) => a.cerrarSesion()),
     // la ventana de Google tiene que abrirse en el mismo toque: el botón espera a `preparada`, como el registro
     reidentificar: () => con((a) => a.reidentificar()),
-    completarReidentificacion: (url) => con((a) => a.completarReidentificacion(url)),
+    completarReidentificacion: (url, email) => con((a) => a.completarReidentificacion(url, email)),
     identificacionReciente: () => con((a) => a.identificacionReciente()),
     borrarAcceso: () => con((a) => a.borrarAcceso()),
   };
@@ -425,9 +425,6 @@ function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, childre
         await limpiarDispositivo();
         window.location.assign("/bienvenida");
       },
-      // Primero los datos del servidor (lo importante); después la cuenta de acceso y el dispositivo. El dispositivo se
-      // limpia aunque falle el acceso (con email, Firebase puede pedir volver a entrar): los datos ya no están, y la copia
-      // local tampoco debe quedarse (auditoría del 2026-11-04, §3.1.4).
       async reidentificar() {
         try {
           return await acceso.reidentificar();
@@ -436,11 +433,23 @@ function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, childre
           throw e;
         }
       },
-      completarReidentificacion: (url) => acceso.completarReidentificacion(url),
+      async completarReidentificacion(url, email = null) {
+        await acceso.completarReidentificacion(url, email);
+        await refrescar().catch(() => {});   // en otro navegador acaba de entrar en la cuenta: Perfil tiene que saberlo
+      },
+      // Primero los datos del servidor (lo importante); después la cuenta de acceso y el dispositivo. El dispositivo se
+      // limpia aunque falle el acceso (con email, Firebase puede pedir volver a entrar): los datos ya no están, y la copia
+      // local tampoco debe quedarse (auditoría del 2026-11-04, §3.1.4).
       async borrar() {
-        // antes de borrar nada: pasados los 5 minutos, Firebase no dejaría quitar el acceso y los datos ya no estarían
+        // antes de borrar nada: pasados los 5 minutos, Firebase no dejaría quitar el acceso y los datos ya no estarían;
+        // el servidor lo comprueba otra vez con su reloj (403 identificacion_caducada)
         if (!(await acceso.identificacionReciente())) throw new ErrorIdentificacionCaducada();
-        await cliente.borrarCuenta();
+        try {
+          await cliente.borrarCuenta();
+        } catch (e) {
+          if (e instanceof ErrorApi && e.codigo === "identificacion_caducada") throw new ErrorIdentificacionCaducada();
+          throw e;
+        }
         try {
           await acceso.borrarAcceso();
         } finally {

@@ -14,6 +14,8 @@ export const clavesGoogle = createRemoteJWKSet(new URL(URL_CLAVES));
 export interface Usuario {
   id: string;
   anonimo: boolean;
+  /** Cuándo se identificó por última vez (auth_time del pase, en segundos): borrar la cuenta lo exige reciente. */
+  autenticadoEn?: number;
 }
 
 export async function verificarToken(token: string, proyecto: string, claves: JWTVerifyGetKey): Promise<Usuario> {
@@ -29,7 +31,8 @@ export async function verificarToken(token: string, proyecto: string, claves: JW
   // Tras vincular Google o un email, el pase puede seguir diciendo «anonymous» hasta renovarse; las identidades
   // vinculadas ya aparecen, y una cuenta anónima no tiene ninguna.
   const identidades = Object.keys(firebase?.identities ?? {}).length;
-  return { id: payload.sub, anonimo: firebase?.sign_in_provider === "anonymous" && identidades === 0 };
+  const autenticadoEn = typeof payload.auth_time === "number" ? payload.auth_time : undefined;
+  return { id: payload.sub, anonimo: firebase?.sign_in_provider === "anonymous" && identidades === 0, autenticadoEn };
 }
 
 /**

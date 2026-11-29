@@ -150,3 +150,15 @@ describe("la reserva del torneo semanal (spec del hito 9, §7.4)", () => {
     expect(ultimaVela + 300).toBeLessThanOrEqual(12 * 3600);   // no pasa del momento del primero del torneo (12 h después)
   });
 });
+
+describe("lo que lee la reserva (revisión final del 3b: el plan gratuito lee 5 millones de filas al día)", () => {
+  it("no recorre los públicos de su activo una vez por cada setup de la cola", async () => {
+    await env.DB.prepare("DELETE FROM reserva_diario").run();
+    await sembrarFilas([...serie("rl01", 30_000, 2_000), ...serie("rl02", 33_000, 2_000)]);
+    const { medirFilas } = await import("./ayudas");
+    const medida = medirFilas();
+    await marcarReservaDiario(medida.db);
+    // con la subconsulta por fila eran ~440 × 1.780 ≈ 800.000; leyendo cada tabla unas pocas veces, decenas de miles
+    expect(medida.filas()).toBeLessThan(60_000);
+  });
+});

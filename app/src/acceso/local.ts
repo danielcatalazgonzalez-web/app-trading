@@ -39,7 +39,10 @@ export function crearAccesoLocal(): Acceso {
     const c = cuenta();
     const r = await fetch("/api/dev/token", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(c ? { sub: sub(), proveedor: c.proveedor, email: c.email } : { sub: sub() }),
+      // con cuenta, el auth_time es cuándo se volvió a identificar (0 si nunca): el servidor lo exige reciente para borrar
+      body: JSON.stringify(c
+        ? { sub: sub(), proveedor: c.proveedor, email: c.email, autenticadoEn: Math.floor(Number(localStorage.getItem(CLAVE_IDENTIFICADO) ?? 0) / 1000) }
+        : { sub: sub() }),
     });
     if (!r.ok) throw new Error("El acceso local no responde");
     const { token } = (await r.json()) as { token: string };
@@ -72,7 +75,10 @@ export function crearAccesoLocal(): Acceso {
     cache = null;
   }
 
-  const identificado = () => localStorage.setItem(CLAVE_IDENTIFICADO, String(Date.now()));
+  const identificado = () => {
+    localStorage.setItem(CLAVE_IDENTIFICADO, String(Date.now()));
+    cache = null;   // el próximo pase lleva el auth_time nuevo
+  };
 
   return {
     async iniciar() {

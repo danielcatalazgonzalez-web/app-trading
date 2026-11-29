@@ -6,7 +6,8 @@ const auth = vi.hoisted(() => ({
   credentialFromError: vi.fn(() => ({ credencial: "google" })),
   deleteUser: vi.fn(), reauthenticateWithPopup: vi.fn(async () => ({})),
   reauthenticateWithCredential: vi.fn(async () => ({})), credentialWithLink: vi.fn(() => ({ credencial: "enlace" })),
-  getIdTokenResult: vi.fn(async () => ({ authTime: new Date().toUTCString() })),
+  signInWithEmailLink: vi.fn(async () => ({ user: { uid: "cuenta" } })),
+  getAdditionalUserInfo: vi.fn(() => ({ isNewUser: false })),
 }));
 vi.mock("firebase/app", () => ({ initializeApp: () => ({}) }));
 vi.mock("firebase/auth", () => {
@@ -16,9 +17,9 @@ vi.mock("firebase/auth", () => {
     GoogleAuthProvider, EmailAuthProvider: { credentialWithLink: auth.credentialWithLink },
     getIdToken: auth.getIdToken, linkWithPopup: auth.linkWithPopup, signInWithCredential: auth.signInWithCredential,
     sendSignInLinkToEmail: auth.sendSignInLinkToEmail, signInAnonymously: vi.fn(), isSignInWithEmailLink: vi.fn(() => true),
-    linkWithCredential: vi.fn(), signInWithEmailLink: vi.fn(), signOut: vi.fn(), deleteUser: auth.deleteUser,
+    linkWithCredential: vi.fn(), signInWithEmailLink: auth.signInWithEmailLink, signOut: vi.fn(), deleteUser: auth.deleteUser,
     reauthenticateWithPopup: auth.reauthenticateWithPopup, reauthenticateWithCredential: auth.reauthenticateWithCredential,
-    getIdTokenResult: auth.getIdTokenResult,
+    getAdditionalUserInfo: auth.getAdditionalUserInfo,
   };
 });
 
@@ -103,16 +104,37 @@ describe("volver a identificarse antes de borrar (decisión del 2026-10-12, dise
     expect(localStorage.getItem("email-para-enlace")).toBeNull();
   });
 
-  it("en un dispositivo sin esa cuenta, el enlace no vale", async () => {
+  it("en un navegador sin esa cuenta (en iPhone, la app instalada guarda aparte de Safari) pide el email y entra con el enlace", async () => {
     Object.assign(auth.usuario, { isAnonymous: true, email: null, providerData: [] });
-    await expect(crearAccesoFirebase().completarReidentificacion("https://app/acceso/email?borrar=1&oobCode=c"))
-      .rejects.toBeInstanceOf(ErrorIdentificacion);
+    const acceso = crearAccesoFirebase();
+    await expect(acceso.completarReidentificacion("https://app/acceso/email?borrar=1&oobCode=c")).rejects.toThrow(/sin email/);
+    await acceso.completarReidentificacion("https://app/acceso/email?borrar=1&oobCode=c", "yo@prueba.local");
+    expect(auth.signInWithEmailLink).toHaveBeenCalledWith(expect.anything(), "yo@prueba.local", "https://app/acceso/email?borrar=1&oobCode=c");
     expect(auth.reauthenticateWithCredential).not.toHaveBeenCalled();
+    expect(await acceso.identificacionReciente()).toBe(true);
   });
 
-  it("reciente: hace menos de 5 minutos (Firebase no deja borrar después)", async () => {
-    expect(await crearAccesoFirebase().identificacionReciente()).toBe(true);
-    auth.getIdTokenResult.mockResolvedValueOnce({ authTime: new Date(Date.now() - 6 * 60_000).toUTCString() });
-    expect(await crearAccesoFirebase().identificacionReciente()).toBe(false);
+  it("si con ese email no había cuenta (ya borrada), no deja una nueva: la borra y el enlace no vale", async () => {
+    Object.assign(auth.usuario, { isAnonymous: true, email: null, providerData: [] });
+    auth.getAdditionalUserInfo.mockReturnValueOnce({ isNewUser: true });
+    const acceso = crearAccesoFirebase();
+    await expect(acceso.completarReidentificacion("https://app/acceso/email?borrar=1&oobCode=c", "yo@prueba.local"))
+      .rejects.toBeInstanceOf(ErrorIdentificacion);
+    expect(auth.deleteUser).toHaveBeenCalledWith({ uid: "cuenta" });
+    expect(await acceso.identificacionReciente()).toBe(false);
+  });
+
+  it("reciente: menos de 4,5 minutos desde que se volvió a identificar, medidos con el reloj del dispositivo y no con el de Google", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T10:00:00Z") });
+    try {
+      const acceso = crearAccesoFirebase();
+      expect(await acceso.identificacionReciente()).toBe(false);   // haber entrado hace poco no basta: hay que confirmar
+      await acceso.reidentificar();
+      expect(await acceso.identificacionReciente()).toBe(true);
+      vi.setSystemTime(new Date("2026-12-01T10:04:40Z"));
+      expect(await acceso.identificacionReciente()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

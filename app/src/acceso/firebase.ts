@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import {
-  EmailAuthProvider, GoogleAuthProvider, type User, deleteUser, getAuth, getIdToken, getIdTokenResult, isSignInWithEmailLink,
+  EmailAuthProvider, GoogleAuthProvider, type User, deleteUser, getAdditionalUserInfo, getAuth, getIdToken, isSignInWithEmailLink,
   linkWithCredential, linkWithPopup, reauthenticateWithCredential, reauthenticateWithPopup, sendSignInLinkToEmail, signInAnonymously,
   signInWithCredential, signInWithEmailLink, signOut,
 } from "firebase/auth";
@@ -23,6 +23,8 @@ export function crearAccesoFirebase(): Acceso {
     appId: import.meta.env.VITE_FIREBASE_APP_ID,
   });
   const auth = getAuth(app);
+  /** Cuándo se volvió a identificar para borrar (ms, reloj del dispositivo); al recargar se pide otra vez. */
+  let identificadoEn = 0;
 
   async function iniciar() {
     await auth.authStateReady();
@@ -91,6 +93,7 @@ export function crearAccesoFirebase(): Acceso {
           if (CANCELADO.includes(codigo(e))) throw new ErrorCancelado();
           throw e;
         }
+        identificadoEn = Date.now();
         return "listo";
       }
       if (!usuario.email) throw new ErrorIdentificacion();
@@ -98,23 +101,29 @@ export function crearAccesoFirebase(): Acceso {
       localStorage.setItem(CLAVE_EMAIL, usuario.email);
       return "enlace_enviado";
     },
-    async completarReidentificacion(url) {
+    async completarReidentificacion(url, email = null) {
+      if (!isSignInWithEmailLink(auth, url)) throw new ErrorIdentificacion();
       const usuario = auth.currentUser;
-      // el email es el de la cuenta abierta en este dispositivo: en otro, o con otra cuenta, el enlace no vale
-      const correo = usuario && !usuario.isAnonymous ? usuario.email : null;
-      if (!usuario || !correo || !isSignInWithEmailLink(auth, url)) throw new ErrorIdentificacion();
-      try {
-        await reauthenticateWithCredential(usuario, EmailAuthProvider.credentialWithLink(correo, url));
-      } finally {
-        localStorage.removeItem(CLAVE_EMAIL);
+      if (usuario && !usuario.isAnonymous && usuario.email) {
+        // la cuenta abierta aquí: Firebase rechaza el enlace si es de otro email
+        await reauthenticateWithCredential(usuario, EmailAuthProvider.credentialWithLink(usuario.email, url));
+      } else {
+        // otro navegador del mismo dispositivo (en iPhone, la app instalada guarda sus datos aparte de Safari, que es
+        // donde se abre el correo): el enlace demuestra que el email es suyo, así que se entra en la cuenta con él
+        const correo = email ?? localStorage.getItem(CLAVE_EMAIL);
+        if (!correo) throw new Error("Enlace sin email");
+        const r = await signInWithEmailLink(auth, correo, url);
+        if (getAdditionalUserInfo(r)?.isNewUser) {   // con ese email ya no había cuenta: no se deja una nueva
+          await deleteUser(r.user);
+          throw new ErrorIdentificacion();
+        }
       }
+      localStorage.removeItem(CLAVE_EMAIL);
+      identificadoEn = Date.now();
     },
-    async identificacionReciente() {
-      const usuario = auth.currentUser;
-      if (!usuario) return false;
-      const { authTime } = await getIdTokenResult(usuario);
-      return Date.now() - Date.parse(authTime) < RECIENTE_MS;
-    },
+    // con el reloj del dispositivo, de punta a punta: si va adelantado o atrasado respecto al de Google, da igual
+    // (revisión final del 3b); el servidor lo comprueba otra vez con el suyo (auth_time)
+    identificacionReciente: async () => Date.now() - identificadoEn < RECIENTE_MS,
     async borrarAcceso() {
       const usuario = auth.currentUser;
       if (!usuario) return;

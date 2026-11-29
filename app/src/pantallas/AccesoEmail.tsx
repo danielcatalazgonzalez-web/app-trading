@@ -33,24 +33,26 @@ export function AccesoEmail() {
     }
   }
 
-  async function reidentificar() {
+  async function reidentificar(conEmail: string | null) {
+    setFase("completando");
     try {
-      await completarReidentificacion(window.location.href);
+      await completarReidentificacion(window.location.href, conEmail);
       navegar("/perfil", { replace: true, state: { borrar: "confirmar" } });
-    } catch {
-      setFase("error");
+    } catch (e) {
+      // en otro navegador del mismo dispositivo (la app instalada en iPhone y Safari) no sabe el email: lo pide
+      setFase(conEmail === null && /sin email/.test(String(e)) ? "pide_email" : "error");
     }
   }
 
   useEffect(() => {
     if (empezado.current) return;   // en desarrollo React monta dos veces: el enlace solo vale una
     empezado.current = true;
-    void (paraBorrar ? reidentificar() : completar(null));
+    void (paraBorrar ? reidentificar(null) : completar(null));
   });
 
   function enviar(e: FormEvent) {
     e.preventDefault();
-    if (email.includes("@")) void completar(email.trim());
+    if (email.includes("@")) void (paraBorrar ? reidentificar(email.trim()) : completar(email.trim()));
   }
 
   return (

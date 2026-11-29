@@ -1,5 +1,5 @@
 import { Dialog } from "radix-ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { ErrorAccesoReciente, ErrorIdentificacionCaducada } from "../acceso/acceso";
 import { Boton } from "../componentes/Boton";
@@ -21,6 +21,7 @@ export function BorrarCuenta() {
   const ubicacion = useLocation();
   const navegar = useNavigate();
   const desdeEnlace = (ubicacion.state as { borrar?: string } | null)?.borrar === "confirmar";
+  // con el estado inicial: al limpiar el historial (abajo) `desdeEnlace` pasa a false y el diálogo sigue abierto
   const [abierto, setAbierto] = useState(desdeEnlace);
   const [fase, setFase] = useState<Fase>(desdeEnlace ? "confirmar" : "identificar");
   const [texto, setTexto] = useState("");
@@ -28,13 +29,16 @@ export function BorrarCuenta() {
   const [error, setError] = useState<string | null>(null);
   const conEmail = estado.proveedor === "email";
 
+  // el aviso del enlace se usa una vez: si se quedara en el historial, recargar volvería a abrir BORRAR (revisión final)
+  useEffect(() => {
+    if (desdeEnlace) navegar(ubicacion.pathname, { replace: true, state: null });
+  }, [desdeEnlace, navegar, ubicacion.pathname]);
+
   function cambiarAbierto(a: boolean) {
     setAbierto(a);
     setTexto("");
     setError(null);
     setFase("identificar");
-    // que al volver atrás o recargar no se abra otra vez en BORRAR
-    if (!a && desdeEnlace) navegar(ubicacion.pathname, { replace: true, state: null });
   }
 
   async function identificar() {
@@ -45,7 +49,7 @@ export function BorrarCuenta() {
       if (r === "listo") setFase("confirmar");
       if (r === "enlace_enviado") setFase("enviado");
     } catch {
-      setError(T.borrar.error);
+      setError(T.borrar.errorIdentificar);   // aún no se ha intentado borrar nada
     } finally {
       setOcupado(false);
     }

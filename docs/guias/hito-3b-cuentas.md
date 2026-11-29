@@ -103,6 +103,11 @@ Si no la tienes ya: https://myaccount.google.com/security → **Verificación en
    - **Correo electrónico/contraseña** → activa **solo** «**Vínculo de correo electrónico (acceso sin contraseña)**» y deja desactivado «Correo electrónico/contraseña» → **Guardar** (registro con un enlace por email; la app nunca usa contraseñas).
 3. Pestaña **Plantillas** → arriba, el idioma de las plantillas: **Español**. Así el correo con el enlace llega en español.
 
+> **Ojo con el plan gratuito (Spark):** Firebase solo manda **5 correos con enlace al día** en todo el proyecto (registros
+> y borrados por email, de todos los usuarios juntos); con tarjeta (plan Blaze), 25.000. Para probar tú en el 3b basta.
+> Antes de la beta (hito 12) hay que decidir: poner tarjeta en Firebase o dejar solo Google.
+> ([límites de Firebase Authentication](https://firebase.google.com/docs/auth/limits))
+
 ### 2.4 Protección y dominio autorizado
 1. En **Authentication** → pestaña **Configuración**:
    - **Protección contra la enumeración de correos electrónicos**: comprueba que está **habilitada** (en los proyectos nuevos suele venir así).
@@ -168,8 +173,8 @@ Haz tú también una copia de `fabrica/datos/secreto-ids.txt` fuera del ordenado
 
 1. Crear la base de datos en la UE (`wrangler d1 create entrenamiento --jurisdiction eu`) y rellenar los vacíos de
    `api/wrangler.produccion.jsonc` y `app/.env.production` (todo público; van en git).
-2. **`npm run subir -w @app/api`, una vez al día durante unos 7 días.** El plan gratuito de D1 deja escribir 100.000
-   filas al día y el catálogo son unas 530.000 (131.937 setups, cada uno con su fila y 3 índices). El primer día sube
+2. **`npm run subir -w @app/api`, una vez al día durante unos 8 días.** El plan gratuito de D1 deja escribir 100.000
+   filas al día y el catálogo son unas 660.000 (131.937 setups, cada uno con su fila, su clave y 3 índices). El primer día sube
    además los ficheros a R2 (una o dos horas). El comando se para solo antes de pasarse y dice a qué hora seguir; si se
    corta, se vuelve a lanzar y sigue donde iba.
 3. **`npm run publicar -w @app/api`**: se niega si falta algo (claves, huecos legales, valores o el catálogo entero),
@@ -179,4 +184,5 @@ Haz tú también una copia de `fabrica/datos/secreto-ids.txt` fuera del ordenado
 4. Medir la CPU con `wrangler tail` (10 ms por petición en el plan gratuito).
 5. **Tú, en el móvil:** abrir `https://app.<algo>.workers.dev`, instalarla en la pantalla de inicio, registrarte con
    Google y con un enlace por email, activar un aviso y borrar una cuenta de prueba (con Google pide la ventana otra vez;
-   con email, un enlace nuevo que abres en el mismo móvil).
+   con email, un enlace nuevo que abres en el mismo móvil). En iPhone, con la app instalada, el correo abre el enlace en
+   Safari, que guarda sus datos aparte: allí te pide el email y terminas de borrar en Safari.

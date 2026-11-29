@@ -28,7 +28,7 @@
     }
   ],
   "r2_buckets": [
-    // creado con `wrangler r2 bucket create setups-entrenamiento --jurisdiction eu`
+    // lo crea el autor en el panel, en la jurisdicción UE (guía del 3b, paso 1.4), para limitar a él su token de R2
     { "binding": "SETUPS", "bucket_name": "setups-entrenamiento", "jurisdiction": "eu" }
   ],
   // Limitador de Cloudflare: gratuito, aproximado y sin coste de base de datos. El periodo solo puede ser 10 o 60 s.
@@ -42,6 +42,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/__/auth/*"]
   },
-  // Workers Logs: 3 días en el plan gratuito (la política de privacidad lo dice)
-  "observability": { "enabled": true }
+  // Workers Logs: 3 días en el plan gratuito (la política de privacidad lo dice). Solo lo que escribe la API (sus
+  // console.*), sin el registro automático de cada petición: la del enlace del email (/__/auth/action?oobCode=…) pasa
+  // por el Worker y llevaría un código de acceso (revisión final del 3b).
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }

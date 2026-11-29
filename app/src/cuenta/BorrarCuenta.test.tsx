@@ -16,7 +16,9 @@ function vigilarSalida() {
 async function abrirYConfirmar() {
   await userEvent.click(await screen.findByRole("button", { name: "Borrar mi cuenta" }));
   const dialogo = await screen.findByRole("dialog");
-  await userEvent.click(within(dialogo).getByRole("button", { name: "Confirmar con Google" }));
+  const boton = within(dialogo).getByRole("button", { name: "Confirmar con Google" });
+  await vi.waitFor(() => expect(boton).toBeEnabled());   // espera al acceso, como la ventana de Google
+  await userEvent.click(boton);
   return dialogo;
 }
 
@@ -92,6 +94,37 @@ describe("borrar la cuenta", () => {
     await escribirYBorrar(dialogo);
     await vi.waitFor(() => expect(asignar).toHaveBeenCalledWith("/bienvenida"));
     expect(borrarCuenta).toHaveBeenCalled();
+  });
+
+  it("abierto en otro navegador del mismo dispositivo (la app instalada en iPhone y Safari), pide el email y sigue", async () => {
+    const completarReidentificacion = vi.fn(async (_url: string, email?: string | null) => {
+      if (!email) throw new Error("Enlace sin email");
+    });
+    renderizar("/acceso/email?borrar=1&oobCode=c", { acceso: { completarReidentificacion } });
+    await userEvent.type(await screen.findByLabelText("Escribe el email con el que pediste el enlace"), "yo@prueba.local");
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(await within(dialogo).findByLabelText("Escribe BORRAR para confirmar")).toBeInTheDocument();
+    expect(completarReidentificacion).toHaveBeenLastCalledWith(expect.any(String), "yo@prueba.local");
+  });
+
+  it("si la ventana de Google falla, lo dice sin hablar de borrar", async () => {
+    renderizar("/perfil", { acceso: { reidentificar: async () => { throw new Error("auth/user-mismatch"); } } });
+    const dialogo = await abrirYConfirmar();
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent("No se pudo confirmar que eres tú");
+  });
+
+  it("si el servidor dice que la identificación ya no es reciente (su reloj), no se quita el acceso y pide confirmar otra vez", async () => {
+    const { ErrorApi } = await import("../api/cliente");
+    const borrarAcceso = vi.fn(async () => {});
+    renderizar("/perfil", {
+      cliente: { borrarCuenta: async () => { throw new ErrorApi(403, "identificacion_caducada", "x"); } }, acceso: { borrarAcceso },
+    });
+    const dialogo = await abrirYConfirmar();
+    await escribirYBorrar(dialogo);
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent("Han pasado más de 5 minutos");
+    expect(within(dialogo).getByRole("button", { name: "Confirmar con Google" })).toBeInTheDocument();
+    expect(borrarAcceso).not.toHaveBeenCalled();
   });
 
   it("si el enlace no vale (otro dispositivo, caducado), lo dice y no borra nada", async () => {

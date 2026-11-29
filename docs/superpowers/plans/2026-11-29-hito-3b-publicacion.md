@@ -10,9 +10,9 @@
 
 | Decisión | Detalle |
 |---|---|
-| Plan gratuito de Workers | Ya decidido. D1 escribe 100.000 filas al día y cada setup cuesta 4 (la fila y sus 3 índices): los 131.937 setups son ~530.000 escrituras, **unos 7 días**. La subida es reanudable y se para sola al llegar al presupuesto del día; se publica con el catálogo entero. |
+| Plan gratuito de Workers | Ya decidido. D1 escribe 100.000 filas al día y cada setup cuesta 5 (la fila, su clave primaria y sus 3 índices; medido en el simulador tras la revisión final): los 131.937 setups son ~660.000 escrituras, **unos 8 días**. La subida es reanudable y se para sola al llegar al presupuesto del día; se publica con el catálogo entero. |
 | R2 por su API compatible con S3 | Un token de R2 solo para el bucket (lectura y escritura), con sus dos claves en `api/.env.publicar`. Una o dos horas para ~264.000 ficheros, sin gastar peticiones del Worker. |
-| Borrar la cuenta | Google: se vuelve a entrar con la ventana de Google **siempre** y después se escribe BORRAR. Email: la app manda un enlace nuevo; al abrirlo se vuelve a estar identificado y se escribe BORRAR (el enlace es a la vez la nueva identificación y la confirmación por email). Sin correo aparte para Google (necesitaría un servicio de envío y dominio propio). El invitado, igual. |
+| Borrar la cuenta | Google: se vuelve a entrar con la ventana de Google **siempre** y después se escribe BORRAR. Email: la app manda un enlace nuevo; al abrirlo se vuelve a estar identificado y se escribe BORRAR (el enlace es a la vez la nueva identificación y la confirmación por email). Sin correo aparte para Google (necesitaría un servicio de envío y dominio propio). El invitado no cambia: no borra desde la app (empezaría otra cuenta con 20 setups de prueba) y se borra solo a los 90 días sin actividad. |
 | Datos en la UE | D1 (`--jurisdiction eu`) y R2 (`--jurisdiction eu`). El hueco `ubicacionDatos` se rellena al crearlos, cuando esté comprobado. |
 | Registros del Worker | Workers Logs activados (`observability`), 3 días en el plan gratuito. |
 | Riesgo aceptado | Sin dominio propio no hay WAF: una IP puede gastar las 100.000 peticiones del día. Se acepta para el 3b y se revisa en la beta (hito 12). |
@@ -52,7 +52,7 @@ hallazgo 3 del diagnóstico es la fuga 2, cerrada por el colchón (2026-11-20). 
   dice lo que falta.
 - `api/scripts/subida/d1-remota.ts`: lo mínimo de `D1Database` (`prepare/bind/all/first/run/batch`) sobre la API REST de
   D1 (`/query`), sumando `rows_written`. Así sirven sin cambios `marcarReservaDiario` e `idsReservados`.
-- `api/scripts/subida/presupuesto.ts`: escrituras del día (UTC), coste estimado de cada sentencia (filas × 4), parar antes de
+- `api/scripts/subida/presupuesto.ts`: escrituras del día (UTC), coste estimado de cada sentencia (filas × 5), parar antes de
   pasarse (90.000 por defecto, `--presupuesto`), sentencias de menos de 90 KB (D1 admite 100 KB).
 - Orden: migraciones remotas → R2 completo → D1 por activos → reserva del reto y del torneo (solo con 60.000 libres en el día)
   → resumen del catálogo comparado con `app/public/catalogo-resumen.json` → apunte «completa».
@@ -77,5 +77,22 @@ hallazgo 3 del diagnóstico es la fuga 2, cerrada por el colchón (2026-11-20). 
 - `npm test --workspaces --if-present -- --testTimeout=30000`, `npm run e2e -w @app/app` completo, un revisor final.
 
 ## 3. Lo que queda para cuando haya cuentas (con un sí aparte)
-Crear D1 y R2 en la UE, rellenar los vacíos, `npm run subir` cada día hasta completar, `npm run publicar`, medir la CPU con
+Crear D1 en la UE (el bucket de R2 lo crea el autor en el panel, guía 1.4), rellenar los vacíos, `npm run subir` cada día hasta completar, `npm run publicar`, medir la CPU con
 `wrangler tail`, probar en el móvil del autor (instalada, Google, enlace por email, borrar, avisos).
+
+## 4. Revisión final (2026-11-30) y lo que cambió
+
+Un solo revisor sobre toda la rama encontró 18 cosas; todas arregladas, con su prueba:
+- **Crítico:** la sentencia que quema la cola del reto diario leía ~25 millones de filas con el catálogo entero (una
+  subconsulta por fila); ahora calcula el tope una vez por activo (`UPDATE … FROM`). Prueba: 814.535 → < 60.000 filas con 4.000 setups.
+- **Subida:** el apunte guarda base, bucket y lotes y se niega si cambian; R2 se repasa siempre (también con la subida
+  completa, para `--verificar`); `publicar` mira el catálogo en la base de producción, no en el apunte; 5 escrituras por
+  setup (la clave primaria tiene su índice), medido en el simulador; `--presupuesto` de 1 a 95.000; el día nuevo empieza
+  a las 00:10 UTC; el apunte se escribe sin quedar roto si se corta; la reserva se prueba por la API REST de mentira.
+- **Borrado:** el servidor exige `auth_time` reciente; la app mide con el reloj del dispositivo; en otro navegador del
+  mismo dispositivo (iPhone) el enlace pide el email; recargar ya no reabre BORRAR; error propio si falla la ventana.
+- **Publicar:** se niega con `app/.env.local`, `.env.production.local` o `VITE_*` en el entorno y comprueba que la app
+  compilada lleva los valores de Firebase y Turnstile; comprueba que los secretos llegaron (`/api/push/clave`); R2 sin
+  firma tiene que dar 400/401/403 (un 404 no prueba nada); VAPID de ejemplo no vale; sin registro de cada petición
+  (`invocation_logs: false`: la del enlace del email lleva un código de acceso).
+- **Para la beta (hito 12):** Firebase Spark manda solo 5 correos con enlace al día en todo el proyecto.

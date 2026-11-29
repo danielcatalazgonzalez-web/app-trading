@@ -142,8 +142,12 @@ describe("configuración de producción", () => {
     delete r2.produccion.r2_buckets[0].jurisdiction;
     expect(problemasConfiguracion(r2)).toEqual([expect.stringContaining("jurisdiction")]);
     const registros = rellenos();
-    registros.produccion.observability = { enabled: false };
+    registros.produccion.observability = { enabled: false, logs: { invocation_logs: false } };
     expect(problemasConfiguracion(registros)).toEqual([expect.stringContaining("observability")]);
+    // sin el registro de cada petición: la del enlace del email (/__/auth/action?oobCode=…) lleva un código de acceso
+    const peticiones = rellenos();
+    peticiones.produccion.observability = { enabled: true };
+    expect(problemasConfiguracion(peticiones)).toEqual([expect.stringContaining("invocation_logs")]);
     const vista = rellenos();
     vista.produccion.preview_urls = true;
     expect(problemasConfiguracion(vista)).toEqual([expect.stringContaining("preview_urls")]);

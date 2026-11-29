@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { FilaSetup } from "../src/catalogo";
 import { sentenciasInsercion } from "../scripts/plan-carga";
 import { d1Remota } from "../scripts/subida/d1-remota";
-import { ESCRITURAS_POR_SETUP, alDia, cabe, cuandoSeguir, diaUtc } from "../scripts/subida/presupuesto";
+import { problemasCatalogoRemoto } from "../scripts/subida/comprobar-remoto";
+import { ESCRITURAS_POR_SETUP, alDia, cabe, cuandoSeguir, diaUtc, leerPresupuesto } from "../scripts/subida/presupuesto";
 import { r2S3 } from "../scripts/subida/r2";
 import { type ApunteSubida, apunteNuevo, subirCatalogo } from "../scripts/subida/subir-catalogo";
 import { fila } from "./ayudas";
@@ -11,13 +12,27 @@ import { fila } from "./ayudas";
 const sinEsperar = async () => {};
 
 describe("presupuesto de escrituras de D1 (100.000 al día en el plan gratuito)", () => {
-  it("cada setup cuesta su fila y una por cada uno de sus 3 índices", () => expect(ESCRITURAS_POR_SETUP).toBe(4));
+  it("cada setup cuesta lo que escribe de verdad: su fila, su clave primaria y sus 3 índices (medido en el simulador)", async () => {
+    const filas = Array.from({ length: 50 }, (_, i) => fila(940_000 + i));
+    const [s] = sentenciasInsercion(filas);
+    const r = await env.DB.prepare(s).run();
+    expect(ESCRITURAS_POR_SETUP).toBeGreaterThanOrEqual(r.meta.rows_written / filas.length);
+    expect(ESCRITURAS_POR_SETUP).toBe(5);
+  });
 
-  it("el contador vuelve a cero al cambiar el día en UTC, no en la hora de España", () => {
+  it("el contador vuelve a cero al cambiar el día en UTC (con 10 minutos de margen), no en la hora de España", () => {
     const apunte = { ...apunteNuevo(), dia: "2026-11-29", escritas: 80_000 };
     expect(alDia(apunte, new Date("2026-11-29T23:30:00Z")).escritas).toBe(80_000);   // ya es día 30 en España
-    expect(alDia(apunte, new Date("2026-11-30T00:01:00Z"))).toMatchObject({ dia: "2026-11-30", escritas: 0 });
+    // si el reloj del ordenador va adelantado, no se gasta un día que Cloudflare aún no ha empezado
+    expect(alDia(apunte, new Date("2026-11-30T00:05:00Z")).escritas).toBe(80_000);
+    expect(alDia(apunte, new Date("2026-11-30T00:11:00Z"))).toMatchObject({ dia: "2026-11-30", escritas: 0 });
     expect(diaUtc(new Date("2026-11-30T00:01:00+01:00"))).toBe("2026-11-29");
+  });
+
+  it("--presupuesto: un entero de 1 a 95.000, sin adivinar «50.000» ni pasar del día", () => {
+    expect(leerPresupuesto(undefined)).toBe(90_000);
+    expect(leerPresupuesto("50000")).toBe(50_000);
+    for (const malo of ["50.000", "150000", "0", "-5", "abc", "95001", ""]) expect(() => leerPresupuesto(malo), malo).toThrow(/--presupuesto/);
   });
 
   it("para antes de pasarse", () => {
@@ -27,8 +42,9 @@ describe("presupuesto de escrituras de D1 (100.000 al día en el plan gratuito)"
   });
 
   it("dice cuándo seguir en hora de España, en invierno y en verano", () => {
-    expect(cuandoSeguir(new Date("2026-11-29T22:10:00Z"))).toBe("a partir de las 01:00 del 30/11 (hora de España)");
-    expect(cuandoSeguir(new Date("2027-07-01T10:00:00Z"))).toBe("a partir de las 02:00 del 02/07 (hora de España)");
+    expect(cuandoSeguir(new Date("2026-11-29T22:10:00Z"))).toBe("a partir de las 01:10 del 30/11 (hora de España)");
+    expect(cuandoSeguir(new Date("2027-07-01T10:00:00Z"))).toBe("a partir de las 02:10 del 02/07 (hora de España)");
+    expect(cuandoSeguir(new Date("2026-11-30T00:05:00Z"))).toBe("a partir de las 01:10 del 30/11 (hora de España)");
   });
 
   it("las sentencias no pasan del tamaño que admite D1 (100 KB), aunque lleven menos de 400 filas", () => {
@@ -134,16 +150,36 @@ describe("R2 por su API S3", () => {
   });
 });
 
+
 describe("subir el catálogo (reanudable, con el presupuesto del día)", () => {
   /** Dos activos de mentira con momentos, para que la reserva del reto diario tenga de dónde elegir. */
   const activos: Record<string, FilaSetup[]> = Object.fromEntries(["sub01", "sub02"].map((activo, a) => [activo,
     Array.from({ length: 450 }, (_, i) => fila(960_000 + a * 1000 + i, {
       activo, momento: new Date(Date.UTC(2024, 0, 1) + i * 86_400_000).toISOString().replace(".000Z", "Z"), cierre: 30,
     }))]));
+  const todasLasClaves = () => Object.values(activos).flat().flatMap((f) => [`antes/${f.id}.json.gz`, `despues/${f.id}.json.gz`]);
 
-  function dependencias(apunte: { valor: ApunteSubida }, subidos: Set<string>, ahora: Date, presupuesto: number, orden: string[]) {
+  /**
+   * La D1 de producción como la ve la subida: la API REST de Cloudflare (`d1Remota`, una sentencia por petición, sin
+   * lotes atómicos) delante de la D1 del simulador. Apunta en `orden` cada INSERT de setups.
+   */
+  function d1PorApi(orden: string[]) {
+    return d1Remota({
+      cuenta: "c", bd: "b", token: "t", esperar: sinEsperar,
+      fetch: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+        const { sql, params } = JSON.parse(String(init?.body)) as { sql: string; params: unknown[] };
+        if (sql.startsWith("INSERT INTO setups")) orden.push("d1");
+        const r = await env.DB.prepare(sql).bind(...params).all();
+        return Response.json({ success: true, errors: [], result: [{ success: true, results: r.results, meta: r.meta }] });
+      }) as typeof fetch,
+    });
+  }
+
+  function dependencias(apunte: { valor: ApunteSubida }, subidos: Set<string>, ahora: Date, presupuesto: number, orden: string[],
+                        o: { destino?: string; lote?: string } = {}) {
     return {
-      activos: Object.keys(activos),
+      destino: o.destino ?? "c/b/setups-entrenamiento",
+      activos: Object.keys(activos).map((id) => ({ id, lote: o.lote ?? "lote-1" })),
       leerActivo: async (id: string) => ({
         filas: activos[id],
         ficheros: activos[id].flatMap((f): [string, string][] => [[`antes/${f.id}.json.gz`, f.id], [`despues/${f.id}.json.gz`, f.id]]),
@@ -151,7 +187,7 @@ describe("subir el catálogo (reanudable, con el presupuesto del día)", () => {
       leerFichero: async (ruta: string) => new TextEncoder().encode(ruta),
       r2: { put: async (clave: string) => { orden.push(`r2 ${clave}`); } },
       subidos: { tiene: (k: string) => subidos.has(k), anotar: async (k: string) => { subidos.add(k); } },
-      db: env.DB,
+      db: d1PorApi(orden),
       apunte: { leer: async () => apunte.valor, guardar: async (a: ApunteSubida) => { apunte.valor = structuredClone(a); orden.push("apunte"); } },
       ahora: () => ahora,
       presupuesto,
@@ -164,13 +200,15 @@ describe("subir el catálogo (reanudable, con el presupuesto del día)", () => {
     const apunte = { valor: apunteNuevo() };
     const subidos = new Set<string>();
     const orden: string[] = [];
-    // 900 setups × 4 = 3.600 escrituras estimadas; con 1.000 al día caben 2 sentencias de 100 el primer día
+    // 900 setups × 5 = 4.500 escrituras estimadas; con 1.000 al día caben 2 sentencias de 100 el primer día
     const dia1 = await subirCatalogo(dependencias(apunte, subidos, new Date("2026-12-01T10:00:00Z"), 1_000, orden));
     expect(dia1.estado).toBe("presupuesto");
     expect(subidos.size).toBe(1800);
-    const primeraD1 = orden.findIndex((o) => o === "apunte");
-    expect(orden.slice(0, primeraD1).every((o) => o.startsWith("r2 "))).toBe(true);
-    expect(apunte.valor.hechas).toEqual({ sub01: 2 });
+    const primeraD1 = orden.indexOf("d1");
+    expect(primeraD1).toBeGreaterThan(0);
+    expect(orden.slice(0, primeraD1).filter((o) => o.startsWith("r2 "))).toHaveLength(1800);   // todos los ficheros antes
+    expect(orden.slice(primeraD1).some((o) => o.startsWith("r2 "))).toBe(false);
+    expect(apunte.valor).toMatchObject({ destino: "c/b/setups-entrenamiento", lotes: { sub01: "lote-1", sub02: "lote-1" }, hechas: { sub01: 2 } });
     expect(apunte.valor.escritas).toBeLessThanOrEqual(1_000);
     const contar = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM setups WHERE activo IN ('sub01', 'sub02')").first<{ n: number }>())!.n;
     expect(await contar()).toBe(200);
@@ -178,11 +216,11 @@ describe("subir el catálogo (reanudable, con el presupuesto del día)", () => {
     // el mismo día no hace nada más
     orden.length = 0;
     expect((await subirCatalogo(dependencias(apunte, subidos, new Date("2026-12-01T23:59:00Z"), 1_000, orden))).estado).toBe("presupuesto");
-    expect(orden.filter((o) => o.startsWith("r2 "))).toEqual([]);
+    expect(orden.filter((o) => o !== "apunte")).toEqual([]);
     expect(await contar()).toBe(200);
 
-    // con presupuesto de sobra, termina: el resto de filas, la reserva del reto diario y el recuento
-    const fin = await subirCatalogo(dependencias(apunte, subidos, new Date("2026-12-02T00:05:00Z"), 1_000_000, orden));
+    // con presupuesto de sobra, termina: el resto de filas, la reserva del reto diario (por la API, sin lote atómico) y el recuento
+    const fin = await subirCatalogo(dependencias(apunte, subidos, new Date("2026-12-02T00:15:00Z"), 1_000_000, orden));
     expect(fin.estado).toBe("completa");
     expect(await contar()).toBe(900);
     expect(apunte.valor).toMatchObject({ completa: true, reserva: true, hechas: { sub01: 5, sub02: 5 } });
@@ -190,16 +228,36 @@ describe("subir el catálogo (reanudable, con el presupuesto del día)", () => {
     expect(enCola!.n).toBeGreaterThan(0);
     if (fin.estado === "completa") expect(fin.reservados.size).toBeGreaterThanOrEqual(enCola!.n);
 
+    // antes de publicar se mira la base, no el apunte: cada activo con lo de la fábrica (y los 50 de la primera prueba)
+    expect(await problemasCatalogoRemoto(d1PorApi([]), { sub01: 450, sub02: 450, xauusd: 50 })).toEqual([]);
+    expect(await problemasCatalogoRemoto(d1PorApi([]), { sub01: 451, sub02: 450 })).toEqual([
+      "sub01: 450 setups en producción y 451 en la salida de la fábrica",
+      "xauusd: está en producción y no en la salida de la fábrica",
+    ]);
+
     // otra vez: nada que hacer
     orden.length = 0;
     expect((await subirCatalogo(dependencias(apunte, subidos, new Date("2026-12-03T10:00:00Z"), 1_000_000, orden))).estado).toBe("completa");
     expect(orden).toEqual([]);
+
+    // con la subida completa, lo que falte en R2 (lo que encuentra --verificar) se sube igual
+    subidos.delete(`antes/${activos.sub02[7].id}.json.gz`);
+    await subirCatalogo(dependencias(apunte, subidos, new Date("2026-12-03T11:00:00Z"), 1_000_000, orden));
+    expect(orden).toEqual([`r2 antes/${activos.sub02[7].id}.json.gz`]);
+  });
+
+  it("se niega si lo apuntado es de otra base, otro bucket u otro catálogo de la fábrica", async () => {
+    const apunte = { valor: { ...apunteNuevo(), destino: "c/b/setups-entrenamiento", lotes: { sub01: "lote-1", sub02: "lote-1" }, completa: true } };
+    const subidos = new Set(todasLasClaves());
+    for (const cambio of [{ destino: "c/otra-base/setups-entrenamiento" }, { lote: "lote-2" }]) {
+      await expect(subirCatalogo(dependencias(apunte, subidos, new Date("2026-12-04T10:00:00Z"), 90_000, [], cambio)))
+        .rejects.toThrow(/borra la carpeta api\/\.subida/);
+    }
   });
 
   it("sin margen para la reserva en el día, la deja para el siguiente", async () => {
     const apunte = { valor: { ...apunteNuevo(), dia: "2026-12-05", escritas: 50_000, hechas: { sub01: 5, sub02: 5 } } };
-    const subidos = new Set(Object.values(activos).flat().flatMap((f) => [`antes/${f.id}.json.gz`, `despues/${f.id}.json.gz`]));
-    const r = await subirCatalogo(dependencias(apunte, subidos, new Date("2026-12-05T12:00:00Z"), 90_000, []));
+    const r = await subirCatalogo(dependencias(apunte, new Set(todasLasClaves()), new Date("2026-12-05T12:00:00Z"), 90_000, []));
     expect(r.estado).toBe("presupuesto");
     expect(apunte.valor.reserva).toBe(false);
   });

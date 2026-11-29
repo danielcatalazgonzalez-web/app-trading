@@ -17,8 +17,12 @@ export interface Acceso {
    * («listo»); con email, un enlace nuevo a /acceso/email?borrar=1 («enlace_enviado»), que hace de contraseña.
    */
   reidentificar(): Promise<"listo" | "enlace_enviado">;
-  /** Ese enlace abierto: vuelve a identificar la cuenta del dispositivo (ErrorIdentificacion si no es la suya). */
-  completarReidentificacion(url: string): Promise<void>;
+  /**
+   * Ese enlace abierto: vuelve a identificar la cuenta abierta (ErrorIdentificacion si el enlace no es suyo). En un
+   * navegador sin ella (en iPhone, la app instalada guarda aparte de Safari) entra en la cuenta con el enlace; si no
+   * sabe el email, falla con «sin email» y la pantalla lo pide, como en el registro.
+   */
+  completarReidentificacion(url: string, email?: string | null): Promise<void>;
   /** La última identificación es de hace menos de 5 minutos: Firebase solo deja borrar la cuenta así. */
   identificacionReciente(): Promise<boolean>;
   /** Borra la cuenta de acceso (los datos del servidor se borran antes, con la API). */

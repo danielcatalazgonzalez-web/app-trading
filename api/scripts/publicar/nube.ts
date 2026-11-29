@@ -3,9 +3,15 @@
  * secretos de api/.env.publicar (nunca se imprimen) y wrangler con la cuenta y el token en su entorno.
  */
 import { execSync, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { type Wrangler, leerEnv, leerJsonc } from "./comprobar.ts";
+import { type Wrangler, leerEnv, leerJsonc, sinRellenar } from "./comprobar.ts";
+
+/** Escribe en un temporal y lo cambia de nombre: un corte a mitad no deja el fichero roto (revisión final del 3b). */
+export function escribirAtomico(ruta: string, texto: string): void {
+  writeFileSync(`${ruta}.tmp`, texto);
+  renameSync(`${ruta}.tmp`, ruta);
+}
 
 export const API = path.resolve(import.meta.dirname, "..", "..");
 export const RAIZ = path.resolve(API, "..");
@@ -36,7 +42,7 @@ export function wranglerConEntrada(argumentos: string, entrada: string, secretos
 
 /** Si faltan, genera las claves VAPID de producción y las añade a api/.env.publicar (como `claves-push`, sin enseñarlas). */
 export async function asegurarVapid(secretos: Record<string, string>): Promise<Record<string, string>> {
-  if (secretos.VAPID_PUBLICA && secretos.VAPID_PRIVADA) return secretos;
+  if (!sinRellenar(secretos.VAPID_PUBLICA) && !sinRellenar(secretos.VAPID_PRIVADA)) return secretos;
   const par = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   const publica = Buffer.from(await crypto.subtle.exportKey("raw", par.publicKey)).toString("base64url");
   const { d } = await crypto.subtle.exportKey("jwk", par.privateKey);

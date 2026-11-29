@@ -7,6 +7,9 @@ import { type Usuario, verificarToken } from "./auth";
 import type { Env } from "./env";
 import { ErrorHttp, json, leerJson } from "./http";
 
+/** Lo más que puede hacer de la última identificación para borrar la cuenta (Firebase deja quitar el acceso 5 min). */
+export const IDENTIFICACION_RECIENTE_S = 270;
+
 const PeticionFusion = z.strictObject({ paseInvitado: z.string().min(10).max(4096) });
 const paseNoValido = () => new ErrorHttp(400, "pase_invitado", "El pase del invitado no es válido");
 
@@ -72,6 +75,12 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
  */
 export async function borrarCuenta(env: Env, usuario: Usuario): Promise<Response> {
   exigirRegistrado(usuario);
+  // la app pide volver a identificarse antes (decisión del 2026-10-12); el servidor lo exige también, con su reloj, para
+  // que un pase de una sesión abierta no baste (revisión final del 3b). 4,5 min: Firebase deja quitar el acceso 5.
+  const segundos = Date.now() / 1000 - (usuario.autenticadoEn ?? 0);
+  if (segundos > IDENTIFICACION_RECIENTE_S) {
+    throw new ErrorHttp(403, "identificacion_caducada", "Vuelve a confirmar que eres tú para borrar la cuenta");
+  }
   await env.DB.batch(sentenciasBorrarUsuario(env, usuario.id, Date.now()));
   return new Response(null, { status: 204 });
 }

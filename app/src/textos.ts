@@ -53,6 +53,7 @@ export const T = {
     enviado: (email: string | null) =>
       `Te hemos enviado un enlace a ${email ?? "tu email"}. Ábrelo en este dispositivo para terminar de borrar la cuenta.`,
     caducada: "Han pasado más de 5 minutos desde que confirmaste que eres tú. Vuelve a confirmarlo.",
+    errorIdentificar: "No se pudo confirmar que eres tú. Inténtalo de nuevo.",
     cerrar: "Cerrar",
     accesoReciente: "Tus datos ya están borrados, también los de este dispositivo. Falta quitar tu acceso con email: por seguridad, cierra la sesión, entra otra vez con el enlace y repite el borrado.",
   },
