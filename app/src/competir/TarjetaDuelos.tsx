@@ -8,8 +8,7 @@ import { useAvisar } from "../componentes/Avisos";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { T } from "../textos";
 import { compartirEnlace } from "./compartirEnlace";
-import { formatearHoras } from "./formato";
-import { nombreJugador } from "./PaginaDuelo";
+import { formatearHoras, nombreJugador } from "./formato";
 
 /** Lo que impide crear un duelo y la API explica (sin apodo, con 10 abiertos, sin setups): se enseña tal cual. */
 const MOTIVOS_CREAR = ["sin_apodo", "demasiados_duelos", "sin_setups"];

@@ -16,7 +16,7 @@ export function TarjetaRango() {
   const { estado: cuenta } = useCuenta();
   const cliente = useCliente();
   const avisar = useAvisar();
-  const [rango, setRango] = useState<RangoYo | null>(null);
+  const [rango, setRango] = useState<RangoYo | "fallo" | null>(null);
 
   useEffect(() => {
     if (cuenta.anonimo) return;
@@ -25,13 +25,25 @@ export function TarjetaRango() {
       if (!vivo) return;
       setRango(r);
       avisarNuevaTemporada(r, avisar);   // la primera visita tras el reinicio (spec del hito 9, §5.6)
-    }).catch(() => {});   // sin red, Inicio sigue sin la tarjeta
+    }).catch(() => vivo && setRango("fallo"));   // sin red, Inicio sigue sin la tarjeta
     return () => {
       vivo = false;
     };
   }, [cliente, cuenta.anonimo, avisar]);
 
-  if (cuenta.anonimo || !rango) return null;
+  if (cuenta.anonimo || rango === "fallo") return null;
+  // mientras carga, el mismo hueco: al llegar no empuja hacia abajo el resto de Inicio
+  if (!rango) {
+    return (
+      <div aria-hidden="true" className="flex rounded-2xl border border-linea bg-papel p-5">
+        <span className="flex flex-col gap-1">
+          <span className="etiqueta">{T.rangos.tuRango}</span>
+          <span className="font-titular text-2xl leading-none">{"\u00a0"}</span>
+          <span className="text-sm">{"\u00a0"}</span>
+        </span>
+      </div>
+    );
+  }
   return (
     <Link to="/rango" className="flex items-center justify-between gap-3 rounded-2xl border border-linea bg-papel p-5 hover:bg-hundido">
       <span className="flex flex-col gap-1">

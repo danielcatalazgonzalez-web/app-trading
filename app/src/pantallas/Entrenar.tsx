@@ -9,7 +9,7 @@ import { Chip, Etiqueta } from "../componentes/Chip";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
 import { Descargo } from "../componentes/Descargo";
 import { Candado, IconoCandado } from "../componentes/Candado";
-import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
+import { ErrorVista, Vacio } from "../componentes/Estados";
 import { PanelDesplegable } from "../componentes/PanelDesplegable";
 import { usePreferencias } from "../contexto/Preferencias";
 import { useCuenta } from "../cuenta/Cuenta";
@@ -68,10 +68,10 @@ export function Entrenar() {
   const catalogo = useResumenCatalogo();
   const [abierto, setAbierto] = useState<Panel | null>(null);
 
-  if (catalogo.estado === "cargando") return <Cargando etiqueta={T.entrenar.cargandoCatalogo} />;
   if (catalogo.estado === "error") return <ErrorVista mensaje={T.entrenar.errorCatalogo} onReintentar={catalogo.reintentar} />;
-
-  const { resumen } = catalogo;
+  // Mientras llega el catálogo (solo sirve para contar setups y nombrar activos), la pantalla ya se ve y solo el contador
+  // espera: «Cargando el catálogo» era lo único que se pintaba al abrir (brief de calidad, LCP en el móvil).
+  const resumen = catalogo.estado === "listo" ? catalogo.resumen : null;
   // El invitado ve y usa los filtros recortados (una opción por filtro básico), aunque haya otros guardados.
   const f = invitado ? limitarFiltrosInvitado(preferencias.filtros) : preferencias.filtros;
   const cambiarFiltros = (cambios: Partial<FiltrosElegidos>) => cambiar({ filtros: { ...f, ...cambios } });
@@ -83,10 +83,10 @@ export function Entrenar() {
   const tamano = invitado ? Math.min(TAMANO_INVITADO, quedan) : preferencias.tamano;
   const sinPrueba = invitado && (quedan === 0 || estado.limiteInvitado || estado.errorCreacion?.codigo === "limite_invitado");
   const filtrosSesion = aFiltrosSesion(f);
-  const n = contarSetups(resumen, filtrosSesion);
+  const n = resumen ? contarSetups(resumen, filtrosSesion) : null;
   // con activos elegidos la API recorre solo esos (spec del hito 10, §8 bis): el aviso se calcula sobre ellos
-  const totalElegidos = filtrosSesion.activos?.length ? contarSetups(resumen, { activos: filtrosSesion.activos }) : resumen.total;
-  const nombres = Object.fromEntries(resumen.activos.map((a) => [a.id, a.nombre]));
+  const totalElegidos = !resumen ? 0 : filtrosSesion.activos?.length ? contarSetups(resumen, { activos: filtrosSesion.activos }) : resumen.total;
+  const nombres: Record<string, string> = resumen ? Object.fromEntries(resumen.activos.map((a) => [a.id, a.nombre])) : {};
   const masElegidos = f.dificultades.length + f.tendencias.length + f.volatilidades.length + f.sesiones.length;
   const error = estado.errorCreacion;
   const abiertas = sesionesAMedias(estado.sesion, estado.aparcadas).length;
@@ -157,8 +157,8 @@ export function Entrenar() {
                   </Etiqueta>
                 ))}
                 {panel("activos", T.filtros.activos,
-                  <button type="button" aria-label={T.filtros.anadirActivo} className="rounded-full border border-dashed border-linea-fuerte px-2.5 py-0.5 text-sm font-bold text-tinta-2 hover:border-tinta hover:text-tinta">+</button>,
-                  <PanelActivos activos={resumen.activos} elegidos={f.activos} onCambiar={(activos) => cambiarFiltros({ activos: unaSiInvitado(activos, f.activos) })} />)}
+                  <button type="button" aria-label={T.filtros.anadirActivo} disabled={!resumen} className="rounded-full border border-dashed border-linea-fuerte px-2.5 py-0.5 text-sm font-bold text-tinta-2 hover:border-tinta hover:text-tinta disabled:opacity-50">+</button>,
+                  <PanelActivos activos={resumen?.activos ?? []} elegidos={f.activos} onCambiar={(activos) => cambiarFiltros({ activos: unaSiInvitado(activos, f.activos) })} />)}
               </div>
             </div>
             {panel("estilo", T.filtros.estilo, <Fila titulo={T.filtros.estilo} resumen={resumirValores(f.estilos, T.filtros.estilos, T.filtros.todos)} />,
@@ -187,8 +187,8 @@ export function Entrenar() {
           </div>
 
           <p aria-live="polite" className="text-center text-sm text-gris">
-            {n > 0 ? T.entrenar.contador(n) : T.entrenar.ninguno}
-            {sesionPuedeSalirCorta(n, totalElegidos, preferencias.tamano) && <span className="block">{T.entrenar.corta}</span>}
+            {n === null ? T.entrenar.cargandoCatalogo : n > 0 ? T.entrenar.contador(n) : T.entrenar.ninguno}
+            {n !== null && sesionPuedeSalirCorta(n, totalElegidos, preferencias.tamano) && <span className="block">{T.entrenar.corta}</span>}
           </p>
         </>
       )}
@@ -203,9 +203,10 @@ export function Entrenar() {
         <p className="text-xs text-gris">{abiertas >= MAX_SESIONES ? T.entrenar.demasiadas(abiertas) : T.entrenar.aMedias(abiertas)}</p>
       )}
 
-      {(modo === "examen" || n > 0) && (
+      {/* sin catálogo aún, ya en su sitio (no empuja lo de abajo al llegar) pero sin poder pulsarse */}
+      {(modo === "examen" || n === null || n > 0) && (
         <Boton variante="principal" onClick={empezar} aria-busy={estado.fase === "creando"}
-          disabled={estado.fase === "creando" || (modo === "entrenamiento" && abiertas >= MAX_SESIONES)}>
+          disabled={estado.fase === "creando" || (modo === "entrenamiento" && (n === null || abiertas >= MAX_SESIONES))}>
           {estado.fase === "creando" ? T.entrenar.creando : modo === "examen" ? T.examen.empezar(TAMANO_EXAMEN) : T.entrenar.empezar(tamano)}
         </Boton>
       )}

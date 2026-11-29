@@ -35,6 +35,21 @@ describe("pantalla Entrenar", () => {
     expect(screen.queryByText("Con tan pocos setups, la sesión puede salir más corta.")).not.toBeInTheDocument();
   });
 
+  it("mientras llega el catálogo la pantalla ya se ve: solo el contador espera, y «Empezar» está en su sitio sin poder pulsarse", async () => {
+    let llegar: (() => void) | undefined;
+    vi.stubGlobal("fetch", () => new Promise<Response>((r) => { llegar = () => r(Response.json(resumen)); }));
+    renderizar("/entrenar");
+    expect(await screen.findByRole("heading", { level: 1, name: "Entrenar" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Nivel" })).toBeInTheDocument();
+    expect(screen.getByText("Cargando el catálogo")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Empezar/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Añadir activo" })).toBeDisabled();
+    await vi.waitFor(() => expect(llegar).toBeDefined());   // se pide tras el primer pintado
+    llegar!();
+    expect(await screen.findByText("Unos 40 setups cumplen estos filtros")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Empezar/ })).toBeEnabled();
+  });
+
   it("muestra el contador con todo el catálogo", async () => {
     renderizar("/entrenar");
     expect(await screen.findByText("Unos 40 setups cumplen estos filtros")).toBeInTheDocument();

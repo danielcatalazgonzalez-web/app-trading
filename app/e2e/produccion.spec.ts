@@ -49,6 +49,39 @@ test("al abrir la app no se descargan las gráficas ni las pantallas de juego (a
   }
 });
 
+test("la primera pantalla: fuentes precargadas, sin motion en el paquete inicial y un precache sin sobras (brief de calidad)", async ({}, info) => {
+  test.skip(info.project.name !== "ordenador", "basta con comprobarlo una vez");
+  const salida = path.join(APP, "dist-primera");
+  execSync(`npx vite build --sourcemap --outDir "${salida}" --emptyOutDir`, { cwd: APP, stdio: "pipe" });
+  try {
+    const assets = path.join(salida, "assets");
+    const html = readFileSync(path.join(salida, "index.html"), "utf8");
+    // las tres fuentes de la primera pantalla (titular, su cursiva y el texto), solo latinas, se piden con el HTML y no
+    // cuando React ya ha pintado
+    const precargas = [...html.matchAll(/<link rel="preload"[^>]*>/g)].map((m) => m[0]);
+    const fuentes = precargas.filter((l) => l.includes('as="font"'));
+    expect(fuentes.map((l) => l.match(/assets\/([a-z-]+?\d*-?(?:normal|italic))-/)?.[1]).sort())
+      .toEqual(["archivo-latin-wght-normal", "instrument-serif-latin-400-italic", "instrument-serif-latin-400-normal"]);
+    for (const l of fuentes) expect(l).toMatch(/type="font\/woff2".*crossorigin|crossorigin.*type="font\/woff2"/);
+    // motion (las animaciones de las pantallas de juego) y la página del duelo no bajan al abrir la app
+    const iniciales = [...new Set([...html.matchAll(/(?:src|href)="\/assets\/([^"]+\.js)"/g)].map((m) => m[1]))];
+    const fuentesJs = iniciales.flatMap((f) => {
+      const mapa = path.join(assets, `${f}.map`);
+      return statSync(mapa, { throwIfNoEntry: false }) ? (JSON.parse(readFileSync(mapa, "utf8")).sources as string[]) : [];
+    });
+    expect(fuentesJs.length).toBeGreaterThan(50);
+    expect(fuentesJs.filter((s) => /node_modules\/(motion|motion-dom|framer-motion)\//.test(s))).toEqual([]);
+    expect(fuentesJs.filter((s) => s.endsWith("competir/PaginaDuelo.tsx"))).toEqual([]);
+    // el precache del service worker: cada fichero una vez y sin los iconos que solo usa el sistema al instalar
+    const urls = [...readFileSync(path.join(salida, "sw.js"), "utf8").matchAll(/url:"([^"]+)"/g)].map((m) => m[1]);
+    expect(urls.length - new Set(urls).size).toBe(0);
+    expect(urls.filter((u) => /pwa-64x64|apple-touch-icon|\.map$/.test(u))).toEqual([]);
+    for (const u of ["index.html", "catalogo-resumen.json", "sw-push.js", "manifest.webmanifest"]) expect(urls).toContain(u);
+  } finally {
+    rmSync(salida, { recursive: true, force: true });
+  }
+});
+
 test("/robots.txt es un robots.txt de verdad, no la página de la app (auditoría del 2026-11-04, §3.4.6)", async ({ request }, info) => {
   test.skip(info.project.name !== "ordenador", "basta con comprobarlo una vez");
   const r = await request.get("/robots.txt");

@@ -140,7 +140,16 @@ body { margin: 0; font-family: var(--font-texto); -webkit-font-smoothing: antial
   animation: brillo-leyenda 2.5s linear infinite;
 }
 @keyframes brillo-leyenda { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* El brillo de «Preparando tu cuenta…» (TextoBrillo): lo primero que se pinta, así que con CSS y no con motion. */
+.texto-brillo { animation: texto-brillo 2.5s linear infinite; }
+@keyframes texto-brillo { from { background-position: 200% center; } to { background-position: -200% center; } }
+/* Los avisos breves (Avisos.tsx): suben un poco al entrar y bajan al irse. */
+.aviso-entra { animation: aviso-entra 250ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.aviso-sale { animation: aviso-sale 200ms ease-in both; }
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(12px); } }
+@keyframes aviso-sale { to { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   .brillo-leyenda-luz { display: none; }
+  .texto-brillo { animation: none; }
 }

@@ -6,6 +6,7 @@ import type { Yo } from "../api/tipos";
 import { limpiarDispositivo } from "./limpieza";
 import { PreparandoCuenta } from "../pantallas/PreparandoCuenta";
 import { T } from "../textos";
+import { trasPintar } from "../utilidades/trasPintar";
 
 const ContextoCliente = createContext<Cliente | null>(null);
 
@@ -60,7 +61,85 @@ export function mensajeDeError(error: unknown): string {
   return T.cuenta.error;
 }
 
-type Estado = { fase: "preparando" } | { fase: "lista"; cliente: Cliente; acceso: Acceso; yo: Yo | null } | { fase: "error"; mensaje: string };
+type Estado = { fase: "preparando" } | { fase: "lista"; yo: Yo | null } | { fase: "error"; mensaje: string };
+
+/** Una promesa que se cumple desde fuera (el acceso, el alta). */
+function diferida<T>() {
+  let cumplir!: (valor: T) => void;
+  const promesa = new Promise<T>((r) => { cumplir = r; });
+  return { promesa, cumplir };
+}
+
+/**
+ * El último «yo» de este dispositivo, para pintar la app al abrirla sin esperar al acceso ni a la API (brief de calidad:
+ * el LCP en el móvil). No es nada que no sepa ya quien tiene el móvil, y se borra con el resto al cerrar sesión.
+ */
+const CLAVE_YO = "cuenta-yo";
+function yoGuardado(): Yo | null {
+  try {
+    const yo = JSON.parse(localStorage.getItem(CLAVE_YO) ?? "null") as Partial<Yo> | null;
+    if (yo && typeof yo.id === "string" && yo.id && typeof yo.anonimo === "boolean" && typeof yo.respondidos === "number"
+      && typeof yo.mayorEdad === "boolean") return { id: yo.id, anonimo: yo.anonimo, respondidos: yo.respondidos, mayorEdad: yo.mayorEdad };
+  } catch {
+    // guardado roto o almacenamiento bloqueado: como si no hubiera
+  }
+  return null;
+}
+function guardarYo(yo: Yo): void {
+  try {
+    localStorage.setItem(CLAVE_YO, JSON.stringify({ id: yo.id, anonimo: yo.anonimo, respondidos: yo.respondidos, mayorEdad: yo.mayorEdad }));
+  } catch {
+    // sin almacenamiento: la próxima vez se espera al acceso, como antes
+  }
+}
+/** Quien llega por primera vez a este dispositivo: un invitado que aún no ha confirmado la edad (va a la bienvenida). */
+const YO_NUEVO: Yo = { id: "", anonimo: true, respondidos: 0, mayorEdad: false };
+/** Con qué «yo» se pinta la app mientras llegan el acceso y la API; una cuenta preparada sin «yo» guardado espera (null). */
+function yoProvisional(): Yo | null {
+  return yoGuardado() ?? (cuentaYaPreparada() ? null : YO_NUEVO);
+}
+
+/**
+ * El acceso que aún no ha llegado (Firebase tarda: su código, la cuenta anónima, Turnstile): lo que se le pide espera a
+ * que llegue y, si ya llegó, va directo (abrir la ventana de Google tiene que salir del mismo toque).
+ */
+function accesoDiferido(promesa: Promise<Acceso>, provisional: Yo | null): Acceso {
+  let real: Acceso | null = null;
+  void promesa.then((a) => { real = a; });
+  const con = <R,>(hacer: (a: Acceso) => Promise<R>): Promise<R> => (real ? hacer(real) : promesa.then(hacer));
+  return {
+    iniciar: () => con((a) => a.iniciar()),
+    pase: (forzar) => con((a) => a.pase(forzar)),
+    tokenTurnstile: (contenedor) => con((a) => a.tokenTurnstile(contenedor)),
+    datos: () => real?.datos() ?? { anonimo: provisional?.anonimo ?? true, email: null, nombre: null },
+    registrarConGoogle: () => con((a) => a.registrarConGoogle()),
+    enviarEnlaceEmail: (email) => con((a) => a.enviarEnlaceEmail(email)),
+    completarEnlaceEmail: (url, email) => con((a) => a.completarEnlaceEmail(url, email)),
+    cerrarSesion: () => con((a) => a.cerrarSesion()),
+    borrarAcceso: () => con((a) => a.borrarAcceso()),
+  };
+}
+
+/**
+ * El cliente que usa la app: cada petición espera a que el arranque haya pedido el primer «yo», que es el que da de alta
+ * la cuenta nueva (con Turnstile). Así hay una sola alta, aunque las pantallas pidan cosas desde el primer momento.
+ */
+function esperandoAlAlta(alta: Promise<void>, cliente: Cliente): Cliente {
+  const envueltos = new Map<PropertyKey, unknown>();
+  return new Proxy(cliente, {
+    get(objetivo, clave, receptor) {
+      const valor: unknown = Reflect.get(objetivo, clave, receptor);
+      if (typeof valor !== "function") return valor;
+      if (!envueltos.has(clave)) {
+        envueltos.set(clave, async (...args: unknown[]) => {
+          await alta;
+          return (valor as (...a: unknown[]) => unknown).apply(objetivo, args);
+        });
+      }
+      return envueltos.get(clave);
+    },
+  });
+}
 
 const CLAVE_PREPARADA = "cuenta-preparada";
 function cuentaYaPreparada(): boolean {
@@ -88,42 +167,69 @@ export function ProveedorCuenta({ children, obtenerAcceso = obtenerAccesoCompart
   const [intento, setIntento] = useState(0);
   const turnstile = useRef<HTMLDivElement>(null);
 
+  /*
+   * Cada intento: el acceso y el alta que llegarán, el cliente de la app (espera al alta) y el «yo» con el que pintar
+   * mientras tanto. La app se pinta al momento con ese «yo» (el último guardado o, en un dispositivo nuevo, el de un
+   * invitado nuevo) en lugar de «Preparando tu cuenta…» hasta tener acceso y API (brief de calidad: el LCP en el móvil).
+   */
+  const arranque = useMemo(() => {
+    const acceso = diferida<Acceso>();
+    const yo = diferida<Yo | null>();
+    const alta = diferida<void>();
+    const provisional = yoProvisional();
+    const directo: Cliente = crearClienteCon({
+      pase: async (forzar) => (await acceso.promesa).pase(forzar),
+      darDeAlta: async () => directo.alta(await (await acceso.promesa).tokenTurnstile(turnstile.current!)),
+    });
+    return { acceso, yo, alta, provisional, directo, cliente: esperandoAlAlta(alta.promesa, directo), accesoApp: accesoDiferido(acceso.promesa, provisional) };
+    // un arranque por intento: si quien lo monta vuelve a pintarse con otras funciones, no se rehace (sería otra alta)
+  }, [intento]);
+
   useEffect(() => {
     let vivo = true;
     setEstado({ fase: "preparando" });
-    (async () => {
+    const arrancar = async () => {
       try {
-        const acceso = await obtenerAcceso();
-        const cliente: Cliente = crearClienteCon({
-          pase: (forzar) => acceso.pase(forzar),
-          darDeAlta: async () => cliente.alta(await acceso.tokenTurnstile(turnstile.current!)),
-        });
+        arranque.acceso.cumplir(await obtenerAcceso());
         let yo: Yo | null = null;
         try {
-          yo = await cliente.yo();   // la primera vez provoca el alta (con Turnstile)
+          yo = await arranque.directo.yo();   // la primera vez provoca el alta (con Turnstile)
           guardarCuentaPreparada();
         } catch (error) {
           // Sin conexión, una cuenta ya preparada otras veces abre igual: se sigue con lo descargado.
           if (!(cuentaYaPreparada() && esPasajero(error))) throw error;
         }
-        if (vivo) setEstado({ fase: "lista", cliente, acceso, yo });
+        arranque.yo.cumplir(yo);   // primero el «yo» y después el alta (CuentaLista)
+        arranque.alta.cumplir();
+        if (vivo) setEstado({ fase: "lista", yo });
       } catch (error) {
         if (vivo) setEstado({ fase: "error", mensaje: mensajeDeError(error) });
       }
-    })();
+    };
+    // con la app ya pintada (el «yo» provisional), el acceso y la API empiezan tras el primer pintado: no le quitan red
+    // ni hilo a la primera pantalla. Con «Preparando tu cuenta…» no hay nada que esperar.
+    const cancelar = arranque.provisional ? trasPintar(() => void arrancar()) : (void arrancar(), () => {});
     return () => {
       vivo = false;
+      cancelar();
     };
-  }, [obtenerAcceso, crearClienteCon, intento]);
+  }, [arranque]);
 
-  if (estado.fase !== "lista") {
-    return <PreparandoCuenta error={estado.fase === "error" ? estado.mensaje : null}
-      onReintentar={() => setIntento((i) => i + 1)} refTurnstile={turnstile} />;
-  }
+  const reintentar = () => setIntento((i) => i + 1);
+  if (estado.fase === "error") return <PreparandoCuenta error={estado.mensaje} onReintentar={reintentar} refTurnstile={turnstile} />;
+  // una cuenta preparada en una versión anterior (sin «yo» guardado) no se adivina: espera, como siempre
+  if (estado.fase === "preparando" && arranque.provisional === null) return <PreparandoCuenta error={null} onReintentar={reintentar} refTurnstile={turnstile} />;
+  // si se esperó (la cuenta preparada sin «yo» guardado), ya con el de la API
+  const yoInicial = (estado.fase === "lista" ? estado.yo : null) ?? arranque.provisional;
   return (
-    <ContextoCliente.Provider value={estado.cliente}>
-      <CuentaLista cliente={estado.cliente} acceso={estado.acceso} yoInicial={estado.yo}>{children}</CuentaLista>
-    </ContextoCliente.Provider>
+    <>
+      <ContextoCliente.Provider value={arranque.cliente}>
+        <CuentaLista cliente={arranque.cliente} acceso={arranque.accesoApp} yoInicial={yoInicial} yoDelArranque={arranque.yo.promesa}
+          listo={estado.fase === "lista"}>{children}</CuentaLista>
+      </ContextoCliente.Provider>
+      {/* donde Turnstile dibuja su casilla si Cloudflare la pide (casi nunca: es invisible) */}
+      <div ref={turnstile} className="fixed inset-x-0 bottom-6 z-50 flex justify-center empty:hidden" />
+    </>
   );
 }
 
@@ -190,8 +296,24 @@ async function reintentarPendientes(cliente: Cliente, anonimo: boolean): Promise
 }
 
 /** Estado de la cuenta ya preparada: invitado o registrado, contador y acciones de registro, salida y borrado. */
-function CuentaLista({ cliente, acceso, yoInicial, children }: { cliente: Cliente; acceso: Acceso; yoInicial: Yo | null; children: ReactNode }) {
+function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, children }: {
+  cliente: Cliente; acceso: Acceso; yoInicial: Yo | null; yoDelArranque: Promise<Yo | null>; listo: boolean; children: ReactNode;
+}) {
   const [yo, setYo] = useState(yoInicial);
+  // El «yo» de la API llega después del provisional. Se cumple antes de soltar el alta, así que se aplica antes que
+  // cualquier refresco o confirmación de la edad (que esperan al alta) y nunca pisa uno más nuevo.
+  useEffect(() => {
+    let vivo = true;
+    void yoDelArranque.then((y) => {
+      if (vivo && y) setYo(y);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [yoDelArranque]);
+  useEffect(() => {
+    if (yo?.id) guardarYo(yo);   // el provisional de un dispositivo nuevo no tiene id: no se guarda
+  }, [yo]);
   // el día (UTC) del último «yo»: cada GET /api/yo apunta la visita del día (medición del hito 11)
   const diaYo = useRef(fechaUtc(Date.now()));
   const refrescar = useCallback(async () => {
@@ -291,7 +413,8 @@ function CuentaLista({ cliente, acceso, yoInicial, children }: { cliente: Client
         window.location.assign("/bienvenida");
       },
     };
-  }, [yo, edadPendiente, acceso, cliente, refrescar]);
+    // `listo`: al llegar el acceso, sus datos (email y nombre) ya no son los provisionales
+  }, [yo, edadPendiente, acceso, cliente, refrescar, listo]);
 
   return <ContextoCuenta.Provider value={valor}>{children}</ContextoCuenta.Provider>;
 }

@@ -55,6 +55,13 @@ describe("el aviso de rango", () => {
 });
 
 describe("Inicio y «Tu rango»", () => {
+  it("en Inicio, mientras carga, la tarjeta del rango guarda su sitio (no empuja lo de abajo al llegar)", async () => {
+    renderizar("/", { cliente: { rango: () => new Promise<never>(() => {}) } });
+    const etiqueta = await screen.findByText("Tu rango");
+    expect(etiqueta.closest("[aria-hidden='true']")).not.toBeNull();   // un hueco, sin nada que leer ni pulsar
+    expect(screen.queryByRole("link", { name: /Tu rango/ })).not.toBeInTheDocument();
+  });
+
   it("Inicio muestra tu rango y puntuación, que llevan a «Tu rango»; el invitado no la ve", async () => {
     renderizar("/", { cliente: { rango: async () => rangoYo() } });
     const tarjeta = await screen.findByRole("link", { name: /Tu rango/ });

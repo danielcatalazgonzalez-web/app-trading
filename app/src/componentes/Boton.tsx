@@ -19,6 +19,11 @@ export function Boton({ variante = "secundario", className, ...resto }: ButtonHT
   return <button type="button" className={cn(BASE, VARIANTES[variante], className)} {...resto} />;
 }
 
+/** El sitio que ocupará un botón con ese texto, vacío y oculto: mientras carga una tarjeta, para que al llegar no mueva nada. */
+export function HuecoBoton({ children, className }: { children: ReactNode; className?: string }) {
+  return <span aria-hidden="true" className={cn(BASE, "invisible", className)}>{children}</span>;
+}
+
 export function BotonEnlace({ variante = "secundario", className, children, ...resto }: LinkProps & { variante?: VarianteBoton; children: ReactNode }) {
   return <Link className={cn(BASE, VARIANTES[variante], className)} {...resto}>{children}</Link>;
 }

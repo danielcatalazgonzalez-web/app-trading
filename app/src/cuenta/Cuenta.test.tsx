@@ -13,17 +13,109 @@ function Dentro() {
   return <p>Cuenta lista {typeof cliente.yo}</p>;
 }
 
+/** Una promesa que se resuelve desde fuera: el acceso o el «yo» que aún no han llegado. */
+function pendiente<T>() {
+  let resolver!: (valor: T) => void;
+  const promesa = new Promise<T>((r) => { resolver = r; });
+  return { promesa, resolver };
+}
+
+function Estado() {
+  const { estado } = useCuenta();
+  return <p>{`${estado.id || "-"} ${estado.anonimo ? "invitado" : "registrado"} ${estado.respondidos} ${estado.faltaEdad ? "falta-edad" : "con-edad"}`}</p>;
+}
+
+describe("cuenta: la app se pinta sin esperar al acceso (brief de calidad, LCP en el móvil)", () => {
+  it("quien llega por primera vez ve la app al momento, como invitado que aún no ha confirmado la edad", async () => {
+    const acc = pendiente<Acceso>();
+    const yo = vi.fn(async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }));
+    render(
+      <ProveedorCuenta obtenerAcceso={() => acc.promesa} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
+        <Estado />
+      </ProveedorCuenta>,
+    );
+    expect(screen.getByText("- invitado 0 falta-edad")).toBeInTheDocument();
+    expect(screen.queryByText("Preparando tu cuenta…")).not.toBeInTheDocument();
+    expect(yo).not.toHaveBeenCalled();
+    await act(async () => acc.resolver(acceso));
+    expect(await screen.findByText("u invitado 0 falta-edad")).toBeInTheDocument();
+    // el «yo» queda guardado para pintar la próxima visita sin esperar
+    expect(JSON.parse(localStorage.getItem("cuenta-yo")!)).toEqual({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false });
+  });
+
+  it("quien vuelve ve la app al momento con su último «yo» guardado, y se pone al día cuando llega el nuevo", async () => {
+    localStorage.setItem("cuenta-preparada", "1");
+    localStorage.setItem("cuenta-yo", JSON.stringify({ id: "c", anonimo: false, respondidos: 5, mayorEdad: true }));
+    const acc = pendiente<Acceso>();
+    const yo = vi.fn(async () => ({ id: "c", anonimo: false, respondidos: 6, mayorEdad: true }));
+    render(
+      <ProveedorCuenta obtenerAcceso={() => acc.promesa} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
+        <Estado />
+      </ProveedorCuenta>,
+    );
+    expect(screen.getByText("c registrado 5 con-edad")).toBeInTheDocument();
+    await act(async () => acc.resolver(acceso));
+    expect(await screen.findByText("c registrado 6 con-edad")).toBeInTheDocument();
+  });
+
+  it("una cuenta preparada antes de guardar el «yo» (versión anterior) espera a tenerlo, como siempre", async () => {
+    localStorage.setItem("cuenta-preparada", "1");
+    const yo = vi.fn(async () => ({ id: "c", anonimo: false, respondidos: 2, mayorEdad: true }));
+    render(
+      <ProveedorCuenta obtenerAcceso={async () => acceso} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
+        <Estado />
+      </ProveedorCuenta>,
+    );
+    expect(screen.getByText("Preparando tu cuenta…")).toBeInTheDocument();
+    expect(await screen.findByText("c registrado 2 con-edad")).toBeInTheDocument();
+  });
+
+  it("lo que la app pide a la API espera a que la cuenta esté dada de alta (una sola alta, nunca dos a la vez)", async () => {
+    const primerYo = pendiente<{ id: string; anonimo: boolean; respondidos: number; mayorEdad: boolean }>();
+    const yo = vi.fn().mockReturnValueOnce(primerYo.promesa).mockResolvedValue({ id: "u", anonimo: true, respondidos: 1, mayorEdad: false });
+    const examenes = vi.fn(async () => []);
+    function Pide() {
+      const cliente = useCliente();
+      return <button type="button" onClick={() => void cliente.examenes()}>pedir</button>;
+    }
+    render(
+      <ProveedorCuenta obtenerAcceso={async () => acceso} crearClienteCon={() => ({ yo, examenes } as unknown as Cliente)}>
+        <Pide />
+      </ProveedorCuenta>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "pedir" }));
+    await waitFor(() => expect(yo).toHaveBeenCalledTimes(1));
+    expect(examenes).not.toHaveBeenCalled();
+    await act(async () => primerYo.resolver({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }));
+    await waitFor(() => expect(examenes).toHaveBeenCalledTimes(1));
+  });
+
+  it("si el primer acceso falla, cambia la app por el error con «Reintentar»", async () => {
+    const yo = vi.fn()
+      .mockRejectedValueOnce(new ErrorApi(503, "acceso_caido", "Caído"))
+      .mockResolvedValue({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false });
+    render(
+      <ProveedorCuenta obtenerAcceso={async () => acceso} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
+        <Estado />
+      </ProveedorCuenta>,
+    );
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(/invitado/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("u invitado 0 falta-edad")).toBeInTheDocument();
+  });
+});
+
 describe("cuenta", () => {
-  it("prepara la cuenta (con alta si hace falta) y después muestra la app", async () => {
+  it("prepara la cuenta (con alta si hace falta) y después da el cliente a la app", async () => {
     const yo = vi.fn(async () => ({ id: "u", anonimo: true }));
     render(
       <ProveedorCuenta obtenerAcceso={async () => acceso} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
         <Dentro />
       </ProveedorCuenta>,
     );
-    expect(screen.getByText("Preparando tu cuenta…")).toBeInTheDocument();
     expect(await screen.findByText("Cuenta lista function")).toBeInTheDocument();
-    expect(yo).toHaveBeenCalled();
+    await waitFor(() => expect(yo).toHaveBeenCalled());
   });
 
   it("si no hay conexión lo dice y permite reintentar", async () => {
@@ -80,7 +172,7 @@ describe("cuenta: registro, fusión y cancelación (hito 5)", () => {
       acceso: { registrarConGoogle: async () => ({ tipo: "existente", paseInvitado: "pase-inv" }) },
       cliente: { fusionar, confirmarEdad },
     });
-    await waitFor(() => expect(result.current).not.toBeNull());
+    await waitFor(() => expect(result.current.estado.id).toBe("u"));   // ya con el «yo» de la API
     expect(result.current.estado).toMatchObject({ anonimo: true, respondidos: 3 });
     let fin = "";
     await act(async () => { fin = await result.current.registrar("google"); });
@@ -94,7 +186,7 @@ describe("cuenta: registro, fusión y cancelación (hito 5)", () => {
     const fusionar = vi.fn(async () => ({ movidas: 0 }));
     const pase = vi.fn(async () => "pase");
     const { result } = renderizarCuenta({ acceso: { pase }, cliente: { fusionar } });
-    await waitFor(() => expect(result.current).not.toBeNull());
+    await waitFor(() => expect(result.current.estado.id).toBe("u"));   // ya con el «yo» de la API
     let fin = "";
     await act(async () => { fin = await result.current.registrar({ email: "yo@prueba.local" }); });
     expect(fin).toBe("enlace_enviado");   // Firebase manda un correo: aún no está registrado
@@ -104,7 +196,7 @@ describe("cuenta: registro, fusión y cancelación (hito 5)", () => {
   it("registro cancelado: sigue como invitado y no lanza", async () => {
     const confirmarEdad = vi.fn(async () => {});
     const { result } = renderizarCuenta({ acceso: { registrarConGoogle: async () => { throw new ErrorCancelado(); } }, cliente: { confirmarEdad } });
-    await waitFor(() => expect(result.current).not.toBeNull());
+    await waitFor(() => expect(result.current.estado.id).toBe("u"));   // ya con el «yo» de la API
     let fin = "";
     await act(async () => { fin = await result.current.registrar("google"); });
     expect(fin).toBe("cancelado");
@@ -115,7 +207,7 @@ describe("cuenta: registro, fusión y cancelación (hito 5)", () => {
   it("vinculada con Google: «creada», renueva el pase para que el servidor vea el registro", async () => {
     const pase = vi.fn(async () => "pase");
     const { result } = renderizarCuenta({ acceso: { pase } });
-    await waitFor(() => expect(result.current).not.toBeNull());
+    await waitFor(() => expect(result.current.estado.id).toBe("u"));   // ya con el «yo» de la API
     let fin = "";
     await act(async () => { fin = await result.current.registrar("google"); });
     expect(fin).toBe("creada");
@@ -146,7 +238,7 @@ describe("cuenta: registro interrumpido a medias (revisión final)", () => {
   it("si la fusión falla tras entrar en la cuenta, no se pierde: se guarda y se reintenta sola", async () => {
     const fusionar = vi.fn().mockRejectedValueOnce(new ErrorApi(0, "red", "No hay conexión")).mockResolvedValue({ movidas: 3 });
     const { result } = renderizarCuenta({ fusionar });
-    await waitFor(() => expect(result.current).not.toBeNull());
+    await waitFor(() => expect(result.current.estado.id).toBe("u"));   // ya con el «yo» de la API
     await act(async () => { await expect(result.current.registrar("google")).rejects.toThrow(); });
     expect(result.current.estado.anonimo).toBe(false);          // ya está en su cuenta: la app lo refleja
     await waitFor(() => expect(fusionar).toHaveBeenCalledTimes(2));
@@ -157,7 +249,7 @@ describe("cuenta: registro interrumpido a medias (revisión final)", () => {
   it("si confirmar la edad falla, el registro sigue y se confirma más tarde", async () => {
     const confirmarEdad = vi.fn().mockRejectedValueOnce(new ErrorApi(0, "red", "No hay conexión")).mockResolvedValue(undefined);
     const { result } = renderizarCuenta({ confirmarEdad, yo: vi.fn().mockResolvedValueOnce(invitado).mockResolvedValue({ ...registrado, mayorEdad: false }) });
-    await waitFor(() => expect(result.current).not.toBeNull());
+    await waitFor(() => expect(result.current.estado.id).toBe("u"));   // ya con el «yo» de la API
     let fin = "";
     await act(async () => { fin = await result.current.registrar("google"); });
     expect(fin).toBe("entrada");
