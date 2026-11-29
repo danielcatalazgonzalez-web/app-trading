@@ -26,7 +26,7 @@ describe("historial de retos", () => {
     expect(enlaces[1]).toHaveAttribute("href", "/fondeo/r39");
     expect(enlaces[1]).toHaveTextContent("No superado");
     expect(enlaces[1]).toHaveTextContent("−10,20 %");
-    expect(enlaces[1]).toHaveTextContent("Oro");
+    await vi.waitFor(() => expect(enlaces[1]).toHaveTextContent("Oro"));   // el nombre llega con el catálogo, tras pintar
     await userEvent.click(screen.getByRole("button", { name: "Ver más" }));
     await vi.waitFor(() => expect(screen.getAllByRole("link", { name: /25\.000\s\$/ })).toHaveLength(21));
     expect(retos).toHaveBeenLastCalledWith(primera[19].creada);

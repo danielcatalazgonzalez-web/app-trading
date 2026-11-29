@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { type RouteObject, createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import type { Acceso } from "../acceso/acceso";
@@ -77,4 +77,11 @@ export function renderizar(ruta: string, { cliente = {}, acceso = {}, bienvenida
     ),
     router,
   };
+}
+
+/** «Empezar» en Entrenar, ya pulsable: se ve enseguida, pero espera al catálogo para poder contar los setups. */
+export async function botonEmpezar(): Promise<HTMLElement> {
+  const boton = await screen.findByRole("button", { name: /Empezar/ });
+  await waitFor(() => { if ((boton as HTMLButtonElement).disabled) throw new Error("«Empezar» aún espera al catálogo"); });
+  return boton;
 }

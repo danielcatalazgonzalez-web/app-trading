@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
-import { renderizar } from "../test/renderizar";
+import { renderizar, botonEmpezar } from "../test/renderizar";
 
 const entrada = (estrategia: string, dificultad: string, tendencia: string) =>
   ({ id: "x", estrategia, direccion: "compra", etiquetas: { tendencia, volatilidad: "normal", sesion: "londres", dificultad, puntos_dificultad: 0, indicadores: [] } }) as unknown as EntradaCatalogo;
@@ -84,7 +84,9 @@ describe("pantalla Entrenar", () => {
   it("empezar crea la sesión con los filtros y lleva al ejercicio", async () => {
     const crearSesion = vi.fn(async () => ({ id: "s1", setups: ["aaaaaaaaaaaa"] }));
     const { router } = renderizar("/entrenar", { cliente: { crearSesion } });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar · 20 setups/ }));
+    const empezar = await botonEmpezar();
+    expect(empezar).toHaveAccessibleName(/Empezar · 20 setups/);
+    await userEvent.click(empezar);
     expect(crearSesion).toHaveBeenCalledWith({ tipo: "entrenamiento", nivel: 1, tamano: 20, filtros: {} });
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/sesion"));
   });
@@ -92,7 +94,7 @@ describe("pantalla Entrenar", () => {
   it("si la API no encuentra setups, lo explica", async () => {
     const crearSesion = vi.fn(async () => { throw new ErrorApi(422, "sin_setups", "Ningún setup cumple esos filtros"); });
     renderizar("/entrenar", { cliente: { crearSesion } });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     const aviso = await screen.findByRole("heading", { name: "Filtros muy estrechos" });
     expect(within(aviso.parentElement!).getByText(/Quita alguno/)).toBeInTheDocument();
   });
@@ -165,7 +167,7 @@ describe("Entrenar para el invitado", () => {
     localStorage.setItem("preferencias", JSON.stringify({ nivel: 2, filtros: { estilos: ["intradia", "swing"], tendencias: ["alcista"] } }));
     const crearSesion = vi.fn(async () => ({ id: "s1", setups: ["aaaaaaaaaaa2"] }));
     renderizar("/entrenar", comoInvitado(0, { crearSesion }));
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(crearSesion).toHaveBeenCalledWith(expect.objectContaining({ tipo: "entrenamiento", nivel: 1, filtros: { estilos: ["intradia"] } }));
   });
 

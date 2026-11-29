@@ -87,8 +87,10 @@ export function Resumen() {
       <p className="border-l-2 border-acento pl-3 text-sm text-tinta-2">{T.resumen.veredicto}</p>
       <div className="flex flex-wrap gap-2">
         <Boton variante="principal" onClick={otra} disabled={estado.fase === "creando"}>{T.resumen.otra}</Boton>
+        {/* sin catálogo aún no hay tarjeta empezada: el botón espera (antes, pulsarlo tan pronto no hacía nada) */}
         {decisiones > 0 && (
-          <Boton onClick={() => void compartirTarjeta()} disabled={tarjeta === "creando"} aria-busy={tarjeta === "creando"}>
+          <Boton onClick={() => void compartirTarjeta()} disabled={tarjeta === "creando" || catalogo.estado === "cargando"}
+            aria-busy={tarjeta === "creando" || catalogo.estado === "cargando"}>
             {tarjeta === "creando" ? T.tarjetaSesion.creando : tarjeta === "descargada" ? T.tarjetaSesion.descargada : T.tarjetaSesion.compartir}
           </Boton>
         )}
