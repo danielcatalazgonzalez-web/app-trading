@@ -20,6 +20,7 @@ app/playwright-report/
 
 # Secretos: claves de Cloudflare y Turnstile, variables locales (nunca se suben)
 api/.env.publicar
+api/.subida/
 .env*.local
 .dev.vars
 

@@ -1,0 +1,47 @@
+// Configuración de PRODUCCIÓN (hito 3b): solo valores públicos. Los secretos (Turnstile, VAPID) van con
+// `wrangler secret bulk` desde api/.env.publicar, y la cuenta y el token, en las variables de entorno de wrangler.
+// Los vacíos se rellenan al crear las cuentas; `npm run publicar -w @app/api` se niega mientras quede alguno
+// (api/scripts/publicar/comprobar.ts, que también exige los mismos límites y tarea que wrangler.jsonc).
+{
+  "name": "app",
+  "main": "src/indice.ts",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  // sin direcciones de vista previa por versión: la única dirección pública es la de la app
+  "preview_urls": false,
+  "vars": {
+    "FIREBASE_PROYECTO": "",
+    "ORIGEN_APP": "",
+    // el reto diario #1: el día del lanzamiento
+    "DIARIO_INICIO": "",
+    "VAPID_SUJETO": ""
+  },
+  // la tarea programada del reto diario (hito 6): prepara retos, manda avisos y borra invitados inactivos
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "entrenamiento",
+      // creada con `wrangler d1 create entrenamiento --jurisdiction eu`
+      "database_id": "",
+      "migrations_dir": "migraciones"
+    }
+  ],
+  "r2_buckets": [
+    // creado con `wrangler r2 bucket create setups-entrenamiento --jurisdiction eu`
+    { "binding": "SETUPS", "bucket_name": "setups-entrenamiento", "jurisdiction": "eu" }
+  ],
+  // Limitador de Cloudflare: gratuito, aproximado y sin coste de base de datos. El periodo solo puede ser 10 o 60 s.
+  "ratelimits": [
+    { "name": "LIMITE_IP", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
+    { "name": "LIMITE_USUARIO", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIMITE_APODO", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "assets": {
+    "directory": "../app/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/__/auth/*"]
+  },
+  // Workers Logs: 3 días en el plan gratuito (la política de privacidad lo dice)
+  "observability": { "enabled": true }
+}
