@@ -9,6 +9,7 @@ describe("bienvenida", () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/bienvenida"));
     expect(await screen.findByText("20 setups de prueba · Nivel 1 · Filtros básicos")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tengo 18 años o más" }));
     await userEvent.click(screen.getByRole("button", { name: "Entrar sin cuenta →" }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(localStorage.getItem("bienvenida-vista")).toBe("1");
@@ -31,5 +32,76 @@ describe("bienvenida", () => {
     renderizar("/bienvenida", { bienvenida: true });
     await userEvent.click(await screen.findByRole("button", { name: "Entrar" }));
     expect(await screen.findByRole("dialog", { name: "Entra en tu cuenta" })).toBeInTheDocument();
+  });
+
+  describe("la edad del invitado", () => {
+    const invitado = (mayorEdad = false) => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad });
+
+    it("«Entrar sin cuenta» espera a «Tengo 18 años o más» y lo confirma en la API, con la misma casilla que el registro", async () => {
+      const confirmarEdad = vi.fn(async () => {});
+      const { router } = renderizar("/bienvenida", { bienvenida: true, cliente: { yo: async () => invitado(), confirmarEdad } });
+      const entrar = await screen.findByRole("button", { name: "Entrar sin cuenta →" });
+      expect(entrar).toBeDisabled();
+      const casilla = screen.getByRole("checkbox", { name: "Tengo 18 años o más" });
+      expect(casilla.className).toBe("size-5 accent-[var(--tinta)]");
+      expect(casilla.closest("label")!.className).toBe("flex items-center gap-3 text-sm");
+      await userEvent.click(casilla);
+      await userEvent.click(entrar);
+      await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
+      expect(confirmarEdad).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem("edad-pendiente")).toBeNull();
+    });
+
+    it("sin conexión entra igual y la confirmación queda pendiente hasta la próxima vez que abra", async () => {
+      const confirmarEdad = vi.fn().mockRejectedValueOnce(new TypeError("red")).mockResolvedValue(undefined);
+      const { router, unmount } = renderizar("/bienvenida", { bienvenida: true, cliente: { yo: async () => invitado(), confirmarEdad } });
+      await userEvent.click(await screen.findByRole("checkbox", { name: "Tengo 18 años o más" }));
+      await userEvent.click(screen.getByRole("button", { name: "Entrar sin cuenta →" }));
+      await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
+      expect(localStorage.getItem("edad-pendiente")).toBe("1");
+      unmount();
+      // al volver a abrir, la API aún no la tiene: se reintenta y, mientras tanto, no se le vuelve a pedir
+      const otra = renderizar("/examenes", { cliente: { yo: async () => invitado(confirmarEdad.mock.calls.length > 1), confirmarEdad } });
+      await vi.waitFor(() => expect(confirmarEdad).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(localStorage.getItem("edad-pendiente")).toBeNull());
+      expect(otra.router.state.location.pathname).toBe("/examenes");
+    });
+
+    it("si sale de la pantalla antes de que la API conteste, la bienvenida ya cuenta como vista y la edad queda pendiente", async () => {
+      const confirmarEdad = vi.fn(() => new Promise<void>(() => {}));   // la petición no acaba nunca (se cortó)
+      renderizar("/bienvenida", { bienvenida: true, cliente: { yo: async () => invitado(), confirmarEdad } });
+      await userEvent.click(await screen.findByRole("checkbox", { name: "Tengo 18 años o más" }));
+      await userEvent.click(screen.getByRole("button", { name: "Entrar sin cuenta →" }));
+      await vi.waitFor(() => expect(confirmarEdad).toHaveBeenCalled());
+      expect(localStorage.getItem("bienvenida-vista")).toBe("1");
+      expect(localStorage.getItem("edad-pendiente")).toBe("1");
+    });
+
+    it("un invitado sin la edad que abre otra pantalla (un enlace de duelo, por ejemplo) pasa antes por la bienvenida y vuelve", async () => {
+      const { router } = renderizar("/examenes?nivel=1", { cliente: { yo: async () => invitado() } });
+      await vi.waitFor(() => expect(router.state.location.pathname).toBe("/bienvenida"));
+      await userEvent.click(await screen.findByRole("checkbox", { name: "Tengo 18 años o más" }));
+      await userEvent.click(screen.getByRole("button", { name: "Entrar sin cuenta →" }));
+      await vi.waitFor(() => expect(router.state.location.pathname).toBe("/examenes"));
+      expect(router.state.location.search).toBe("?nivel=1");
+    });
+
+    it("las páginas legales se leen sin confirmar la edad", async () => {
+      const { router } = renderizar("/legal/privacidad", { cliente: { yo: async () => invitado() } });
+      await screen.findByRole("heading", { level: 1 });
+      expect(router.state.location.pathname).toBe("/legal/privacidad");
+    });
+
+    it("el invitado que ya la confirmó juega sin más", async () => {
+      const { router } = renderizar("/examenes", { cliente: { yo: async () => invitado(true) } });
+      await screen.findByRole("heading", { level: 1 });
+      expect(router.state.location.pathname).toBe("/examenes");
+    });
+
+    it("una cuenta registrada (ya confirmó al crearla) no pasa por la barrera aunque la API aún no tenga la fecha", async () => {
+      const { router } = renderizar("/examenes", { cliente: { yo: async () => ({ id: "u", anonimo: false, respondidos: 0, mayorEdad: false }) } });
+      await screen.findByRole("heading", { level: 1 });
+      expect(router.state.location.pathname).toBe("/examenes");
+    });
   });
 });

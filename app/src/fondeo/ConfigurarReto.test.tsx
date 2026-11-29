@@ -18,7 +18,7 @@ const resumen = construirResumen([
 ]);
 
 const comoInvitado = {
-  cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) },
+  cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) },
   acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
 };
 

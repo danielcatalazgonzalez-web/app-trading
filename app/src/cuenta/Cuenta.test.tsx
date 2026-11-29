@@ -59,7 +59,7 @@ describe("cuenta: registro, fusión y cancelación (hito 5)", () => {
     registrarConGoogle: async () => ({ tipo: "vinculada" }), enviarEnlaceEmail: async () => null,
     completarEnlaceEmail: async () => ({ tipo: "vinculada" }), cerrarSesion: async () => {}, borrarAcceso: async () => {},
   };
-  const invitado = { id: "u", anonimo: true, respondidos: 3, mayorEdad: false };
+  const invitado = { id: "u", anonimo: true, respondidos: 3, mayorEdad: true };
   const registrado = { id: "u", anonimo: false, respondidos: 7, mayorEdad: true };
 
   function renderizarCuenta({ acceso = {}, cliente = {} }: { acceso?: Partial<Acceso>; cliente?: Partial<Cliente> } = {}) {
@@ -130,7 +130,7 @@ describe("cuenta: registro interrumpido a medias (revisión final)", () => {
     registrarConGoogle: async () => ({ tipo: "existente", paseInvitado: "pase-inv" }), enviarEnlaceEmail: async () => null,
     completarEnlaceEmail: async () => ({ tipo: "vinculada" }), cerrarSesion: async () => {}, borrarAcceso: async () => {},
   };
-  const invitado = { id: "u", anonimo: true, respondidos: 3, mayorEdad: false };
+  const invitado = { id: "u", anonimo: true, respondidos: 3, mayorEdad: true };
   const registrado = { id: "c", anonimo: false, respondidos: 10, mayorEdad: true };
 
   function renderizarCuenta(cliente: Partial<Cliente>) {

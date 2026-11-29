@@ -97,7 +97,7 @@ describe("setups por sesión (registrado)", () => {
 
 describe("Entrenar para el invitado", () => {
   const comoInvitado = (respondidos = 0, extra: Record<string, unknown> = {}) => ({
-    cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos, mayorEdad: false }), ...extra },
+    cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos, mayorEdad: true }), ...extra },
     acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
   });
 
@@ -202,7 +202,7 @@ describe("Entrenar en modo examen", () => {
   });
 
   it("para el invitado, Examen lleva candado", async () => {
-    renderizar("/entrenar", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
+    renderizar("/entrenar", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) } });
     expect(await screen.findByRole("radio", { name: /Examen/ })).toHaveAccessibleDescription(/Regístrate gratis/);
   });
 

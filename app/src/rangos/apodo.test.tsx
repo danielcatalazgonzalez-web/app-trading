@@ -12,7 +12,7 @@ const privacidad = (o: Partial<Privacidad> = {}): Privacidad => ({ apodo: null, 
 describe("el apodo en Ajustes", () => {
   it("comprueba si está libre al dejar de escribir y avisa del plazo antes de guardar el primero", async () => {
     const apodoLibre = vi.fn(async (a: string) => (a === "Pepe_Trader" ? { libre: false, motivo: "cogido" } : { libre: true }));
-    const cambiarApodo = vi.fn(async (apodo: string) => ({ apodo, proximoCambio: "2026-11-24T10:00:00.000Z" }));
+    const cambiarApodo = vi.fn(async (apodo: string) => ({ apodo, proximoCambio: "2099-11-24T10:00:00.000Z" }));
     renderizar("/ajustes", { cliente: { privacidad: async () => privacidad(), apodoLibre, cambiarApodo } });
     const campo = await screen.findByLabelText("Apodo");
     expect(screen.getByText("Después podrás cambiarlo una vez cada 30 días.")).toBeInTheDocument();
@@ -58,7 +58,7 @@ describe("el apodo en Ajustes", () => {
 
   it("el invitado no ve la sección", async () => {
     const privacidadFn = vi.fn();
-    renderizar("/ajustes", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }), privacidad: privacidadFn },
+    renderizar("/ajustes", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }), privacidad: privacidadFn },
       acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) } });
     expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(screen.queryByText("Rankings y privacidad")).toBeNull();

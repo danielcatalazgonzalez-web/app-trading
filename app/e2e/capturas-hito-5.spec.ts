@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { fijarModo, googleDePrueba, registrarseConGoogle } from "./ayudas";
+import { entrarSinCuenta, fijarModo, googleDePrueba, registrarseConGoogle } from "./ayudas";
 
 const CARPETA = path.resolve(import.meta.dirname, "../../docs/capturas/hito-5");
 
@@ -17,7 +17,7 @@ test("capturas de las pantallas del hito 5 @capturas", async ({ page, context },
   await foto("02-panel-registro");
   await page.getByRole("dialog").getByRole("button", { name: "Cerrar" }).click();
 
-  await page.getByRole("button", { name: "Entrar sin cuenta →" }).click();
+  await entrarSinCuenta(page);
   await page.goto("/entrenar");
   await expect(page.getByText("Te quedan 20 de 20 setups de prueba")).toBeVisible();
   await foto("03-entrenar-invitado");

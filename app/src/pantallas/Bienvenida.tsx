@@ -1,19 +1,32 @@
 import { Check } from "lucide-react";
-import { Link, useNavigate } from "react-router";
+import { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { Boton } from "../componentes/Boton";
 import { Descargo } from "../componentes/Descargo";
 import { marcarBienvenidaVista } from "../cuenta/bienvenida";
+import { CasillaEdad } from "../cuenta/CasillaEdad";
+import { useCuenta } from "../cuenta/Cuenta";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { T } from "../textos";
 
-/** Primera pantalla: crear la cuenta gratis (con todo) o probar como invitado (20 setups). */
+/**
+ * Primera pantalla: crear la cuenta gratis (con todo) o probar como invitado (20 setups), que antes confirma la edad
+ * con la misma casilla que el registro. Si se llegó aquí desde otra pantalla (la barrera del Marco), se vuelve a ella.
+ */
 export function Bienvenida() {
   const { abrir } = useRegistro();
+  const { confirmarEdad } = useCuenta();
   const navegar = useNavigate();
+  const desde = (useLocation().state as { desde?: unknown } | null)?.desde;
+  const [mayor, setMayor] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
 
-  function comoInvitado() {
+  async function comoInvitado() {
+    setOcupado(true);
+    // antes de esperar a la API: si sale de aquí sin que conteste, ni la bienvenida ni la edad se pierden (queda pendiente)
     marcarBienvenidaVista();
-    navegar("/", { replace: true });
+    await confirmarEdad();
+    navegar(typeof desde === "string" && desde.startsWith("/") && !desde.startsWith("//") ? desde : "/", { replace: true });
   }
 
   return (
@@ -35,7 +48,10 @@ export function Bienvenida() {
       <section aria-labelledby="invitado" className="flex flex-col gap-2 rounded-2xl border border-linea bg-papel p-5">
         <h2 id="invitado" className="font-titular text-xl leading-none">{T.bienvenida.invitadoTitulo}</h2>
         <p className="text-sm text-gris">{T.bienvenida.invitadoTexto}</p>
-        <Boton variante="enlace" className="self-start px-0" onClick={comoInvitado}>{T.bienvenida.entrarSinCuenta}</Boton>
+        <CasillaEdad marcada={mayor} onCambiar={setMayor} />
+        <Boton variante="enlace" className="self-start px-0" disabled={!mayor || ocupado} onClick={() => void comoInvitado()}>
+          {T.bienvenida.entrarSinCuenta}
+        </Boton>
       </section>
       <p className="text-center text-sm text-gris">
         {T.bienvenida.yaTienes}{" "}

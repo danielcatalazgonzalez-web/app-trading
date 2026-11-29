@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { empezar, googleDePrueba, registrarseConGoogle, responderYSeguir } from "./ayudas";
+import { empezar, entrarSinCuenta, googleDePrueba, registrarseConGoogle, responderYSeguir } from "./ayudas";
 
 test("fusión: lo jugado como invitado en otro navegador se suma a la cuenta al entrar", async ({ page, context, browser }, info) => {
   test.skip(info.project.name !== "ordenador", "dos navegadores a la vez: basta con probarlo en uno");
@@ -13,7 +13,7 @@ test("fusión: lo jugado como invitado en otro navegador se suma a la cuenta al 
   await googleDePrueba(otro, email);
   const pagina = await otro.newPage();
   await pagina.goto("/bienvenida");
-  await pagina.getByRole("button", { name: "Entrar sin cuenta →" }).click();
+  await entrarSinCuenta(pagina);
   await empezar(pagina, { nivel: 1, tamano: 10 });
   for (let i = 0; i < 3; i++) await responderYSeguir(pagina, { teclado: true, tecla: "d", boton: /^Dudo/ });
   await pagina.goto("/perfil");

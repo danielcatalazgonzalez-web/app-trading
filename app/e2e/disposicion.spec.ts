@@ -31,6 +31,7 @@ test("en un móvil pequeño, Inicio se abre arriba aunque se entre desde la bien
   // como quien la lee entera: baja hasta el final (en la auditoría, 323 px)
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  await page.getByRole("checkbox", { name: "Tengo 18 años o más" }).check();
   await entrar.click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();

@@ -5,6 +5,7 @@ import { useAvisar } from "../componentes/Avisos";
 import { Boton } from "../componentes/Boton";
 import { T } from "../textos";
 import { marcarBienvenidaVista } from "./bienvenida";
+import { CasillaEdad } from "./CasillaEdad";
 import { type FinRegistro, esSinConexion, useCuenta } from "./Cuenta";
 import { ContextoRegistro, type ValorRegistro } from "./registro-contexto";
 
@@ -80,10 +81,7 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
           ) : (
             <div className="flex flex-col gap-4">
               <p className="text-sm text-gris">{T.registro.sinContrasena}</p>
-              <label className="flex items-center gap-3 text-sm">
-                <input type="checkbox" checked={mayor} onChange={(e) => setMayor(e.target.checked)} className="size-5 accent-[var(--tinta)]" />
-                {T.registro.edad}
-              </label>
+              <CasillaEdad marcada={mayor} onCambiar={setMayor} />
               {/* un texto, no otra casilla (spec del hito 11, §8.4): la casilla de edad ya está; pulsar un enlace cierra el panel */}
               <p className="-mt-2 text-xs text-gris">
                 {T.legal.registro.antes}

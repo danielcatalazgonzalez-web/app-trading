@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { comoRegistrado, empezar } from "./ayudas";
+import { comoRegistrado, empezar, entrarSinCuenta } from "./ayudas";
 
 // Necesita los jugadores de prueba en el D1 local: npm run sembrar-rankings -w @app/api (spec del hito 8, §13).
 
@@ -70,7 +70,7 @@ test("los perfiles públicos de otros jugadores: uno privado y uno público", as
 
 test("el invitado solo ve el candado en Rankings", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Entrar sin cuenta →" }).click();
+  await entrarSinCuenta(page);
   await page.goto("/rankings");
   await expect(page.getByText("Regístrate gratis para desbloquear")).toBeVisible();
 });

@@ -132,7 +132,7 @@ describe("enlaces", () => {
   });
 
   it("el registro enlaza las condiciones y la privacidad; pulsar uno cierra el panel", async () => {
-    const { router } = renderizar("/perfil", { cliente: { yo: vi.fn(async () => ({ id: "u", anonimo: true, respondidos: 2, mayorEdad: false })) } });
+    const { router } = renderizar("/perfil", { cliente: { yo: vi.fn(async () => ({ id: "u", anonimo: true, respondidos: 2, mayorEdad: true })) } });
     await userEvent.click(await screen.findByRole("button", { name: "Crea tu cuenta gratis" }));
     const panel = await screen.findByRole("dialog");
     expect(within(panel).getByRole("link", { name: "condiciones de uso" })).toHaveAttribute("href", "/legal/condiciones");

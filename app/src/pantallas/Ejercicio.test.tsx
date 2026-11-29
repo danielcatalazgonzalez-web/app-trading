@@ -114,7 +114,7 @@ describe("sesión de entrenamiento", () => {
   it("invitado que se queda sin setups de prueba a mitad: aviso con «Crea tu cuenta gratis», sin error ni botones", async () => {
     renderizar("/entrenar", {
       cliente: {
-        yo: async () => ({ id: "u", anonimo: true, respondidos: 19, mayorEdad: false }),
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 19, mayorEdad: true }),
         crearSesion: async () => ({ id: "s1", setups: IDS }),
         antes: async (_s, setup) => antesFalso(setup),
         responder: async () => {
@@ -152,7 +152,7 @@ describe("sesión de entrenamiento", () => {
   it("invitado: ve un indicador; si elige otro, ve solo ese; si lo quita, vuelve el de la estrategia", async () => {
     renderizar("/entrenar", {
       cliente: {
-        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }),
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }),
         crearSesion: async () => ({ id: "s1", setups: IDS }),
         antes: async (_s, setup) => antesFalso(setup),
       },
@@ -175,7 +175,7 @@ describe("sesión de entrenamiento", () => {
   it("invitado en «Retroceso en tendencia»: sus 3 EMAs son un indicador, un chip «EMA 21 · 50 · 200» con una sola ×", async () => {
     renderizar("/entrenar", {
       cliente: {
-        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }),
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }),
         crearSesion: async () => ({ id: "s1", setups: IDS }),
         antes: async (_s, setup) => ({ ...antesFalso(setup), estrategia: "retroceso_tendencia" }) as SetupAntes,
       },
@@ -221,7 +221,7 @@ describe("sesión de entrenamiento", () => {
   it("invitado: lo que elige vale solo para ese setup; el siguiente empieza con el de su estrategia y no se guarda nada", async () => {
     renderizar("/entrenar", {
       cliente: {
-        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }),
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }),
         crearSesion: async () => ({ id: "s1", setups: IDS }),
         antes: async (_s, setup) => (setup === IDS[0] ? antesFalso(setup) : { ...antesFalso(setup), estrategia: "retroceso_tendencia" }) as SetupAntes,
         responder: async (_s: string, setup: string) => resultadoFalso(setup),
@@ -248,7 +248,7 @@ describe("sesión de entrenamiento", () => {
     localStorage.setItem("preferencias", JSON.stringify({ indicadoresExtra: [{ tipo: "macd", rapida: 12, lenta: 26, senal: 9 }, { tipo: "atr", periodo: 14 }] }));
     renderizar("/entrenar", {
       cliente: {
-        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }),
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }),
         crearSesion: async () => ({ id: "s1", setups: IDS }),
         antes: async (_s, setup) => antesFalso(setup),
       },
@@ -264,7 +264,7 @@ describe("sesión de entrenamiento", () => {
     localStorage.setItem("preferencias", JSON.stringify({ indicadoresExtra: [{ tipo: "volumen" }] }));
     renderizar("/entrenar", {
       cliente: {
-        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }),
+        yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }),
         crearSesion: async () => ({ id: "s1", setups: IDS }),
         antes: async (_s, setup) => antesFalso(setup),   // sus velas traen volumen 0
       },

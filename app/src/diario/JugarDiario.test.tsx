@@ -116,7 +116,7 @@ describe("jugar el reto diario", () => {
   it("el invitado también juega, sin candado", async () => {
     const c = cliente();
     renderizar("/diario", {
-      cliente: { ...c, yo: async () => ({ id: "u", anonimo: true, respondidos: 20, mayorEdad: false }) },
+      cliente: { ...c, yo: async () => ({ id: "u", anonimo: true, respondidos: 20, mayorEdad: true }) },
       acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
     });
     await screen.findByText("Reto #6 · Setup 1 de 5");

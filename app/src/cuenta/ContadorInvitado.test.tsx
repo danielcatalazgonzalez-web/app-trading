@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Yo } from "../api/tipos";
 import { renderizar } from "../test/renderizar";
 
-const invitado = (respondidos: number): Yo => ({ id: "u", anonimo: true, respondidos, mayorEdad: false }) as Yo;
+const invitado = (respondidos: number): Yo => ({ id: "u", anonimo: true, respondidos, mayorEdad: true }) as Yo;
 
 describe("contador del invitado", () => {
   it("al volver del ejercicio (donde no se ve) enseña lo que dice el servidor, sin recargar la página", async () => {

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { comoRegistrado, empezar, jugarDiario, progreso, responderYSeguir, vigilarDiario } from "./ayudas";
+import { comoRegistrado, empezar, entrarSinCuenta, jugarDiario, progreso, responderYSeguir, vigilarDiario } from "./ayudas";
 
 test("un registrado juega el reto de hoy con el teclado, sin que se revele nada, y ve el resultado, el repaso y el historial", async ({ page, context }) => {
   await comoRegistrado(context);
@@ -25,7 +25,7 @@ test("un registrado juega el reto de hoy con el teclado, sin que se revele nada,
 test("el invitado con sus 20 setups de prueba gastados juega el reto, que no le gasta ninguno, y ve «Regístrate gratis para no perder tu racha»", async ({ page }, info) => {
   const teclado = info.project.name === "ordenador";
   await page.goto("/");
-  await page.getByRole("button", { name: "Entrar sin cuenta →" }).click();
+  await entrarSinCuenta(page);
   await expect(page).toHaveURL(/\/$/);
   for (let tanda = 0; tanda < 2; tanda++) {   // sus 20, en dos tandas de 10
     await empezar(page, { nivel: 1, tamano: 10 });
