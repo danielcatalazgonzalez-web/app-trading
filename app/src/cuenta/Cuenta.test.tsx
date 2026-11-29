@@ -90,6 +90,40 @@ describe("cuenta: la app se pinta sin esperar al acceso (brief de calidad, LCP e
     await waitFor(() => expect(examenes).toHaveBeenCalledTimes(1));
   });
 
+  it("registrarse o entrar con el alta del invitado nuevo a medias espera a que acabe (revisión final): nunca da de alta con el pase de otra cuenta", async () => {
+    const primerYo = pendiente<{ id: string; anonimo: boolean; respondidos: number; mayorEdad: boolean }>();
+    const yo = vi.fn().mockReturnValueOnce(primerYo.promesa).mockResolvedValue({ id: "c", anonimo: false, respondidos: 9, mayorEdad: true });
+    const registrarConGoogle = vi.fn(async () => ({ tipo: "vinculada" as const }));
+    const { result } = renderHook(() => useCuenta(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ProveedorCuenta obtenerAcceso={async () => ({ ...acceso, registrarConGoogle, cerrarSesion: async () => {}, borrarAcceso: async () => {},
+          enviarEnlaceEmail: async () => null, completarEnlaceEmail: async () => ({ tipo: "vinculada" }) }) as Acceso}
+          crearClienteCon={() => ({ yo, confirmarEdad: async () => {}, fusionar: async () => ({ movidas: 0 }) } as unknown as Cliente)}>{children}</ProveedorCuenta>
+      ),
+    });
+    expect(result.current.preparada).toBe(false);   // la app ya se ve, pero aún no se puede registrar (PanelRegistro espera)
+    let fin: Promise<string> | null = null;
+    act(() => { fin = result.current.registrar("google"); });
+    await waitFor(() => expect(yo).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(registrarConGoogle).not.toHaveBeenCalled();
+    await act(async () => primerYo.resolver({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }));
+    await act(async () => { await fin; });
+    expect(registrarConGoogle).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(result.current.preparada).toBe(true));
+  });
+
+  it("un «yo» guardado sin la cuenta preparada (otra pestaña cerró sesión y lo volvió a escribir) no se usa", async () => {
+    localStorage.setItem("cuenta-yo", JSON.stringify({ id: "c", anonimo: false, respondidos: 5, mayorEdad: true }));
+    const acc = pendiente<Acceso>();
+    render(
+      <ProveedorCuenta obtenerAcceso={() => acc.promesa} crearClienteCon={() => ({ yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } as unknown as Cliente)}>
+        <Estado />
+      </ProveedorCuenta>,
+    );
+    expect(screen.getByText("- invitado 0 falta-edad")).toBeInTheDocument();
+  });
+
   it("si el primer acceso falla, cambia la app por el error con «Reintentar»", async () => {
     const yo = vi.fn()
       .mockRejectedValueOnce(new ErrorApi(503, "acceso_caido", "Caído"))

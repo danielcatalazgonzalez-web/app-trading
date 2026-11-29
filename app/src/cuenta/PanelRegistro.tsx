@@ -26,7 +26,7 @@ export function ProveedorRegistro({ children }: { children: ReactNode }) {
 
 /** Casilla de edad obligatoria y, después, Google o un enlace al email. Sin contraseñas. */
 function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string; onCerrar: () => void }) {
-  const { registrar } = useCuenta();
+  const { registrar, preparada } = useCuenta();
   const avisar = useAvisar();
   const navegar = useNavigate();
   const { pathname } = useLocation();
@@ -90,14 +90,14 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
                 <Link to="/legal/privacidad" onClick={onCerrar} className="underline underline-offset-2 hover:text-tinta">{T.legal.registro.privacidad}</Link>
                 {T.legal.registro.despues}
               </p>
-              <Boton variante="principal" disabled={!mayor || ocupado} onClick={() => void continuar("google")}>{T.registro.google}</Boton>
+              <Boton variante="principal" disabled={!mayor || ocupado || !preparada} aria-busy={!preparada} onClick={() => void continuar("google")}>{T.registro.google}</Boton>
               <form onSubmit={conEmail} className="flex flex-col gap-2">
                 <label className="flex flex-col gap-1 text-sm">
                   {T.registro.email}
                   <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
                     className="rounded-xl border border-linea-fuerte bg-papel px-3 py-2 text-tinta" />
                 </label>
-                <Boton type="submit" variante="secundario" disabled={!mayor || ocupado || !email.includes("@")}>{T.registro.conEmail}</Boton>
+                <Boton type="submit" variante="secundario" disabled={!mayor || ocupado || !preparada || !email.includes("@")}>{T.registro.conEmail}</Boton>
               </form>
               {error && <p role="alert" className="rounded-xl bg-baja-suave p-3 text-sm text-baja">{error}</p>}
             </div>

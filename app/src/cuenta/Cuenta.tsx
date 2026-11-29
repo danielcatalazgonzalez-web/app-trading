@@ -24,6 +24,11 @@ export interface EstadoCuenta {
 export type FinRegistro = "creada" | "entrada" | "enlace_enviado" | "cancelado";
 export interface ValorCuenta {
   estado: EstadoCuenta;
+  /**
+   * El acceso ha llegado y la cuenta está dada de alta. Antes, la app ya se ve (con el «yo» provisional), pero registrarse
+   * o entrar espera: la ventana de Google tiene que abrirse en el mismo toque (PanelRegistro deshabilita sus botones).
+   */
+  preparada: boolean;
   refrescar(): Promise<void>;
   /** El invitado confirma la edad. Sin conexión queda pendiente y se reintenta; nunca falla. */
   confirmarEdad(): Promise<void>;
@@ -76,6 +81,9 @@ function diferida<T>() {
  */
 const CLAVE_YO = "cuenta-yo";
 function yoGuardado(): Yo | null {
+  // se borra junto con «cuenta-preparada» al cerrar sesión; sin ella, este «yo» lo volvió a escribir otra pestaña que
+  // seguía abierta con la cuenta de antes, y no vale (revisión final)
+  if (!cuentaYaPreparada()) return null;
   try {
     const yo = JSON.parse(localStorage.getItem(CLAVE_YO) ?? "null") as Partial<Yo> | null;
     if (yo && typeof yo.id === "string" && yo.id && typeof yo.anonimo === "boolean" && typeof yo.respondidos === "number"
@@ -101,20 +109,25 @@ function yoProvisional(): Yo | null {
 
 /**
  * El acceso que aún no ha llegado (Firebase tarda: su código, la cuenta anónima, Turnstile): lo que se le pide espera a
- * que llegue y, si ya llegó, va directo (abrir la ventana de Google tiene que salir del mismo toque).
+ * que llegue y, si ya llegó, va directo (abrir la ventana de Google tiene que salir del mismo toque). Registrarse o entrar
+ * espera además al alta del invitado: si cambiara de cuenta antes, el alta saldría con el pase de la otra (revisión final).
  */
-function accesoDiferido(promesa: Promise<Acceso>, provisional: Yo | null): Acceso {
+function accesoDiferido(promesa: Promise<Acceso>, alta: Promise<void>, provisional: Yo | null): Acceso {
   let real: Acceso | null = null;
+  let dadaDeAlta = false;
   void promesa.then((a) => { real = a; });
+  void alta.then(() => { dadaDeAlta = true; });
   const con = <R,>(hacer: (a: Acceso) => Promise<R>): Promise<R> => (real ? hacer(real) : promesa.then(hacer));
+  const conAlta = <R,>(hacer: (a: Acceso) => Promise<R>): Promise<R> =>
+    (real && dadaDeAlta ? hacer(real) : Promise.all([promesa, alta]).then(([a]) => hacer(a)));
   return {
     iniciar: () => con((a) => a.iniciar()),
     pase: (forzar) => con((a) => a.pase(forzar)),
     tokenTurnstile: (contenedor) => con((a) => a.tokenTurnstile(contenedor)),
     datos: () => real?.datos() ?? { anonimo: provisional?.anonimo ?? true, email: null, nombre: null },
-    registrarConGoogle: () => con((a) => a.registrarConGoogle()),
-    enviarEnlaceEmail: (email) => con((a) => a.enviarEnlaceEmail(email)),
-    completarEnlaceEmail: (url, email) => con((a) => a.completarEnlaceEmail(url, email)),
+    registrarConGoogle: () => conAlta((a) => a.registrarConGoogle()),
+    enviarEnlaceEmail: (email) => conAlta((a) => a.enviarEnlaceEmail(email)),
+    completarEnlaceEmail: (url, email) => conAlta((a) => a.completarEnlaceEmail(url, email)),
     cerrarSesion: () => con((a) => a.cerrarSesion()),
     borrarAcceso: () => con((a) => a.borrarAcceso()),
   };
@@ -181,7 +194,7 @@ export function ProveedorCuenta({ children, obtenerAcceso = obtenerAccesoCompart
       pase: async (forzar) => (await acceso.promesa).pase(forzar),
       darDeAlta: async () => directo.alta(await (await acceso.promesa).tokenTurnstile(turnstile.current!)),
     });
-    return { acceso, yo, alta, provisional, directo, cliente: esperandoAlAlta(alta.promesa, directo), accesoApp: accesoDiferido(acceso.promesa, provisional) };
+    return { acceso, yo, alta, provisional, directo, cliente: esperandoAlAlta(alta.promesa, directo), accesoApp: accesoDiferido(acceso.promesa, alta.promesa, provisional) };
     // un arranque por intento: si quien lo monta vuelve a pintarse con otras funciones, no se rehace (sería otra alta)
   }, [intento]);
 
@@ -227,8 +240,9 @@ export function ProveedorCuenta({ children, obtenerAcceso = obtenerAccesoCompart
         <CuentaLista cliente={arranque.cliente} acceso={arranque.accesoApp} yoInicial={yoInicial} yoDelArranque={arranque.yo.promesa}
           listo={estado.fase === "lista"}>{children}</CuentaLista>
       </ContextoCliente.Provider>
-      {/* donde Turnstile dibuja su casilla si Cloudflare la pide (casi nunca: es invisible) */}
-      <div ref={turnstile} className="fixed inset-x-0 bottom-6 z-50 flex justify-center empty:hidden" />
+      {/* donde Turnstile dibuja su casilla si Cloudflare la pide (casi nunca: es invisible); la franja deja pasar los toques
+          a lo de debajo (la barra de abajo), solo la casilla los recoge */}
+      <div ref={turnstile} className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center empty:hidden [&>*]:pointer-events-auto" />
     </>
   );
 }
@@ -371,6 +385,7 @@ function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, childre
         // sin «yo» (abierta sin conexión) no se sabe: no se bloquea a nadie; pendiente de enviar ya cuenta como hecha
         faltaEdad: yo !== null && yo.anonimo && !yo.mayorEdad && !edadPendiente,
       },
+      preparada: listo,
       refrescar,
       async confirmarEdad() {
         guardar(PENDIENTE_EDAD, "1");
