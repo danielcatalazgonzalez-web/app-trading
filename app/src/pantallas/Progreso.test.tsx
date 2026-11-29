@@ -24,7 +24,7 @@ describe("progreso", () => {
     ];
     renderizar("/progreso", { cliente: { yo: registrado, decisiones: async () => ({ decisiones, siguiente: null, version: 0 }) } });
     const activos = await screen.findByRole("region", { name: "Activo" });
-    expect(within(activos).getByText("EUR/USD")).toBeInTheDocument();
+    expect(await within(activos).findByText("EUR/USD")).toBeInTheDocument();   // los nombres llegan con el catálogo, tras pintar
     expect(within(activos).getByText("Faltan 15 decisiones")).toBeInTheDocument();
     expect(within(activos).getByText("Oro")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Con todo lo que has jugado" })).getByText("30 decisiones")).toBeInTheDocument();

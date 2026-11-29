@@ -29,6 +29,16 @@ describe("panel de registro", () => {
     expect(localStorage.getItem("bienvenida-vista")).toBe("1");
   });
 
+  it("mientras la cuenta nueva se prepara, Google y email esperan (la ventana de Google tiene que salir del mismo toque)", async () => {
+    renderizar("/bienvenida", { bienvenida: true, cliente: { yo: () => new Promise<never>(() => {}) } });
+    await userEvent.click(await screen.findByRole("button", { name: "Continuar con Google" }));
+    const panel = await screen.findByRole("dialog", { name: "Crea tu cuenta gratis" });
+    await userEvent.click(within(panel).getByRole("checkbox", { name: "Tengo 18 años o más" }));
+    await userEvent.type(within(panel).getByLabelText("Tu email"), "yo@prueba.local");
+    expect(within(panel).getByRole("button", { name: "Continuar con Google" })).toBeDisabled();
+    expect(within(panel).getByRole("button", { name: "Continuar con email" })).toBeDisabled();
+  });
+
   it("si la cuenta ya existía: «Has entrado en tu cuenta»", async () => {
     renderizar("/perfil", { acceso: { registrarConGoogle: async () => ({ tipo: "existente", paseInvitado: "p" }) }, cliente: invitado() });
     const panel = await abrirYMarcar("Crea tu cuenta gratis");

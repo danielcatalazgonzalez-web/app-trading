@@ -11,6 +11,8 @@ describe("ajustes", () => {
   it("tema de la app: oscuro por defecto; claro a mano", async () => {
     renderizar("/ajustes");
     expect(await screen.findByRole("radio", { name: "Oscuro" })).toBeChecked();
+    // «Sistema» y no «Como el sistema»: en el móvil, la tercera opción se partía en dos líneas (recorrido del brief de calidad)
+    expect(screen.getByRole("radio", { name: "Sistema" })).toBeInTheDocument();
     expect(document.documentElement).toHaveClass("oscuro");
     await userEvent.click(screen.getByRole("radio", { name: "Claro" }));
     expect(document.documentElement).toHaveClass("claro");

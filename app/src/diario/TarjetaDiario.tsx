@@ -1,7 +1,7 @@
 import { CalendarCheck, Flame } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { EstadoDiario } from "../api/tipos";
-import { BotonEnlace } from "../componentes/Boton";
+import { BotonEnlace, HuecoBoton } from "../componentes/Boton";
 import { useCliente } from "../cuenta/Cuenta";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
@@ -14,15 +14,30 @@ import { hoyLocal } from "./fecha";
  */
 export function TarjetaDiario() {
   const cliente = useCliente();
-  const [estado, setEstado] = useState<EstadoDiario | null>(null);
+  const [estado, setEstado] = useState<EstadoDiario | "fallo" | null>(null);
   useEffect(() => {
     let vivo = true;
-    cliente.diario(hoyLocal()).then((e) => vivo && setEstado(e)).catch(() => {});
+    cliente.diario(hoyLocal()).then((e) => vivo && setEstado(e)).catch(() => vivo && setEstado("fallo"));
     return () => {
       vivo = false;
     };
   }, [cliente]);
-  if (!estado) return null;
+  if (estado === "fallo") return null;
+  // mientras carga, la misma tarjeta sin datos: al llegar no empuja hacia abajo lo que hay debajo (era el salto de Inicio)
+  if (!estado) {
+    return (
+      <section aria-labelledby="reto-diario" aria-busy="true" className="flex flex-wrap items-center gap-4 rounded-2xl border border-linea bg-papel p-5">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
+          <CalendarCheck aria-hidden className="size-5 text-tinta" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 id="reto-diario" className="font-titular text-2xl leading-none">{T.diario.titulo}</h2>
+          <p aria-hidden="true" className="text-sm">{"\u00a0"}</p>
+        </div>
+        <HuecoBoton>{T.diario.jugar}</HuecoBoton>
+      </section>
+    );
+  }
   const accion = estado.completado ? { texto: T.diario.hecho, a: `/diario/${estado.fecha}` }
     : estado.respondidos > 0 ? { texto: T.diario.seguir(estado.respondidos + 1), a: "/diario" }
     : { texto: T.diario.jugar, a: "/diario" };

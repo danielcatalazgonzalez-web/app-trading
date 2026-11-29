@@ -38,8 +38,15 @@ export async function obtenerTokenTurnstile(contenedor: HTMLElement, clave: stri
         listo(token);
         window.turnstile!.remove(id);
       },
-      "error-callback": () => fallo(new Error("La verificación antirrobots ha fallado")),
-      "timeout-callback": () => fallo(new Error("La verificación antirrobots ha caducado")),
+      // si falla, la casilla no se queda dibujada encima de la app (revisión final)
+      "error-callback": () => {
+        fallo(new Error("La verificación antirrobots ha fallado"));
+        window.turnstile!.remove(id);
+      },
+      "timeout-callback": () => {
+        fallo(new Error("La verificación antirrobots ha caducado"));
+        window.turnstile!.remove(id);
+      },
     });
   });
 }

@@ -1,4 +1,12 @@
+import type { JugadorDuelo } from "../api/tipos";
 import { UNIDAD, formatearNumero } from "../graficos/formato";
+import { T } from "../textos";
+
+/**
+ * El nombre de alguien en un duelo: su apodo, «Invitado» o «Jugador»; sin nadie (cuenta borrada), «Cuenta borrada».
+ * Aquí y no en PaginaDuelo: la tarjeta de Inicio lo usa, y si lo importara de allí la página entera iría en el paquete inicial.
+ */
+export const nombreJugador = (j: JugadorDuelo | null): string => (j ? j.apodo ?? (j.invitado ? T.duelo.invitado : T.duelo.jugador) : T.rankings.cuentaBorrada);
 
 /** Las R del torneo y de los duelos: con signo y un decimal, «+6,4 R». */
 export const formatearRCompeticion = (r: number) => `${formatearNumero(r, 1)}${UNIDAD}R`;

@@ -50,8 +50,15 @@ export function Resumen() {
 
   /** Comparte o descarga la tarjeta ya dibujada (si aún no lo está, la espera); nunca se sube. */
   async function compartirTarjeta() {
-    const actual = dibujo.current;
-    if (!actual) return;
+    let actual = dibujo.current;
+    if (!actual) {
+      // pulsado justo antes de que el efecto empezara a dibujarla (acababa de llegar el catálogo): se dibuja ahora, en vez
+      // de no hacer nada (fallaba el e2e del móvil de vez en cuando)
+      const datos = datosTarjeta(s!, new Date(), nombres);
+      if (datos.decisiones === 0) return;
+      actual = { promesa: dibujarTarjeta(datos, preferencias.daltonico) };
+      dibujo.current = actual;
+    }
     setTarjeta("creando");
     try {
       const resultado = await compartirImagen(actual.imagen ?? await actual.promesa, `tarjeta-entrenar-${new Date().toISOString().slice(0, 10)}.png`);
@@ -87,8 +94,10 @@ export function Resumen() {
       <p className="border-l-2 border-acento pl-3 text-sm text-tinta-2">{T.resumen.veredicto}</p>
       <div className="flex flex-wrap gap-2">
         <Boton variante="principal" onClick={otra} disabled={estado.fase === "creando"}>{T.resumen.otra}</Boton>
+        {/* sin catálogo aún no hay tarjeta empezada: el botón espera (antes, pulsarlo tan pronto no hacía nada) */}
         {decisiones > 0 && (
-          <Boton onClick={() => void compartirTarjeta()} disabled={tarjeta === "creando"} aria-busy={tarjeta === "creando"}>
+          <Boton onClick={() => void compartirTarjeta()} disabled={tarjeta === "creando" || catalogo.estado === "cargando"}
+            aria-busy={tarjeta === "creando" || catalogo.estado === "cargando"}>
             {tarjeta === "creando" ? T.tarjetaSesion.creando : tarjeta === "descargada" ? T.tarjetaSesion.descargada : T.tarjetaSesion.compartir}
           </Boton>
         )}

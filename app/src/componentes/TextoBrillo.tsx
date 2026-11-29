@@ -1,18 +1,14 @@
 /**
  * Adaptado de «Shimmer Text» de Kokonut UI (MIT, © Dorian Baffier, https://kokonutui.com): un brillo recorre el texto
- * mientras se espera. Usa los colores de la app y se queda quieto con «reducir movimiento».
+ * mientras se espera. Usa los colores de la app y se queda quieto con «reducir movimiento». Con CSS y no con motion: es lo
+ * primero que se pinta («Preparando tu cuenta…») y motion no debe ir en el paquete inicial.
  */
-import { motion, useReducedMotion } from "motion/react";
 import { cn } from "../utilidades/cn";
 
 export function TextoBrillo({ texto, className }: { texto: string; className?: string }) {
-  const reducir = useReducedMotion();
   return (
-    <motion.p
-      className={cn("bg-[length:200%_100%] bg-linear-to-r from-tinta via-gris to-tinta bg-clip-text font-bold text-transparent", className)}
-      animate={reducir ? undefined : { backgroundPosition: ["200% center", "-200% center"] }}
-      transition={{ duration: 2.5, ease: "linear", repeat: Number.POSITIVE_INFINITY }}>
+    <p className={cn("texto-brillo bg-[length:200%_100%] bg-linear-to-r from-tinta via-gris to-tinta bg-clip-text font-bold text-transparent", className)}>
       {texto}
-    </motion.p>
+    </p>
   );
 }

@@ -2,7 +2,7 @@ import { type EntradaCatalogo, type SetupAntes, construirResumen } from "@app/nu
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderizar } from "../test/renderizar";
+import { renderizar, botonEmpezar } from "../test/renderizar";
 
 vi.mock("../graficos/PanelGraficos", () => ({ PanelGraficos: () => <div data-testid="graficos" /> }));
 
@@ -36,7 +36,7 @@ function clienteSesiones() {
 
 async function empezarDesdeEntrenar(router: { navigate: (a: string) => Promise<void>; state: { location: { pathname: string } } }) {
   if (router.state.location.pathname !== "/entrenar") await act(() => router.navigate("/entrenar"));
-  await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+  await userEvent.click(await botonEmpezar());
   await waitFor(() => expect(router.state.location.pathname).toBe("/sesion"));
   expect(await screen.findByText("COMPRA")).toBeInTheDocument();
 }

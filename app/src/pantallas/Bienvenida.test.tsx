@@ -5,7 +5,7 @@ import { renderizar } from "../test/renderizar";
 
 describe("bienvenida", () => {
   it("la primera vez, / lleva a la bienvenida; «Entrar sin cuenta» la marca y vuelve a Inicio", async () => {
-    const { router } = renderizar("/", { bienvenida: true });
+    const { router } = renderizar("/", { bienvenida: true, cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/bienvenida"));
     expect(await screen.findByText("20 setups de prueba · Nivel 1 · Filtros básicos")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
@@ -24,7 +24,8 @@ describe("bienvenida", () => {
 
   it("vista una vez, / ya no redirige", async () => {
     const { router } = renderizar("/");
-    await screen.findByRole("heading", { level: 1 });
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    await screen.findByRole("heading", { level: 1, name: "¿Le ganas al azar?" });
     expect(router.state.location.pathname).toBe("/");
   });
 
@@ -92,16 +93,27 @@ describe("bienvenida", () => {
       expect(router.state.location.pathname).toBe("/legal/privacidad");
     });
 
+    // En un dispositivo nuevo la app se pinta antes de saber de quién es la cuenta (como invitado sin la edad, así que
+    // en la bienvenida); cuando la API dice que no falta, vuelve a la pantalla a la que iba.
     it("el invitado que ya la confirmó juega sin más", async () => {
       const { router } = renderizar("/examenes", { cliente: { yo: async () => invitado(true) } });
-      await screen.findByRole("heading", { level: 1 });
-      expect(router.state.location.pathname).toBe("/examenes");
+      await vi.waitFor(() => expect(router.state.location.pathname).toBe("/examenes"));
+      expect(await screen.findByRole("heading", { level: 1, name: "Historial de exámenes" })).toBeInTheDocument();
     });
 
     it("una cuenta registrada (ya confirmó al crearla) no pasa por la barrera aunque la API aún no tenga la fecha", async () => {
       const { router } = renderizar("/examenes", { cliente: { yo: async () => ({ id: "u", anonimo: false, respondidos: 0, mayorEdad: false }) } });
-      await screen.findByRole("heading", { level: 1 });
+      await vi.waitFor(() => expect(router.state.location.pathname).toBe("/examenes"));
+      expect(await screen.findByRole("heading", { level: 1, name: "Historial de exámenes" })).toBeInTheDocument();
+    });
+
+    it("con el último «yo» guardado (quien vuelve), ni se pasa por la bienvenida", async () => {
+      localStorage.setItem("cuenta-preparada", "1");
+      localStorage.setItem("cuenta-yo", JSON.stringify(invitado(true)));
+      const { router } = renderizar("/examenes", { cliente: { yo: async () => invitado(true) } });
+      expect(await screen.findByRole("heading", { level: 1, name: "Historial de exámenes" })).toBeInTheDocument();
       expect(router.state.location.pathname).toBe("/examenes");
+      expect(screen.queryByRole("checkbox", { name: "Tengo 18 años o más" })).not.toBeInTheDocument();
     });
   });
 });

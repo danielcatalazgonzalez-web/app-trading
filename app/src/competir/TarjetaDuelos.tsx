@@ -8,8 +8,7 @@ import { useAvisar } from "../componentes/Avisos";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { T } from "../textos";
 import { compartirEnlace } from "./compartirEnlace";
-import { formatearHoras } from "./formato";
-import { nombreJugador } from "./PaginaDuelo";
+import { formatearHoras, nombreJugador } from "./formato";
 
 /** Lo que impide crear un duelo y la API explica (sin apodo, con 10 abiertos, sin setups): se enseña tal cual. */
 const MOTIVOS_CREAR = ["sin_apodo", "demasiados_duelos", "sin_setups"];
@@ -73,7 +72,8 @@ export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boo
           <ul className="flex w-full flex-col gap-1">
             {(soloPendientes ? abiertos.filter(teToca) : abiertos).map((d) => (
               <li key={d.codigo}>
-                <Link to={`/duelo/${d.codigo}`} className="flex justify-between gap-3 rounded-lg py-1 text-sm hover:underline">
+                {/* en el móvil, el plazo debajo: al lado, «(aún sin rival)» se partía en dos líneas */}
+                <Link to={`/duelo/${d.codigo}`} className="flex flex-col rounded-lg py-1 text-sm hover:underline sm:flex-row sm:justify-between sm:gap-3">
                   <span className={teToca(d) ? "font-bold" : "text-tinta-2"}>
                     {teToca(d) ? (d.otro ? T.duelo.teToca(nombreJugador(d.otro)) : T.duelo.teTocaSinRival)
                       : d.otro ? T.duelo.esperandoA(nombreJugador(d.otro)) : T.duelo.esperandoRival}

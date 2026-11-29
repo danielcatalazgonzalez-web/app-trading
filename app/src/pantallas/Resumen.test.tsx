@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResultadoSetup } from "../api/tipos";
-import { renderizar } from "../test/renderizar";
+import { renderizar, botonEmpezar } from "../test/renderizar";
 
 // Sin lienzo en jsdom: ni los gráficos ni la imagen de la tarjeta se dibujan de verdad (la imagen, en el e2e).
 vi.mock("../graficos/PanelGraficos", async () => {
@@ -53,7 +53,7 @@ async function jugar(decisiones: RegExp[]) {
   renderizar("/entrenar", {
     cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder: async (_s, setup) => resultadoFalso(setup) },
   });
-  await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+  await userEvent.click(await botonEmpezar());
   for (const [i, decision] of decisiones.entries()) {
     await userEvent.click(await screen.findByRole("button", { name: decision }));
     await userEvent.click(await screen.findByRole("button", { name: i < decisiones.length - 1 ? "Siguiente →" : "Ver resumen →" }));
@@ -61,10 +61,17 @@ async function jugar(decisiones: RegExp[]) {
   await screen.findByRole("heading", { name: "Sesión terminada" });
 }
 
+/** «Compartir tarjeta», ya pulsable: espera al catálogo, que llega tras pintar, para empezar a dibujar la tarjeta. */
+async function compartir() {
+  const boton = screen.getByRole("button", { name: "Compartir tarjeta" });
+  await vi.waitFor(() => expect(boton).toBeEnabled());
+  return boton;
+}
+
 describe("la tarjeta de la sesión en el resumen (spec del 2026-10-29, §4.6)", () => {
   it("«Compartir tarjeta» la dibuja con lo de la sesión y la comparte; si el navegador la descarga, lo dice", async () => {
     await jugar([/^Entraría/, /^No entraría/]);
-    await userEvent.click(screen.getByRole("button", { name: "Compartir tarjeta" }));
+    await userEvent.click(await compartir());
     expect(tarjeta.dibujar).toHaveBeenCalledWith(expect.objectContaining({
       eleccion: "Oro · Nivel 1", aciertos: 1, decisiones: 2, pct: 50, pctAzar: 50, casillas: ["acierto", "fallo"], entradas: 1,
     }), false);   // sin el preajuste para daltónicos
@@ -72,11 +79,27 @@ describe("la tarjeta de la sesión en el resumen (spec del 2026-10-29, §4.6)", 
     expect(await screen.findByText("Tarjeta descargada")).toBeInTheDocument();
   });
 
+  it("mientras no hay tarjeta que compartir (llega el catálogo), «Compartir tarjeta» espera: pulsarlo no se pierde", async () => {
+    // Entrenar recibe el catálogo; el del resumen se queda en camino hasta que se suelta
+    let soltar: (() => void) | null = null;
+    let pedidas = 0;
+    vi.stubGlobal("fetch", () => (++pedidas === 1 ? Promise.resolve(Response.json(resumen))
+      : new Promise<Response>((r) => { soltar = () => r(Response.json(resumen)); })));
+    await jugar([/^Entraría/, /^No entraría/]);
+    const boton = screen.getByRole("button", { name: "Compartir tarjeta" });
+    expect(boton).toBeDisabled();
+    await vi.waitFor(() => expect(soltar).not.toBeNull());
+    soltar!();
+    await vi.waitFor(() => expect(boton).toBeEnabled());
+    await userEvent.click(boton);
+    expect(await screen.findByText("Tarjeta descargada")).toBeInTheDocument();
+  });
+
   it("la imagen ya está dibujada al llegar al resumen: compartir no espera a dibujar y sale dentro del toque (iOS)", async () => {
     await jugar([/^Entraría/, /^No entraría/]);
     await vi.waitFor(() => expect(tarjeta.dibujar).toHaveBeenCalled());   // antes de pulsar
     const dibujadas = tarjeta.dibujar.mock.calls.length;
-    await userEvent.click(screen.getByRole("button", { name: "Compartir tarjeta" }));
+    await userEvent.click(await compartir());
     expect(tarjeta.dibujar).toHaveBeenCalledTimes(dibujadas);
     expect(tarjeta.compartir).toHaveBeenCalledWith(await tarjeta.dibujar.mock.results[dibujadas - 1].value, expect.any(String));
   });
@@ -84,7 +107,7 @@ describe("la tarjeta de la sesión en el resumen (spec del 2026-10-29, §4.6)", 
   it("si no se puede crear la imagen, lo dice", async () => {
     tarjeta.dibujar.mockRejectedValueOnce(new Error("Sin lienzo"));
     await jugar([/^Entraría/, /^Entraría/]);
-    await userEvent.click(screen.getByRole("button", { name: "Compartir tarjeta" }));
+    await userEvent.click(await compartir());
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo crear la tarjeta.");
     expect(tarjeta.compartir).not.toHaveBeenCalled();
   });

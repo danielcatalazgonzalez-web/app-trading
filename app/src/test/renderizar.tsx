@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { type RouteObject, createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import type { Acceso } from "../acceso/acceso";
@@ -50,10 +50,17 @@ export const clienteQuieto: Cliente = {
 };
 
 /** Pinta la app en una ruta, con un router en memoria y una cuenta de prueba (la cuenta se prepara al momento). */
-/** `bienvenida: true` deja ver la bienvenida como la primera vez; si no, se da por vista (el resto de pruebas abren «/»). */
+/**
+ * `bienvenida: true` deja ver la bienvenida como la primera vez, en un dispositivo nuevo (la app se pinta al momento como
+ * invitado nuevo). Si no, es un dispositivo que ya usa la app: la bienvenida vista y la cuenta preparada, sin «yo»
+ * guardado, así que la app espera al de la API antes de pintar y cada prueba ve su pantalla con la cuenta de verdad.
+ */
 export function renderizar(ruta: string, { cliente = {}, acceso = {}, bienvenida = false }:
   { cliente?: Partial<Cliente>; acceso?: Partial<Acceso>; bienvenida?: boolean } = {}) {
-  if (!bienvenida) localStorage.setItem("bienvenida-vista", "1");
+  if (!bienvenida) {
+    localStorage.setItem("bienvenida-vista", "1");
+    localStorage.setItem("cuenta-preparada", "1");
+  }
   const router = createMemoryRouter(RUTAS_CARGADAS, { initialEntries: [ruta] });
   const completo: Cliente = { ...clienteQuieto, ...cliente };
   return {
@@ -70,4 +77,11 @@ export function renderizar(ruta: string, { cliente = {}, acceso = {}, bienvenida
     ),
     router,
   };
+}
+
+/** «Empezar» en Entrenar, ya pulsable: se ve enseguida, pero espera al catálogo para poder contar los setups. */
+export async function botonEmpezar(): Promise<HTMLElement> {
+  const boton = await screen.findByRole("button", { name: /Empezar/ });
+  await waitFor(() => { if ((boton as HTMLButtonElement).disabled) throw new Error("«Empezar» aún espera al catálogo"); });
+  return boton;
 }

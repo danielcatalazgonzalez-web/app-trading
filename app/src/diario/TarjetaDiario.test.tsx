@@ -29,6 +29,14 @@ describe("la tarjeta del reto diario en Inicio", () => {
     expect(await screen.findByRole("link", { name: "Hecho · ver resultados" })).toHaveAttribute("href", `/diario/${hoyLocal()}`);
   });
 
+  it("mientras carga guarda su sitio (al llegar no empuja Inicio hacia abajo), sin nada que pulsar", async () => {
+    renderizar("/", { cliente: { diario: () => new Promise<never>(() => {}) } });
+    const tarjeta = await screen.findByRole("region", { name: "Reto diario" });
+    expect(tarjeta).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByRole("link", { name: "Jugar" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Reto #/)).not.toBeInTheDocument();
+  });
+
   it("si no se puede cargar (sin reto, sin red), Inicio sigue y la tarjeta no sale", async () => {
     renderizar("/", { cliente: { diario: async () => { throw new Error("sin red"); } } });
     expect(await screen.findByText("Haz un examen")).toBeInTheDocument();

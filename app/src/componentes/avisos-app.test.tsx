@@ -1,7 +1,7 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderizar } from "../test/renderizar";
+import { renderizar, botonEmpezar } from "../test/renderizar";
 
 const ponerEnLinea = (enLinea: boolean) => {
   Object.defineProperty(navigator, "onLine", { value: enLinea, configurable: true });
@@ -28,7 +28,7 @@ describe("avisos de la app", () => {
     const { router } = renderizar("/entrenar", {
       cliente: { crearSesion: async () => ({ id: "s1", setups: ["aaaaaaaaaaa2", "aaaaaaaaaaa3"] }) },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     await waitFor(() => expect(router.state.location.pathname).toBe("/sesion"));   // la sesión ya está creada
     await act(() => router.navigate("/"));
     await userEvent.click(await screen.findByRole("button", { name: "Continuar la sesión 1" }));

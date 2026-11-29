@@ -1,9 +1,20 @@
+import { useEffect, useState } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { T } from "../textos";
+import { trasPintar } from "../utilidades/trasPintar";
 import { Boton } from "./Boton";
 
-/** Registra el service worker (sin script en línea) y avisa cuando hay una versión nueva publicada. */
+/**
+ * Registra el service worker (sin script en línea) y avisa cuando hay una versión nueva publicada. Después del primer
+ * pintado: el registro y su librería no hacen falta para ver la primera pantalla.
+ */
 export function AvisoVersion() {
+  const [pintada, setPintada] = useState(false);
+  useEffect(() => trasPintar(() => setPintada(true)), []);
+  return pintada ? <RegistroVersion /> : null;
+}
+
+function RegistroVersion() {
   const { needRefresh: [hayNueva], updateServiceWorker } = useRegisterSW();
   if (!hayNueva) return null;
   return (

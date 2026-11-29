@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { ErrorApi } from "../api/cliente";
 import type { ResultadoSetup } from "../api/tipos";
 import { simularPantalla } from "../test/preparar";
-import { renderizar } from "../test/renderizar";
+import { renderizar, botonEmpezar } from "../test/renderizar";
 
 // Sin lienzo en jsdom: el panel solo dice qué indicadores dibujaría y de qué color (índice en la paleta). Como el de
 // verdad, avisa al terminar la animación del resultado (aquí, al momento; o cuando la prueba diga) y al saltarla.
@@ -61,7 +61,7 @@ describe("sesión de entrenamiento", () => {
         responder,
       },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
 
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
     expect(screen.getByText("1 / 2")).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe("sesión de entrenamiento", () => {
     renderizar("/entrenar", {
       cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder: async (_s, setup) => conPuntos(setup) },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     await screen.findByText("COMPRA");
     await userEvent.keyboard("s");
     expect(await screen.findByText("Tocó el objetivo en 47 min")).toBeInTheDocument();
@@ -123,7 +123,7 @@ describe("sesión de entrenamiento", () => {
       },
       acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
     await userEvent.keyboard("s");
     expect(await screen.findByText("Has usado tus 20 setups de prueba")).toBeInTheDocument();
@@ -138,7 +138,7 @@ describe("sesión de entrenamiento", () => {
     renderizar("/entrenar", {
       cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("1 / 2")).toBeInTheDocument();
     await userEvent.keyboard("s");
     expect(screen.queryByText(/Resultado pendiente/)).not.toBeInTheDocument();   // no parpadea mientras el servidor contesta
@@ -158,7 +158,7 @@ describe("sesión de entrenamiento", () => {
       },
       acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Quitar RSI 14" })).toBeInTheDocument();   // el de la estrategia
     await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
@@ -181,7 +181,7 @@ describe("sesión de entrenamiento", () => {
       },
       acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
     const grupo = screen.getByRole("group", { name: "Indicadores" });
     expect(within(grupo).getAllByRole("button", { name: /^Quitar / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Quitar EMA 21 · 50 · 200"]);
@@ -209,7 +209,7 @@ describe("sesión de entrenamiento", () => {
         antes: async (_s, setup) => ({ ...antesFalso(setup), estrategia: "retroceso_tendencia" }) as SetupAntes,
       },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
     const tonos = () => JSON.parse(screen.getByTestId("graficos").dataset.tonos!);
     expect(tonos()["rsi-14"]).toEqual([3]);
@@ -228,7 +228,7 @@ describe("sesión de entrenamiento", () => {
       },
       acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("1 / 2")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
     await userEvent.click(await screen.findByRole("button", { name: "MACD 12-26-9" }));
@@ -254,7 +254,7 @@ describe("sesión de entrenamiento", () => {
       },
       acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
     const grupo = screen.getByRole("group", { name: "Indicadores" });
     expect(within(grupo).getAllByRole("button", { name: /^Quitar / }).map((b) => b.getAttribute("aria-label"))).toEqual(["Quitar RSI 14"]);
@@ -270,7 +270,7 @@ describe("sesión de entrenamiento", () => {
       },
       acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Quitar RSI 14" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Quitar Volumen" })).not.toBeInTheDocument();
@@ -284,7 +284,7 @@ describe("sesión de entrenamiento", () => {
     renderizar("/entrenar", {
       cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup) },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "+ Indicador" }));
     await userEvent.click(await screen.findByRole("button", { name: "MACD 12-26-9" }));
@@ -296,7 +296,7 @@ describe("sesión de entrenamiento", () => {
 
   it("el ejercicio no enseña el identificador del setup", async () => {
     renderizar("/entrenar", { cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup) } });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
     expect(screen.queryByText(new RegExp(IDS[0]))).not.toBeInTheDocument();
   });
@@ -319,7 +319,7 @@ describe("sesión: estados atascados (revisión final)", () => {
         },
       },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByRole("heading", { name: "Sin conexión" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
@@ -332,7 +332,7 @@ describe("sesión: estados atascados (revisión final)", () => {
         antes: async () => { throw new ErrorApi(429, "limite_minuto", "…", 30); },
       },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByRole("heading", { name: "Un momento" })).toBeInTheDocument();
     expect(screen.getByText(/el siguiente setup llega solo en menos de un minuto/)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Sin conexión" })).not.toBeInTheDocument();
@@ -347,7 +347,7 @@ describe("sesión: estados atascados (revisión final)", () => {
         responder: async () => { throw new ErrorApi(429, "limite_dia", "…", 3600); },
       },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     for (let i = 0; i < 5; i++) {
       await screen.findByText(`${i + 1} / 6`);
       await userEvent.click(screen.getByRole("button", { name: /^Dudo/ }));
@@ -366,7 +366,7 @@ describe("sesión: estados atascados (revisión final)", () => {
     renderizar("/entrenar", {
       cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
     expect(await screen.findByText(/Has llegado al máximo de 200 setups de hoy/)).toBeInTheDocument();
     conTope = false;
@@ -384,7 +384,7 @@ describe("sesión: estados atascados (revisión final)", () => {
         responder: async (_s, setup) => resultadoFalso(setup),
       },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
     await screen.findByText(/^Tocó el/);   // el resultado ya llegó (el botón del estado «pendiente» se sustituye)
     await userEvent.click(screen.getByRole("button", { name: "Ver resumen →" }));
@@ -407,7 +407,7 @@ describe("animación del resultado y «Quitar animaciones» del móvil", () => {
   it("si el móvil pide menos animaciones, el resultado sale de golpe (sin «Saltar animación»)", async () => {
     simularPantalla({ sinAnimaciones: true });
     renderizar("/entrenar", unSetup());
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
     await screen.findByText(/^Tocó el/);
     expect(screen.queryByRole("button", { name: "Saltar animación" })).not.toBeInTheDocument();
@@ -418,7 +418,7 @@ describe("animación del resultado y «Quitar animaciones» del móvil", () => {
     simularPantalla({ sinAnimaciones: true });
     localStorage.setItem("preferencias", JSON.stringify({ animacion: "siempre" }));
     renderizar("/entrenar", unSetup());
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     await userEvent.click(await screen.findByRole("button", { name: /^Dudo/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Saltar animación" }));
     expect(await screen.findByText(/^Tocó el/)).toBeInTheDocument();
@@ -427,7 +427,7 @@ describe("animación del resultado y «Quitar animaciones» del móvil", () => {
   it("con animación, la tarjeta del resultado espera a que acabe (no chafa el final); al acabar, entra y cuenta", async () => {
     animacion.alMomento = false;
     renderizar("/entrenar", unSetup());
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     await userEvent.click(await screen.findByRole("button", { name: /^Entraría/ }));
     expect(await screen.findByRole("button", { name: "Saltar animación" })).toBeInTheDocument();
     expect(screen.queryByText(/^Tocó el/)).not.toBeInTheDocument();
@@ -450,7 +450,7 @@ describe("ejercicio en modo examen", () => {
         terminarExamen,
       },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("Examen · 1 / 2")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Comprar/ }));
     expect(await screen.findByText("Examen · 2 / 2")).toBeInTheDocument();
@@ -474,7 +474,7 @@ describe("ejercicio en modo examen", () => {
         terminarExamen,
       },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     await userEvent.click(await screen.findByRole("button", { name: /^No operar/ }));
     expect(await screen.findByRole("heading", { name: "Límite de hoy" })).toBeInTheDocument();
     expect(screen.getByText(/mañana podrás terminar el examen/)).toBeInTheDocument();
@@ -492,7 +492,7 @@ describe("ejercicio en modo examen", () => {
         terminarExamen: async () => ({ id: "e1" }) as never,
       },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     await userEvent.click(await screen.findByRole("button", { name: /^No operar/ }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/examenes/e1"));
   });
@@ -506,7 +506,7 @@ describe("la barra de decisión en el examen", () => {
     renderizar("/entrenar", {
       cliente: { crearSesion: async () => ({ id: "e1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder: async () => ({ ok: true as const }) },
     });
-    await userEvent.click(await screen.findByRole("button", { name: /Empezar/ }));
+    await userEvent.click(await botonEmpezar());
     await screen.findByText("Examen · 1 / 2");
     await userEvent.click(screen.getByRole("button", { name: /^No operar/ }));
     await screen.findByText("Examen · 2 / 2");

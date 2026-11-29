@@ -2,7 +2,7 @@ import { Swords } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ErrorApi } from "../api/cliente";
-import type { JugadorDuelo, VistaDuelo } from "../api/tipos";
+import type { VistaDuelo } from "../api/tipos";
 import { useAvisar } from "../componentes/Avisos";
 import { Boton } from "../componentes/Boton";
 import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
@@ -15,12 +15,9 @@ import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 import { type FilaConAzar, TablaConAzar } from "./TablaConAzar";
 import { compartirEnlace } from "./compartirEnlace";
-import { formatearHoras, formatearRCompeticion } from "./formato";
+import { formatearHoras, formatearRCompeticion, nombreJugador } from "./formato";
 
 const SETUPS = 10;
-
-/** El nombre de alguien en un duelo: su apodo, «Invitado» o «Jugador»; sin nadie (cuenta borrada), «Cuenta borrada». */
-export const nombreJugador = (j: JugadorDuelo | null): string => (j ? j.apodo ?? (j.invitado ? T.duelo.invitado : T.duelo.jugador) : T.rankings.cuentaBorrada);
 const enlaceDe = (codigo: string) => `${location.origin}/duelo/${codigo}`;
 
 /**

@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { Boton } from "../componentes/Boton";
 import { Descargo } from "../componentes/Descargo";
 import { marcarBienvenidaVista } from "../cuenta/bienvenida";
@@ -15,9 +15,10 @@ import { T } from "../textos";
  */
 export function Bienvenida() {
   const { abrir } = useRegistro();
-  const { confirmarEdad } = useCuenta();
+  const { estado, confirmarEdad } = useCuenta();
   const navegar = useNavigate();
   const desde = (useLocation().state as { desde?: unknown } | null)?.desde;
+  const vuelta = typeof desde === "string" && desde.startsWith("/") && !desde.startsWith("//") ? desde : null;
   const [mayor, setMayor] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
@@ -26,8 +27,12 @@ export function Bienvenida() {
     // antes de esperar a la API: si sale de aquí sin que conteste, ni la bienvenida ni la edad se pierden (queda pendiente)
     marcarBienvenidaVista();
     await confirmarEdad();
-    navegar(typeof desde === "string" && desde.startsWith("/") && !desde.startsWith("//") ? desde : "/", { replace: true });
+    navegar(vuelta ?? "/", { replace: true });
   }
+
+  // Llegó por la barrera del Marco, pero ya no falta la edad: en un dispositivo nuevo la app se pinta como invitado nuevo
+  // antes de que la API diga de quién es la cuenta, y resulta que ya la había confirmado (o está registrada). Vuelve.
+  if (vuelta && !estado.faltaEdad && !ocupado) return <Navigate to={vuelta} replace />;
 
   return (
     <section className="mx-auto flex max-w-md flex-col gap-5 py-8">
