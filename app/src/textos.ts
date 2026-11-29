@@ -424,7 +424,7 @@ export const T = {
   filtros: {
     activos: "Activos", estilo: "Estilo", indicadores: "Indicadores", mas: "Más filtros",
     todos: "Todos", ninguno: "Ninguno", elegidos: (n: number) => cuenta(n, "elegido", "elegidos"),
-    buscar: "Buscar activo", buscarEjemplo: "eur, oro, us500…", todaFamilia: "Toda la familia", sinResultados: "Ningún activo coincide",
+    buscar: "Buscar activo", buscarEjemplo: "EUR, oro, US500…", todaFamilia: "Toda la familia", sinResultados: "Ningún activo coincide",
     quitar: (nombre: string) => `Quitar ${nombre}`, anadirActivo: "Añadir activo", yMas: (n: number) => `y ${n} más`,
     dificultad: "Dificultad", tendencia: "Tendencia", volatilidad: "Volatilidad", sesion: "Sesión",
     familias: { divisas: "Divisas", cruces: "Cruces", metales: "Metales", materias_primas: "Materias primas", indices: "Índices", cripto: "Cripto" } as Record<string, string>,
@@ -524,7 +524,7 @@ export const T = {
     titulo: "Ajustes",
     apariencia: "Apariencia",
     tema: "Tema de la app",
-    claro: "Claro", oscuro: "Oscuro", sistema: "Como el sistema",
+    claro: "Claro", oscuro: "Oscuro", sistema: "Sistema",
     animacion: "Animación del resultado",
     animacionSistema: "Según el móvil", animacionSiempre: "Siempre",
     animacionNota: "Con «Según el móvil», si tu móvil tiene activado «Quitar animaciones» o «Reducir movimiento», el resultado aparece de golpe.",
