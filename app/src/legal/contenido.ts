@@ -139,7 +139,7 @@ const privacidad: PaginaLegal = {
       id: "derechos", titulo: "Tus derechos",
       parrafos: [
         "Puedes pedir el acceso a tus datos, corregirlos, borrarlos, oponerte a un tratamiento, limitarlo o llevártelos a otro servicio (portabilidad).",
-        "Para borrarlo todo no hace falta pedir nada: «Borrar mi cuenta», en Perfil, borra al momento tus datos y lo que la app guarda en el dispositivo desde el que lo haces. Si entras con email y hace tiempo que no entras, Google Firebase pide entrar otra vez para quitar también tu acceso; la app te dice cómo. Para lo demás, escribe a {email}. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).",
+        "Para borrarlo todo no hace falta pedir nada: «Borrar mi cuenta», en Perfil, borra al momento tus datos, tu acceso y lo que la app guarda en el dispositivo desde el que lo haces. Antes te pide confirmar que eres tú: con Google o con un enlace nuevo a tu email, que abres en ese mismo dispositivo. Para lo demás, escribe a {email}. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).",
       ],
     },
     {
@@ -228,7 +228,7 @@ const condiciones: PaginaLegal = {
     },
     {
       id: "baja", titulo: "Darte de baja",
-      parrafos: [`Puedes dejar de usar la app cuando quieras. «Borrar mi cuenta», en Perfil, lo borra todo al momento (con email, puede que tengas que entrar otra vez para quitar también tu acceso). Una cuenta de invitado se borra sola tras ${DIAS_INVITADO} días sin actividad, o antes si lo pides en {email}.`],
+      parrafos: [`Puedes dejar de usar la app cuando quieras. «Borrar mi cuenta», en Perfil, lo borra todo al momento, después de confirmar que eres tú (con Google o con un enlace a tu email). Una cuenta de invitado se borra sola tras ${DIAS_INVITADO} días sin actividad, o antes si lo pides en {email}.`],
     },
     {
       id: "ley", titulo: "Ley y tribunales",

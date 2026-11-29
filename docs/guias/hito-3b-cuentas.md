@@ -2,7 +2,7 @@
 
 Tiempo: 30–45 minutos. Necesitas una cuenta de Google y una tarjeta (Cloudflare la pide para activar el almacenamiento de archivos, R2; con este uso no cobra).
 
-**Regla de oro: nunca pegues en el chat** contraseñas, códigos de recuperación, la clave de API de Cloudflare ni la clave secreta de Turnstile. Esas tres claves van en el fichero `api/.env.publicar`, que ya está creado con valores de ejemplo y que git nunca sube. Ábrelo con:
+**Regla de oro: nunca pegues en el chat** contraseñas, códigos de recuperación, la clave de API de Cloudflare, las dos claves de R2 ni la clave secreta de Turnstile. Esas claves van en el fichero `api/.env.publicar`, que ya está creado con valores de ejemplo y que git nunca sube. Ábrelo con:
 
 ```powershell
 notepad api\.env.publicar
@@ -34,8 +34,12 @@ Los menús de Cloudflare y Firebase cambian a veces de nombre. Si algo no aparec
 
 ### 1.4 Activar R2 (almacén de los setups)
 1. Menú izquierdo → **R2 Object Storage** → **Purchase R2 Plan** (o «Activate R2»).
-2. Pon la tarjeta. El plan es de pago por uso con **10 GB gratis al mes**; la app usa unos 2 GB.
-3. No crees ningún bucket: lo creo yo desde el ordenador.
+2. Pon la tarjeta. El plan es de pago por uso con **10 GB gratis al mes**; la app usa unos 4,6 GB.
+3. **Create bucket** (crear bucket):
+   - **Bucket name:** `setups-entrenamiento` (exacto, la app lo busca con ese nombre).
+   - **Location:** **Specify jurisdiction** → **European Union (EU)**. Así los ficheros se quedan en la UE (decisión del 2026-11-29).
+   - Lo demás, como venga (clase *Standard*). **Create bucket**.
+4. Dentro del bucket, pestaña **Settings**: comprueba que **Public access** (o «R2.dev subdomain») está **desactivado**. Viene así; no lo actives nunca.
 
 ### 1.5 Avisos de gasto
 1. Menú izquierdo → **Manage Account** → **Billing** (o **Notifications**).
@@ -57,10 +61,26 @@ Los menús de Cloudflare y Firebase cambian a veces de nombre. Si algo no aparec
    - **Workers Scripts** → **Edit**
    - **D1** → **Edit**
    - **Workers R2 Storage** → **Edit**
+   - **Workers Tail** → **Read** (para medir el tiempo de CPU de cada petición tras publicar)
    - **Account Settings** → **Read**
 4. **Account Resources:** **Include** → tu cuenta.
 5. Lo demás, vacío. **Continue to summary** → **Create Token**.
 6. El token solo se enseña una vez: cópialo y pégalo en `api/.env.publicar` (línea `CLOUDFLARE_API_TOKEN`). Guarda el fichero.
+
+### 1.8 Token de R2 solo para el bucket (para subir los setups)
+Los ~264.000 ficheros de los setups se suben por la entrada de R2 compatible con S3, que es mucho más rápida que
+`wrangler` y no gasta peticiones del Worker. Necesita su propio token, limitado al bucket del paso 1.4.
+1. Menú izquierdo → **R2 Object Storage** → **Manage API tokens** (a la derecha, «Administrar tokens de API») →
+   **Create Account API token** (o «Create API token»).
+2. **Token name:** `subir-setups`.
+3. **Permissions:** **Object Read & Write**.
+4. **Specify bucket(s):** **Apply to specific buckets only** → `setups-entrenamiento`. Si te pide jurisdicción, **EU**.
+5. **TTL:** puedes dejarlo sin caducidad o ponerle un mes (la subida dura una semana). **Create API Token**.
+6. Verás varias claves; solo se enseñan una vez. Copia estas dos en `api/.env.publicar`:
+   - **Access Key ID** → línea `R2_CLAVE_ID`;
+   - **Secret Access Key** → línea `R2_CLAVE_SECRETA`.
+
+   Las demás (el token y las direcciones) no hacen falta. **Nunca en el chat.**
 
 ---
 
@@ -127,7 +147,7 @@ privacidad ya lo dice.
 ### 3.3 Los huecos de los textos legales
 Están todos en `app/src/legal/huecos.ts`: titular, NIF, domicilio, email de contacto, nombre de la app, dominio, fecha de la última actualización, dónde guarda Cloudflare la base de datos, las transferencias fuera de la UE, los días de las copias de seguridad (según el plan) y el tribunal. Estos datos salen publicados en el aviso legal, así que me los puedes pegar en el chat.
 
-Cuando estén, `npm run huecos-legales -w @app/app` tiene que decir que no queda ninguno. En el 3b conecto ese comando a la publicación, para que se niegue a publicar si queda alguno.
+Cuando estén, `npm run huecos-legales -w @app/app` tiene que decir que no queda ninguno. `npm run publicar` se niega a publicar mientras quede alguno. El nombre de la app lo eliges tú; dónde guarda Cloudflare los datos (la UE) y las transferencias los relleno yo al crear la base de datos.
 
 ---
 
@@ -138,6 +158,25 @@ Cuando estén, `npm run huecos-legales -w @app/app` tiene que decir que no queda
 - `apiKey`, `authDomain`, `projectId` y `appId` de Firebase;
 - si la limpieza de invitados de Firebase estaba apagada (2.7);
 - los datos de los textos legales (3.3) y, si ya lo tienes, el token de Web Analytics;
-- y dime que `api/.env.publicar` ya tiene los tres valores rellenos (sin pegarlos).
+- y dime que `api/.env.publicar` ya tiene los cinco valores rellenos (token de API, Account ID, Turnstile y las dos claves de R2), sin pegarlos.
 
-Con eso escribo el plan del 3b, preparo la configuración de producción, subo los setups y publico. La clave secreta de Turnstile la mando yo a Cloudflare directamente desde el fichero, sin que aparezca en ningún sitio.
+Haz tú también una copia de `fabrica/datos/secreto-ids.txt` fuera del ordenador (un USB o tu gestor de contraseñas): es la clave con la que la fábrica hace los ids de los setups, y sin ella no se puede regenerar el catálogo con los mismos ids.
+
+---
+
+## 5. Lo que hago yo después (cada paso, con tu sí)
+
+1. Crear la base de datos en la UE (`wrangler d1 create entrenamiento --jurisdiction eu`) y rellenar los vacíos de
+   `api/wrangler.produccion.jsonc` y `app/.env.production` (todo público; van en git).
+2. **`npm run subir -w @app/api`, una vez al día durante unos 7 días.** El plan gratuito de D1 deja escribir 100.000
+   filas al día y el catálogo son unas 530.000 (131.937 setups, cada uno con su fila y 3 índices). El primer día sube
+   además los ficheros a R2 (una o dos horas). El comando se para solo antes de pasarse y dice a qué hora seguir; si se
+   corta, se vuelve a lanzar y sigue donde iba.
+3. **`npm run publicar -w @app/api`**: se niega si falta algo (claves, huecos legales, valores o el catálogo entero),
+   compila la app, migra la base, publica, manda los secretos (Turnstile y las claves de los avisos, que genera y guarda
+   en `api/.env.publicar`) y hace las comprobaciones desde fuera (cabeceras, R2 cerrado, sin `/api/dev/token`).
+   `npm run publicar -w @app/api -- --comprobar` hace lo mismo sin tocar la nube.
+4. Medir la CPU con `wrangler tail` (10 ms por petición en el plan gratuito).
+5. **Tú, en el móvil:** abrir `https://app.<algo>.workers.dev`, instalarla en la pantalla de inicio, registrarte con
+   Google y con un enlace por email, activar un aviso y borrar una cuenta de prueba (con Google pide la ventana otra vez;
+   con email, un enlace nuevo que abres en el mismo móvil).
