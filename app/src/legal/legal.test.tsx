@@ -27,7 +27,7 @@ describe("huecos", () => {
   });
 
   it("huecosPendientes lista los que siguen entre corchetes", () => {
-    expect(huecosPendientes()).toEqual(Object.keys(HUECOS));
+    expect(huecosPendientes()).toEqual(Object.keys(HUECOS).filter((k) => k !== "diasCopias"));
     expect(HUECOS.nif).toBe("[NIF]");
   });
 });
@@ -60,9 +60,10 @@ describe("la privacidad dice lo que hace el código (revisión final)", () => {
     expect(texto("ip")).not.toMatch(/por ejemplo, porque pasa del límite\)/);
   });
 
-  it("los días de las copias de seguridad dependen del plan (7 en el gratuito): un hueco hasta decidirlo", () => {
+  it("los días de las copias de seguridad son los del plan gratuito (7), el que se publica", () => {
     expect(texto("plazos")).toContain("Las copias de seguridad, {diasCopias} días.");
-    expect(huecosPendientes()).toContain("diasCopias");
+    expect(HUECOS.diasCopias).toBe("7");
+    expect(huecosPendientes()).not.toContain("diasCopias");
   });
 
   it("«Borrar mi cuenta» limpia el dispositivo y, con email, puede pedir entrar otra vez para quitar el acceso (§3.1.4)", () => {
