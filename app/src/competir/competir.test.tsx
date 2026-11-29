@@ -13,7 +13,7 @@ const estado = (o: Partial<EstadoSemanal> = {}): EstadoSemanal => ({
 });
 const SETUPS = Array.from({ length: 20 }, (_, i) => `setup${String(i).padStart(7, "0")}`);
 const invitado = { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) };
-const accesoInvitado = { datos: () => ({ anonimo: true, email: null, nombre: null }) };
+const accesoInvitado = { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) };
 
 describe("Competir", () => {
   it("la barra tiene Inicio, Entrenar, Competir, Rankings y Perfil", async () => {

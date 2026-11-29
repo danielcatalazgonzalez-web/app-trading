@@ -32,6 +32,9 @@ test("borrar la cuenta: vuelve a la bienvenida y, al entrar otra vez, la cuenta 
   await page.goto("/perfil");
   await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
   const dialogo = page.getByRole("dialog");
+  // antes de BORRAR, volver a entrar con Google (decisión del 2026-10-12, diseño del 3b)
+  await expect(dialogo.getByLabel("Escribe BORRAR para confirmar")).toHaveCount(0);
+  await dialogo.getByRole("button", { name: "Confirmar con Google" }).click();
   await dialogo.getByLabel("Escribe BORRAR para confirmar").fill("BORRAR");
   await dialogo.getByRole("button", { name: "Borrar para siempre" }).click();
   await expect(page).toHaveURL(/\/bienvenida$/);
@@ -43,4 +46,30 @@ test("borrar la cuenta: vuelve a la bienvenida y, al entrar otra vez, la cuenta 
   await expect(page.getByText("Cuenta creada")).toBeVisible();
   await page.goto("/progreso");
   await expect(page.getByRole("region", { name: "Con todo lo que has jugado" }).getByText("0 decisiones")).toBeVisible();
+});
+
+test("borrar una cuenta con email: un enlace nuevo al correo, abrirlo, BORRAR y vuelta a la bienvenida", async ({ page }) => {
+  await page.goto("/bienvenida");
+  await page.getByRole("button", { name: "Continuar con email" }).first().click();
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("checkbox", { name: "Tengo 18 años o más" }).check();
+  await panel.getByLabel("Tu email").fill(`e2e-${crypto.randomUUID()}@prueba.local`);
+  await panel.getByRole("button", { name: "Continuar con email" }).click();
+  await expect(page.getByText("Cuenta creada")).toBeVisible();
+
+  await page.goto("/perfil");
+  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
+  const dialogo = page.getByRole("dialog");
+  await dialogo.getByRole("button", { name: "Enviarme el enlace" }).click();
+  await expect(dialogo.getByText(/^Te hemos enviado un enlace a e2e-/)).toBeVisible();
+  await expect(dialogo.getByLabel("Escribe BORRAR para confirmar")).toHaveCount(0);
+
+  // el acceso local apunta el «enlace» del correo en el dispositivo; se abre como lo abriría el usuario
+  const enlace = await page.evaluate(() => localStorage.getItem("acceso-local-enlace"));
+  expect(enlace).toMatch(/^\/acceso\/email\?borrar=1&/);
+  await page.goto(enlace!);
+  const confirmar = page.getByRole("dialog");
+  await confirmar.getByLabel("Escribe BORRAR para confirmar").fill("BORRAR");
+  await confirmar.getByRole("button", { name: "Borrar para siempre" }).click();
+  await expect(page).toHaveURL(/\/bienvenida$/);
 });

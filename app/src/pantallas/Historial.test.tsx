@@ -26,7 +26,7 @@ describe("historial de exámenes", () => {
     const examenes = vi.fn(async () => []);
     renderizar("/examenes", {
       cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 3, mayorEdad: true }), examenes },
-      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) },
     });
     expect(await screen.findByRole("heading", { name: "Historial de exámenes" })).toBeInTheDocument();
     expect(screen.getByText("Regístrate gratis para desbloquear")).toBeInTheDocument();

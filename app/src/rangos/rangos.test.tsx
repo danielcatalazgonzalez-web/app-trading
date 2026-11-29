@@ -9,7 +9,7 @@ import { avisarCambioRango } from "./avisoRango";
 import { formatearPuntos, nombreDivision, nombreRango, nombreTemporada } from "./formato";
 
 const invitado = { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) };
-const accesoInvitado = { datos: () => ({ anonimo: true, email: null, nombre: null }) };
+const accesoInvitado = { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) };
 const vista = (o: Partial<VistaRango> = {}): VistaRango => ({ puntuacion: 1684, rango: "avanzado", division: 2, calibrando: null, leyenda: false, ...o });
 const rangoYo = (o: Partial<RangoYo> = {}): RangoYo => ({
   ...vista(), siguiente: 1718, grafica: [{ fecha: "2026-10-20", puntuacion: 1600 }, { fecha: "2026-10-21", puntuacion: 1684 }],

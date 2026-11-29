@@ -115,7 +115,7 @@ describe("setups por sesión (registrado)", () => {
 describe("Entrenar para el invitado", () => {
   const comoInvitado = (respondidos = 0, extra: Record<string, unknown> = {}) => ({
     cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos, mayorEdad: true }), ...extra },
-    acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+    acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) },
   });
 
   it("nivel 2 con candado (abre el registro con su motivo) y contador", async () => {

@@ -48,7 +48,7 @@ describe("acceso local: registro, entrada en otra cuenta y borrado", () => {
     const acceso = crearAccesoLocal();
     await acceso.iniciar();
     const sub = localStorage.getItem("acceso-local-sub")!;
-    expect(acceso.datos()).toEqual({ anonimo: true, email: null, nombre: null });
+    expect(acceso.datos()).toEqual({ anonimo: true, email: null, nombre: null, proveedor: null });
     expect(await acceso.registrarConGoogle()).toEqual({ tipo: "vinculada" });
     expect(cuentas["yo@prueba.local"]).toBe(sub);
     expect(acceso.datos()).toMatchObject({ anonimo: false, email: "yo@prueba.local" });
@@ -76,5 +76,30 @@ describe("acceso local: registro, entrada en otra cuenta y borrado", () => {
     expect(cuentas["google@prueba.local"]).toBeUndefined();
     expect(localStorage.getItem("acceso-local-sub")).toBeNull();
     expect(acceso.datos().anonimo).toBe(true);
+  });
+
+  it("volver a identificarse: con Google al momento; con email, con el enlace que se apunta en el dispositivo", async () => {
+    servidorFalso();
+    const acceso = crearAccesoLocal();
+    await acceso.iniciar();
+    expect(acceso.datos().proveedor).toBeNull();
+    await acceso.registrarConGoogle();
+    expect(acceso.datos().proveedor).toBe("google");
+    expect(await acceso.identificacionReciente()).toBe(false);
+    expect(await acceso.reidentificar()).toBe("listo");
+    expect(await acceso.identificacionReciente()).toBe(true);
+
+    localStorage.clear();
+    const otro = crearAccesoLocal();
+    await otro.iniciar();
+    await otro.enviarEnlaceEmail("yo@prueba.local");
+    expect(otro.datos().proveedor).toBe("email");
+    expect(await otro.reidentificar()).toBe("enlace_enviado");
+    expect(await otro.identificacionReciente()).toBe(false);
+    const enlace = localStorage.getItem("acceso-local-enlace")!;
+    expect(enlace).toMatch(/^\/acceso\/email\?borrar=1&/);
+    await expect(otro.completarReidentificacion("/acceso/email?borrar=1&oobCode=otro")).rejects.toThrow();
+    await otro.completarReidentificacion(enlace);
+    expect(await otro.identificacionReciente()).toBe(true);
   });
 });

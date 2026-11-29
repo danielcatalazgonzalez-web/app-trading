@@ -32,7 +32,7 @@ describe("el competitivo en Inicio (spec del hito 8, §17)", () => {
 
   it("el invitado no la ve", async () => {
     renderizar("/", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }), miFila: async () => fila({}) },
-      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) } });
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) } });
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByRole("link", { name: /Competitivo/ })).toBeNull();
   });

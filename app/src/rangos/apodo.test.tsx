@@ -59,7 +59,7 @@ describe("el apodo en Ajustes", () => {
   it("el invitado no ve la sección", async () => {
     const privacidadFn = vi.fn();
     renderizar("/ajustes", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }), privacidad: privacidadFn },
-      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) } });
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) } });
     expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(screen.queryByText("Rankings y privacidad")).toBeNull();
     expect(privacidadFn).not.toHaveBeenCalled();

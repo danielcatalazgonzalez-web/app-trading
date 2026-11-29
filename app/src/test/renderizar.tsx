@@ -13,9 +13,10 @@ import { ProveedorMotor } from "../sesion/ProveedorMotor";
 
 export const accesoPrueba: Acceso = {
   iniciar: async () => {}, pase: async () => "pase", tokenTurnstile: async () => "local",
-  datos: () => ({ anonimo: false, email: "yo@prueba.local", nombre: null }),
+  datos: () => ({ anonimo: false, email: "yo@prueba.local", nombre: null, proveedor: "google" }),
   registrarConGoogle: async () => ({ tipo: "vinculada" }), enviarEnlaceEmail: async () => ({ tipo: "vinculada" }),
   completarEnlaceEmail: async () => ({ tipo: "vinculada" }), cerrarSesion: async () => {}, borrarAcceso: async () => {},
+  reidentificar: async () => "listo", completarReidentificacion: async () => {}, identificacionReciente: async () => true,
 };
 const nunca = () => new Promise<never>(() => {});
 

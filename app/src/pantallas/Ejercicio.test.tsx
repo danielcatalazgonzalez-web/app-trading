@@ -121,7 +121,7 @@ describe("sesión de entrenamiento", () => {
           throw new ErrorApi(403, "limite_invitado", "Has usado tus 20 setups de prueba");
         },
       },
-      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) },
     });
     await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
@@ -156,7 +156,7 @@ describe("sesión de entrenamiento", () => {
         crearSesion: async () => ({ id: "s1", setups: IDS }),
         antes: async (_s, setup) => antesFalso(setup),
       },
-      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) },
     });
     await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
@@ -179,7 +179,7 @@ describe("sesión de entrenamiento", () => {
         crearSesion: async () => ({ id: "s1", setups: IDS }),
         antes: async (_s, setup) => ({ ...antesFalso(setup), estrategia: "retroceso_tendencia" }) as SetupAntes,
       },
-      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) },
     });
     await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
@@ -226,7 +226,7 @@ describe("sesión de entrenamiento", () => {
         antes: async (_s, setup) => (setup === IDS[0] ? antesFalso(setup) : { ...antesFalso(setup), estrategia: "retroceso_tendencia" }) as SetupAntes,
         responder: async (_s: string, setup: string) => resultadoFalso(setup),
       },
-      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) },
     });
     await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("1 / 2")).toBeInTheDocument();
@@ -252,7 +252,7 @@ describe("sesión de entrenamiento", () => {
         crearSesion: async () => ({ id: "s1", setups: IDS }),
         antes: async (_s, setup) => antesFalso(setup),
       },
-      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) },
     });
     await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();
@@ -268,7 +268,7 @@ describe("sesión de entrenamiento", () => {
         crearSesion: async () => ({ id: "s1", setups: IDS }),
         antes: async (_s, setup) => antesFalso(setup),   // sus velas traen volumen 0
       },
-      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) },
     });
     await userEvent.click(await botonEmpezar());
     expect(await screen.findByText("COMPRA")).toBeInTheDocument();

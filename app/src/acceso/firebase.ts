@@ -1,15 +1,19 @@
 import { initializeApp } from "firebase/app";
 import {
-  EmailAuthProvider, GoogleAuthProvider, type User, deleteUser, getAuth, getIdToken, isSignInWithEmailLink, linkWithCredential,
-  linkWithPopup, reauthenticateWithPopup, sendSignInLinkToEmail, signInAnonymously, signInWithCredential, signInWithEmailLink, signOut,
+  EmailAuthProvider, GoogleAuthProvider, type User, deleteUser, getAuth, getIdToken, getIdTokenResult, isSignInWithEmailLink,
+  linkWithCredential, linkWithPopup, reauthenticateWithCredential, reauthenticateWithPopup, sendSignInLinkToEmail, signInAnonymously,
+  signInWithCredential, signInWithEmailLink, signOut,
 } from "firebase/auth";
-import { type Acceso, ErrorAccesoReciente, ErrorCancelado, type ResultadoRegistro } from "./acceso";
+import { type Acceso, ErrorAccesoReciente, ErrorCancelado, ErrorIdentificacion, type ResultadoRegistro } from "./acceso";
 import { obtenerTokenTurnstile } from "./turnstile";
 
 const CLAVE_EMAIL = "email-para-enlace";
 const codigo = (e: unknown) => (e as { code?: string }).code ?? "";
 const CANCELADO = ["auth/popup-closed-by-user", "auth/cancelled-popup-request"];
 const YA_EN_USO = ["auth/credential-already-in-use", "auth/email-already-in-use"];
+/** Firebase deja borrar la cuenta hasta 5 minutos después de entrar; con medio minuto de margen. */
+const RECIENTE_MS = 4.5 * 60_000;
+const conGoogle = (u: User | null) => !!u?.providerData.some((p) => p.providerId === "google.com");
 
 export function crearAccesoFirebase(): Acceso {
   const app = initializeApp({
@@ -41,7 +45,8 @@ export function crearAccesoFirebase(): Acceso {
     tokenTurnstile: (contenedor) => obtenerTokenTurnstile(contenedor, import.meta.env.VITE_TURNSTILE_CLAVE ?? ""),
     datos() {
       const u = auth.currentUser;
-      return { anonimo: !u || u.isAnonymous, email: u?.email ?? null, nombre: u?.displayName ?? null };
+      const proveedor = !u || u.isAnonymous ? null : conGoogle(u) ? "google" : "email";
+      return { anonimo: !u || u.isAnonymous, email: u?.email ?? null, nombre: u?.displayName ?? null, proveedor };
     },
     async registrarConGoogle() {
       const anonimo = auth.currentUser!;
@@ -76,6 +81,40 @@ export function crearAccesoFirebase(): Acceso {
       }
     },
     cerrarSesion: () => signOut(auth),
+    async reidentificar() {
+      const usuario = auth.currentUser;
+      if (!usuario || usuario.isAnonymous) throw new ErrorIdentificacion();
+      if (conGoogle(usuario)) {
+        try {
+          await reauthenticateWithPopup(usuario, new GoogleAuthProvider());
+        } catch (e) {
+          if (CANCELADO.includes(codigo(e))) throw new ErrorCancelado();
+          throw e;
+        }
+        return "listo";
+      }
+      if (!usuario.email) throw new ErrorIdentificacion();
+      await sendSignInLinkToEmail(auth, usuario.email, { url: `${location.origin}/acceso/email?borrar=1`, handleCodeInApp: true });
+      localStorage.setItem(CLAVE_EMAIL, usuario.email);
+      return "enlace_enviado";
+    },
+    async completarReidentificacion(url) {
+      const usuario = auth.currentUser;
+      // el email es el de la cuenta abierta en este dispositivo: en otro, o con otra cuenta, el enlace no vale
+      const correo = usuario && !usuario.isAnonymous ? usuario.email : null;
+      if (!usuario || !correo || !isSignInWithEmailLink(auth, url)) throw new ErrorIdentificacion();
+      try {
+        await reauthenticateWithCredential(usuario, EmailAuthProvider.credentialWithLink(correo, url));
+      } finally {
+        localStorage.removeItem(CLAVE_EMAIL);
+      }
+    },
+    async identificacionReciente() {
+      const usuario = auth.currentUser;
+      if (!usuario) return false;
+      const { authTime } = await getIdTokenResult(usuario);
+      return Date.now() - Date.parse(authTime) < RECIENTE_MS;
+    },
     async borrarAcceso() {
       const usuario = auth.currentUser;
       if (!usuario) return;
@@ -84,7 +123,7 @@ export function crearAccesoFirebase(): Acceso {
       } catch (e) {
         if (codigo(e) !== "auth/requires-recent-login") throw e;
         // Firebase pide haber entrado hace poco: con Google se vuelve a pedir aquí mismo y se repite.
-        if (!usuario.providerData.some((p) => p.providerId === "google.com")) throw new ErrorAccesoReciente();
+        if (!conGoogle(usuario)) throw new ErrorAccesoReciente();
         await reauthenticateWithPopup(usuario, new GoogleAuthProvider());
         await deleteUser(usuario);
       }
