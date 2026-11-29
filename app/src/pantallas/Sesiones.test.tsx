@@ -104,7 +104,7 @@ describe("varias sesiones a medias", () => {
 
   it("el invitado también puede borrar una sesión a medias", async () => {
     const { router } = renderizar("/entrenar", {
-      cliente: { ...clienteSesiones(), yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) },
+      cliente: { ...clienteSesiones(), yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) },
     });
     await empezarDesdeEntrenar(router);
     await act(() => router.navigate("/"));

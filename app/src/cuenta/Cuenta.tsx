@@ -16,12 +16,16 @@ export interface EstadoCuenta {
   nombre: string | null;
   respondidos: number;
   mayorEdad: boolean;
+  /** Invitado que aún no ha confirmado «Tengo 18 años o más»: no juega hasta hacerlo (en la bienvenida). */
+  faltaEdad: boolean;
 }
 /** Cómo acabó un registro: cuenta nueva, entrada en una que ya existía (con fusión), correo enviado o cancelado. */
 export type FinRegistro = "creada" | "entrada" | "enlace_enviado" | "cancelado";
 export interface ValorCuenta {
   estado: EstadoCuenta;
   refrescar(): Promise<void>;
+  /** El invitado confirma la edad. Sin conexión queda pendiente y se reintenta; nunca falla. */
+  confirmarEdad(): Promise<void>;
   registrar(modo: "google" | { email: string }): Promise<FinRegistro>;
   completarEnlace(url: string, email?: string | null): Promise<FinRegistro>;
   cerrarSesion(): Promise<void>;
@@ -160,10 +164,10 @@ async function fusionarPendiente(cliente: Cliente, pase: string): Promise<void> 
   }
 }
 
-/** Reintenta la fusión y la edad que quedaron pendientes; devuelve si se completó algo. */
-async function reintentarPendientes(cliente: Cliente): Promise<boolean> {
+/** Reintenta la fusión (solo con cuenta) y la edad que quedaron pendientes; devuelve si se completó algo. */
+async function reintentarPendientes(cliente: Cliente, anonimo: boolean): Promise<boolean> {
   let hubo = false;
-  const fusion = leer(PENDIENTE_FUSION);
+  const fusion = anonimo ? null : leer(PENDIENTE_FUSION);
   if (fusion) {
     try {
       const { pase, caduca } = JSON.parse(fusion) as { pase: string; caduca: number };
@@ -204,12 +208,15 @@ function CuentaLista({ cliente, acceso, yoInicial, children }: { cliente: Client
     return () => document.removeEventListener("visibilitychange", alVolver);
   }, [refrescar]);
 
-  // Lo que quedó a medias de un registro (sin conexión, por ejemplo) se reintenta al estar ya en la cuenta.
+  // Lo que quedó a medias de un registro o de la edad del invitado (sin conexión, por ejemplo) se reintenta al volver.
+  const [edadPendiente, setEdadPendiente] = useState(() => leer(PENDIENTE_EDAD) !== null);
   useEffect(() => {
-    if (!yo || yo.anonimo) return;
+    if (!yo) return;
     let vivo = true;
-    void reintentarPendientes(cliente).then((hubo) => {
-      if (vivo && hubo) void refrescar().catch(() => {});
+    void reintentarPendientes(cliente, yo.anonimo).then(async (hubo) => {
+      // la edad deja de estar pendiente cuando ya se tiene el «yo» que la trae, no antes (no salta la barrera del Marco)
+      if (vivo && hubo) await refrescar().catch(() => {});
+      if (vivo) setEdadPendiente(leer(PENDIENTE_EDAD) !== null);
     });
     return () => {
       vivo = false;
@@ -239,8 +246,22 @@ function CuentaLista({ cliente, acceso, yoInicial, children }: { cliente: Client
         id: yo?.id ?? "",
         anonimo: yo?.anonimo ?? datos.anonimo, email: datos.email, nombre: datos.nombre,
         respondidos: yo?.respondidos ?? 0, mayorEdad: yo?.mayorEdad ?? false,
+        // sin «yo» (abierta sin conexión) no se sabe: no se bloquea a nadie; pendiente de enviar ya cuenta como hecha
+        faltaEdad: yo !== null && yo.anonimo && !yo.mayorEdad && !edadPendiente,
       },
       refrescar,
+      async confirmarEdad() {
+        guardar(PENDIENTE_EDAD, "1");
+        setEdadPendiente(true);
+        try {
+          await cliente.confirmarEdad();
+          quitar(PENDIENTE_EDAD);
+          setYo((y) => (y ? { ...y, mayorEdad: true } : y));
+          setEdadPendiente(false);
+        } catch {
+          // sin conexión: queda pendiente y se reintenta al volver a abrir
+        }
+      },
       async registrar(modo) {
         let r: ResultadoRegistro | null;
         try {
@@ -270,7 +291,7 @@ function CuentaLista({ cliente, acceso, yoInicial, children }: { cliente: Client
         window.location.assign("/bienvenida");
       },
     };
-  }, [yo, acceso, cliente, refrescar]);
+  }, [yo, edadPendiente, acceso, cliente, refrescar]);
 
   return <ContextoCuenta.Provider value={valor}>{children}</ContextoCuenta.Provider>;
 }

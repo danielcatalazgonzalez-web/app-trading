@@ -53,7 +53,7 @@ describe("preferencias en la cuenta", () => {
 
   it("el invitado no sincroniza", async () => {
     const preferencias = vi.fn(async () => null);
-    renderizar("/ajustes", { cliente: { preferencias, yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
+    renderizar("/ajustes", { cliente: { preferencias, yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) } });
     await screen.findByRole("heading", { name: "Ajustes", level: 1 });
     expect(preferencias).not.toHaveBeenCalled();
   });

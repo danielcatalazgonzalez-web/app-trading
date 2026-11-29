@@ -12,7 +12,7 @@ const estado = (o: Partial<EstadoSemanal> = {}): EstadoSemanal => ({
   tuyo: { sesion: "s1", contestados: 12 }, anterior: null, bloqueo: null, ...o,
 });
 const SETUPS = Array.from({ length: 20 }, (_, i) => `setup${String(i).padStart(7, "0")}`);
-const invitado = { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) };
+const invitado = { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) };
 const accesoInvitado = { datos: () => ({ anonimo: true, email: null, nombre: null }) };
 
 describe("Competir", () => {

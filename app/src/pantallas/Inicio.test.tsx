@@ -29,7 +29,7 @@ describe("inicio: tarjeta de examen", () => {
   });
 
   it("invitado: con candado y sin navegar", async () => {
-    const { router } = renderizar("/", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
+    const { router } = renderizar("/", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) } });
     const tarjeta = await screen.findByRole("button", { name: /Haz un examen/ });
     expect(tarjeta).toHaveAccessibleDescription(/Regístrate gratis/);
     await userEvent.click(tarjeta);
@@ -62,7 +62,7 @@ describe("inicio: tarjeta del reto de fondeo", () => {
   });
 
   it("invitado: con candado y sin navegar", async () => {
-    const { router } = renderizar("/", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
+    const { router } = renderizar("/", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) } });
     const tarjeta = await screen.findByRole("button", { name: /Reto de fondeo/ });
     expect(tarjeta).toHaveAccessibleDescription(/Regístrate gratis/);
     await userEvent.click(tarjeta);

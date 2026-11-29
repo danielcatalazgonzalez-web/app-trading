@@ -57,7 +57,7 @@ describe("progreso", () => {
 
   it("invitado: el candado con «Crea tu cuenta gratis», como en el historial y los retos, sin pedir nada", async () => {
     const decisiones = vi.fn();
-    renderizar("/progreso", { cliente: { decisiones, yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
+    renderizar("/progreso", { cliente: { decisiones, yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) } });
     expect(await screen.findByText("Regístrate gratis para desbloquear")).toBeInTheDocument();
     expect(screen.getByText("El veredicto frente al azar con todo lo que juegues y el mapa de tu ojo.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Crea tu cuenta gratis" }));

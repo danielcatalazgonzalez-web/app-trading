@@ -159,6 +159,7 @@ Está en Perfil y es solo para registrados.
 - **Con Google o con un enlace por email** (sin contraseña). Antes de empezar, una casilla obligatoria: «Tengo 18 años o más».
 - **La cuenta anónima pasa a tener Google o email** con el mismo identificador (`linkWithPopup` o `linkWithCredential` de Firebase). Todo lo jugado se conserva.
 - **La confirmación de edad** se guarda con `PUT /api/yo { mayorEdad: true }`, que anota la fecha.
+- **El invitado también la confirma** (cambio del 2026-11-29, antes de 3b): la misma casilla, en la tarjeta «Probar como invitado» de la bienvenida, antes de «Entrar sin cuenta →». `PUT /api/yo` vale ya para invitados y guarda la fecha igual. Un invitado sin ella que abre otra pantalla (un enlace de duelo, por ejemplo) pasa antes por la bienvenida y vuelve a donde iba; las páginas legales se leen sin confirmar. Sin conexión entra igual y la confirmación queda pendiente hasta la próxima vez que abra. Al fusionar, la fecha del invitado pasa a la cuenta si esta no tenía.
 - **Enlace por email:** la app pide el email y Firebase manda el enlace. Al abrirlo en el mismo dispositivo, la app completa el registro. Si se abre en otro dispositivo, pide el email otra vez, que es la protección estándar de Firebase.
 - **Textos del email:** en español, desde la consola de Firebase (se anota en la guía de 3b).
 

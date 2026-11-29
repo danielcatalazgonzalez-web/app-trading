@@ -1,10 +1,11 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
 import { AvisoConexion } from "../componentes/AvisoConexion";
 import { AvisoVersion } from "../componentes/AvisoVersion";
 import { BarraNavegacion } from "../componentes/BarraNavegacion";
 import { ContadorInvitado } from "../cuenta/ContadorInvitado";
+import { useCuenta } from "../cuenta/Cuenta";
 import { AnaliticaVisitas } from "../cookies/AnaliticaVisitas";
 import { ProveedorRegistro } from "../cuenta/PanelRegistro";
 import { SincronizarPreferencias } from "../cuenta/SincronizarPreferencias";
@@ -13,8 +14,9 @@ import { T } from "../textos";
 import type { ContextoMarco } from "./rutaAnterior";
 
 export function Marco() {
-  const { pathname, key } = useLocation();
+  const { pathname, search, key } = useLocation();
   const navegar = useNavigate();
+  const { estado } = useCuenta();
   // la ruta de antes, para las pantallas que la necesitan (el marco sigue montado al cambiar de pantalla)
   const [rutas, setRutas] = useState<{ actual: string; anterior: string | null }>({ actual: pathname, anterior: null });
   if (rutas.actual !== pathname) setRutas({ actual: pathname, anterior: rutas.actual });
@@ -23,6 +25,10 @@ export function Marco() {
   // reto diario (tienen su propia barra abajo; en el móvil la de navegación la taparía).
   const limpia = pathname.replace(/\/+$/, "");
   const conBarra = !["/bienvenida", "/acceso/email"].includes(limpia) && !esPantallaDeJuego(limpia);
+  // el invitado confirma «Tengo 18 años o más» antes de jugar por primera vez: venga de donde venga (un enlace de duelo,
+  // por ejemplo), pasa por la bienvenida y vuelve después a donde iba. Los textos legales se leen sin confirmar.
+  const sinBarrera = ["/bienvenida", "/acceso/email", "/legal"].includes(limpia) || limpia.startsWith("/legal/");
+  if (estado.faltaEdad && !sinBarrera) return <Navigate to="/bienvenida" replace state={{ desde: pathname + search }} />;
   return (
     <ProveedorRegistro>
     {/* cada pantalla nueva se abre arriba (y al volver atrás, donde estaba): en un móvil pequeño, Inicio se abría a media

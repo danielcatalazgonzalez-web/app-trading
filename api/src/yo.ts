@@ -20,9 +20,11 @@ export async function datosYo(env: Env, usuario: Usuario): Promise<Response> {
 
 const PeticionYo = z.strictObject({ mayorEdad: z.literal(true) });
 
-/** Anota la fecha en que el usuario confirmó tener 18 años o más (al registrarse). */
+/**
+ * Anota la fecha en que el usuario confirmó tener 18 años o más: la cuenta, al registrarse; el invitado, antes de jugar
+ * por primera vez. Solo la primera fecha cuenta; al fusionar, la del invitado pasa a la cuenta si esta no tenía.
+ */
 export async function confirmarEdad(request: Request, env: Env, usuario: Usuario): Promise<Response> {
-  exigirRegistrado(usuario);
   if (!PeticionYo.safeParse(await leerJson(request)).success) throw new ErrorHttp(400, "peticion", "Petición no válida");
   await env.DB.prepare("UPDATE usuarios SET mayor_edad = ? WHERE id = ? AND mayor_edad IS NULL")
     .bind(new Date().toISOString(), usuario.id).run();

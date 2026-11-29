@@ -19,6 +19,12 @@ export async function googleDePrueba(context: BrowserContext, email: string) {
   await context.addInitScript((correo) => localStorage.setItem("acceso-local-google", correo), email);
 }
 
+/** «Entrar sin cuenta» desde la bienvenida: antes, como al registrarse, marca «Tengo 18 años o más». */
+export async function entrarSinCuenta(page: Page) {
+  await page.getByRole("checkbox", { name: "Tengo 18 años o más" }).check();
+  await page.getByRole("button", { name: "Entrar sin cuenta →" }).click();
+}
+
 /** Registro por la interfaz: abre el panel, marca la edad y continúa con «Google». */
 export async function registrarseConGoogle(page: Page, boton: string | RegExp = "Crea tu cuenta gratis") {
   await page.getByRole("button", { name: boton }).first().click();

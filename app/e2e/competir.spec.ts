@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { cerrarTorneo, comoRegistrado, elegirApodo, fallosGraves, jugarOcultos, otroNavegador, sembrarCompetir, semanaTorneo } from "./ayudas";
+import { cerrarTorneo, comoRegistrado, elegirApodo, entrarSinCuenta, fallosGraves, jugarOcultos, otroNavegador, semanaTorneo, sembrarCompetir } from "./ayudas";
 
 // Necesita el catálogo local y los jugadores de prueba (npm run sembrar-rankings -w @app/api). La prueba del torneo cierra
 // el de esta semana con la tarea programada: antes y después se deja en blanco (npm run sembrar-competir -w @app/api).
@@ -44,6 +44,10 @@ test("un duelo por enlace: A reta, un invitado lo acepta y juega sin registrarse
   const otro = await otroNavegador(browser, info);
   const invitado = await otro.newPage();
   await invitado.goto(`/duelo/${codigo}`);
+  // antes de jugar por primera vez, el invitado confirma la edad en la bienvenida y vuelve al duelo
+  await expect(invitado).toHaveURL(/\/bienvenida$/);
+  await entrarSinCuenta(invitado);
+  await expect(invitado).toHaveURL(new RegExp(`/duelo/${codigo}$`));
   await expect(invitado.getByRole("heading", { level: 1, name: `${apodo} te reta a 10 setups. ¿Le ganas?` })).toBeVisible();
   expect(await fallosGraves(invitado)).toEqual([]);
   await invitado.getByRole("button", { name: "Jugar" }).click();

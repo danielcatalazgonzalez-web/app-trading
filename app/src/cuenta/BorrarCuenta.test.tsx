@@ -36,7 +36,7 @@ describe("borrar la cuenta", () => {
   });
 
   it("el invitado no puede borrar (empezaría otra cuenta con 20 setups de prueba)", async () => {
-    renderizar("/perfil", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
+    renderizar("/perfil", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) } });
     expect(await screen.findByText("Te quedan 20 de 20 setups de prueba")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Borrar/ })).not.toBeInTheDocument();
   });

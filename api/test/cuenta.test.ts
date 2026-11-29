@@ -111,6 +111,24 @@ describe("fusión de un invitado en una cuenta", () => {
     expect(await r.json()).toMatchObject({ codigo: "pase_invitado" });
   });
 
+  it("la fusión conserva la edad que confirmó el invitado; la de la cuenta, si ya la tenía, no cambia", async () => {
+    const edad = (t: string) => env.DB.prepare("SELECT mayor_edad FROM usuarios WHERE id = ?").bind(decodificarSub(t)).first<{ mayor_edad: string | null }>();
+    const cuenta = await token();
+    const inv = await token({ proveedor: "anonymous" });
+    expect((await pedir("PUT", "/api/yo", { token: inv, cuerpo: { mayorEdad: true } })).status).toBe(204);
+    const delInvitado = (await edad(inv))!.mayor_edad;
+    expect((await pedir("POST", "/api/cuenta/fusionar", { token: cuenta, cuerpo: { paseInvitado: inv } })).status).toBe(200);
+    expect((await edad(cuenta))!.mayor_edad).toBe(delInvitado);
+    expect(await (await pedir("GET", "/api/yo", { token: cuenta })).json()).toMatchObject({ mayorEdad: true });
+
+    const otra = await token();
+    await env.DB.prepare("UPDATE usuarios SET mayor_edad = '2026-01-01T00:00:00.000Z' WHERE id = ?").bind(decodificarSub(otra)).run();
+    const inv2 = await token({ proveedor: "anonymous" });
+    expect((await pedir("PUT", "/api/yo", { token: inv2, cuerpo: { mayorEdad: true } })).status).toBe(204);
+    expect((await pedir("POST", "/api/cuenta/fusionar", { token: otra, cuerpo: { paseInvitado: inv2 } })).status).toBe(200);
+    expect((await edad(otra))!.mayor_edad).toBe("2026-01-01T00:00:00.000Z");
+  });
+
   it("un invitado no puede fusionar hacia sí mismo → 403 solo_registrados", async () => {
     const inv = await token({ proveedor: "anonymous" });
     const r = await pedir("POST", "/api/cuenta/fusionar", { token: inv, cuerpo: { paseInvitado: inv } });

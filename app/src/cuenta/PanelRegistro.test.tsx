@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ErrorCancelado } from "../acceso/acceso";
 import { renderizar } from "../test/renderizar";
 
-const invitado = () => ({ yo: vi.fn(async () => ({ id: "u", anonimo: true, respondidos: 2, mayorEdad: false })) });
+const invitado = () => ({ yo: vi.fn(async () => ({ id: "u", anonimo: true, respondidos: 2, mayorEdad: true })) });
 
 async function abrirYMarcar(boton: string) {
   await userEvent.click(await screen.findByRole("button", { name: boton }));

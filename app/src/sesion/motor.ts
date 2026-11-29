@@ -256,8 +256,10 @@ export class MotorSesion {
 
   /** Borra la sesión y sus gráficos del dispositivo. La cola de respuestas se conserva y se sigue enviando. */
   async terminar(): Promise<void> {
-    await this.descartar(this.estado.sesion);
+    // primero deja de ser la activa: una respuesta que llegue mientras se borra del dispositivo ya no la vuelve a guardar
+    const sesion = this.estado.sesion;
     this.emitir({ sesion: null, antes: {}, fase: "sin_sesion", errorCreacion: null });
+    await this.descartar(sesion);
   }
 
   /** «Abandonar sesión»: como terminar. Lo ya respondido cuenta; los setups que faltan se descartan. */

@@ -25,7 +25,7 @@ describe("historial de exámenes", () => {
   it("invitado: el candado con «Crea tu cuenta gratis», como en «Retos de fondeo», sin pedir el historial", async () => {
     const examenes = vi.fn(async () => []);
     renderizar("/examenes", {
-      cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 3, mayorEdad: false }), examenes },
+      cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 3, mayorEdad: true }), examenes },
       acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
     });
     expect(await screen.findByRole("heading", { name: "Historial de exámenes" })).toBeInTheDocument();

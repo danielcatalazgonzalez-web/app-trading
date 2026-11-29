@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { comoRegistrado, empezarReto, vigilarReto } from "./ayudas";
+import { comoRegistrado, empezarReto, entrarSinCuenta, vigilarReto } from "./ayudas";
 
 test("reto de fondeo: empezar, jugar, recargar a mitad, abandonar y ver el final", async ({ page, context }) => {
   await comoRegistrado(context);
@@ -35,7 +35,7 @@ test("reto de fondeo: empezar, jugar, recargar a mitad, abandonar y ver el final
 
 test("el invitado ve el candado en /fondeo", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Entrar sin cuenta →" }).click();
+  await entrarSinCuenta(page);
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/fondeo");
   await expect(page.getByText("Regístrate gratis para desbloquear")).toBeVisible();

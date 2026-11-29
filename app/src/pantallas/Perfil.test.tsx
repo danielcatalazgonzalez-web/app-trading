@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderizar } from "../test/renderizar";
 
 const comoInvitado = (respondidos = 0) => ({
-  cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos, mayorEdad: false }) },
+  cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos, mayorEdad: true }) },
   acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
 });
 

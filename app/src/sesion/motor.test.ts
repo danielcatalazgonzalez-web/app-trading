@@ -480,6 +480,32 @@ describe("motor de sesión", () => {
     expect(m.obtener().fase).toBe("sin_sesion");
   });
 
+  it("borrar la sesión mientras llega la respuesta de un setup no la resucita al recargar (e2e invitado:38)", async () => {
+    const almacen = almacenMemoria();
+    const f = clienteFalso();
+    let llegar: (() => void) | null = null;
+    const responder = f.cliente.responder;
+    f.cliente.responder = async (...a) => {
+      await new Promise<void>((listo) => { llegar = listo; });
+      return responder(...a);
+    };
+    const m = new MotorSesion({ cliente: f.cliente, almacen, esperar: esperarNunca });
+    await m.empezar({ nivel: 1, tamano: 10, filtros: {} });
+    await hasta(() => Object.keys(m.obtener().antes).length === 5);
+    await m.responder("dudo");
+    await hasta(() => llegar !== null);
+    // el borrado del dispositivo tarda (IndexedDB): la respuesta llega justo en ese hueco
+    const borrarSesion = almacen.borrarSesion;
+    almacen.borrarSesion = async () => {
+      await borrarSesion();
+      llegar!();
+      await hasta(() => m.obtener().pendientes === 0);
+    };
+    await m.borrar(m.obtener().sesion!.id);
+    expect(m.obtener().sesion).toBeNull();
+    expect(await almacen.leerSesion()).toBeUndefined();
+  });
+
   it("si no hay setups con esos filtros, lo dice y no crea sesión", async () => {
     const f = clienteFalso();
     f.cliente.crearSesion = async () => { throw new ErrorApi(422, "sin_setups", "Ningún setup cumple esos filtros"); };

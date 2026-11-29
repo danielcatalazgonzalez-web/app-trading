@@ -13,8 +13,8 @@ const paseNoValido = () => new ErrorHttp(400, "pase_invitado", "El pase del invi
 /**
  * Pasa a la cuenta lo jugado por el invitado de este dispositivo: sus respuestas (salvo las de setups que la
  * cuenta ya tenía: cuenta la primera), sus sesiones, sus retos diarios (salvo las fechas que la cuenta ya tenía: gana
- * la cuenta) y sus suscripciones de avisos. Después borra al invitado. Todo en una sola transacción. Lo movido no
- * cuenta para los rankings, solo para el historial y Progreso (spec del hito 8, §18): las respuestas llegan como «no
+ * la cuenta), sus suscripciones de avisos y la edad que confirmó (si la cuenta no la tenía). Después borra al invitado.
+ * Todo en una sola transacción. Lo movido no cuenta para los rankings, solo para el historial y Progreso (spec del hito 8, §18): las respuestas llegan como «no
  * puntúa» y los retos diarios, marcados como fusionados, que el total de su semana no suma.
  */
 export async function fusionar(request: Request, env: Env, usuario: Usuario, claves: JWTVerifyGetKey): Promise<Response> {
@@ -53,7 +53,10 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
     // los duelos que aceptó como invitado pasan a la cuenta, con sus sesiones (hito 9, §8)
     env.DB.prepare("UPDATE duelos SET rival = ?2 WHERE rival = ?1").bind(invitado.id, usuario.id),
     env.DB.prepare("UPDATE duelos SET para = ?2 WHERE para = ?1").bind(invitado.id, usuario.id),
-    env.DB.prepare("UPDATE usuarios SET progreso_version = progreso_version + 1 WHERE id = ?").bind(usuario.id),
+    // la edad que confirmó el invitado se conserva en la cuenta (si la cuenta ya la tenía, gana la suya)
+    env.DB.prepare(`UPDATE usuarios SET progreso_version = progreso_version + 1,
+                      mayor_edad = COALESCE(mayor_edad, (SELECT mayor_edad FROM usuarios WHERE id = ?1)) WHERE id = ?2`)
+      .bind(invitado.id, usuario.id),
     // medición (spec del hito 11, §7.1): quien entra en su cuenta ya existía, así que la apertura del invitado se
     // descarta; lo demás pasa a la cuenta sin repetir (los índices únicos ignoran el repetido) y nadie cuenta dos veces
     env.DB.prepare("UPDATE OR IGNORE eventos SET usuario = ?2 WHERE usuario = ?1 AND tipo <> 'apertura'").bind(invitado.id, usuario.id),

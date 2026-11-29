@@ -58,7 +58,7 @@ describe("barra de navegación", () => {
 });
 
 describe("contador del invitado en la cabecera", () => {
-  const invitado = { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 6, mayorEdad: false }) } };
+  const invitado = { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 6, mayorEdad: true }) } };
   it("sale en la app («14 de 20», lleva a Perfil)", async () => {
     renderizar("/entrenar", invitado);
     expect(await screen.findByRole("link", { name: "Te quedan 14 de 20 setups de prueba" })).toHaveAttribute("href", "/perfil");

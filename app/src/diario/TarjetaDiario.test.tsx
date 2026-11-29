@@ -37,7 +37,7 @@ describe("la tarjeta del reto diario en Inicio", () => {
 
   it("sale arriba, antes de «Haz un examen», también para el invitado", async () => {
     renderizar("/", {
-      cliente: { diario: async () => estado(), yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) },
+      cliente: { diario: async () => estado(), yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) },
       acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
     });
     const reto = await screen.findByText("Reto #3 · 5 setups");
