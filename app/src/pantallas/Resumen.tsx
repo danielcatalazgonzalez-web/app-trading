@@ -50,8 +50,15 @@ export function Resumen() {
 
   /** Comparte o descarga la tarjeta ya dibujada (si aún no lo está, la espera); nunca se sube. */
   async function compartirTarjeta() {
-    const actual = dibujo.current;
-    if (!actual) return;
+    let actual = dibujo.current;
+    if (!actual) {
+      // pulsado justo antes de que el efecto empezara a dibujarla (acababa de llegar el catálogo): se dibuja ahora, en vez
+      // de no hacer nada (fallaba el e2e del móvil de vez en cuando)
+      const datos = datosTarjeta(s!, new Date(), nombres);
+      if (datos.decisiones === 0) return;
+      actual = { promesa: dibujarTarjeta(datos, preferencias.daltonico) };
+      dibujo.current = actual;
+    }
     setTarjeta("creando");
     try {
       const resultado = await compartirImagen(actual.imagen ?? await actual.promesa, `tarjeta-entrenar-${new Date().toISOString().slice(0, 10)}.png`);
