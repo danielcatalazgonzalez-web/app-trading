@@ -6,7 +6,7 @@ import { type Acceso, ErrorCancelado } from "../acceso/acceso";
 import { type Cliente, ErrorApi } from "../api/cliente";
 import { ProveedorCuenta, useCliente, useCuenta } from "./Cuenta";
 
-const acceso = { iniciar: async () => {}, pase: async () => "pase", tokenTurnstile: async () => "local", datos: () => ({ anonimo: true, email: null, nombre: null }) } as unknown as Acceso;
+const acceso = { iniciar: async () => {}, pase: async () => "pase", tokenTurnstile: async () => "local", datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) } as unknown as Acceso;
 
 function Dentro() {
   const cliente = useCliente();
@@ -181,9 +181,10 @@ describe("cuenta", () => {
 describe("cuenta: registro, fusión y cancelación (hito 5)", () => {
   const accesoBase: Acceso = {
     iniciar: async () => {}, pase: async () => "pase", tokenTurnstile: async () => "local",
-    datos: () => ({ anonimo: true, email: null, nombre: null }),
+    datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }),
     registrarConGoogle: async () => ({ tipo: "vinculada" }), enviarEnlaceEmail: async () => null,
     completarEnlaceEmail: async () => ({ tipo: "vinculada" }), cerrarSesion: async () => {}, borrarAcceso: async () => {},
+    reidentificar: async () => "listo", completarReidentificacion: async () => {}, identificacionReciente: async () => true,
   };
   const invitado = { id: "u", anonimo: true, respondidos: 3, mayorEdad: true };
   const registrado = { id: "u", anonimo: false, respondidos: 7, mayorEdad: true };
@@ -252,9 +253,10 @@ describe("cuenta: registro, fusión y cancelación (hito 5)", () => {
 describe("cuenta: registro interrumpido a medias (revisión final)", () => {
   const accesoBase: Acceso = {
     iniciar: async () => {}, pase: async () => "pase", tokenTurnstile: async () => "local",
-    datos: () => ({ anonimo: true, email: null, nombre: null }),
+    datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }),
     registrarConGoogle: async () => ({ tipo: "existente", paseInvitado: "pase-inv" }), enviarEnlaceEmail: async () => null,
     completarEnlaceEmail: async () => ({ tipo: "vinculada" }), cerrarSesion: async () => {}, borrarAcceso: async () => {},
+    reidentificar: async () => "listo", completarReidentificacion: async () => {}, identificacionReciente: async () => true,
   };
   const invitado = { id: "u", anonimo: true, respondidos: 3, mayorEdad: true };
   const registrado = { id: "c", anonimo: false, respondidos: 10, mayorEdad: true };

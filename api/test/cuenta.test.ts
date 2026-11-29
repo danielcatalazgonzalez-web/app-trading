@@ -157,6 +157,22 @@ describe("borrar la cuenta", () => {
     expect(await (await pedir("GET", "/api/yo", { token: b })).json()).toMatchObject({ respondidos: 1 });
   });
 
+  it("solo con la identificación de hace menos de 4,5 minutos según el servidor (revisión final del 3b) → si no, 403 y no se borra nada", async () => {
+    await sembrarCompletos(Array.from({ length: 20 }, (_, i) => fila(i + 300)));
+    const ahora = Math.floor(Date.now() / 1000);
+    for (const autenticadoEn of [ahora - 5 * 60, null]) {
+      const t = await token({ autenticadoEn });
+      const s = await nuevaSesion(t, { tamano: 2 });
+      await responder(t, s.id, s.setups[0], "dudo");
+      const r = await pedir("DELETE", "/api/cuenta", { token: t });
+      expect(r.status).toBe(403);
+      expect(await r.json()).toMatchObject({ codigo: "identificacion_caducada" });
+      expect(await (await pedir("GET", "/api/yo", { token: t })).json()).toMatchObject({ respondidos: 1 });
+    }
+    const reciente = await token({ autenticadoEn: ahora - 4 * 60 });
+    expect((await pedir("DELETE", "/api/cuenta", { token: reciente })).status).toBe(204);
+  });
+
   it("un invitado no puede borrar su cuenta (empezaría otra con 20 setups de prueba) → 403 solo_registrados; sus datos siguen", async () => {
     await sembrarCompletos(Array.from({ length: 20 }, (_, i) => fila(i + 200)));
     const inv = await token({ proveedor: "anonymous" });

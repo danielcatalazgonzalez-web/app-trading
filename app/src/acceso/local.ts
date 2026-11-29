@@ -1,8 +1,11 @@
-import type { Acceso, DatosAcceso, ResultadoRegistro } from "./acceso";
+import { type Acceso, type DatosAcceso, ErrorIdentificacion, type ResultadoRegistro } from "./acceso";
 
 const CLAVE = "acceso-local-sub";
 const CLAVE_CUENTA = "acceso-local-cuenta";
 const CLAVE_GOOGLE = "acceso-local-google";   // el email de «Google»; las pruebas de extremo a extremo lo cambian
+const CLAVE_ENLACE = "acceso-local-enlace";   // el «enlace» del email para volver a identificarse: lo abren las pruebas
+const CLAVE_IDENTIFICADO = "acceso-local-identificado";   // cuándo se volvió a identificar (ms)
+const RECIENTE_MS = 4.5 * 60_000;
 
 interface CuentaLocal { proveedor: "google.com" | "password"; email: string }
 
@@ -36,7 +39,10 @@ export function crearAccesoLocal(): Acceso {
     const c = cuenta();
     const r = await fetch("/api/dev/token", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(c ? { sub: sub(), proveedor: c.proveedor, email: c.email } : { sub: sub() }),
+      // con cuenta, el auth_time es cuándo se volvió a identificar (0 si nunca): el servidor lo exige reciente para borrar
+      body: JSON.stringify(c
+        ? { sub: sub(), proveedor: c.proveedor, email: c.email, autenticadoEn: Math.floor(Number(localStorage.getItem(CLAVE_IDENTIFICADO) ?? 0) / 1000) }
+        : { sub: sub() }),
     });
     if (!r.ok) throw new Error("El acceso local no responde");
     const { token } = (await r.json()) as { token: string };
@@ -65,10 +71,14 @@ export function crearAccesoLocal(): Acceso {
   }
 
   function olvidarDispositivo() {
-    localStorage.removeItem(CLAVE);
-    localStorage.removeItem(CLAVE_CUENTA);
+    for (const clave of [CLAVE, CLAVE_CUENTA, CLAVE_ENLACE, CLAVE_IDENTIFICADO]) localStorage.removeItem(clave);
     cache = null;
   }
+
+  const identificado = () => {
+    localStorage.setItem(CLAVE_IDENTIFICADO, String(Date.now()));
+    cache = null;   // el próximo pase lleva el auth_time nuevo
+  };
 
   return {
     async iniciar() {
@@ -80,13 +90,34 @@ export function crearAccesoLocal(): Acceso {
     },
     datos(): DatosAcceso {
       const c = cuenta();
-      return { anonimo: !c, email: c?.email ?? null, nombre: null };
+      return { anonimo: !c, email: c?.email ?? null, nombre: null, proveedor: !c ? null : c.proveedor === "google.com" ? "google" : "email" };
     },
     registrarConGoogle: () => vincularOEntrar(localStorage.getItem(CLAVE_GOOGLE) ?? "google@prueba.local", "google.com"),
     enviarEnlaceEmail: (email) => vincularOEntrar(email, "password"),
     completarEnlaceEmail: (_url, email) => vincularOEntrar(email ?? "", "password"),
     async cerrarSesion() {
       olvidarDispositivo();
+    },
+    async reidentificar() {
+      const c = cuenta();
+      if (!c) throw new ErrorIdentificacion();
+      if (c.proveedor === "google.com") {
+        identificado();
+        return "listo";
+      }
+      const codigo = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(CLAVE_ENLACE, `/acceso/email?borrar=1&oobCode=${codigo}`);
+      return "enlace_enviado";
+    },
+    async completarReidentificacion(url) {
+      const enlace = localStorage.getItem(CLAVE_ENLACE);
+      const busqueda = (u: string) => new URL(u, location.origin).search;
+      if (!cuenta() || !enlace || busqueda(url) !== busqueda(enlace)) throw new ErrorIdentificacion();
+      localStorage.removeItem(CLAVE_ENLACE);
+      identificado();
+    },
+    async identificacionReciente() {
+      return Date.now() - Number(localStorage.getItem(CLAVE_IDENTIFICADO) ?? 0) < RECIENTE_MS;
     },
     async borrarAcceso() {
       const c = cuenta();

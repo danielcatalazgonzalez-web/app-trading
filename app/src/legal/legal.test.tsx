@@ -66,9 +66,9 @@ describe("la privacidad dice lo que hace el código (revisión final)", () => {
     expect(huecosPendientes()).not.toContain("diasCopias");
   });
 
-  it("«Borrar mi cuenta» limpia el dispositivo y, con email, puede pedir entrar otra vez para quitar el acceso (§3.1.4)", () => {
+  it("«Borrar mi cuenta» limpia el dispositivo y antes pide confirmar que eres tú, con Google o con un enlace (§3.1.4; 3b)", () => {
     const condiciones = PAGINAS_LEGALES.find((p) => p.id === "condiciones")!.secciones.find((x) => x.id === "baja")!.parrafos.join(" ");
-    for (const t of [texto("derechos"), condiciones]) expect(t).toMatch(/entrar otra vez/);
+    for (const t of [texto("derechos"), condiciones]) expect(t).toMatch(/confirmar que eres tú.*con Google o con un enlace/);
     expect(texto("derechos")).toMatch(/en el dispositivo desde el que lo haces/);
   });
 

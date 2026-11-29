@@ -15,7 +15,7 @@ const vista = (o: Partial<VistaDuelo> = {}): VistaDuelo => ({
   estado: "abierto", rol: null, puedesAceptar: true, tuSesion: null, otroTerminado: false, resultado: null, ...o,
 });
 const invitado = { yo: async () => ({ id: "u", anonimo: true, respondidos: 20, mayorEdad: true }) };
-const accesoInvitado = { datos: () => ({ anonimo: true, email: null, nombre: null }) };
+const accesoInvitado = { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) };
 
 afterEach(() => vi.unstubAllGlobals());
 

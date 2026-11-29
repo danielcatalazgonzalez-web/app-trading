@@ -59,7 +59,7 @@ describe("repaso de un setup del reto de fondeo", () => {
   it("el invitado ve el candado, no un error (revisión final, 10)", async () => {
     renderizar("/fondeo/r1/aaaaaaaaaaa2", {
       cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) },
-      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) },
     });
     expect(await screen.findByText("Regístrate gratis para desbloquear")).toBeInTheDocument();
   });

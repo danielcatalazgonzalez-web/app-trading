@@ -15,6 +15,8 @@ const PeticionPase = z.strictObject({
   sub: z.string().regex(/^[a-z0-9-]{8,64}$/),
   proveedor: z.enum(["anonymous", "google.com", "password"]).default("anonymous"),
   email: z.email().max(200).optional(),
+  // cuándo se identificó (segundos), como el auth_time de Firebase; sin él, al firmar
+  autenticadoEn: z.number().int().nonnegative().optional(),
 });
 const PeticionCuenta = z.discriminatedUnion("accion", [
   z.strictObject({ accion: z.literal("vincular"), email: z.email().max(200), sub: z.string().regex(/^[a-z0-9-]{8,64}$/) }),
@@ -52,8 +54,11 @@ export default {
     if (request.method === "POST" && pathname === "/api/dev/token") {
       const datos = PeticionPase.safeParse(await leerJson(request).catch(() => null));
       if (!datos.success) return json({ error: "Petición no válida", codigo: "peticion" }, 400);
-      const { sub, proveedor, email } = datos.data;
-      const token = await new SignJWT({ firebase: { sign_in_provider: proveedor }, ...(email ? { email } : {}) })
+      const { sub, proveedor, email, autenticadoEn } = datos.data;
+      const token = await new SignJWT({
+        firebase: { sign_in_provider: proveedor }, ...(email ? { email } : {}),
+        auth_time: autenticadoEn ?? Math.floor(Date.now() / 1000),
+      })
         .setProtectedHeader({ alg: "RS256", kid: "local" })
         .setIssuer(`https://securetoken.google.com/${env.FIREBASE_PROYECTO}`)
         .setAudience(env.FIREBASE_PROYECTO)

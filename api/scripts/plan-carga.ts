@@ -34,15 +34,32 @@ function literal(v: string | number | null): string {
 }
 
 /**
- * INSERT de `porSentencia` filas cada uno, con los valores escritos (D1 admite solo 100 parámetros por consulta).
- * Repetirlas no duplica nada: las filas que ya están se ignoran.
+ * INSERT de hasta `porSentencia` filas cada uno, con los valores escritos (D1 admite solo 100 parámetros por consulta),
+ * y de hasta `maxBytes` (D1 remota admite sentencias de 100 KB; la local, más). Repetirlas no duplica nada: las filas que
+ * ya están se ignoran.
  */
-export function sentenciasInsercion(filas: FilaSetup[], porSentencia = 400): string[] {
+export function sentenciasInsercion(filas: FilaSetup[], porSentencia = 400, maxBytes = Infinity): string[] {
+  const inicio = `INSERT INTO setups (${COLUMNAS}) VALUES `;
+  const fin = " ON CONFLICT (id) DO NOTHING";
+  const bytes = (texto: string) => new TextEncoder().encode(texto).length;
+  const base = bytes(inicio) + bytes(fin);
   const sentencias: string[] = [];
-  for (let i = 0; i < filas.length; i += porSentencia) {
-    const valores = filas.slice(i, i + porSentencia).map((f) => `(${valoresFila(f).map(literal).join(", ")})`);
-    sentencias.push(`INSERT INTO setups (${COLUMNAS}) VALUES ${valores.join(", ")} ON CONFLICT (id) DO NOTHING`);
+  let valores: string[] = [];
+  let tamano = base;
+  const cerrar = () => {
+    if (valores.length) sentencias.push(`${inicio}${valores.join(", ")}${fin}`);
+    valores = [];
+    tamano = base;
+  };
+  for (const f of filas) {
+    const v = `(${valoresFila(f).map(literal).join(", ")})`;
+    const mas = bytes(v) + (valores.length ? 2 : 0);
+    if (valores.length && (valores.length >= porSentencia || tamano + mas > maxBytes)) cerrar();
+    if (base + bytes(v) > maxBytes) throw new Error(`La fila ${f.id} no cabe en una sentencia de ${maxBytes} bytes`);
+    tamano += bytes(v) + (valores.length ? 2 : 0);
+    valores.push(v);
   }
+  cerrar();
   return sentencias;
 }
 

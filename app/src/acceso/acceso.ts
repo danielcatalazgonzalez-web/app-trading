@@ -12,6 +12,19 @@ export interface Acceso {
   enviarEnlaceEmail(email: string): Promise<ResultadoRegistro | null>;
   completarEnlaceEmail(url: string, email: string | null): Promise<ResultadoRegistro>;
   cerrarSesion(): Promise<void>;
+  /**
+   * Antes de borrar la cuenta, volver a identificarse (decisión del 2026-10-12): con Google, su ventana otra vez
+   * («listo»); con email, un enlace nuevo a /acceso/email?borrar=1 («enlace_enviado»), que hace de contraseña.
+   */
+  reidentificar(): Promise<"listo" | "enlace_enviado">;
+  /**
+   * Ese enlace abierto: vuelve a identificar la cuenta abierta (ErrorIdentificacion si el enlace no es suyo). En un
+   * navegador sin ella (en iPhone, la app instalada guarda aparte de Safari) entra en la cuenta con el enlace; si no
+   * sabe el email, falla con «sin email» y la pantalla lo pide, como en el registro.
+   */
+  completarReidentificacion(url: string, email?: string | null): Promise<void>;
+  /** La última identificación es de hace menos de 5 minutos: Firebase solo deja borrar la cuenta así. */
+  identificacionReciente(): Promise<boolean>;
   /** Borra la cuenta de acceso (los datos del servidor se borran antes, con la API). */
   borrarAcceso(): Promise<void>;
 }
@@ -20,6 +33,8 @@ export interface DatosAcceso {
   anonimo: boolean;
   email: string | null;
   nombre: string | null;
+  /** Con qué se registró: Google, un enlace por email o nada (invitado). */
+  proveedor: "google" | "email" | null;
 }
 
 /** «existente»: esa cuenta ya existía y ahora se está en ella; el pase del invitado sirve para fusionar lo jugado. */
@@ -30,6 +45,22 @@ export class ErrorAccesoReciente extends Error {
   constructor() {
     super("Hace falta volver a entrar");
     this.name = "ErrorAccesoReciente";
+  }
+}
+
+/** El enlace para volver a identificarse no vale aquí: otro dispositivo, otra cuenta o caducado. */
+export class ErrorIdentificacion extends Error {
+  constructor() {
+    super("El enlace no es de la cuenta de este dispositivo");
+    this.name = "ErrorIdentificacion";
+  }
+}
+
+/** Han pasado más de 5 minutos desde que se volvió a identificar: no se borra nada y se pide otra vez. */
+export class ErrorIdentificacionCaducada extends Error {
+  constructor() {
+    super("Hace falta volver a identificarse");
+    this.name = "ErrorIdentificacionCaducada";
   }
 }
 

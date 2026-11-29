@@ -117,7 +117,7 @@ describe("jugar el reto diario", () => {
     const c = cliente();
     renderizar("/diario", {
       cliente: { ...c, yo: async () => ({ id: "u", anonimo: true, respondidos: 20, mayorEdad: true }) },
-      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+      acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) },
     });
     await screen.findByText("Reto #6 · Setup 1 de 5");
     expect(screen.queryByText(/Regístrate gratis para desbloquear/)).not.toBeInTheDocument();

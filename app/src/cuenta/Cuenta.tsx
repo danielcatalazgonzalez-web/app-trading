@@ -1,6 +1,6 @@
 import { fechaUtc } from "@app/nucleo";
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { type Acceso, ErrorCancelado, type ResultadoRegistro, obtenerAccesoCompartido } from "../acceso/acceso";
+import { type Acceso, ErrorCancelado, ErrorIdentificacionCaducada, type ResultadoRegistro, obtenerAccesoCompartido } from "../acceso/acceso";
 import { type Cliente, ErrorApi, type OpcionesCliente, crearCliente } from "../api/cliente";
 import type { Yo } from "../api/tipos";
 import { limpiarDispositivo } from "./limpieza";
@@ -15,6 +15,8 @@ export interface EstadoCuenta {
   anonimo: boolean;
   email: string | null;
   nombre: string | null;
+  /** Con qué se registró (para volver a identificarse antes de borrar). */
+  proveedor: "google" | "email" | null;
   respondidos: number;
   mayorEdad: boolean;
   /** Invitado que aún no ha confirmado «Tengo 18 años o más»: no juega hasta hacerlo (en la bienvenida). */
@@ -35,6 +37,10 @@ export interface ValorCuenta {
   registrar(modo: "google" | { email: string }): Promise<FinRegistro>;
   completarEnlace(url: string, email?: string | null): Promise<FinRegistro>;
   cerrarSesion(): Promise<void>;
+  /** Volver a identificarse antes de borrar: Google al momento, email con un enlace; «cancelado» si se cierra Google. */
+  reidentificar(): Promise<"listo" | "enlace_enviado" | "cancelado">;
+  completarReidentificacion(url: string, email?: string | null): Promise<void>;
+  /** Con la identificación de hace menos de 5 minutos (si no, ErrorIdentificacionCaducada y no se borra nada). */
   borrar(): Promise<void>;
 }
 const ContextoCuenta = createContext<ValorCuenta | null>(null);
@@ -124,11 +130,15 @@ function accesoDiferido(promesa: Promise<Acceso>, alta: Promise<void>, provision
     iniciar: () => con((a) => a.iniciar()),
     pase: (forzar) => con((a) => a.pase(forzar)),
     tokenTurnstile: (contenedor) => con((a) => a.tokenTurnstile(contenedor)),
-    datos: () => real?.datos() ?? { anonimo: provisional?.anonimo ?? true, email: null, nombre: null },
+    datos: () => real?.datos() ?? { anonimo: provisional?.anonimo ?? true, email: null, nombre: null, proveedor: null },
     registrarConGoogle: () => conAlta((a) => a.registrarConGoogle()),
     enviarEnlaceEmail: (email) => conAlta((a) => a.enviarEnlaceEmail(email)),
     completarEnlaceEmail: (url, email) => conAlta((a) => a.completarEnlaceEmail(url, email)),
     cerrarSesion: () => con((a) => a.cerrarSesion()),
+    // la ventana de Google tiene que abrirse en el mismo toque: el botón espera a `preparada`, como el registro
+    reidentificar: () => con((a) => a.reidentificar()),
+    completarReidentificacion: (url, email) => con((a) => a.completarReidentificacion(url, email)),
+    identificacionReciente: () => con((a) => a.identificacionReciente()),
     borrarAcceso: () => con((a) => a.borrarAcceso()),
   };
 }
@@ -380,7 +390,7 @@ function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, childre
     return {
       estado: {
         id: yo?.id ?? "",
-        anonimo: yo?.anonimo ?? datos.anonimo, email: datos.email, nombre: datos.nombre,
+        anonimo: yo?.anonimo ?? datos.anonimo, email: datos.email, nombre: datos.nombre, proveedor: datos.proveedor,
         respondidos: yo?.respondidos ?? 0, mayorEdad: yo?.mayorEdad ?? false,
         // sin «yo» (abierta sin conexión) no se sabe: no se bloquea a nadie; pendiente de enviar ya cuenta como hecha
         faltaEdad: yo !== null && yo.anonimo && !yo.mayorEdad && !edadPendiente,
@@ -415,11 +425,31 @@ function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, childre
         await limpiarDispositivo();
         window.location.assign("/bienvenida");
       },
+      async reidentificar() {
+        try {
+          return await acceso.reidentificar();
+        } catch (e) {
+          if (e instanceof ErrorCancelado) return "cancelado";
+          throw e;
+        }
+      },
+      async completarReidentificacion(url, email = null) {
+        await acceso.completarReidentificacion(url, email);
+        await refrescar().catch(() => {});   // en otro navegador acaba de entrar en la cuenta: Perfil tiene que saberlo
+      },
       // Primero los datos del servidor (lo importante); después la cuenta de acceso y el dispositivo. El dispositivo se
       // limpia aunque falle el acceso (con email, Firebase puede pedir volver a entrar): los datos ya no están, y la copia
       // local tampoco debe quedarse (auditoría del 2026-11-04, §3.1.4).
       async borrar() {
-        await cliente.borrarCuenta();
+        // antes de borrar nada: pasados los 5 minutos, Firebase no dejaría quitar el acceso y los datos ya no estarían;
+        // el servidor lo comprueba otra vez con su reloj (403 identificacion_caducada)
+        if (!(await acceso.identificacionReciente())) throw new ErrorIdentificacionCaducada();
+        try {
+          await cliente.borrarCuenta();
+        } catch (e) {
+          if (e instanceof ErrorApi && e.codigo === "identificacion_caducada") throw new ErrorIdentificacionCaducada();
+          throw e;
+        }
         try {
           await acceso.borrarAcceso();
         } finally {

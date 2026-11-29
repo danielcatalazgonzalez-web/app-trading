@@ -5,7 +5,7 @@ import { renderizar } from "../test/renderizar";
 
 const comoInvitado = (respondidos = 0) => ({
   cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos, mayorEdad: true }) },
-  acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) },
+  acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) },
 });
 
 describe("perfil", () => {

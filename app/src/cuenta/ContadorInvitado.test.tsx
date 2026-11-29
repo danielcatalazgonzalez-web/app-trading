@@ -10,7 +10,7 @@ describe("contador del invitado", () => {
     // el servidor lleva la cuenta: 1 respondido al entrar y 2 después de responder otro en el reto diario
     let respondidos = 1;
     const yo = vi.fn(async () => invitado(respondidos));
-    const { router } = renderizar("/", { cliente: { yo }, acceso: { datos: () => ({ anonimo: true, email: null, nombre: null }) } });
+    const { router } = renderizar("/", { cliente: { yo }, acceso: { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) } });
     expect(await screen.findByRole("link", { name: "Te quedan 19 de 20 setups de prueba" })).toBeInTheDocument();
     await act(() => router.navigate("/diario"));   // jugando no hay barra ni contador
     expect(screen.queryByRole("link", { name: /setups de prueba/ })).not.toBeInTheDocument();

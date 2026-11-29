@@ -24,12 +24,16 @@ export function sentenciasReservaDiario(porActivo = POR_ACTIVO_DIARIO): string[]
          WHERE reserva = 0 AND momento IS NOT NULL AND activo NOT IN (SELECT DISTINCT activo FROM reserva_diario)
        ) WHERE n <= ${porActivo}`,
     "UPDATE setups SET reserva = 2 WHERE reserva <> 2 AND id IN (SELECT setup FROM reserva_diario)",
+    // el tope de cada activo se calcula una vez (UPDATE … FROM); con la subconsulta por fila, SQLite recorría los
+    // públicos del activo para cada setup de la cola: ~25 millones de filas leídas con el catálogo entero, cinco
+    // veces lo que da D1 al día en el plan gratuito (revisión final del 3b)
     `UPDATE reserva_diario SET estado = 'quemado'
-       WHERE estado = 'libre' AND momento < (
-         SELECT MAX(strftime('%Y-%m-%dT%H:%M:%SZ', julianday(s.momento)
-                + CASE s.estilo WHEN 'swing' THEN ${MARGEN_DIARIO.swing} ELSE ${MARGEN_DIARIO.intradia} END))
-         FROM setups s WHERE s.activo = reserva_diario.activo AND s.reserva = 0 AND s.momento IS NOT NULL
-       )`,
+       FROM (
+         SELECT s.activo, MAX(strftime('%Y-%m-%dT%H:%M:%SZ', julianday(s.momento)
+                + CASE s.estilo WHEN 'swing' THEN ${MARGEN_DIARIO.swing} ELSE ${MARGEN_DIARIO.intradia} END)) AS hasta
+         FROM setups s WHERE s.reserva = 0 AND s.momento IS NOT NULL GROUP BY s.activo
+       ) AS limite
+       WHERE reserva_diario.activo = limite.activo AND reserva_diario.estado = 'libre' AND reserva_diario.momento < limite.hasta`,
   ];
 }
 

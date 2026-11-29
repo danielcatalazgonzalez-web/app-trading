@@ -47,6 +47,14 @@ export const T = {
     boton: "Borrar para siempre",
     cancelar: "Cancelar",
     error: "No se pudo borrar la cuenta. Inténtalo de nuevo.",
+    antes: "Antes, confirma que eres tú.",
+    conGoogle: "Confirmar con Google",
+    conEmail: "Enviarme el enlace",
+    enviado: (email: string | null) =>
+      `Te hemos enviado un enlace a ${email ?? "tu email"}. Ábrelo en este dispositivo para terminar de borrar la cuenta.`,
+    caducada: "Han pasado más de 5 minutos desde que confirmaste que eres tú. Vuelve a confirmarlo.",
+    errorIdentificar: "No se pudo confirmar que eres tú. Inténtalo de nuevo.",
+    cerrar: "Cerrar",
     accesoReciente: "Tus datos ya están borrados, también los de este dispositivo. Falta quitar tu acceso con email: por seguridad, cierra la sesión, entra otra vez con el enlace y repite el borrado.",
   },
   dimensiones: { activo: "Activo", estrategia: "Estrategia", tendencia: "Tendencia", volatilidad: "Volatilidad", sesion: "Sesión", dificultad: "Dificultad" },
@@ -181,6 +189,8 @@ export const T = {
     pideEmail: "Escribe el email con el que pediste el enlace",
     continuar: "Continuar",
     error: "El enlace no es válido o ha caducado. Pide otro desde Perfil.",
+    confirmando: "Confirmando que eres tú…",
+    errorBorrar: "Este enlace no vale para borrar la cuenta. Ábrelo en el dispositivo donde lo pediste o pide otro desde Perfil.",
   },
   inicio: {
     subtitulo: "Tu ojo contra el azar: setups reales, a ciegas, y una medida honesta de si tu criterio aporta algo.",
