@@ -100,7 +100,7 @@ Si no la tienes ya: https://myaccount.google.com/security → **Verificación en
 2. Pestaña **Método de acceso**. Activa estos tres y ninguno más:
    - **Anónimo** → **Habilitar** → **Guardar** (el invitado).
    - **Google** → **Habilitar**, elige tu email de asistencia → **Guardar** (registro con Google).
-   - **Correo electrónico/contraseña** → activa **solo** «**Vínculo de correo electrónico (acceso sin contraseña)**» y deja desactivado «Correo electrónico/contraseña» → **Guardar** (registro con un enlace por email; la app nunca usa contraseñas).
+   - **Correo electrónico/contraseña** → activa «**Vínculo de correo electrónico (acceso sin contraseña)**» → **Guardar** (registro con un enlace por email; la app nunca usa contraseñas). Firebase no deja activar el enlace sin dejar activada también la contraseña (comprobado el 2026-12-01). Por eso el servidor trata como invitada cualquier cuenta sin Google y sin el email verificado (`api/src/auth.ts`).
 3. Pestaña **Plantillas** → arriba, el idioma de las plantillas: **Español**. Así el correo con el enlace llega en español.
 
 > **Ojo con el plan gratuito (Spark):** Firebase solo manda **5 correos con enlace al día** en todo el proyecto (registros

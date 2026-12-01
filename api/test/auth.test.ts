@@ -37,6 +37,22 @@ describe("autenticación", () => {
     expect(await (await pedir("GET", "/api/yo", { token: t })).json()).toMatchObject({ anonimo: false });
   });
 
+  // Firebase no deja activar el enlace por email sin activar también la contraseña: una cuenta creada con
+  // contraseña llamando a Firebase a mano trae el email sin verificar y no cuenta como registrada.
+  it.each([
+    ["con contraseña y el email sin verificar", { proveedor: "password", identidades: { email: ["a@b.c"] }, emailVerificado: false }, true],
+    ["con contraseña sin la reclamación email_verified", { proveedor: "password", identidades: { email: ["a@b.c"] } }, true],
+    ["anónima vinculada a un email sin verificar", { proveedor: "anonymous", identidades: { email: ["a@b.c"] }, emailVerificado: false }, true],
+    ["del enlace por email (verificado)", { proveedor: "password", identidades: { email: ["a@b.c"] }, emailVerificado: true }, false],
+    ["anónima vinculada al enlace por email", { proveedor: "anonymous", identidades: { email: ["a@b.c"] }, emailVerificado: true }, false],
+  ])("una cuenta %s: anónima = %s", async (_nombre, opciones, anonima) => {
+    const sub = crypto.randomUUID();
+    await token({ sub, proveedor: "anonymous" });   // alta como invitado
+    const r = await pedir("GET", "/api/yo", { token: await token({ sub, ...opciones, alta: false }) });
+    expect(await r.json()).toMatchObject({ id: sub, anonimo: anonima });
+    expect(await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(sub).first()).toEqual({ anonimo: anonima ? 1 : 0 });
+  });
+
   it("una cuenta de Google no es anónima", async () => {
     const r = await pedir("GET", "/api/yo", { token: await token({ proveedor: "google.com" }) });
     expect((await r.json() as { anonimo: boolean }).anonimo).toBe(false);

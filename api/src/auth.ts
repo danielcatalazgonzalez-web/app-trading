@@ -30,9 +30,15 @@ export async function verificarToken(token: string, proyecto: string, claves: JW
   const firebase = payload.firebase as { sign_in_provider?: string; identities?: Record<string, unknown> } | undefined;
   // Tras vincular Google o un email, el pase puede seguir diciendo «anonymous» hasta renovarse; las identidades
   // vinculadas ya aparecen, y una cuenta anónima no tiene ninguna.
-  const identidades = Object.keys(firebase?.identities ?? {}).length;
+  const identidades = firebase?.identities ?? {};
   const autenticadoEn = typeof payload.auth_time === "number" ? payload.auth_time : undefined;
-  return { id: payload.sub, anonimo: firebase?.sign_in_provider === "anonymous" && identidades === 0, autenticadoEn };
+  const sinIdentidades = firebase?.sign_in_provider === "anonymous" && Object.keys(identidades).length === 0;
+  // Firebase no deja activar el enlace por email sin activar también la contraseña, así que cualquiera puede crear
+  // una cuenta con email y contraseña llamando a Firebase a mano. Esa cuenta trae el email sin verificar; las del
+  // enlace (y las de Google) lo traen verificado. Sin Google y sin email verificado, la cuenta cuenta como invitada.
+  const conGoogle = firebase?.sign_in_provider === "google.com" || "google.com" in identidades;
+  const sinVerificar = !conGoogle && payload.email_verified !== true;
+  return { id: payload.sub, anonimo: sinIdentidades || sinVerificar, autenticadoEn };
 }
 
 /**

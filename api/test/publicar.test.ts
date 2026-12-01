@@ -63,18 +63,20 @@ describe("secretos de api/.env.publicar", () => {
 });
 
 describe("configuración de producción", () => {
-  it("los ficheros del repositorio solo tienen pendientes los valores de las cuentas", () => {
+  // Las cuentas ya están creadas (2026-12-01): solo quedan la base de datos, el día del lanzamiento y el email de
+  // los avisos. Lo ya relleno tiene que ser válido: todos los problemas que quedan son «Falta …».
+  it("los ficheros del repositorio solo tienen pendientes la base de datos, el lanzamiento y los avisos", () => {
     const problemas = problemasConfiguracion({
       produccion: leerJsonc(produccionReal) as Configuracion["produccion"],
       base: leerJsonc(baseReal) as Configuracion["base"],
       envApp: leerEnv(envAppReal),
     });
     expect(problemas.every((p) => p.startsWith("Falta "))).toBe(true);
-    for (const falta of ["FIREBASE_PROYECTO", "ORIGEN_APP", "DIARIO_INICIO", "VAPID_SUJETO", "database_id",
-                         "VITE_FIREBASE_API_KEY", "VITE_FIREBASE_AUTH_DOMAIN", "VITE_FIREBASE_PROJECT_ID",
-                         "VITE_FIREBASE_APP_ID", "VITE_TURNSTILE_CLAVE"]) {
-      expect(problemas.some((p) => p.includes(falta)), falta).toBe(true);
-    }
+    expect(problemas.toSorted()).toEqual([
+      "Falta DIARIO_INICIO en api/wrangler.produccion.jsonc",
+      "Falta VAPID_SUJETO en api/wrangler.produccion.jsonc",
+      "Falta database_id en api/wrangler.produccion.jsonc",
+    ]);
     expect(problemas.some((p) => p.includes("VITE_CF_ANALYTICS"))).toBe(false);   // la analítica es opcional
   });
 

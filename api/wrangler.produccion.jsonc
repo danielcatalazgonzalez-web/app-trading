@@ -10,8 +10,8 @@
   // sin direcciones de vista previa por versión: la única dirección pública es la de la app
   "preview_urls": false,
   "vars": {
-    "FIREBASE_PROYECTO": "",
-    "ORIGEN_APP": "",
+    "FIREBASE_PROYECTO": "entrenamiento-trading",
+    "ORIGEN_APP": "https://app.dcgmanagements.workers.dev",
     // el reto diario #1: el día del lanzamiento
     "DIARIO_INICIO": "",
     "VAPID_SUJETO": ""

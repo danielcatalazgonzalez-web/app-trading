@@ -22,6 +22,8 @@ export interface OpcionesToken {
   caduca?: number;        // segundos desde 1970
   proveedor?: string;
   identidades?: Record<string, string[]>;   // reclamación firebase.identities (vacía en una cuenta anónima)
+  /** email_verified: el enlace por email y Google lo traen a true; una cuenta con contraseña recién creada, a false. */
+  emailVerificado?: boolean;
   clave?: CryptoKey;
   alta?: boolean;   // por defecto el usuario ya está dado de alta
   /** auth_time (segundos): cuándo se identificó; por defecto, ahora; null, sin él. */
@@ -38,6 +40,7 @@ export async function token(opciones: OpcionesToken = {}): Promise<string> {
   const autenticadoEn = opciones.autenticadoEn === undefined ? Math.floor(Date.now() / 1000) : opciones.autenticadoEn;
   return new SignJWT({
     firebase: { sign_in_provider: proveedor, identities: opciones.identidades ?? {} },
+    ...(opciones.emailVerificado === undefined ? {} : { email_verified: opciones.emailVerificado }),
     ...(autenticadoEn === null ? {} : { auth_time: autenticadoEn }),
   })
     .setProtectedHeader({ alg: "RS256", kid: "clave-prueba" })

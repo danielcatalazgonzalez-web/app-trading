@@ -56,7 +56,8 @@ export default {
       if (!datos.success) return json({ error: "Petición no válida", codigo: "peticion" }, 400);
       const { sub, proveedor, email, autenticadoEn } = datos.data;
       const token = await new SignJWT({
-        firebase: { sign_in_provider: proveedor }, ...(email ? { email } : {}),
+        // como el enlace por email de Firebase, que deja el email verificado (src/auth.ts lo exige)
+        firebase: { sign_in_provider: proveedor }, ...(email ? { email, email_verified: true } : {}),
         auth_time: autenticadoEn ?? Math.floor(Date.now() / 1000),
       })
         .setProtectedHeader({ alg: "RS256", kid: "local" })
