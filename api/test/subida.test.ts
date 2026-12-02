@@ -246,6 +246,13 @@ describe("subir el catálogo (reanudable, con el presupuesto del día)", () => {
     expect(orden).toEqual([`r2 antes/${activos.sub02[7].id}.json.gz`]);
   });
 
+  it("con la base de producción recién creada (sin tablas), la comprobación lo dice en vez de caerse", async () => {
+    const vacia = {
+      prepare: (sql: string) => ({ first: async () => (sql.includes("sqlite_master") ? null : { n: 0 }), all: async () => { throw new Error("no such table: setups"); } }),
+    } as unknown as Parameters<typeof problemasCatalogoRemoto>[0];
+    expect(await problemasCatalogoRemoto(vacia, { sub01: 450 })).toEqual(["La base de producción está sin migrar ni cargar: aún no se ha hecho ninguna subida"]);
+  });
+
   it("se niega si lo apuntado es de otra base, otro bucket u otro catálogo de la fábrica", async () => {
     const apunte = { valor: { ...apunteNuevo(), destino: "c/b/setups-entrenamiento", lotes: { sub01: "lote-1", sub02: "lote-1" }, completa: true } };
     const subidos = new Set(todasLasClaves());

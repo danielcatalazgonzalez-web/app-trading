@@ -23,7 +23,7 @@
       "binding": "DB",
       "database_name": "entrenamiento",
       // creada con `wrangler d1 create entrenamiento --jurisdiction eu`
-      "database_id": "",
+      "database_id": "81198b72-48bd-40d3-bfde-9c83f46f7cd3",
       "migrations_dir": "migraciones"
     }
   ],
