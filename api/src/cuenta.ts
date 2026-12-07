@@ -37,11 +37,12 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
   ).bind(invitado.id, usuario.id).first<{ n: number }>();
   await env.DB.batch([
     // el reto diario que jugó con las dos cuentas cuenta una vez en «lo que hicieron todos» (revisión final de la
-    // auditoría del 2026-11-04): se resta la respuesta del invitado que se borra justo después
+    // auditoría del 2026-11-04): se resta la respuesta del invitado que se borra justo después. CROSS JOIN: sus
+    // respuestas primero y después la sesión de cada una, como en el borrado (sentenciasBorrarUsuarios)
     env.DB.prepare(`UPDATE retos_diarios_setups SET jugadores = jugadores - 1,
                       entraron = entraron - (SELECT COUNT(*) FROM respuestas r WHERE r.usuario = ?1 AND r.setup = retos_diarios_setups.setup
                                                                                 AND r.decision = 'entraria')
-                    WHERE setup IN (SELECT r.setup FROM respuestas r JOIN sesiones s ON s.id = r.sesion
+                    WHERE setup IN (SELECT r.setup FROM respuestas r CROSS JOIN sesiones s ON s.id = r.sesion
                                     WHERE r.usuario = ?1 AND s.tipo = 'diario' AND r.setup IN (SELECT setup FROM respuestas WHERE usuario = ?2))`)
       .bind(invitado.id, usuario.id),
     env.DB.prepare("UPDATE respuestas SET usuario = ?2, puntua = 0 WHERE usuario = ?1 AND setup NOT IN (SELECT setup FROM respuestas WHERE usuario = ?2)")
@@ -120,12 +121,14 @@ export function sentenciasBorrarUsuarios(env: Env, ids: string[], ahora: number,
        participantes = participantes - (SELECT COUNT(*) FROM semanal_participantes p WHERE p.semana = semanales.semana AND p.usuario IN (${suyos}) AND p.contestados > 0),
        terminados = terminados - (SELECT COUNT(*) FROM semanal_participantes p WHERE p.semana = semanales.semana AND p.usuario IN (${suyos}) AND p.contestados >= ${SETUPS_SEMANAL})
      WHERE cerrado IS NULL`),
+    // CROSS JOIN: primero sus respuestas (por usuario y setup) y después la sesión de cada una. Sin el índice de
+    // respuestas por setup (0017), SQLite prefería empezar por las sesiones del reto diario de todo el mundo
     `${x} UPDATE retos_diarios_setups SET
-       jugadores = jugadores - (SELECT COUNT(*) FROM respuestas r JOIN sesiones s ON s.id = r.sesion
+       jugadores = jugadores - (SELECT COUNT(*) FROM respuestas r CROSS JOIN sesiones s ON s.id = r.sesion
                                 WHERE s.tipo = 'diario' AND r.setup = retos_diarios_setups.setup AND r.usuario IN (${suyos})),
-       entraron = entraron - (SELECT COUNT(*) FROM respuestas r JOIN sesiones s ON s.id = r.sesion
+       entraron = entraron - (SELECT COUNT(*) FROM respuestas r CROSS JOIN sesiones s ON s.id = r.sesion
                               WHERE s.tipo = 'diario' AND r.setup = retos_diarios_setups.setup AND r.usuario IN (${suyos}) AND r.decision = 'entraria')
-     WHERE setup IN (SELECT r.setup FROM respuestas r JOIN sesiones s ON s.id = r.sesion WHERE s.tipo = 'diario' AND r.usuario IN (${suyos}))`,
+     WHERE setup IN (SELECT r.setup FROM respuestas r CROSS JOIN sesiones s ON s.id = r.sesion WHERE s.tipo = 'diario' AND r.usuario IN (${suyos}))`,
     registrado(`UPDATE apodos_retenidos SET dueno = NULL WHERE dueno ${en}`),
     registrado(`INSERT INTO apodos_retenidos (normal, dueno, hasta) SELECT apodo_normal, NULL, '${hasta}' FROM usuarios
      WHERE id ${en} AND apodo_normal IS NOT NULL ON CONFLICT (normal) DO UPDATE SET dueno = NULL, hasta = excluded.hasta`),

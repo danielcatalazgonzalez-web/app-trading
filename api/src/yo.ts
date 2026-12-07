@@ -40,12 +40,16 @@ export async function leerPreferenciasCuenta(env: Env, usuario: Usuario): Promis
   return json({ preferencias: fila?.preferencias ?? null });
 }
 
-/** Guarda las preferencias tal cual (hasta 8 KB, un objeto JSON); la app las valida al leerlas. */
+/**
+ * Guarda las preferencias tal cual (hasta 8 KB, un objeto JSON); la app las valida al leerlas. Si son las mismas que ya
+ * tiene, no escribe: cada escritura cuenta para la cuota diaria de D1 (simulación de carga del 2026-12-07).
+ */
 export async function guardarPreferenciasCuenta(request: Request, env: Env, usuario: Usuario): Promise<Response> {
   exigirRegistrado(usuario);
   const datos = PeticionPreferencias.safeParse(await leerJson(request));
   if (!datos.success || !esObjetoJson(datos.data.preferencias)) throw new ErrorHttp(400, "peticion", "Preferencias no válidas");
-  await env.DB.prepare("UPDATE usuarios SET preferencias = ? WHERE id = ?").bind(datos.data.preferencias, usuario.id).run();
+  await env.DB.prepare("UPDATE usuarios SET preferencias = ?1 WHERE id = ?2 AND preferencias IS NOT ?1")
+    .bind(datos.data.preferencias, usuario.id).run();
   return new Response(null, { status: 204 });
 }
 

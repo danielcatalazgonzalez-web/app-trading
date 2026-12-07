@@ -83,9 +83,16 @@ it("hito 6: la 0005 conserva sesiones, respuestas y retos de fondeo, y admite el
                    "suscripciones_aviso", "suscripciones_recordatorio"]) expect(results.map((r) => r.name)).toContain(i);
 });
 
-it("hito 6: índices para lo que se consulta en cada partida (las estadísticas de un setup y lo jugado por sesión)", async () => {
+it("hito 6: índices para lo que se consulta en cada partida (lo jugado por sesión; el de las estadísticas de un setup lo quita la 0017)", async () => {
   const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all<{ name: string }>();
-  expect(results.map((r) => r.name)).toEqual(expect.arrayContaining(["respuestas_setup", "diarios_jugados_sesion"]));
+  expect(results.map((r) => r.name)).toContain("diarios_jugados_sesion");
+});
+
+it("0017: respuestas sin el índice por setup suelto, que ya no usa nadie y costaba una escritura más en cada respuesta", async () => {
+  const { results } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'respuestas'").all<{ name: string }>();
+  const nombres = results.map((r) => r.name);
+  expect(nombres).not.toContain("respuestas_setup");
+  expect(nombres).toEqual(expect.arrayContaining(["respuestas_usuario_fecha", "respuestas_usuario_setup", "respuestas_pendientes"]));
 });
 
 const columnasDe = async (tabla: string) => (await env.DB.prepare(`PRAGMA table_info(${tabla})`).all<{ name: string }>()).results.map((c) => c.name);
@@ -143,7 +150,8 @@ it("hito 8: la 0007 conserva usuarios, respuestas y retos de fondeo (el reto en 
 
   // el reto abierto sigue apuntando a su sesión y a su usuario, y los motivos nuevos y viejos se admiten
   const { results: indices } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all<{ name: string }>();
-  expect(indices.map((i) => i.name)).toEqual(expect.arrayContaining(["retos_fondeo_abierto", "sesiones_usuario_fecha", "respuestas_setup"]));
+  // (respuestas_setup lo quita después la 0017; los demás índices de respuestas siguen)
+  expect(indices.map((i) => i.name)).toEqual(expect.arrayContaining(["retos_fondeo_abierto", "sesiones_usuario_fecha", "respuestas_usuario_setup"]));
   await env.DB.prepare("UPDATE retos_fondeo SET motivo = 'fin_temporada', pct = 2, terminada = ? WHERE sesion = ?").bind(ahora, abierto).run();
   expect(await env.DB.prepare("SELECT motivo FROM retos_fondeo WHERE sesion = ?").bind(abierto).first()).toEqual({ motivo: "fin_temporada" });
   await expect(env.DB.prepare("UPDATE retos_fondeo SET motivo = 'otro' WHERE sesion = ?").bind(cerrado).run()).rejects.toThrow();

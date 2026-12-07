@@ -2,8 +2,8 @@ import { periodoAnterior, periodoDe } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
-  decodificarSub, fila, filaCompeticion, idPrueba, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, sembrarFilas, token,
-  vaciarTablasRangos,
+  decodificarSub, fila, filaCompeticion, idPrueba, medirFilas, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo, sembrarCompletos, sembrarFilas,
+  token, vaciarTablasRangos,
 } from "./ayudas";
 
 describe("preferencias en la cuenta", () => {
@@ -17,6 +17,18 @@ describe("preferencias en la cuenta", () => {
     expect((await pedir("PUT", "/api/yo/preferencias", { token: t, cuerpo: { preferencias: "{roto" } })).status).toBe(400);
     const inv = await token({ proveedor: "anonymous" });
     expect((await pedir("GET", "/api/yo/preferencias", { token: inv })).status).toBe(403);
+  });
+
+  // la app ya no las vuelve a mandar si no cambian (2026-12-07), pero otra pestaña, una versión vieja de la app o un
+  // móvil sin almacenamiento local sí podrían: guardarlas iguales no gasta escrituras de D1
+  it("guardar otra vez las mismas no escribe nada en la base", async () => {
+    const t = await token();
+    const preferencias = '{"modo":"oscuro"}';
+    expect((await pedir("PUT", "/api/yo/preferencias", { token: t, cuerpo: { preferencias } })).status).toBe(204);
+    const m = medirFilas();
+    expect((await pedir("PUT", "/api/yo/preferencias", { token: t, cuerpo: { preferencias }, entorno: { DB: m.db } })).status).toBe(204);
+    expect(m.escritas()).toBe(0);
+    expect(await (await pedir("GET", "/api/yo/preferencias", { token: t })).json()).toEqual({ preferencias });
   });
 });
 

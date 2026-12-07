@@ -2,7 +2,11 @@
  * Puntuar en la API (spec del hito 8, §4.1 a §4.3, §10 y §11, y spec del 2026-10-29, §4.2 y §4.3): cada respuesta de
  * examen revelada de un registrado es una partida de Glicko-2 contra el setup, solo la primera de cada setup y en el
  * orden en que se dieron, `(creada, id)`, también las «sin_respuesta» de un examen cerrado antes de tiempo (partidas
- * perdidas); las de Entrenar, el fondeo y el reto diario se guardan como «no puntúa». Un solo
+ * perdidas); las de Entrenar, el fondeo y el reto diario se guardan como «no puntúa» (las de Entrenar y el fondeo, ya
+ * al responder: se revelan en el acto y nunca puntúan, y así no pasan por el índice de pendientes, que eran 3 escrituras
+ * más cada una; simulación de carga del 2026-12-07). Se acepta un caso que no puede darse sin cambiar el catálogo de
+ * grupo: si un setup con una respuesta de examen o del torneo ya revelada pero aún sin puntuar saliera después en
+ * Entrenar o el fondeo, esa respuesta nueva le quitaría la vez a la vieja. Un solo
  * camino, `puntuarPendientes`, que llaman el entrenamiento y el fondeo al responder, el cierre del examen, la 5.ª del
  * reto diario y «Tu rango»; así lo pendiente se resuelve en la primera de ellas. Cada llamada hace una lectura de las
  * pendientes, un lote de lecturas (el usuario, sus setups, cuáles ya no puntúan y su mes), juega en memoria y escribe en

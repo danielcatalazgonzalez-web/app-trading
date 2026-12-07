@@ -2,7 +2,9 @@
  * Simulación de carga con jugadores ficticios (2026-12-07). Solo contra el servidor LOCAL
  * (`npm run dev:local -w @app/api`), que dice en cada respuesta lo que gastó de D1 y R2 (src/medir-local.ts): nunca
  * toca producción ni Firebase. Los recorridos imitan las peticiones que hace la app de verdad (grabadas con el
- * navegador el mismo día: al abrir cada pantalla, `GET /api/yo` y, si hay cuenta, `PUT /api/yo/preferencias`).
+ * navegador el mismo día: al abrir cada pantalla, `GET /api/yo`). Hasta el recorte de escrituras del 2026-12-07, con
+ * cuenta también `PUT /api/yo/preferencias` en cada pantalla; desde entonces la app solo las guarda cuando cambian (y
+ * la primera vez en un dispositivo nuevo, si la cuenta no tiene).
  *
  *     npm run simular-carga -w @app/api                          # coste por jugador, tarea programada y avalancha
  *     npm run simular-carga -w @app/api -- --sin-avalancha       # solo el coste y la capacidad
@@ -178,7 +180,6 @@ async function abrirInvitadoNuevo(j: Jugador) {
 async function inicioRegistrado(j: Jugador) {
   await Promise.all(["/api/yo", "/api/yo/preferencias", "/api/yo/rango", "/api/sesiones/actual", "/api/semanal", "/api/duelos",
     `/api/diario?fecha=${hoy()}`, "/api/rankings/torneo/yo", "/api/fondeo/actual"].map((r) => j.api("GET", r)));
-  await j.guardarPreferencias();
 }
 
 async function abrirRegistradoNuevo(j: Jugador) {
@@ -186,6 +187,7 @@ async function abrirRegistradoNuevo(j: Jugador) {
   await j.api("GET", "/api/yo", undefined, [403]);
   await j.api("POST", "/api/alta", { turnstile: "local" });
   await inicioRegistrado(j);
+  await j.guardarPreferencias();   // la primera vez en este dispositivo, la cuenta aún no tiene: sube las suyas
 }
 
 type Pausa = () => Promise<void>;
@@ -202,8 +204,7 @@ async function entrenar(j: Jugador, nivel: 1 | 2, tamano: number, pausa: Pausa =
     await j.api("POST", "/api/respuestas", { sesion: datos.id, setup, decision: DECISIONES[nivel][i % 3] });
   }
   await j.api("GET", "/api/yo");
-  if (j.registrado) await j.guardarPreferencias();
-  else await j.api("GET", "/api/yo");
+  if (!j.registrado) await j.api("GET", "/api/yo");
 }
 
 /** El reto diario: 5 setups de «¿Entrarías?» y el resultado. */
@@ -216,7 +217,6 @@ async function diario(j: Jugador) {
     await j.api("GET", `/api/sesiones/${datos.sesion}/setups/${setup}/antes`);
     await j.api("POST", "/api/respuestas", { sesion: datos.sesion, setup, decision: DECISIONES[1][i % 3] });
   }
-  await j.guardarPreferencias();
   await j.api("GET", `/api/diario/${fecha}/resultado`);
 }
 
@@ -232,7 +232,6 @@ const PANTALLAS = {
 
 async function pantalla(j: Jugador, nombre: keyof typeof PANTALLAS) {
   await Promise.all(PANTALLAS[nombre].map((r) => j.api("GET", r)));
-  if (j.registrado) await j.guardarPreferencias();
 }
 
 async function elegirApodo(j: Jugador) {
@@ -269,7 +268,8 @@ async function torneoSemanal(j: Jugador) {
   const { datos: estado } = await j.api<{ semana: string }>("GET", "/api/semanal");
   const { datos } = await j.api<{ sesion: string; setups: string[]; respondidos: string[] }>("POST", "/api/semanal");
   if (datos) await contestar(j, datos.sesion, datos.setups.filter((s) => !datos.respondidos.includes(s)));
-  if (estado?.semana) await j.api("GET", `/api/semanal/${estado.semana}`);
+  // la clasificación de la semana en curso no existe hasta que se cierra: 404 a propósito (src/semanal.ts)
+  if (estado?.semana) await j.api("GET", `/api/semanal/${estado.semana}`, undefined, [404]);
 }
 
 async function retarADuelo(j: Jugador) {

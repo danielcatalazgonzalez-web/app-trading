@@ -450,7 +450,7 @@ describe("reto diario", () => {
 
 describe("invitado", () => {
   // el invitado no hace exámenes (403 solo_registrados): lo suyo es Entrenar, el fondeo y el reto, que no puntúan
-  it("no puntúa; al pasar a registrado, lo que dejó pendiente queda en «no puntúa»", async () => {
+  it("no puntúa: lo de Entrenar se guarda ya en «no puntúa» (2026-12-07) y al pasar a registrado sigue sin puntuar", async () => {
     const filas = await setups("pun12", 11_100, 3);
     const sub = crypto.randomUUID();
     const inv = await token({ sub, proveedor: "anonymous" });
@@ -460,7 +460,7 @@ describe("invitado", () => {
       expect(r.status).toBe(201);
       expect(await r.json()).not.toHaveProperty("puntuacion");
     }
-    for (const x of s.setups) expect(await respuesta(s.id, x)).toEqual({ puntua: null, puntos: null });
+    for (const x of s.setups) expect(await respuesta(s.id, x)).toEqual({ puntua: 0, puntos: null });
     const r403 = await rango(inv);
     expect(r403.status).toBe(403);
     expect(await r403.json()).toMatchObject({ codigo: "solo_registrados" });
