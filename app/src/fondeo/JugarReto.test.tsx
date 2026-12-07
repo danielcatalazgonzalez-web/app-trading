@@ -278,6 +278,24 @@ describe("jugar el reto", () => {
     expect(screen.getByText("Spread −9,68 $ (0,9 R) al cerrar")).toBeInTheDocument();
   });
 
+  it("cerrado por tiempo no hay spread exacto que cuadrar: la tarjeta del setup sigue con la estimación y los $ del riesgo (revisión final)", async () => {
+    // al 0,1 %, +0,03 R por tiempo: el saldo cambia 0,31 $ (31,26 céntimos, redondeados), 10,33 $ por R en vez de 10,42 $
+    const decidirReto = vi.fn(async () => respuesta({
+      despues: { v: 1, id: "s7", velas: {}, direccion: "compra", resultado: { r: 0.03, toca: "tiempo", minutos: 240 } },
+      r: 0.03, cambio: 31, riesgo: 0.1, reto: retoDePrueba({ saldo: 1_042_031, respondidos: 31, hoy: 4, setupActual: "s8" }),
+    }));
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    const dato = (nombre: string) => screen.getByText(nombre, { selector: "dt" }).nextElementSibling as HTMLElement;
+    await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
+    await userEvent.keyboard("{ArrowLeft}".repeat(18));   // de 1 % a 0,1 %
+    expect(dato("Objetivo")).toHaveTextContent("+13 $ (+1,2 R)");   // 1,2 × 10,42 $
+    await userEvent.keyboard("{Enter}");
+    const tarjeta = (await screen.findByText(/^Se cerró al agotarse el tiempo/)).closest("section")!;
+    expect(within(tarjeta).queryByText(/Incluye el spread/)).not.toBeInTheDocument();
+    expect(screen.getByText("Spread ≈ −0,74 $ (0,07 R) al cerrar")).toBeInTheDocument();
+    expect(dato("Objetivo")).toHaveTextContent("+13 $ (+1,2 R)");   // con los 10,33 $ del cambio saldrían +12 $
+  });
+
   it("si falla el servidor o un límite, no dice «no hay conexión»", async () => {
     const limite = "Has respondido muchos setups seguidos: espera un minuto";
     const decidirReto = vi.fn().mockRejectedValueOnce(new ErrorApi(429, "limite_minuto", limite))

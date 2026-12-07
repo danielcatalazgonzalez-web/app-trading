@@ -212,11 +212,12 @@ export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
   // Lo que vale 1 R con el riesgo elegido (o, tras decidir, con el que se guardó), del saldo antes de esta decisión.
   const enJuego = ((respuesta?.riesgo ?? riesgo) * reto.saldo) / 100;   // céntimos
   const previsto = respuesta ? null : { stop: Math.round(enJuego), objetivo: Math.round(enJuego * antes.ratio) };
-  // Revelado el resultado, la tarjeta del setup pasa al spread exacto (antes, la estimación con «≈») y, si se entró, a los
-  // $ de 1 R del cambio del saldo, como la del resultado y el repaso: así su spread cuadra al céntimo con «Incluye el
-  // spread» (el riesgo × el saldo se desvía del cambio, redondeado al céntimo). Con r = 0 esos $ no se saben (son 0).
+  // Revelado el resultado, la tarjeta del setup pasa al spread exacto (antes, la estimación con «≈»). Si la del resultado
+  // dice «Incluye el spread», también a sus $ de 1 R, los del cambio del saldo, como el repaso: el riesgo por el saldo se
+  // desvía de ese cambio, redondeado al céntimo, y el spread salía a veces un céntimo distinto. Sin esa línea no hay nada
+  // que cuadrar, y con el r pequeño de un cierre por tiempo esos $ (cambio ÷ r) moverían el stop y el objetivo sin motivo.
   const revelado = !!vista && revelacion.revelado;
-  const porR = revelado && dolares ? dolares : enJuego / 100;
+  const porR = revelado && vista?.spread != null && dolares ? dolares : enJuego / 100;
 
   return (
     <>
