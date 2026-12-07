@@ -27,7 +27,8 @@ describe("huecos", () => {
   });
 
   it("huecosPendientes lista los que siguen entre corchetes", () => {
-    expect(huecosPendientes()).toEqual(Object.keys(HUECOS).filter((k) => k !== "diasCopias"));
+    // dominio, fecha, ubicación y transferencias se rellenaron el 2026-12-07; quedan los datos del titular
+    expect(huecosPendientes()).toEqual(["titular", "nif", "domicilio", "email", "nombreApp", "tribunal"]);
     expect(HUECOS.nif).toBe("[NIF]");
   });
 });
@@ -91,7 +92,7 @@ describe("páginas legales", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Privacidad" })).toBeInTheDocument();
     const email = screen.getAllByText("[EMAIL]");
     expect(email[0].tagName).toBe("MARK");
-    expect(screen.getByText(/Última actualización/)).toHaveTextContent("[FECHA DE ACTUALIZACIÓN]");
+    expect(screen.getByText(/Última actualización/)).toHaveTextContent(HUECOS.actualizada);
   });
 
   it("/legal/otra es NoEncontrado", async () => {

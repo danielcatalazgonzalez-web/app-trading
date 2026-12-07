@@ -54,3 +54,31 @@ describe("Google de mentira: registro y cuentas por email (solo local)", () => {
     expect(r.status).toBe(404);
   });
 });
+
+describe("medidas de la simulación de carga (solo local)", () => {
+  const numero = (r: Response, nombre: string) => Number(r.headers.get(`x-medida-${nombre}`));
+
+  it("cada respuesta de la API dice lo que gastó de D1 y R2, y /api/dev/medidas lo suma", async () => {
+    expect((await pedir("DELETE", "/api/dev/medidas", {}, local)).status).toBe(200);
+    const { token } = await (await pedir("POST", "/api/dev/token", { cuerpo: { sub: `local-${crypto.randomUUID()}` } }, local)).json() as { token: string };
+    const alta = await pedir("POST", "/api/alta", { token, cuerpo: { turnstile: "local" } }, local);
+    expect(alta.status).toBe(201);
+    expect(numero(alta, "consultas")).toBeGreaterThan(0);
+    expect(numero(alta, "escritas")).toBeGreaterThan(0);   // la fila del usuario y sus índices
+    const yo = await pedir("GET", "/api/yo", { token }, local);
+    expect(numero(yo, "leidas")).toBeGreaterThan(0);
+    for (const nombre of ["r2a", "r2b"]) expect(Number.isInteger(numero(yo, nombre))).toBe(true);
+    const total = await (await pedir("GET", "/api/dev/medidas", {}, local)).json() as Record<string, number>;
+    expect(total).toMatchObject({ peticiones: 2, pasadasTarea: 0 });   // los /api/dev/* no cuentan
+    expect(total.escritas).toBe(numero(alta, "escritas") + numero(yo, "escritas"));
+    expect(total.leidas).toBe(numero(alta, "leidas") + numero(yo, "leidas"));
+    const cero = await (await pedir("DELETE", "/api/dev/medidas", {}, local)).json() as Record<string, number>;
+    expect(cero).toEqual({ peticiones: 0, consultas: 0, leidas: 0, escritas: 0, r2A: 0, r2B: 0, pasadasTarea: 0 });
+  });
+
+  it("producción ni mide ni tiene /api/dev/medidas", async () => {
+    expect((await pedir("GET", "/api/dev/medidas", {}, produccion)).status).toBe(404);
+    const r = await pedir("GET", "/api/yo", {}, produccion);
+    expect(r.headers.get("x-medida-consultas")).toBeNull();
+  });
+});

@@ -4,12 +4,23 @@
  * Además imita las cuentas con email de Firebase (registro, entrar en una cuenta existente y olvidarla), para probar
  * el registro y la fusión (spec del hito 5, §12). Producción usa src/indice.ts, que no importa este fichero
  * (lo comprueba test/entradas.test.ts).
+ *
+ * Para la simulación de carga (2026-12-07), cada respuesta de la API lleva en cabeceras `x-medida-*` lo que gastó de
+ * D1 y R2 (src/medir-local.ts), y `GET /api/dev/medidas` da el total desde el arranque o desde el último
+ * `DELETE /api/dev/medidas` (peticiones, consultas, filas leídas y escritas, R2 y pasadas de la tarea programada).
  */
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { z } from "zod";
 import { crearApp } from "./app";
 import type { Env } from "./env";
 import { json, leerJson } from "./http";
+import { conMedidas, medidasVacias, medirD1, medirR2 } from "./medir-local";
+
+/** Lo gastado desde el arranque (o desde el último DELETE /api/dev/medidas), con la tarea programada incluida. */
+let total = medidasVacias();
+let pasadasTarea = 0;
+const medido = (env: Env, destinos: ReturnType<typeof medidasVacias>[]): Env =>
+  ({ ...env, DB: medirD1(env.DB, destinos), SETUPS: medirR2(env.SETUPS, destinos) });
 
 const PeticionPase = z.strictObject({
   sub: z.string().regex(/^[a-z0-9-]{8,64}$/),
@@ -83,11 +94,22 @@ export default {
       await env.SETUPS.put(await claveCuenta(peticion.email), peticion.sub);
       return json({ sub: peticion.sub, existente: false });
     }
-    return app.fetch!(request, env, ctx);
+    if (pathname === "/api/dev/medidas" && (request.method === "GET" || request.method === "DELETE")) {
+      if (request.method === "DELETE") {
+        total = medidasVacias();
+        pasadasTarea = 0;
+      }
+      return json({ ...total, pasadasTarea });
+    }
+    const esta = medidasVacias();
+    esta.peticiones = 1;
+    total.peticiones++;
+    return conMedidas(await app.fetch!(request, medido(env, [esta, total]), ctx), esta);
   },
   // la tarea programada, como en producción (en local se lanza a mano con «wrangler dev --test-scheduled»)
   async scheduled(controller, env, ctx) {
     const { app } = await preparar();
-    await app.scheduled!(controller, env, ctx);
+    pasadasTarea++;
+    await app.scheduled!(controller, medido(env, [total]), ctx);
   },
 } satisfies ExportedHandler<Env>;
