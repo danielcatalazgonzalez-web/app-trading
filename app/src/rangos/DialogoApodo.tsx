@@ -45,14 +45,15 @@ function Campo({ privacidad, onGuardado }: { privacidad?: Privacidad | null; onG
   const [pedida, setPedida] = useState<Privacidad | "cargando" | "error">("cargando");
   const [intento, setIntento] = useState(0);
 
+  // sin `onGuardado` en las dependencias, a propósito (solo llama a setters estables): con él, se pediría en cada render
   useEffect(() => {
     if (privacidad) return;
     let vivo = true;
     setPedida("cargando");
     cliente.privacidad().then((p) => {
       if (!vivo) return;
-      // ya con apodo (elegido en la otra tarjeta, o no llegó lo de después de guardarlo), no hay nada que elegir: la
-      // ventanita es para el primero. Quien la abrió se pone al día, como al guardar, y se cierra.
+      // ya con apodo (elegido en otra pestaña u otro dispositivo, o no llegó lo de después de guardarlo), no hay nada que
+      // elegir: la ventanita es para el primero. Quien la abrió se pone al día, como al guardar, y se cierra.
       if (p.apodo !== null) onGuardado(p);
       else setPedida(p);
     }).catch(() => vivo && setPedida("error"));

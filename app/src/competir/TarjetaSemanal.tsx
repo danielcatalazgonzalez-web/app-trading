@@ -5,6 +5,7 @@ import { ErrorApi } from "../api/cliente";
 import type { EstadoSemanal } from "../api/tipos";
 import { BotonEnlace } from "../componentes/Boton";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
+import { alGuardarApodo } from "../rangos/apodoGuardado";
 import { DialogoApodo } from "../rangos/DialogoApodo";
 import { T } from "../textos";
 import { formatearQueda } from "./formato";
@@ -31,6 +32,10 @@ export function TarjetaSemanal() {
       vivo = false;
     };
   }, [cliente, cuenta.anonimo, intento]);
+
+  // el apodo guardado en otra tarjeta de la pantalla (los duelos, en Competir): el torneo se pide otra vez, como al
+  // guardarlo aquí, y sale «Empezar» sin tocar el aviso (revisión final)
+  useEffect(() => alGuardarApodo(() => setIntento((i) => i + 1)), []);
 
   if (cuenta.anonimo || !estado) return null;
   return (

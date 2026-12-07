@@ -6,6 +6,7 @@ import type { FilaDuelo } from "../api/tipos";
 import { Boton } from "../componentes/Boton";
 import { useAvisar } from "../componentes/Avisos";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
+import { alGuardarApodo } from "../rangos/apodoGuardado";
 import { DialogoApodo } from "../rangos/DialogoApodo";
 import { T } from "../textos";
 import { compartirEnlace } from "./compartirEnlace";
@@ -39,6 +40,9 @@ export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boo
       vivo = false;
     };
   }, [cliente, cuenta.anonimo]);
+
+  // el apodo guardado en otra tarjeta de la pantalla (el torneo, en Competir): el aviso se va, como al guardarlo aquí
+  useEffect(() => alGuardarApodo(() => setSinApodo(false)), []);
 
   async function retar() {
     setCreando(true);
