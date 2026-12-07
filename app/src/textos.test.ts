@@ -53,8 +53,8 @@ describe("al partir la línea, lo que va junto no se separa (espacio que no se p
   });
 
   it("en el resultado del reto diario, el % va con su cifra: «El 100 % entró» y «Entró el 100 %» (revisión final)", () => {
-    expect(T.diario.entro(100)).toBe("El 100 % entró");
-    expect(T.diario.entroEl(100)).toBe("Entró el 100 %");
+    expect(T.diario.entro(100)).toBe("El 100\u00a0% entró");
+    expect(T.diario.entroEl(100)).toBe("Entró el 100\u00a0%");
   });
 
   it("los porcentajes fijos del reto y del veredicto", () => {
