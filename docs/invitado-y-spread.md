@@ -17,7 +17,9 @@ aparte (la carpeta principal se quedó en main por la subida nocturna). Sin migr
   come más de medio stop, lo cambian por otro y ese setup no vuelve a salir en ninguna. Al móvil no llega ninguna cifra
   nueva. Cuesta unas 32 lecturas de R2 por examen nuevo y 10 u 11 por duelo; en D1, lo mismo que antes.
 
-Pruebas, al final: PENDIENTE.
+Pruebas, al final: núcleo 308, API 580 (eran 551) y app 777 (eran 764), todas bien; e2e: 173 bien y 13 omitidas (las de
+solo móvil o solo portátil), ninguna falla, en las dos vueltas (antes y después de la última tanda de arreglos). Cada
+arreglo tuvo su implementador y su revisor, y al final un revisor de toda la rama.
 
 ## Lo que cuesta una visita que solo mira la bienvenida
 
@@ -87,34 +89,68 @@ Cada una, con lo que cuesta si no te gusta.
    gusta: quien abre el panel y se va sin registrarse deja un invitado, como antes (pero ya solo él).
 2. **Quien ya eligió en este dispositivo arranca como siempre**, al abrir: con la bienvenida vista o la cuenta preparada
    no hay nada que esperar.
-3. **Un caso raro cambia.** Un navegador que conserva la sesión de Firebase pero ha perdido lo demás que guarda la app se
-   queda en la bienvenida hasta que toca algo. «Entrar sin cuenta» recupera ese mismo invitado.
-4. **Las visitas del día (la medición del hito 11) ya solo cuentan a quien hace algo**: cada visita se apuntaba con el
+3. **«Entrando…» dura lo que tarda crear el invitado.** En producción, tras el toque: poner en marcha Firebase, la entrada
+   anónima, Turnstile y el alta. En un móvil serán seguramente un par de segundos; antes era casi al momento, porque todo
+   eso se hacía al abrir. Solo se ha medido en local, donde no hay Firebase ni Turnstile. Si se nota mucho, se puede
+   precalentar Firebase y Turnstile al marcar la casilla de la edad, sin crear nada.
+4. **Un caso raro cambia.** Un navegador que conserva la sesión de Firebase pero ha perdido lo demás que guarda la app se
+   queda en la bienvenida hasta que toca algo. Al tocar, recupera esa misma cuenta, la de invitado o la registrada. Si era
+   registrada y se tocó «Entrar», la app vuelve a donde iba con el panel aún abierto encima: basta con cerrarlo.
+5. **Las visitas del día (la medición del hito 11) ya solo cuentan a quien hace algo**: cada visita se apuntaba con el
    primer `GET /api/yo`. Si las cifras bajan, no es menos tráfico: es que los curiosos ya no se apuntan.
-5. **«El torneo» es el torneo semanal.** El Competitivo (el reto de fondeo de 500 setups por jugador) no se filtra:
+6. **«El torneo» es el torneo semanal.** El Competitivo (el reto de fondeo de 500 setups por jugador) no se filtra:
    miraría unos 750 resultados de golpe al inscribirse, demasiado para una petición del plan gratuito. Ahí el spread ya
    se ve antes de decidir (arreglo 1a) y el riesgo lo elige el jugador. Entrenar y el fondeo libre tampoco se filtran: no
    son competiciones.
-6. **El umbral es «más de 0,5 R»** (justo 0,5 vale), el mismo «más de medio stop» del aviso ámbar de la tarjeta.
-7. **El coste sale del resultado, exacto**: si algún lado tocó el stop, lo que perdió de más que −1 R; si los dos
+7. **El umbral es «más de 0,5 R»** (justo 0,5 vale), medido con el stop real. La tarjeta, antes de decidir, calcula su
+   aviso ámbar con el stop que ve, que va multiplicado por el factor secreto (es la estimación con «≈»). Por eso en una
+   competición todavía puede salir el aviso en algún setup de hasta unos 0,6 R reales.
+8. **El coste sale del resultado, exacto**: si algún lado tocó el stop, lo que perdió de más que −1 R; si los dos
    acabaron por tiempo, la mitad de lo que suman. Comprobado con 237 setups contra la fábrica. Vale igual para Bitcoin y
-   Ethereum. Para no gastar CPU (10 ms por petición en el plan gratuito), se lee solo el final del fichero, donde van los
-   resultados: un tercio del coste de leerlo entero.
-8. **Los descartados se queman**: no salen nunca y no se vuelven a mirar. En el reto diario puede quedar uno quemado
+   Ethereum. Para no gastar CPU (10 ms por petición en el plan gratuito), el fichero se descomprime entero, pero solo se
+   interpreta el final, donde van los resultados: un tercio del coste de leerlo todo.
+9. **Los descartados se queman**: no salen nunca y no se vuelven a mirar. En el reto diario puede quedar uno quemado
    detrás de otros libres de su activo; no deja ver el futuro de nadie, porque nunca se enseña.
-9. **Topes de lecturas**: 15 por reto diario, 40 por torneo y el doble del tamaño en duelos y exámenes. Con estas
+10. **Topes de lecturas**: 15 por reto diario, 40 por torneo, 20 por duelo y, en el examen, el doble de lo que busca en cada
+   tanda (primero los difíciles y después los medios: unas 32 lecturas de normal, 120 en el peor caso). Con estas
    proporciones no se tocan. Si se tocaran, ese reto o ese torneo no se crea en ese intento (el siguiente sigue sin releer
    lo ya mirado); un duelo o un examen da el «no quedan setups» de siempre.
-10. **Lo poco que deja intuir.** Saber que en las competiciones el spread nunca pasa de medio stop acota un poco el factor
+11. **Lo poco que deja intuir.** Saber que en las competiciones el spread nunca pasa de medio stop acota un poco el factor
     secreto del stop en los setups de stop muy pequeño. Es poco y solo en los que están al límite; la cifra exacta sigue
     sin salir del servidor.
-11. **Un riesgo que se mide al publicar.** Cloudflare cuenta las lecturas de R2 como subpeticiones. En el plan gratuito da
+12. **Un resultado roto no frena nada.** Si el fichero de un setup no se puede leer (el comprimido roto o el JSON mal), cuenta
+    como descartado y se apunta en el registro; en el reto y en el torneo, además, se quema. Sin esto, un solo fichero roto
+    pararía el reto de todos: cada intento elegiría el mismo. En duelos y exámenes solo se salta (si vuelve a salir, se
+    vuelve a apuntar).
+13. **La tarea programada también lee solo el final** de los resultados al cerrar el torneo y los duelos caducados. Así la
+    primera pasada de cada semana, que puede preparar el torneo nuevo, cerrar el anterior y preparar el reto del día,
+    queda holgada por debajo de los 10 ms de CPU.
+14. **Un riesgo que se mide al publicar.** Cloudflare cuenta las lecturas de R2 como subpeticiones. En el plan gratuito da
     50 por petición y, aparte, 1.000 «a servicios internos», y no dice en cuál caen las de R2 (lo normal es que en las
     1.000). Si cayeran en las 50, un examen con mala suerte (unas 37 lecturas o más) fallaría. Se verá en la beta.
 
 ## Lo que queda para más adelante
 
-PENDIENTE (lo que el revisor final deje para después).
+Lo vieron los revisores y no hace falta antes de compartir la app (detalle en el plan y en el historial de la rama):
+
+- **En la beta, medir** el tiempo de CPU de montar un examen y de la primera pasada de la tarea programada de cada lunes, y
+  si las lecturas de R2 cuentan en el tope de 50 subpeticiones (decisión 14).
+- **El examen de quien juega muchos**: los setups con el spread alto nunca se sirven ni cuentan como vistos, así que a quien
+  agota los difíciles le van quedando sobre todo esos, y cada examen nuevo lee más (hacia 60 + 32). El arreglo de verdad es
+  recordar cuáles son altos: con el punto 1c del informe (que la fábrica los descarte, si algún día se regenera el
+  catálogo) o con una marca en la base (necesitaría una migración).
+- **El Competitivo** sin filtrar (decisión 6): la misma vía, el 1c.
+- **Precalentar Firebase y Turnstile** al marcar la edad, si «Entrando…» se hace largo en producción (decisión 3).
+- **Turnstile con el panel de registro abierto.** Si Cloudflare pide un toque justo entonces (casi nunca: solo cuando
+  sospecha), la casilla ya sale por encima del panel y se puede tocar, pero con teclado o lector de pantalla no se llega a
+  ella mientras el panel siga abierto. Se recupera: al caducar sale «Reintentar», que la vuelve a pedir sin el panel. El
+  arreglo sería meter la casilla dentro del panel abierto. Conviene probarlo en un móvil (393×852) con la clave de prueba de
+  Cloudflare que siempre pide toque (`3x00000000000000000000FF`).
+- **Las respuestas de juego** (Entrenar, el fondeo, el reto, el torneo, los duelos y el examen) siguen leyendo el resultado
+  entero y fallarían con un fichero roto (solo esa petición, como hasta ahora).
+- Detalles de pruebas: una de dos retos creándose a la vez con un setup alto, y una copia repetida de un acceso de prueba
+  en `Cuenta.test.tsx`.
+- Del informe de la prueba en el navegador, los puntos 9 a 15.
 
 ## Cómo repetir las medidas
 

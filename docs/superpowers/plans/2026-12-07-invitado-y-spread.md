@@ -234,3 +234,28 @@ firma vieja: `api/test/reserva-diario.test.ts`, …).
 - Resumen para Daniel en `docs/invitado-y-spread.md` (qué cambia, medidas, capturas, decisiones) y enlace desde
   `docs/simulacion-en-navegador.md`.
 - Revisor final de toda la rama; batería completa y e2e desde la copia aparte; base local devuelta byte a byte.
+
+## Resultado (2026-12-08)
+
+- **Commits:** 87f22a6 (plan), 4c27c90 (Task 1, arreglo 8), 722dc3a (Task 2, arreglo 1b), ef40c84 (capturas), 778c6ec
+  (resumen), 6468df7 y 68fe8c2 (tanda de arreglos de la revisión final), y el del resumen final.
+- **Revisiones:** cada tarea, aprobada por su revisor sin críticos ni importantes. Revisión final de toda la rama: «con
+  arreglos» (tres importantes: un «después» ilegible atascaba el reto y el torneo; la CPU de la pasada del lunes; Turnstile
+  debajo de la hoja de registro en el móvil), resueltos en una sola tanda y comprobados en una revisión acotada.
+- **Pruebas:** núcleo 308, API 580, app 777; e2e 173 bien y 13 omitidas, dos vueltas sin fallos.
+- **Medidas:** la visita que solo mira la bienvenida pasa de 3 peticiones, una entrada anónima y 11 filas escritas a 0; quien
+  entra gasta lo mismo que antes (12 filas). El examen nuevo pasa de 0 a 31-36 lecturas de R2 y el duelo de 0 a 10-11, con
+  el mismo coste de D1. Detalle en `docs/invitado-y-spread.md`.
+- **Decisiones del controlador:**
+  - Tareas 1 y 2 en paralelo en la misma copia (no comparten ficheros).
+  - «El torneo» del punto 1b es el torneo semanal; el Competitivo no se filtra (unos 750 ficheros al inscribirse).
+  - La puerta del arranque se abre al montar con `cuentaYaPreparada() || bienvenidaVista()` (o al reintentar).
+  - El panel de registro prepara la cuenta al abrirse (la ventana de Google tiene que salir del mismo toque).
+  - Un «después» que falta no se descarta; uno ilegible sí (y se quema en el reto y el torneo).
+  - Las lecturas de R2 por enlace cuentan en las 1.000 «a servicios internos» del plan gratuito, no en las 50: a medir en
+    la beta.
+  - Precalentar Firebase y Turnstile al marcar la edad, para más adelante.
+- **Aparcado** (en «Lo que queda para más adelante» del resumen): Turnstile con el panel abierto para teclado y lector de
+  pantalla; el examen de quien juega mucho lee cada vez más (recordar los altos: 1c o una marca); las respuestas de juego
+  aún leen el «después» entero; detalles de pruebas (concurrencia con un alto, un acceso de prueba repetido, el espía de
+  `console.error` sin `afterEach` en `diario.test.ts`).

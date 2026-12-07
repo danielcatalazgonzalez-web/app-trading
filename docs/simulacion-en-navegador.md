@@ -284,7 +284,8 @@ se medirá al publicar.
 
 - **Antes de publicar**, porque son pequeños y es lo que más confunde: 1a, 2, 3, 4, 5, 6 y 7. Caben en una sesión,
   con sus pruebas. **Hechos el 2026-12-07**, con capturas de antes y después: [arreglos-en-navegador.md](arreglos-en-navegador.md).
-- **Antes de compartirla en grupos grandes**: 8 y 1b.
+- **Antes de compartirla en grupos grandes**: 8 y 1b. **Hechos el 2026-12-07**, con medidas de antes y después:
+  [invitado-y-spread.md](invitado-y-spread.md).
 - **Cuando haya hueco**: del 9 al 15.
 
 ## Cómo repetirla
