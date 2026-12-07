@@ -53,8 +53,7 @@ export const clienteQuieto: Cliente = {
 /**
  * Pinta la app en una ruta, con un router en memoria y una cuenta de prueba (la cuenta se prepara al momento). Para
  * llegar con estado de ruta, como desde otra pantalla: `{ pathname, state }`.
- */
-/**
+ *
  * `bienvenida: true` deja ver la bienvenida como la primera vez, en un dispositivo nuevo (la app se pinta al momento como
  * invitado nuevo). Si no, es un dispositivo que ya usa la app: la bienvenida vista y la cuenta preparada, sin «yo»
  * guardado, así que la app espera al de la API antes de pintar y cada prueba ve su pantalla con la cuenta de verdad.

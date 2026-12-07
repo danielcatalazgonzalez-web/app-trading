@@ -52,6 +52,11 @@ describe("al partir la línea, lo que va junto no se separa (espacio que no se p
     expect(T.competir.deCompetitivo("sept-oct 2026", 3, 41)).toBe("Competitivo · temporada sept-oct 2026 · 3.º\u00a0de\u00a041");
   });
 
+  it("en el resultado del reto diario, el % va con su cifra: «El 100 % entró» y «Entró el 100 %» (revisión final)", () => {
+    expect(T.diario.entro(100)).toBe("El 100 % entró");
+    expect(T.diario.entroEl(100)).toBe("Entró el 100 %");
+  });
+
   it("los porcentajes fijos del reto y del veredicto", () => {
     // el valor p no es «la probabilidad de que sea suerte» (auditoría del 2026-11-04, §6.2)
     expect(T.veredicto.menosDeUno).toBe("menos de 1 de cada 100 veces");
