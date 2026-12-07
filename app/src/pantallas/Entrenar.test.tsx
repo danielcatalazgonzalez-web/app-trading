@@ -255,4 +255,35 @@ describe("Entrenar en modo examen", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/^No quedan setups suficientes para un examen/);
     expect(screen.getByRole("alert")).not.toHaveTextContent(/filtros/);
   });
+
+  it("el error del examen no sigue en Entrenar al volver: abre en Entrenamiento, con su contador y sin «Filtros muy estrechos» (revisión final)", async () => {
+    // «Haz un examen» → «Empezar examen de 30» → 422 → Inicio → Entrenar: el error del motor sobrevive a la navegación
+    const { router } = renderizar({ pathname: "/entrenar", state: { modo: "examen" } }, {
+      cliente: { crearSesion: async () => { throw new ErrorApi(422, "sin_setups", "…"); } },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Empezar examen de 30" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^No quedan setups suficientes para un examen/);
+    await act(() => router.navigate("/"));
+    await act(() => router.navigate("/entrenar"));
+    expect(await screen.findByText("Unos 40 setups cumplen estos filtros")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Entrenamiento/ })).toBeChecked();
+    expect(screen.queryByRole("heading", { name: "Filtros muy estrechos" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("cada aviso de error sale solo en el modo que lo dio: al cambiar de modo, el del otro no se ve (revisión final)", async () => {
+    const crearSesion = vi.fn()
+      .mockRejectedValueOnce(new ErrorApi(422, "sin_setups", "…"))        // en Entrenamiento: los filtros
+      .mockRejectedValueOnce(new ErrorApi(409, "examen_abierto", "…"));   // en Examen: ya hay uno a medias
+    renderizar("/entrenar", { cliente: { crearSesion } });
+    await userEvent.click(await botonEmpezar());
+    expect(await screen.findByRole("heading", { name: "Filtros muy estrechos" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: /^Examen/ }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();   // ni «No quedan setups suficientes para un examen»
+    await userEvent.click(screen.getByRole("button", { name: "Empezar examen de 30" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ya tienes un examen a medias: síguelo desde Inicio antes de empezar otro.");
+    await userEvent.click(screen.getByRole("radio", { name: /^Entrenamiento/ }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Filtros muy estrechos" })).not.toBeInTheDocument();
+  });
 });

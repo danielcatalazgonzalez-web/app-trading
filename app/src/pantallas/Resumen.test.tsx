@@ -2,6 +2,7 @@ import { type EntradaCatalogo, type SetupAntes, construirResumen } from "@app/nu
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ErrorApi } from "../api/cliente";
 import type { ResultadoSetup } from "../api/tipos";
 import { renderizar, botonEmpezar } from "../test/renderizar";
 
@@ -139,5 +140,17 @@ describe("la tarjeta de la sesión en el resumen (spec del 2026-10-29, §4.6)", 
     await jugar([/^Dudo/, /^Dudo/]);
     expect(screen.queryByRole("button", { name: "Compartir tarjeta" })).not.toBeInTheDocument();
     expect(tarjeta.dibujar).not.toHaveBeenCalled();
+  });
+});
+
+describe("«Otra sesión» en el resumen", () => {
+  it("si no se puede crear, Entrenar dice por qué: el error del motor es de Entrenamiento, el modo en que abre (revisión final)", async () => {
+    let creadas = 0;
+    await jugar([/^Entraría/, /^Entraría/], { crearSesion: async () => {
+      if (creadas++ > 0) throw new ErrorApi(422, "sin_setups", "Ningún setup cumple esos filtros");
+      return { id: "s1", setups: IDS };
+    } });
+    await userEvent.click(screen.getByRole("button", { name: "Otra sesión" }));
+    expect(await screen.findByRole("heading", { name: "Filtros muy estrechos" })).toBeInTheDocument();
   });
 });

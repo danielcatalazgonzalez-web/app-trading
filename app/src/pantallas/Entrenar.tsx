@@ -91,14 +91,16 @@ export function Entrenar() {
   // el invitado juega de 10 en 10 (20 y 50 llevan candado), o lo que le quede si son menos
   const tamanoElegido = invitado ? TAMANO_INVITADO : preferencias.tamano;
   const tamano = invitado ? Math.min(TAMANO_INVITADO, quedan) : preferencias.tamano;
-  const sinPrueba = invitado && (quedan === 0 || estado.limiteInvitado || estado.errorCreacion?.codigo === "limite_invitado");
+  const sinPrueba = invitado && (quedan === 0 || estado.limiteInvitado || estado.errorCreacion?.error.codigo === "limite_invitado");
   const filtrosSesion = aFiltrosSesion(f);
   const n = resumen ? contarSetups(resumen, filtrosSesion) : null;
   // con activos elegidos la API recorre solo esos (spec del hito 10, §8 bis): el aviso se calcula sobre ellos
   const totalElegidos = !resumen ? 0 : filtrosSesion.activos?.length ? contarSetups(resumen, { activos: filtrosSesion.activos }) : resumen.total;
   const nombres: Record<string, string> = resumen ? Object.fromEntries(resumen.activos.map((a) => [a.id, a.nombre])) : {};
   const masElegidos = f.dificultades.length + f.tendencias.length + f.volatilidades.length + f.sesiones.length;
-  const error = estado.errorCreacion;
+  // el error del último «empezar», solo en el modo que lo dio: el motor lo guarda hasta crear otra sesión, y uno del examen
+  // salía bajo Entrenamiento al volver (que abre en él desde el arreglo 6) o al cambiar de modo (revisión final)
+  const error = estado.errorCreacion?.tipo === modo ? estado.errorCreacion.error : null;
   const abiertas = sesionesAMedias(estado.sesion, estado.aparcadas).length;
   const panel = (id: Panel, titulo: string, disparador: ReactElement, contenido: ReactNode) => (
     <PanelDesplegable titulo={titulo} abierto={abierto === id} onCambiar={(v) => setAbierto(v ? id : null)} disparador={disparador}>

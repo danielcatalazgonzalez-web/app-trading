@@ -28,7 +28,9 @@ export interface EstadoMotor {
   sesion: SesionGuardada | null;
   aparcadas: SesionGuardada[];                      // las demás de entrenamiento a medias, para seguirlas luego
   antes: Readonly<Record<string, SetupAntes>>;     // «antes» descargados de la sesión (los que quedan por ver)
-  errorCreacion: ErrorApi | null;
+  // el último «empezar» que falló, con su modo: sobrevive a la navegación (también va del resumen a Entrenar) y Entrenar
+  // lo enseña solo en ese modo
+  errorCreacion: { tipo: SesionGuardada["tipo"]; error: ErrorApi } | null;
   limiteDia: boolean;
   limiteInvitado: boolean;                          // el invitado ya usó sus 20 setups de prueba
   examenCerrado: boolean;                           // el examen en curso ya está cerrado en el servidor (p. ej. desde otro dispositivo)
@@ -151,7 +153,7 @@ export class MotorSesion {
     const anterior = this.estado.sesion;
     const tipo = p.tipo ?? "entrenamiento";
     if (tipo === "entrenamiento" && this.estado.aparcadas.length + (aMedias(anterior) ? 1 : 0) >= MAX_SESIONES) {
-      this.emitir({ errorCreacion: new ErrorApi(0, "demasiadas_sesiones", `Ya tienes ${MAX_SESIONES} sesiones a medias`) });
+      this.emitir({ errorCreacion: { tipo, error: new ErrorApi(0, "demasiadas_sesiones", `Ya tienes ${MAX_SESIONES} sesiones a medias`) } });
       return false;
     }
     this.emitir({ fase: "creando", errorCreacion: null });
@@ -171,7 +173,7 @@ export class MotorSesion {
       return true;
     } catch (e) {
       const error = e instanceof ErrorApi ? e : new ErrorApi(0, "red", "No hay conexión con el servidor");
-      this.emitir({ fase: anterior ? faseDe(anterior) : "sin_sesion", errorCreacion: error });
+      this.emitir({ fase: anterior ? faseDe(anterior) : "sin_sesion", errorCreacion: { tipo, error } });
       return false;
     }
   }
