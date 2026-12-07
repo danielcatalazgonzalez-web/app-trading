@@ -95,4 +95,24 @@ describe("revisión del examen", () => {
     expect(screen.getByLabelText("+12 puntos")).toBeInTheDocument();
     expect(screen.getByLabelText("−3 puntos")).toBeInTheDocument();
   });
+
+  it("los puntos de cada setup del repaso llevan su unidad: «+12 pts», «−3 pts» (arreglo 3)", async () => {
+    renderizar("/examenes/e1", { cliente: { revision: async () => revision({ puntos: { aaaaaaaaaaa2: 12, aaaaaaaaaaa3: -3 } }) } });
+    const repaso = await screen.findByRole("list", { name: "Repaso" });
+    expect(within(repaso).getByLabelText("+12 puntos")).toHaveTextContent("+12 pts");
+    expect(within(repaso).getByLabelText("−3 puntos")).toHaveTextContent("−3 pts");
+  });
+
+  it("dice cuánto sacó el azar en los mismos setups: R media menos ventaja (arreglo 3)", async () => {
+    renderizar("/examenes/e1", { cliente: { revision: async () => revision({ rMedia: -0.17,
+      veredicto: { estado: "rojo", ventaja: 0.13, p: 0.3, n: 30, operaciones: 12 } }) } });
+    expect(await screen.findByText("El azar, en los mismos setups: −0,30 R por operación")).toBeInTheDocument();
+  });
+
+  it("sin ventaja (datos insuficientes), no hay línea del azar", async () => {
+    renderizar("/examenes/e1", { cliente: { revision: async () => revision({ rMedia: -0.17,
+      veredicto: { estado: "datos_insuficientes", ventaja: null, p: null, n: 5, operaciones: 1 } }) } });
+    expect(await screen.findByText("Aún no hay datos suficientes")).toBeInTheDocument();
+    expect(screen.queryByText(/El azar, en los mismos setups/)).not.toBeInTheDocument();
+  });
 });

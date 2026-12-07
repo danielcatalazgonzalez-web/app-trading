@@ -76,6 +76,7 @@ export const T = {
     decisiones: (n: number) => cuenta(n, "decisión", "decisiones"),
     operaciones: (n: number) => cuenta(n, "operación", "operaciones"),
     rMedia: (r: string) => `R\u00a0media:\u00a0${r}`,
+    azar: (r: string) => `El azar, en los mismos setups: ${r} por operación`,
     dudas: (total: number, ganaron: number, perdieron: number) => `Dudaste en ${total}: ${habria(ganaron, "ganado")} y ${habria(perdieron, "perdido")}.`,
     incompleto: (respondidas: number, tamano: number) =>
       `Examen incompleto: respondiste ${respondidas} de ${tamano}; los ${tamano - respondidas} que faltaban cuentan como fallados.`,

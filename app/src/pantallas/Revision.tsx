@@ -67,6 +67,11 @@ export function Revision() {
           {T.revision.decisiones(rev.veredicto.n)} · {T.revision.operaciones(rev.veredicto.operaciones)}
           {rev.rMedia !== null && <> · {T.revision.rMedia(formatearR(rev.rMedia))}</>}
         </p>
+        {/* lo que sacó el azar con esos mismos setups: la R media menos la ventaja, exacto en los dos niveles
+            (la ventaja es tu media menos la del azar sobre lo mismo; spec de nucleo/src/estadistica.ts) */}
+        {rev.rMedia !== null && rev.veredicto.ventaja !== null && (
+          <p className="text-sm text-tinta-2">{T.revision.azar(formatearR(rev.rMedia - rev.veredicto.ventaja))}</p>
+        )}
         {rev.dudas && rev.dudas.total > 0 && <p className="text-sm text-tinta-2">{T.revision.dudas(rev.dudas.total, rev.dudas.ganaron, rev.dudas.perdieron)}</p>}
       </section>
 
@@ -91,7 +96,7 @@ export function Revision() {
                     {T.revision.setup(i + 1)} · {T.decisiones[s.decision] ?? s.decision}
                   </span>
                   <span className="flex items-center gap-3">
-                    {puntos[s.setup] !== undefined && <CambioPuntos puntos={puntos[s.setup]} className="text-xs" />}
+                    {puntos[s.setup] !== undefined && <CambioPuntos puntos={puntos[s.setup]} conUnidad className="text-xs" />}
                     <span className={cn("cifras", (s.r ?? 0) > 0 ? "text-sube" : (s.r ?? 0) < 0 ? "text-baja" : "text-gris")}>{s.r === null ? "—" : formatearR(s.r)}</span>
                   </span>
                 </Link>
