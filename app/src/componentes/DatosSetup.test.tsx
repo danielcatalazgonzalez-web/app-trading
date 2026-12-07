@@ -98,6 +98,22 @@ describe("el spread al pie, antes de decidir", () => {
     expect(screen.getByText("Spread ≈ −8,60 € (0,5 R) al cerrar")).toHaveClass("text-gris");   // medio stop justo: aún no pasa
   });
 
+  it("en euros, la estimación es la del spread típico con 1 lote: la misma en todos los setups del activo", () => {
+    // 37,5 €, 21,5 € y 14,5 € caen en ,5 justo: sacados de la R por el stop, el ruido de coma flotante los redondeaba
+    // a veces a −38 €, −22 € o −15 €, según el setup
+    const casos: [Partial<SetupAntes>, string][] = [
+      [{ activo: "ger40", unidad: "puntos", stop: 30 }, "Spread ≈ −37 € (0,05 R) al cerrar"],     // 1,5 puntos × 25 €
+      [{ activo: "ger40", unidad: "puntos", stop: 93.5 }, "Spread ≈ −37 € (0,02 R) al cerrar"],
+      [{ activo: "spx500", unidad: "puntos", stop: 49.5 }, "Spread ≈ −21 € (0,01 R) al cerrar"],  // 0,5 puntos × 50 $ × 0,86
+      [{ activo: "gbpjpy", stop: 2.3 }, "Spread ≈ −14 € (1,1 R) al cerrar"],                       // 2,5 pips × 1.000 ¥ × 0,0058
+    ];
+    for (const [cambios, linea] of casos) {
+      const { unmount } = render(<DatosSetup antes={antes(cambios)} nivel={1} zona="UTC" />);
+      expect(screen.getByText(linea)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
   it("sin euros: solo la R, con su signo", () => {
     render(<DatosSetup antes={plata()} nivel={1} zona="UTC" euros={false} />);
     expect(screen.getByText("Spread ≈ −1,9 R al cerrar")).toHaveClass("text-aviso");
