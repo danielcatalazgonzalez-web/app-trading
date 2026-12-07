@@ -1,6 +1,7 @@
-import { screen } from "@testing-library/react";
+import { construirResumen } from "@app/nucleo";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderizar } from "../test/renderizar";
 
 describe("inicio", () => {
@@ -21,11 +22,21 @@ describe("inicio: continuar un examen", () => {
 });
 
 describe("inicio: tarjeta de examen", () => {
-  it("abre Entrenar en modo examen; para el invitado lleva candado", async () => {
+  it("abre Entrenar en Examen sin guardar nada: al volver después a Entrenar, abre en Entrenamiento (arreglo 6)", async () => {
+    vi.stubGlobal("fetch", async () => Response.json(construirResumen([], [])));   // el catálogo, que Entrenar pide al abrirse
+    onTestFinished(() => { vi.unstubAllGlobals(); });
     const { router } = renderizar("/");
     await userEvent.click(await screen.findByRole("button", { name: /Haz un examen/ }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/entrenar"));
-    expect(JSON.parse(localStorage.getItem("preferencias")!).modoSesion).toBe("examen");
+    expect(await screen.findByRole("radio", { name: /^Examen/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Empezar examen de 30" })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("preferencias")!)).not.toHaveProperty("modoSesion");
+    // sin empezar nada: a Inicio y otra vez a Entrenar, con la barra de navegación
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Principal" })).getByRole("link", { name: "Inicio" }));
+    expect(router.state.location.pathname).toBe("/");
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Principal" })).getByRole("link", { name: "Entrenar" }));
+    expect(await screen.findByRole("radio", { name: /^Entrenamiento/ })).toBeChecked();
+    expect(screen.queryByRole("button", { name: /Empezar examen/ })).not.toBeInTheDocument();
   });
 
   it("invitado: con candado y sin navegar", async () => {

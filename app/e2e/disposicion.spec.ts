@@ -1,5 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
-import { comoRegistrado, empezarReto } from "./ayudas";
+import { comoRegistrado, empezar, empezarReto } from "./ayudas";
 
 // cada tamaño con su cuenta: el segundo reto no se puede empezar con el primero a medias
 for (const [ancho, alto] of [[1366, 768], [1280, 720]]) {
@@ -21,6 +21,29 @@ for (const [ancho, alto] of [[1366, 768], [1280, 720]]) {
     expect(solapan, "el panel no tapa el gráfico").toBe(false);
   });
 }
+
+test("en un portátil de 1280×800, el gráfico grande de Entrenar acaba encima de la barra de decisión, sin bajar (arreglo 5)", async ({ page, context }, info) => {
+  test.skip(info.project.name !== "ordenador", "es la pantalla de un portátil");
+  await comoRegistrado(context);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await empezar(page);
+  const grafico = page.locator("figure").filter({ has: page.getByRole("group", { name: "Temporalidad del gráfico 1" }) });
+  const barra = page.getByRole("group", { name: "Tu decisión" });
+  await expect(grafico.locator("canvas").first()).toBeVisible();
+  // quietos: la barra sube desde abajo hasta su sitio y el gráfico entra con un pequeño desplazamiento
+  await expect.poll(async () => {
+    const b = (await barra.boundingBox())!;
+    return Math.round(b.y + b.height);
+  }).toBe(800);
+  await page.waitForFunction(() => document.getAnimations()
+    .every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY));
+  expect(await page.evaluate(() => scrollY), "sin bajar la página").toBe(0);
+  const g = (await grafico.boundingBox())!;
+  const b = (await barra.boundingBox())!;
+  // antes: el gráfico acababa en y = 826 y la barra empezaba en y = 711: tapaba 115 px, con el stop o el objetivo
+  expect(g.y + g.height, `el gráfico acaba en y = ${Math.round(g.y + g.height)}; la barra empieza en y = ${Math.round(b.y)}`)
+    .toBeLessThanOrEqual(b.y);
+});
 
 test("en un móvil pequeño, Inicio se abre arriba aunque se entre desde la bienvenida bajada (auditoría del 2026-11-04, §3.4.1)", async ({ page }, info) => {
   test.skip(info.project.name !== "movil", "pasa en el móvil");

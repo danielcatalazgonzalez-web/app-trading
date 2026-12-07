@@ -76,6 +76,7 @@ export const T = {
     decisiones: (n: number) => cuenta(n, "decisión", "decisiones"),
     operaciones: (n: number) => cuenta(n, "operación", "operaciones"),
     rMedia: (r: string) => `R\u00a0media:\u00a0${r}`,
+    azar: (r: string) => `El azar, en los mismos setups: ${r} por operación`,
     dudas: (total: number, ganaron: number, perdieron: number) => `Dudaste en ${total}: ${habria(ganaron, "ganado")} y ${habria(perdieron, "perdido")}.`,
     incompleto: (respondidas: number, tamano: number) =>
       `Examen incompleto: respondiste ${respondidas} de ${tamano}; los ${tamano - respondidas} que faltaban cuentan como fallados.`,
@@ -218,6 +219,7 @@ export const T = {
     rachaMaxima: (n: number) => `Máxima: ${n}`,
     setupDe: (i: number) => `Setup ${i} de 5`,
     entro: (p: number) => `El ${p}\u00a0% entró`,
+    entroEl: (p: number) => `Entró el ${p}\u00a0%`,
     jugadores: (n: number) => (n === 1 ? "1 jugador" : `${n} jugadores`),
     compartir: "Compartir",
     copiar: "Copiar texto",
@@ -493,6 +495,8 @@ export const T = {
     ritmoTexto: "Has respondido muy deprisa y el servidor pide una pausa: el siguiente setup llega solo en menos de un minuto. Lo que respondiste no se pierde.",
     ambosLados: "Stop y objetivo a ambos lados de la entrada: tú eliges la dirección.",
     sinSpread: "Sin contar el spread: al cerrar, el resultado lo descuenta.",
+    // con «≈» si es estimado: sale del stop del «antes», que va escalado (auditoría del 2026-11-04, §3.2.3)
+    spread: (cifra: string, estimado: boolean) => `Spread${estimado ? " ≈" : ""} ${cifra} al cerrar`,
     stop: "Stop",
     objetivo: "Objetivo",
     ratio: "Ratio",
@@ -505,7 +509,7 @@ export const T = {
     entraste: "En las que entraste",
     operaste: "En las que operaste",
     rTotal: "R total",
-    total: "Total",
+    conLote: (euros: string) => `Con 1 lote en cada uno: ${euros}`,   // los euros llegan ya formateados
     rMedia: "R por operación",
     descartadas: (g: number, p: number) => `De los setups que descartaste, ${habria(g, "ganado")} y ${habria(p, "perdido")}.`,
     pendientes: (n: number) => `${n} ${n === 1 ? "resultado aún no ha llegado" : "resultados aún no han llegado"}; se rellenarán solos cuando haya conexión.`,
@@ -753,6 +757,8 @@ export const T = {
     dialogoTitulo: "Elige un apodo para los rankings",
     dialogoTexto: "Es lo único que verán los demás: nunca tu nombre ni tu email.",
     ahoraNo: "Ahora no",
+    cargando: "Cargando el apodo",
+    errorCargar: "No se pudo cargar el apodo.",
   },
   privacidad: {
     titulo: "Rankings y privacidad",

@@ -5,6 +5,7 @@ import type { Privacidad } from "../api/tipos";
 import { Boton } from "../componentes/Boton";
 import { useCliente } from "../cuenta/Cuenta";
 import { T } from "../textos";
+import { avisarApodoGuardado } from "./apodoGuardado";
 
 const ESPERA = 400;
 const formato = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
@@ -52,6 +53,7 @@ export function CampoApodo({ privacidad, onGuardado }: { privacidad: Privacidad;
     try {
       const r = await cliente.cambiarApodo(texto);
       onGuardado({ ...privacidad, apodo: r.apodo, proximoCambio: r.proximoCambio });
+      avisarApodoGuardado();   // y las demás tarjetas de la pantalla que lo pedían se ponen al día
       setEstado("vacio");
     } catch (e) {
       const codigo = e instanceof ErrorApi ? e.codigo : "";

@@ -101,8 +101,18 @@ describe("el perfil público", () => {
 });
 
 describe("Perfil", () => {
-  it("sin apodo, «Elige tu apodo» lleva a Ajustes; con apodo, abre tu perfil público", async () => {
-    renderizar("/perfil", { cliente: { privacidad: async () => privacidad(), diario: async () => { throw new Error("x"); } } });
-    expect(await screen.findByRole("link", { name: "Elige tu apodo" })).toHaveAttribute("href", "/ajustes");
+  it("sin apodo, «Elige tu apodo» abre la ventanita aquí mismo y, al guardarlo, sale tu apodo, que abre tu perfil público (arreglo 7)", async () => {
+    const cambiarApodo = vi.fn(async (apodo: string) => ({ apodo, proximoCambio: "2099-11-24T10:00:00.000Z" }));
+    const { router } = renderizar("/perfil", { cliente: { privacidad: async () => privacidad(), apodoLibre: async () => ({ libre: true }), cambiarApodo,
+      diario: async () => { throw new Error("x"); } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Elige tu apodo" }));
+    const dialogo = await screen.findByRole("dialog", { name: "Elige tu apodo" });
+    await userEvent.type(within(dialogo).getByLabelText("Apodo"), "Lucia_FX");
+    expect(await within(dialogo).findByText("Disponible")).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar apodo" }));
+    expect(cambiarApodo).toHaveBeenCalledWith("Lucia_FX");
+    expect(await screen.findByRole("link", { name: "@Lucia_FX" })).toHaveAttribute("href", "/jugador/Lucia_FX");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(router.state.location.pathname).toBe("/perfil");
   });
 });

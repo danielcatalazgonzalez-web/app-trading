@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ClasificacionSemanal, EstadoSemanal } from "../api/tipos";
@@ -45,7 +45,8 @@ describe("Competir", () => {
 
   it("sin apodo pide elegirlo; oculto, explica cómo jugar; el invitado ve el candado", async () => {
     const { unmount } = renderizar("/competir", { cliente: { semanal: async () => estado({ bloqueo: "sin_apodo", tuyo: null }) } });
-    expect(await screen.findByRole("link", { name: "Elige un apodo para jugar el torneo" })).toHaveAttribute("href", "/ajustes");
+    // un botón que abre la ventanita del apodo, ya no un enlace a Ajustes (arreglo 7)
+    expect(await screen.findByRole("button", { name: "Elige un apodo para jugar el torneo" })).toBeInTheDocument();
     unmount();
     const segundo = renderizar("/competir", { cliente: { semanal: async () => estado({ bloqueo: "oculto", tuyo: null }) } });
     expect(await screen.findByText("Estás oculto en los rankings: deja de ocultarte en Ajustes para jugar el torneo.")).toBeInTheDocument();
@@ -55,6 +56,136 @@ describe("Competir", () => {
     // (auditoría del 2026-11-04, §3.4.5)
     expect(await screen.findByText(/El torneo semanal y los retos a tus amigos son para cuentas registradas/)).toHaveTextContent(/aceptar el duelo sin cuenta/);
     expect(screen.getAllByText(/Regístrate gratis/)).toHaveLength(1);
+  });
+
+  it("sin apodo, «Elige un apodo para jugar el torneo» abre la ventanita sin salir de Competir y, al guardarlo, el torneo queda listo para «Empezar» (arreglo 7)", async () => {
+    let apodo: string | null = null;   // como el servidor: sin apodo, el torneo está bloqueado
+    const cambiarApodo = vi.fn(async (nuevo: string) => {
+      apodo = nuevo;
+      return { apodo: nuevo, proximoCambio: "2099-11-24T10:00:00.000Z" };
+    });
+    const { router } = renderizar("/competir", { cliente: {
+      semanal: async () => estado({ tuyo: null, bloqueo: apodo ? null : "sin_apodo" }),
+      privacidad: async () => ({ apodo, proximoCambio: null, oculto: false, publica: false }), apodoLibre: async () => ({ libre: true }), cambiarApodo,
+    } });
+    const tarjeta = (await screen.findByRole("heading", { name: "Torneo semanal" })).closest("section")!;
+    await userEvent.click(await within(tarjeta).findByRole("button", { name: "Elige un apodo para jugar el torneo" }));
+    const dialogo = await screen.findByRole("dialog", { name: "Elige un apodo para jugar el torneo" });
+    await userEvent.type(await within(dialogo).findByLabelText("Apodo"), "Lucia_FX");
+    expect(await within(dialogo).findByText("Disponible")).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar apodo" }));
+    expect(cambiarApodo).toHaveBeenCalledWith("Lucia_FX");
+    expect(await within(tarjeta).findByRole("link", { name: "Empezar" })).toHaveAttribute("href", "/competir/semanal");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(router.state.location.pathname).toBe("/competir");
+  });
+
+  it("la ventanita pide la privacidad al abrirse, no antes, y mientras llega lo dice; al cerrarla, el foco vuelve al botón (arreglo 7)", async () => {
+    const privacidad = vi.fn(() => new Promise<never>(() => {}));
+    renderizar("/competir", { cliente: { semanal: async () => estado({ bloqueo: "sin_apodo", tuyo: null }), privacidad } });
+    const boton = await screen.findByRole("button", { name: "Elige un apodo para jugar el torneo" });
+    expect(privacidad).not.toHaveBeenCalled();
+    await userEvent.click(boton);
+    const dialogo = await screen.findByRole("dialog", { name: "Elige un apodo para jugar el torneo" });
+    expect(within(dialogo).getByRole("status", { name: "Cargando el apodo" })).toBeInTheDocument();
+    expect(privacidad).toHaveBeenCalledTimes(1);
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Ahora no" }));
+    await waitFor(() => expect(boton).toHaveFocus());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("si la privacidad no llega, la ventanita lo dice y deja reintentar (arreglo 7)", async () => {
+    const privacidad = vi.fn()
+      .mockRejectedValueOnce(new Error("sin red"))
+      .mockResolvedValue({ apodo: null, proximoCambio: null, oculto: false, publica: false });
+    renderizar("/competir", { cliente: { semanal: async () => estado({ bloqueo: "sin_apodo", tuyo: null }), privacidad } });
+    await userEvent.click(await screen.findByRole("button", { name: "Elige un apodo para jugar el torneo" }));
+    const dialogo = await screen.findByRole("dialog", { name: "Elige un apodo para jugar el torneo" });
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent("No se pudo cargar el apodo.");
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Reintentar" }));
+    expect(await within(dialogo).findByLabelText("Apodo")).toBeInTheDocument();
+    expect(privacidad).toHaveBeenCalledTimes(2);
+  });
+
+  // Competir pide el apodo en dos tarjetas a la vez: el jugador nuevo que toca primero «Retar a alguien»
+  const conDosTarjetas = async () => {
+    const { ErrorApi } = await import("../api/cliente");
+    let apodo: string | null = null;   // como el servidor: sin apodo, el torneo está bloqueado y no se puede retar
+    const cambiarApodo = vi.fn(async (nuevo: string) => {
+      apodo = nuevo;
+      return { apodo: nuevo, proximoCambio: "2099-11-24T10:00:00.000Z" };
+    });
+    renderizar("/competir", { cliente: {
+      semanal: async () => estado({ tuyo: null, bloqueo: apodo ? null : "sin_apodo" }),
+      misDuelos: async () => ({ duelos: [], balance: { ganados: 0, empatados: 0, perdidos: 0 } }),
+      crearDuelo: async () => { throw new ErrorApi(403, "sin_apodo", "Elige un apodo para retar a alguien"); },
+      privacidad: async () => ({ apodo, proximoCambio: apodo ? "2099-11-24T10:00:00.000Z" : null, oculto: false, publica: false }),
+      apodoLibre: async () => ({ libre: true }), cambiarApodo,
+    } });
+    const torneo = (await screen.findByRole("heading", { name: "Torneo semanal" })).closest("section")!;
+    const duelos = (await screen.findByRole("heading", { name: "Duelos" })).closest("section")!;
+    await userEvent.click(within(duelos).getByRole("button", { name: "Retar a alguien" }));
+    expect(await within(duelos).findByRole("button", { name: "Elige un apodo para retar a alguien" })).toBeInTheDocument();
+    expect(within(torneo).getByRole("button", { name: "Elige un apodo para jugar el torneo" })).toBeInTheDocument();
+    return { torneo, duelos, cambiarApodo };
+  };
+  const guardarApodo = async (boton: HTMLElement) => {
+    const titulo = boton.textContent!;   // la ventanita lleva el título del aviso que la abre
+    await userEvent.click(boton);
+    const dialogo = await screen.findByRole("dialog", { name: titulo });
+    await userEvent.type(await within(dialogo).findByLabelText("Apodo"), "Lucia_FX");
+    expect(await within(dialogo).findByText("Disponible")).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar apodo" }));
+  };
+
+  it("guardado el apodo desde los duelos, la tarjeta del torneo se pone al día sola: «Empezar», sin tocarla (revisión final)", async () => {
+    const { torneo, duelos, cambiarApodo } = await conDosTarjetas();
+    await guardarApodo(within(duelos).getByRole("button", { name: "Elige un apodo para retar a alguien" }));
+    expect(await within(torneo).findByRole("link", { name: "Empezar" })).toHaveAttribute("href", "/competir/semanal");
+    expect(within(torneo).queryByRole("button", { name: "Elige un apodo para jugar el torneo" })).toBeNull();
+    expect(within(duelos).queryByRole("button", { name: "Elige un apodo para retar a alguien" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(cambiarApodo).toHaveBeenCalledTimes(1);
+  });
+
+  it("y al revés: guardado desde el torneo, se va el aviso de los duelos y ya se puede retar (revisión final)", async () => {
+    const { torneo, duelos } = await conDosTarjetas();
+    await guardarApodo(within(torneo).getByRole("button", { name: "Elige un apodo para jugar el torneo" }));
+    expect(await within(torneo).findByRole("link", { name: "Empezar" })).toBeInTheDocument();
+    expect(within(duelos).queryByRole("button", { name: "Elige un apodo para retar a alguien" })).toBeNull();
+    expect(within(duelos).getByRole("button", { name: "Retar a alguien" })).toBeEnabled();
+  });
+
+  it("si tras guardar el apodo no llega el torneo, el botón no pide otro: lo vuelve a pedir y sale «Empezar» (arreglo 7)", async () => {
+    let apodo: string | null = null;
+    let fallar = false;   // la red se cae justo al pedir el torneo después de guardar
+    const semanal = vi.fn(async () => {
+      if (fallar) {
+        fallar = false;
+        throw new Error("sin red");
+      }
+      return estado({ tuyo: null, bloqueo: apodo ? null : "sin_apodo" });
+    });
+    renderizar("/competir", { cliente: { semanal,
+      privacidad: async () => ({ apodo, proximoCambio: apodo ? "2099-11-24T10:00:00.000Z" : null, oculto: false, publica: false }),
+      apodoLibre: async () => ({ libre: true }),
+      cambiarApodo: async (nuevo: string) => {
+        apodo = nuevo;
+        fallar = true;
+        return { apodo: nuevo, proximoCambio: "2099-11-24T10:00:00.000Z" };
+      },
+    } });
+    const torneo = (await screen.findByRole("heading", { name: "Torneo semanal" })).closest("section")!;
+    await userEvent.click(await within(torneo).findByRole("button", { name: "Elige un apodo para jugar el torneo" }));
+    const dialogo = await screen.findByRole("dialog", { name: "Elige un apodo para jugar el torneo" });
+    await userEvent.type(await within(dialogo).findByLabelText("Apodo"), "Lucia_FX");
+    expect(await within(dialogo).findByText("Disponible")).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar apodo" }));
+    await waitFor(() => expect(semanal).toHaveBeenCalledTimes(2));   // falló: la tarjeta sigue como estaba
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(within(torneo).getByRole("button", { name: "Elige un apodo para jugar el torneo" }));
+    expect(await within(torneo).findByRole("link", { name: "Empezar" })).toHaveAttribute("href", "/competir/semanal");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("Inicio enseña la tarjeta del torneo y ya no la sección «Próximamente»", async () => {
@@ -97,6 +228,30 @@ describe("jugar el torneo semanal", () => {
     await userEvent.click(screen.getByRole("button", { name: /^No operar/ }));
     expect(await screen.findByText("Ya está: los resultados salen el lunes")).toBeInTheDocument();
     expect(responder).toHaveBeenCalledWith("s1", SETUPS[19], "no_operar");
+  });
+
+  it("bloqueado sin apodo, «Elige tu apodo» abre la ventanita y, al guardarlo, sigue al aviso; oculto, «Ir a Ajustes» (arreglo 7)", async () => {
+    let apodo: string | null = null;
+    const { unmount } = renderizar("/competir/semanal", { cliente: {
+      semanal: async () => estado({ tuyo: null, bloqueo: apodo ? null : "sin_apodo" }),
+      privacidad: async () => ({ apodo, proximoCambio: null, oculto: false, publica: false }), apodoLibre: async () => ({ libre: true }),
+      cambiarApodo: async (nuevo: string) => {
+        apodo = nuevo;
+        return { apodo: nuevo, proximoCambio: "2099-11-24T10:00:00.000Z" };
+      },
+    } });
+    expect(await screen.findByText("Elige un apodo para jugar el torneo")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ir a Ajustes" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Elige tu apodo" }));
+    const dialogo = await screen.findByRole("dialog", { name: "Elige tu apodo" });
+    await userEvent.type(await within(dialogo).findByLabelText("Apodo"), "Lucia_FX");
+    expect(await within(dialogo).findByText("Disponible")).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar apodo" }));
+    expect(await screen.findByRole("heading", { name: "Antes de empezar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Empezar el torneo" })).toBeInTheDocument();
+    unmount();
+    renderizar("/competir/semanal", { cliente: { semanal: async () => estado({ tuyo: null, bloqueo: "oculto" }) } });
+    expect(await screen.findByRole("link", { name: "Ir a Ajustes" })).toHaveAttribute("href", "/ajustes");
   });
 });
 

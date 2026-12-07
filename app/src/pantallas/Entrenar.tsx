@@ -1,7 +1,7 @@
 import { DIFICULTADES, ESTILOS, SESIONES, TENDENCIAS, VOLATILIDADES, contarSetups } from "@app/nucleo";
 import { FilterX, Lock } from "lucide-react";
-import { type ComponentPropsWithRef, type ReactElement, type ReactNode, useState } from "react";
-import { useNavigate } from "react-router";
+import { type ComponentPropsWithRef, type ReactElement, type ReactNode, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { aFiltrosSesion, resumirValores, sesionPuedeSalirCorta } from "../catalogo/filtros";
 import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
 import { Boton } from "../componentes/Boton";
@@ -67,6 +67,16 @@ export function Entrenar() {
   const navegar = useNavigate();
   const catalogo = useResumenCatalogo();
   const [abierto, setAbierto] = useState<Panel | null>(null);
+  // El modo no se guarda (arreglo 6): guardado, tras «Haz un examen» Entrenar abría siempre en Examen y un toque sin leer
+  // empezaba un examen que puntúa. Abre en Entrenamiento, salvo si llega con el estado de ruta { modo: "examen" }.
+  const { pathname, state } = useLocation();
+  const pideExamen = (state as { modo?: unknown } | null)?.modo === "examen";
+  const [modoElegido, setModoElegido] = useState<"entrenamiento" | "examen">(pideExamen ? "examen" : "entrenamiento");
+  // y solo esa vez: se quita del historial, así que volver atrás a esta entrada (desde la revisión del examen) o recargar
+  // abren en Entrenamiento. Lo que se ve no cambia: la pantalla no se vuelve a montar y el modo ya es suyo.
+  useEffect(() => {
+    if (pideExamen) navegar(pathname, { replace: true, state: null });
+  }, [pideExamen, navegar, pathname]);
 
   if (catalogo.estado === "error") return <ErrorVista mensaje={T.entrenar.errorCatalogo} onReintentar={catalogo.reintentar} />;
   // Mientras llega el catálogo (solo sirve para contar setups y nombrar activos), la pantalla ya se ve y solo el contador
@@ -77,18 +87,20 @@ export function Entrenar() {
   const cambiarFiltros = (cambios: Partial<FiltrosElegidos>) => cambiar({ filtros: { ...f, ...cambios } });
   const unaSiInvitado = <V extends string>(nuevo: V[], viejo: V[]) => (invitado ? unaOpcion(nuevo, viejo) : nuevo);
   const nivel = invitado ? 1 : preferencias.nivel;
-  const modo = invitado ? "entrenamiento" : preferencias.modoSesion;
+  const modo = invitado ? "entrenamiento" : modoElegido;
   // el invitado juega de 10 en 10 (20 y 50 llevan candado), o lo que le quede si son menos
   const tamanoElegido = invitado ? TAMANO_INVITADO : preferencias.tamano;
   const tamano = invitado ? Math.min(TAMANO_INVITADO, quedan) : preferencias.tamano;
-  const sinPrueba = invitado && (quedan === 0 || estado.limiteInvitado || estado.errorCreacion?.codigo === "limite_invitado");
+  const sinPrueba = invitado && (quedan === 0 || estado.limiteInvitado || estado.errorCreacion?.error.codigo === "limite_invitado");
   const filtrosSesion = aFiltrosSesion(f);
   const n = resumen ? contarSetups(resumen, filtrosSesion) : null;
   // con activos elegidos la API recorre solo esos (spec del hito 10, §8 bis): el aviso se calcula sobre ellos
   const totalElegidos = !resumen ? 0 : filtrosSesion.activos?.length ? contarSetups(resumen, { activos: filtrosSesion.activos }) : resumen.total;
   const nombres: Record<string, string> = resumen ? Object.fromEntries(resumen.activos.map((a) => [a.id, a.nombre])) : {};
   const masElegidos = f.dificultades.length + f.tendencias.length + f.volatilidades.length + f.sesiones.length;
-  const error = estado.errorCreacion;
+  // el error del último «empezar», solo en el modo que lo dio: el motor lo guarda hasta crear otra sesión, y uno del examen
+  // salía bajo Entrenamiento al volver (que abre en él desde el arreglo 6) o al cambiar de modo (revisión final)
+  const error = estado.errorCreacion?.tipo === modo ? estado.errorCreacion.error : null;
   const abiertas = sesionesAMedias(estado.sesion, estado.aparcadas).length;
   const panel = (id: Panel, titulo: string, disparador: ReactElement, contenido: ReactNode) => (
     <PanelDesplegable titulo={titulo} abierto={abierto === id} onCambiar={(v) => setAbierto(v ? id : null)} disparador={disparador}>
@@ -119,7 +131,7 @@ export function Entrenar() {
 
       {invitado && <p className="text-sm text-tinta-2">{T.invitado.quedan(quedan)}</p>}
 
-      <ControlSegmentado etiqueta={T.examen.modo} id="modo" valor={modo} onCambiar={(modoSesion) => cambiar({ modoSesion })}
+      <ControlSegmentado etiqueta={T.examen.modo} id="modo" valor={modo} onCambiar={setModoElegido}
         opciones={[{ valor: "entrenamiento", etiqueta: T.examen.entrenamiento, detalle: T.examen.entrenamientoDetalle },
           { valor: "examen", etiqueta: T.examen.examen, detalle: T.examen.examenDetalle, bloqueada: invitado ? T.candados.examen : undefined }]} />
 

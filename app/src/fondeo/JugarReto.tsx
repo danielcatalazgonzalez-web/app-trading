@@ -114,7 +114,8 @@ export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
   const decision = respuesta?.riesgo === null ? "no_entraria" : "entraria";
   const animar = !!resultado && !reducir && !animado;
   const dolares = respuesta && respuesta.riesgo !== null ? dolaresPorR(respuesta.datos.cambio, respuesta.datos.r) : null;   // sin entrar, en R
-  const vista = resultado && antes ? vistaResultado(1, decision, resultado, dolares, costeSpreadR(antes, resultado)) : null;
+  const spreadR = resultado && antes ? costeSpreadR(antes, resultado) : null;
+  const vista = resultado && antes ? vistaResultado(1, decision, resultado, dolares, spreadR) : null;
   const revelacion = useRevelacion(antes?.id ?? null, vista, animar, reducir);
 
   useEffect(() => {
@@ -211,6 +212,11 @@ export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
   // Lo que vale 1 R con el riesgo elegido (o, tras decidir, con el que se guardó), del saldo antes de esta decisión.
   const enJuego = ((respuesta?.riesgo ?? riesgo) * reto.saldo) / 100;   // céntimos
   const previsto = respuesta ? null : { stop: Math.round(enJuego), objetivo: Math.round(enJuego * antes.ratio) };
+  // Revelado el resultado, la tarjeta del setup pasa al spread exacto (antes, la estimación con «≈»), con los $ de 1 R de
+  // la tarjeta del resultado (los del cambio del saldo, si se entró): el riesgo por el saldo se desvía de ese cambio,
+  // redondeado al céntimo, y el spread salía a veces un céntimo distinto de su «Incluye el spread». El stop y el objetivo
+  // siguen con el riesgo por el saldo: lo que se jugó no cambia al revelarse.
+  const revelado = !!vista && revelacion.revelado;
 
   return (
     <>
@@ -247,7 +253,8 @@ export function JugarReto({ modo = "libre" }: { modo?: ModoReto } = {}) {
       </div>
       {errorAbandonar && <p role="alert" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso lg:col-span-2">{T.fondeo.errorAbandonar}</p>}
       <div className="flex flex-col gap-4 lg:col-start-2 lg:row-start-2">
-        <DatosSetup antes={antes} nivel={1} zona={preferencias.zonaHoraria} dolaresPorR={enJuego / 100} />
+        <DatosSetup antes={antes} nivel={1} zona={preferencias.zonaHoraria} dolaresPorR={enJuego / 100}
+          spreadR={revelado ? spreadR : null} dolaresSpread={revelado ? dolares : null} />
         <MenuIndicadores activos={indicadores} conjunto={conjunto} tonos={tonos} onQuitar={quitar} onAnadir={anadir} />
       </div>
       <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-span-2 lg:row-start-2">

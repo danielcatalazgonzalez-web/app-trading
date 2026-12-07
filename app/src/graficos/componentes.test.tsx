@@ -1,14 +1,14 @@
 import type { SetupAntes } from "@app/nucleo";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { ProveedorPreferencias } from "../contexto/Preferencias";
 import { ContextoRegistro } from "../cuenta/registro-contexto";
 import { simularPantalla } from "../test/preparar";
 import type { PropsGrafico } from "./Grafico";
 import { MenuIndicadores } from "./MenuIndicadores";
 import { COLORES_GRAFICO } from "./temas";
-import { PanelGraficos, altoGraficoMovil } from "./PanelGraficos";
+import { PanelGraficos, altoGraficoAncho, altoGraficoMovil } from "./PanelGraficos";
 
 const { recibidos } = vi.hoisted(() => ({ recibidos: [] as PropsGrafico[] }));
 vi.mock("./Grafico", () => ({
@@ -123,6 +123,38 @@ describe("panel de tres gráficos", () => {
     expect(altoGraficoMovil(852, 300, 72)).toBe(852 - 300 - 48 - 72 - 16);
     expect(altoGraficoMovil(667, 300, 72)).toBe(260);
     expect(altoGraficoMovil(1300, 200, 72)).toBe(440);
+  });
+
+  it("alto del gráfico grande en el ordenador: la misma cuenta, entre 260 y 420, el de antes, que en pantallas altas no cambia (arreglo 5)", () => {
+    expect(altoGraficoAncho(800, 363, 88)).toBe(285);   // un portátil de 1280×800: 800 − 363 − 48 − 88 − 16
+    expect(altoGraficoAncho(1080, 363, 88)).toBe(420);
+    expect(altoGraficoAncho(600, 363, 88)).toBe(260);
+  });
+
+  /** El alto de los tres gráficos en una ventana de 800, con el panel desde la altura 363 y una barra de abajo de 88 (jsdom no mide). */
+  function altosConBarra(posicion: "fixed" | "sticky") {
+    Object.defineProperty(window, "innerHeight", { value: 800, configurable: true });
+    const medir = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ top: 363 } as DOMRect);
+    const altoBarra = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(88);
+    onTestFinished(() => {
+      medir.mockRestore();
+      altoBarra.mockRestore();
+      Object.defineProperty(window, "innerHeight", { value: 768, configurable: true });
+    });
+    recibidos.length = 0;
+    render(<ProveedorPreferencias>
+      <PanelGraficos antes={antes()} nivel={1} resultado={null} lado={null} animar={false} saltar={0} indicadores={[]} />
+      <div data-barra-abajo="" style={{ position: posicion }} />
+    </ProveedorPreferencias>);
+    return ultimos().map((p) => p.alto);
+  }
+
+  it("en el ordenador, el grande se queda lo que deja libre la barra fija de abajo (con 420, en un portátil la tapaba); los pequeños, 240 (arreglo 5)", () => {
+    expect(altosConBarra("fixed")).toEqual([285, 240, 240]);   // 800 − 363 − 48 − 88 − 16
+  });
+
+  it("en el fondeo, en pantallas anchas, el panel de riesgo va al lado del gráfico (sticky, no fijo abajo): no le quita alto (arreglo 5)", () => {
+    expect(altosConBarra("sticky")).toEqual([373, 240, 240]);   // 800 − 363 − 48 − 16
   });
 
   it("en el ordenador, los tres gráficos, con la unidad en cada uno y nombre en las líneas", () => {

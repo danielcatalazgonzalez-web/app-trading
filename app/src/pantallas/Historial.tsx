@@ -4,7 +4,6 @@ import { Link, useNavigate } from "react-router";
 import type { FilaExamen } from "../api/tipos";
 import { Boton } from "../componentes/Boton";
 import { Cargando, ErrorVista, Vacio } from "../componentes/Estados";
-import { usePreferencias } from "../contexto/Preferencias";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
 import { T } from "../textos";
@@ -28,7 +27,6 @@ export function Historial() {
 
 function HistorialRegistrado() {
   const cliente = useCliente();
-  const { cambiar } = usePreferencias();
   const navegar = useNavigate();
   const [filas, setFilas] = useState<FilaExamen[] | "cargando" | "error">("cargando");
   const [hayMas, setHayMas] = useState(false);
@@ -54,7 +52,7 @@ function HistorialRegistrado() {
       <section className="pagina flex flex-col gap-4 py-6">
         <h1 className="font-titular text-4xl">{T.historial.titulo}</h1>
         <Vacio icono={ClipboardList} titulo={T.historial.vacioTitulo} texto={T.historial.vacioTexto}
-          accion={<Boton variante="principal" onClick={() => { cambiar({ modoSesion: "examen" }); navegar("/entrenar"); }}>{T.historial.hacer}</Boton>} />
+          accion={<Boton variante="principal" onClick={() => navegar("/entrenar", { state: { modo: "examen" } })}>{T.historial.hacer}</Boton>} />
       </section>
     );
   }

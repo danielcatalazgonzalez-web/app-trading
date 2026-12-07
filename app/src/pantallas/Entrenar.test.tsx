@@ -1,5 +1,5 @@
 import { type EntradaCatalogo, construirResumen } from "@app/nucleo";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
@@ -204,12 +204,35 @@ describe("Entrenar en modo examen", () => {
     await userEvent.click(screen.getByRole("button", { name: "Empezar examen de 30" }));
     expect(crearSesion).toHaveBeenCalledWith({ tipo: "examen" });
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/sesion"));
-    expect(JSON.parse(localStorage.getItem("preferencias")!)).toMatchObject({ modoSesion: "examen" });
+    expect(JSON.parse(localStorage.getItem("preferencias")!)).not.toHaveProperty("modoSesion");   // elegir el modo no se guarda (arreglo 6)
+  });
+
+  it("abre siempre en Entrenamiento, aunque se guardara Examen de antes (arreglo 6)", async () => {
+    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));   // de cuando el modo se guardaba
+    renderizar("/entrenar");
+    expect(await screen.findByRole("radio", { name: /^Entrenamiento/ })).toBeChecked();
+    expect(await botonEmpezar()).toHaveAccessibleName("Empezar · 20 setups");
+  });
+
+  it("llegando con el estado de ruta del examen (desde «Haz un examen») abre en Examen solo esa vez: volver atrás o recargar abre en Entrenamiento", async () => {
+    const { router } = renderizar({ pathname: "/entrenar", state: { modo: "examen" } });
+    expect(await screen.findByRole("radio", { name: /^Examen/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Empezar examen de 30" })).toBeInTheDocument();
+    // se quita de esa entrada del historial (lo que leería una recarga), sin cambiar el modo que se ve
+    await vi.waitFor(() => expect(router.state.location.state).toBeNull());
+    expect(router.state.location.pathname).toBe("/entrenar");
+    expect(screen.getByRole("radio", { name: /^Examen/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Empezar examen de 30" })).toBeInTheDocument();
+    // a otra pantalla y atrás (como desde la revisión del examen): esa entrada ya abre en Entrenamiento
+    await act(() => router.navigate("/"));
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe("/entrenar");
+    expect(await screen.findByRole("radio", { name: /^Entrenamiento/ })).toBeChecked();
+    expect(screen.queryByRole("button", { name: /Empezar examen/ })).not.toBeInTheDocument();
   });
 
   it("al volver a Entrenamiento siguen el nivel, el tamaño y los filtros", async () => {
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
-    renderizar("/entrenar");
+    renderizar({ pathname: "/entrenar", state: { modo: "examen" } });
     expect(await screen.findByRole("button", { name: "Empezar examen de 30" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: /Entrenamiento/ }));
     expect(screen.getByRole("radio", { name: /Dirección/ })).toBeInTheDocument();
@@ -218,9 +241,11 @@ describe("Entrenar en modo examen", () => {
     expect(screen.getByRole("button", { name: "Empezar · 20 setups" })).toBeInTheDocument();
   });
 
-  it("para el invitado, Examen lleva candado", async () => {
-    renderizar("/entrenar", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) } });
+  it("para el invitado, Examen lleva candado, aunque llegue con el estado de ruta del examen", async () => {
+    renderizar({ pathname: "/entrenar", state: { modo: "examen" } }, { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) } });
     expect(await screen.findByRole("radio", { name: /Examen/ })).toHaveAccessibleDescription(/Regístrate gratis/);
+    expect(screen.getByRole("radio", { name: /^Entrenamiento/ })).toBeChecked();
+    expect(screen.queryByRole("button", { name: /Empezar examen/ })).not.toBeInTheDocument();
   });
 
   it("sin setups suficientes para el examen lo dice, sin hablar de filtros", async () => {
@@ -229,5 +254,36 @@ describe("Entrenar en modo examen", () => {
     await userEvent.click(screen.getByRole("button", { name: /Empezar/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/^No quedan setups suficientes para un examen/);
     expect(screen.getByRole("alert")).not.toHaveTextContent(/filtros/);
+  });
+
+  it("el error del examen no sigue en Entrenar al volver: abre en Entrenamiento, con su contador y sin «Filtros muy estrechos» (revisión final)", async () => {
+    // «Haz un examen» → «Empezar examen de 30» → 422 → Inicio → Entrenar: el error del motor sobrevive a la navegación
+    const { router } = renderizar({ pathname: "/entrenar", state: { modo: "examen" } }, {
+      cliente: { crearSesion: async () => { throw new ErrorApi(422, "sin_setups", "…"); } },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Empezar examen de 30" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^No quedan setups suficientes para un examen/);
+    await act(() => router.navigate("/"));
+    await act(() => router.navigate("/entrenar"));
+    expect(await screen.findByText("Unos 40 setups cumplen estos filtros")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^Entrenamiento/ })).toBeChecked();
+    expect(screen.queryByRole("heading", { name: "Filtros muy estrechos" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("cada aviso de error sale solo en el modo que lo dio: al cambiar de modo, el del otro no se ve (revisión final)", async () => {
+    const crearSesion = vi.fn()
+      .mockRejectedValueOnce(new ErrorApi(422, "sin_setups", "…"))        // en Entrenamiento: los filtros
+      .mockRejectedValueOnce(new ErrorApi(409, "examen_abierto", "…"));   // en Examen: ya hay uno a medias
+    renderizar("/entrenar", { cliente: { crearSesion } });
+    await userEvent.click(await botonEmpezar());
+    expect(await screen.findByRole("heading", { name: "Filtros muy estrechos" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: /^Examen/ }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();   // ni «No quedan setups suficientes para un examen»
+    await userEvent.click(screen.getByRole("button", { name: "Empezar examen de 30" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ya tienes un examen a medias: síguelo desde Inicio antes de empezar otro.");
+    await userEvent.click(screen.getByRole("radio", { name: /^Entrenamiento/ }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Filtros muy estrechos" })).not.toBeInTheDocument();
   });
 });

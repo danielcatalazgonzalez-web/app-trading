@@ -1,6 +1,7 @@
+import { construirResumen } from "@app/nucleo";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { FilaExamen } from "../api/tipos";
 import { renderizar } from "../test/renderizar";
 
@@ -36,10 +37,14 @@ describe("historial de exámenes", () => {
     expect(examenes).not.toHaveBeenCalled();
   });
 
-  it("vacío: «Aún no has hecho ningún examen» con «Hacer un examen»", async () => {
+  it("vacío: «Aún no has hecho ningún examen» con «Hacer un examen», que abre Entrenar en Examen sin guardar el modo (arreglo 6)", async () => {
+    vi.stubGlobal("fetch", async () => Response.json(construirResumen([], [])));   // el catálogo, que Entrenar pide al abrirse
+    onTestFinished(() => { vi.unstubAllGlobals(); });
     const { router } = renderizar("/examenes", { cliente: { examenes: async () => [] } });
     await userEvent.click(await screen.findByRole("button", { name: "Hacer un examen" }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/entrenar"));
     expect(screen.queryByText("Aún no has hecho ningún examen")).not.toBeInTheDocument();
+    expect(await screen.findByRole("radio", { name: /^Examen/ })).toBeChecked();
+    expect(JSON.parse(localStorage.getItem("preferencias")!)).not.toHaveProperty("modoSesion");
   });
 });

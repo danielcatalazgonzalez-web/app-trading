@@ -5,7 +5,6 @@ import { indicadorValido } from "./graficos/tipos";
 
 export type ModoTema = "claro" | "oscuro" | "sistema";
 export type ModoAnimacion = "sistema" | "siempre";
-export type ModoSesion = "entrenamiento" | "examen";
 export interface ColoresAMano { sube?: string; baja?: string; fondo?: string; cuadricula?: string }
 export type TresGraficos = [Temporalidad, Temporalidad, Temporalidad];
 
@@ -33,7 +32,7 @@ export interface Preferencias {
   zonaHoraria: string;          // "dispositivo" o una zona IANA
   nivel: 1 | 2;
   tamano: TamanoSesion;
-  modoSesion: ModoSesion;
+  // el modo de Entrenar (Entrenamiento o Examen) no se guarda: lo lleva la pantalla (arreglo 6)
   filtros: FiltrosElegidos;
   indicadoresExtra: IndicadorGrafico[];   // añadidos con «+ Indicador»; se recuerdan entre setups
   riesgoReto: number;                     // el último riesgo del reto de fondeo, en % del saldo
@@ -57,7 +56,6 @@ export const PREFERENCIAS_INICIALES: Preferencias = {
   zonaHoraria: "dispositivo",
   nivel: 1,
   tamano: 20,
-  modoSesion: "entrenamiento",
   filtros: { activos: [], estilos: [], indicadores: [], dificultades: [], tendencias: [], volatilidades: [], sesiones: [] },
   indicadoresExtra: [],
   riesgoReto: 1,
@@ -116,7 +114,6 @@ export function leerPreferencias(almacen?: Pick<Storage, "getItem">): Preferenci
     zonaHoraria: zonaValida(g.zonaHoraria) ? g.zonaHoraria : "dispositivo",
     nivel: g.nivel === 2 ? 2 : 1,
     tamano: (TAMANOS_SESION as readonly unknown[]).includes(g.tamano) ? g.tamano as TamanoSesion : 20,
-    modoSesion: g.modoSesion === "examen" ? "examen" : "entrenamiento",
     filtros: {
       activos: lista(f.activos, (x) => /^[a-z0-9]{3,12}$/.test(x)),
       estilos: lista(f.estilos, en(ESTILOS)),

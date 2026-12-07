@@ -1,7 +1,8 @@
 import { type EntradaCatalogo, type SetupAntes, construirResumen } from "@app/nucleo";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ErrorApi } from "../api/cliente";
 import type { ResultadoSetup } from "../api/tipos";
 import { renderizar, botonEmpezar } from "../test/renderizar";
 
@@ -27,15 +28,15 @@ vi.mock("../compartir/tarjetaSesion", async (original) => ({
 vi.mock("../compartir/compartirImagen", () => ({ compartirImagen: tarjeta.compartir }));
 
 const IDS = ["aaaaaaaaaaa2", "aaaaaaaaaaa3"];
-const antesFalso = (id: string) => ({
-  v: 1, id, activo: "xauusd", nombre: "Oro", familia: "metales", estilo: "intradia", estrategia: "rebote_rsi", direccion: "compra",
-  unidad: "$", decimales: 2, stop: 4.2, objetivo: 5.04, ratio: 1.2, dia_semana: 2, hora_utc: "14:45",
+const antesFalso = (id: string, stop = 4.2, activo = "xauusd") => ({
+  v: 1, id, activo, nombre: "Oro", familia: "metales", estilo: "intradia", estrategia: "rebote_rsi", direccion: "compra",
+  unidad: "$", decimales: 2, stop, objetivo: 5.04, ratio: 1.2, dia_semana: 2, hora_utc: "14:45",
   etiquetas: { tendencia: "alcista", volatilidad: "normal", sesion: "nueva_york", dificultad: "facil", puntos_dificultad: 0, indicadores: ["RSI"] },
   velas: { M5: Array.from({ length: 60 }, (_, i) => [(i - 60) * 300, i, i + 1, i - 1, i, 0]) },
 }) as unknown as SetupAntes;
 // la estrategia compraba y ganó: «Entraría» acierta y «No entraría» falla
-const resultadoFalso = (id: string) => ({
-  v: 1, id, direccion: "compra", velas: {}, compra: { r: 1.17, toca: "objetivo", minutos: 47 }, venta: { r: -1.03, toca: "stop", minutos: 20 },
+const resultadoFalso = (id: string, r = 1.17) => ({
+  v: 1, id, direccion: "compra", velas: {}, compra: { r, toca: "objetivo", minutos: 47 }, venta: { r: -1.03, toca: "stop", minutos: 20 },
 }) as unknown as ResultadoSetup;
 const entrada = { id: "x", estrategia: "rebote_rsi", direccion: "compra", etiquetas: { tendencia: "alcista", volatilidad: "normal", sesion: "londres", dificultad: "facil", puntos_dificultad: 0, indicadores: [] } } as unknown as EntradaCatalogo;
 const resumen = construirResumen([{ activo: "xauusd", estilo: "intradia", setups: [entrada, entrada] }], [{ id: "xauusd", nombre: "Oro", familia: "metales", unidad: "$" }]);
@@ -49,9 +50,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 /** Juega una sesión de Entrenar de dos setups con esas decisiones y llega al resumen. */
-async function jugar(decisiones: RegExp[]) {
+async function jugar(decisiones: RegExp[], cliente: NonNullable<Parameters<typeof renderizar>[1]>["cliente"] = {}) {
   renderizar("/entrenar", {
-    cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder: async (_s, setup) => resultadoFalso(setup) },
+    cliente: { crearSesion: async () => ({ id: "s1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder: async (_s, setup) => resultadoFalso(setup), ...cliente },
   });
   await userEvent.click(await botonEmpezar());
   for (const [i, decision] of decisiones.entries()) {
@@ -67,6 +68,29 @@ async function compartir() {
   await vi.waitFor(() => expect(boton).toBeEnabled());
   return boton;
 }
+
+describe("las cifras del resumen", () => {
+  // 1 lote: el primer setup vale 860 € por R (stop 10) y el segundo 86 € (stop 1); +0,89 R y −1,03 R: ganó en euros, perdió en R
+  const clienteMixto = {
+    antes: async (_s: string, setup: string) => antesFalso(setup, setup === IDS[0] ? 10 : 1),
+    responder: async (_s: string, setup: string) => resultadoFalso(setup, setup === IDS[0] ? 0.89 : -1.03),
+  };
+
+  it("con euros, la cifra grande es la R total y los euros van debajo, pequeños: una ganancia cara no tapa las pérdidas", async () => {
+    await jugar([/^Entraría/, /^Entraría/], clienteMixto);
+    const tarjetaR = screen.getByText("R total").parentElement!;
+    expect(within(tarjetaR).getByText("−0,14 R")).toBeInTheDocument();
+    expect(within(tarjetaR).getByText("Con 1 lote en cada uno: +677 €")).toBeInTheDocument();
+    expect(screen.queryByText("Total")).not.toBeInTheDocument();
+  });
+
+  it("sin euros (un activo sin lote), solo la R total", async () => {
+    await jugar([/^Entraría/, /^Entraría/], { antes: async (_s, setup) => antesFalso(setup, 4.2, "activodesconocido") });
+    const tarjetaR = screen.getByText("R total").parentElement!;
+    expect(within(tarjetaR).getByText("+2,34 R")).toBeInTheDocument();
+    expect(screen.queryByText(/Con 1 lote/)).not.toBeInTheDocument();
+  });
+});
 
 describe("la tarjeta de la sesión en el resumen (spec del 2026-10-29, §4.6)", () => {
   it("«Compartir tarjeta» la dibuja con lo de la sesión y la comparte; si el navegador la descarga, lo dice", async () => {
@@ -116,5 +140,17 @@ describe("la tarjeta de la sesión en el resumen (spec del 2026-10-29, §4.6)", 
     await jugar([/^Dudo/, /^Dudo/]);
     expect(screen.queryByRole("button", { name: "Compartir tarjeta" })).not.toBeInTheDocument();
     expect(tarjeta.dibujar).not.toHaveBeenCalled();
+  });
+});
+
+describe("«Otra sesión» en el resumen", () => {
+  it("si no se puede crear, Entrenar dice por qué: el error del motor es de Entrenamiento, el modo en que abre (revisión final)", async () => {
+    let creadas = 0;
+    await jugar([/^Entraría/, /^Entraría/], { crearSesion: async () => {
+      if (creadas++ > 0) throw new ErrorApi(422, "sin_setups", "Ningún setup cumple esos filtros");
+      return { id: "s1", setups: IDS };
+    } });
+    await userEvent.click(screen.getByRole("button", { name: "Otra sesión" }));
+    expect(await screen.findByRole("heading", { name: "Filtros muy estrechos" })).toBeInTheDocument();
   });
 });

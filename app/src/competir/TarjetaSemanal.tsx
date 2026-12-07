@@ -5,6 +5,8 @@ import { ErrorApi } from "../api/cliente";
 import type { EstadoSemanal } from "../api/tipos";
 import { BotonEnlace } from "../componentes/Boton";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
+import { alGuardarApodo } from "../rangos/apodoGuardado";
+import { DialogoApodo } from "../rangos/DialogoApodo";
 import { T } from "../textos";
 import { formatearQueda } from "./formato";
 
@@ -19,6 +21,7 @@ export function TarjetaSemanal() {
   const { estado: cuenta } = useCuenta();
   const cliente = useCliente();
   const [estado, setEstado] = useState<EstadoSemanal | "sin_torneo" | null>(null);
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     if (cuenta.anonimo) return;
@@ -28,7 +31,11 @@ export function TarjetaSemanal() {
     return () => {
       vivo = false;
     };
-  }, [cliente, cuenta.anonimo]);
+  }, [cliente, cuenta.anonimo, intento]);
+
+  // el apodo guardado en otra tarjeta de la pantalla (los duelos, en Competir): el torneo se pide otra vez, como al
+  // guardarlo aquí, y sale «Empezar» sin tocar el aviso (revisión final)
+  useEffect(() => alGuardarApodo(() => setIntento((i) => i + 1)), []);
 
   if (cuenta.anonimo || !estado) return null;
   return (
@@ -38,19 +45,24 @@ export function TarjetaSemanal() {
       </span>
       <div className="flex min-w-0 flex-col items-start gap-1">
         <h2 id="tarjeta-semanal" className="font-titular text-2xl leading-none">{T.semanal.titulo}</h2>
-        {estado === "sin_torneo" ? <p className="text-sm text-tinta-2">{T.semanal.sinTorneo}</p> : <Contenido e={estado} />}
+        {estado === "sin_torneo" ? <p className="text-sm text-tinta-2">{T.semanal.sinTorneo}</p>
+          : <Contenido e={estado} onApodo={() => setIntento((i) => i + 1)} />}
       </div>
     </section>
   );
 }
 
-function Contenido({ e }: { e: EstadoSemanal }) {
+function Contenido({ e, onApodo }: { e: EstadoSemanal; onApodo: () => void }) {
   const hechos = e.tuyo?.contestados ?? 0;
   return (
     <>
       <p className="text-sm text-tinta-2">{T.semanal.cierra(formatearQueda(e.cierra))}</p>
       <p className="text-sm text-tinta-2">{T.semanal.juegan(e.participantes, e.terminados)}</p>
-      {e.bloqueo === "sin_apodo" && <Link to="/ajustes" className="text-sm underline">{T.semanal.sinApodo}</Link>}
+      {/* el apodo, aquí mismo: al guardarlo, el torneo se pide otra vez y queda listo para empezar (arreglo 7) */}
+      {e.bloqueo === "sin_apodo" && (
+        <DialogoApodo titulo={T.semanal.sinApodo} onGuardado={onApodo}
+          disparador={<button type="button" className="text-left text-sm underline">{T.semanal.sinApodo}</button>} />
+      )}
       {e.bloqueo === "oculto" && <p className="text-sm text-tinta-2">{T.semanal.oculto}</p>}
       {!e.bloqueo && (hechos >= SETUPS ? <p className="text-sm font-bold">{T.semanal.terminado}</p> : (
         <>

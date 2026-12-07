@@ -1,10 +1,8 @@
 import { CALIBRACION, CORTES, rangoDe } from "@app/nucleo";
-import { Dialog } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { DetalleTorneo, FilaRanking, Privacidad, RangoYo, Ranking, TipoRanking, TuFila } from "../api/tipos";
 import { BarraProgreso } from "../componentes/BarraProgreso";
-import { Boton } from "../componentes/Boton";
 import { ControlSegmentado } from "../componentes/ControlSegmentado";
 import { Cargando, ErrorVista } from "../componentes/Estados";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
@@ -14,7 +12,7 @@ import { formatearPct } from "../fondeo/formato";
 import { UNIDAD, formatearNumero } from "../graficos/formato";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
-import { CampoApodo } from "./CampoApodo";
+import { DialogoApodo } from "./DialogoApodo";
 import { fechaCierre, formatearPuntuacion, nombreDivision } from "./formato";
 import { InsigniaRango } from "./InsigniaRango";
 
@@ -110,6 +108,10 @@ export function Rankings() {
   const titulo = <h1 className="font-titular text-4xl">{T.rankings.titulo}</h1>;
   if (cuenta.anonimo) return <section className="pagina flex flex-col gap-6 py-6">{titulo}<BloqueoInvitado motivo={T.candados.rankings} texto={T.rangos.frase} /></section>;
 
+  const apodoGuardado = (p: Privacidad) => {
+    setPrivacidad(p);
+    setIntento((i) => i + 1);   // la lista otra vez: ya sales con tu apodo
+  };
   return (
     <section className="pagina flex flex-col gap-5 py-6">
       {titulo}
@@ -127,26 +129,18 @@ export function Rankings() {
       {datos === "error" && <ErrorVista mensaje={T.rankings.error} onReintentar={() => setIntento((i) => i + 1)} />}
       {datos !== "cargando" && datos !== "error" && (
         <Lista tipo={tipo} datos={datos} sinApodo={privacidad ? privacidad.apodo === null : datos.tu.motivo === "sin_apodo"}
+          privacidad={privacidad} onApodo={apodoGuardado}
           progreso={tipo === "puntuacion" && periodo === "actual" && rango ? haciaSiguiente(rango) : null} />
       )}
-      <Dialog.Root open={ofrecer && privacidad !== null} onOpenChange={(abierto) => !abierto && setOfrecer(false)}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-velo" />
-          <Dialog.Content className="fixed inset-x-4 top-1/4 z-50 mx-auto flex max-w-sm flex-col gap-4 rounded-2xl border border-linea bg-papel p-5 text-tinta">
-            <Dialog.Title className="font-titular text-2xl leading-none">{T.apodo.dialogoTitulo}</Dialog.Title>
-            <Dialog.Description className="text-sm text-tinta-2">{T.apodo.dialogoTexto}</Dialog.Description>
-            {privacidad && <CampoApodo privacidad={privacidad} onGuardado={(p) => { setPrivacidad(p); setOfrecer(false); setIntento((i) => i + 1); }} />}
-            <Link to="/legal/privacidad#apodos" onClick={() => setOfrecer(false)} className="self-start text-xs text-gris underline underline-offset-2 hover:text-tinta">{T.legal.apodos}</Link>
-            <Dialog.Close asChild><Boton variante="fantasma" className="self-start">{T.apodo.ahoraNo}</Boton></Dialog.Close>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      {/* la oferta se abre sola; la de tu fila, con su botón (que recupera el foco al cerrarla) */}
+      <DialogoApodo titulo={T.apodo.dialogoTitulo} privacidad={privacidad} abierto={ofrecer} onCambiar={setOfrecer} onGuardado={apodoGuardado} />
     </section>
   );
 }
 
-function Lista({ tipo, datos, sinApodo, progreso }: {
-  tipo: TipoRanking; datos: Ranking; sinApodo: boolean; progreso: ReturnType<typeof haciaSiguiente>;
+function Lista({ tipo, datos, sinApodo, privacidad, onApodo, progreso }: {
+  tipo: TipoRanking; datos: Ranking; sinApodo: boolean; privacidad: Privacidad | null; onApodo: (p: Privacidad) => void;
+  progreso: ReturnType<typeof haciaSiguiente>;
 }) {
   const barra = useRef<HTMLDivElement>(null);
   const cerrado = datos.cierra !== null && Date.parse(datos.cierra) <= Date.now();
@@ -177,7 +171,10 @@ function Lista({ tipo, datos, sinApodo, progreso }: {
             <span className="text-xs text-tinta-2">{T.rangos.falta(progreso.falta, progreso.nombre)}</span>
           </span>
         )}
-        {sinApodo && <Link to="/ajustes" className="w-full text-sm underline">{T.rankings.eligeApodo}</Link>}
+        {sinApodo && (
+          <DialogoApodo titulo={T.apodo.dialogoTitulo} privacidad={privacidad} onGuardado={onApodo}
+            disparador={<button type="button" className="w-full text-left text-sm underline">{T.rankings.eligeApodo}</button>} />
+        )}
       </div>
     </>
   );

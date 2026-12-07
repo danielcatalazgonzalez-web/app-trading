@@ -6,6 +6,8 @@ import type { FilaDuelo } from "../api/tipos";
 import { Boton } from "../componentes/Boton";
 import { useAvisar } from "../componentes/Avisos";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
+import { alGuardarApodo } from "../rangos/apodoGuardado";
+import { DialogoApodo } from "../rangos/DialogoApodo";
 import { T } from "../textos";
 import { compartirEnlace } from "./compartirEnlace";
 import { formatearHoras, nombreJugador } from "./formato";
@@ -39,6 +41,9 @@ export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boo
     };
   }, [cliente, cuenta.anonimo]);
 
+  // el apodo guardado en otra tarjeta de la pantalla (el torneo, en Competir): el aviso se va, como al guardarlo aquí
+  useEffect(() => alGuardarApodo(() => setSinApodo(false)), []);
+
   async function retar() {
     setCreando(true);
     try {
@@ -46,7 +51,7 @@ export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boo
       await compartirEnlace(`${location.origin}/duelo/${v.codigo}`, T.duelo.textoCompartir, avisar);
       navegar(`/duelo/${v.codigo}`);
     } catch (e) {
-      // sin apodo, el enlace para elegirlo, como la tarjeta del torneo (auditoría del 2026-11-04, §3.4.3); con 10 abiertos
+      // sin apodo, el botón para elegirlo, como la tarjeta del torneo (auditoría del 2026-11-04, §3.4.3); con 10 abiertos
       // o sin setups, la API dice por qué
       if (e instanceof ErrorApi && e.codigo === "sin_apodo") setSinApodo(true);
       else avisar(e instanceof ErrorApi && MOTIVOS_CREAR.includes(e.codigo) ? e.message : T.duelo.errorCrear, "aviso");
@@ -86,7 +91,11 @@ export function TarjetaDuelos({ soloPendientes = false }: { soloPendientes?: boo
         )}
         {!soloPendientes && ganados + empatados + perdidos > 0 && <p className="text-sm text-tinta-2">{T.duelo.balance(ganados, empatados, perdidos)}</p>}
         {!soloPendientes && <Boton variante="principal" disabled={creando} onClick={() => void retar()}>{creando ? T.duelo.creando : T.duelo.retar}</Boton>}
-        {sinApodo && <Link to="/ajustes" className="text-sm underline">{T.duelo.sinApodo}</Link>}
+        {/* el apodo, aquí mismo (arreglo 7): al guardarlo, el aviso se va y ya se puede retar */}
+        {sinApodo && (
+          <DialogoApodo titulo={T.duelo.sinApodo} onGuardado={() => setSinApodo(false)}
+            disparador={<button type="button" className="text-left text-sm underline">{T.duelo.sinApodo}</button>} />
+        )}
       </div>
     </section>
   );

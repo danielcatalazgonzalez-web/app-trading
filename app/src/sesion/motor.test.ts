@@ -511,7 +511,8 @@ describe("motor de sesión", () => {
     f.cliente.crearSesion = async () => { throw new ErrorApi(422, "sin_setups", "Ningún setup cumple esos filtros"); };
     const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
     expect(await m.empezar({ nivel: 1, tamano: 20, filtros: {} })).toBe(false);
-    expect(m.obtener().errorCreacion?.codigo).toBe("sin_setups");
+    expect(m.obtener().errorCreacion?.error.codigo).toBe("sin_setups");
+    expect(m.obtener().errorCreacion?.tipo).toBe("entrenamiento");   // con su modo: Entrenar lo enseña solo en él
     expect(m.obtener().fase).toBe("sin_sesion");
   });
 
@@ -717,7 +718,7 @@ describe("motor: varias sesiones a medias", () => {
     const m = new MotorSesion({ cliente: f.cliente, almacen: almacenMemoria(), esperar: esperarNunca });
     for (let i = 0; i < 5; i++) expect(await m.empezar(nueva)).toBe(true);
     expect(await m.empezar(nueva)).toBe(false);
-    expect(m.obtener().errorCreacion?.codigo).toBe("demasiadas_sesiones");
+    expect(m.obtener().errorCreacion?.error.codigo).toBe("demasiadas_sesiones");
     expect(m.obtener().sesion?.id).toBe("sesE");
     await m.cambiarA("sesB");
     await m.abandonar();                     // queda libre el 2

@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { construirResumen } from "@app/nucleo";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { CambioPuntuacion, RangoYo, Ranking, VistaRango } from "../api/tipos";
 import { avisarNuevaTemporada } from "./avisoTemporada";
 import { renderizar } from "../test/renderizar";
@@ -79,14 +80,17 @@ describe("Inicio y «Tu rango»", () => {
     expect(tarjeta).toHaveTextContent("Haz tu primer examen para tener rango.");
     expect(tarjeta).not.toHaveTextContent(/0\/20|1\.500/);
   });
-  it("«Tu rango» sin ningún examen: lo dice y lleva a empezar uno en Entrenar (Review Focus 1)", async () => {
+  it("«Tu rango» sin ningún examen: lo dice y lleva a empezar uno en Entrenar, en Examen y sin guardar el modo (Review Focus 1, arreglo 6)", async () => {
+    vi.stubGlobal("fetch", async () => Response.json(construirResumen([], [])));   // el catálogo, que Entrenar pide al abrirse
+    onTestFinished(() => { vi.unstubAllGlobals(); });
     const { router } = renderizar("/rango", { cliente: { rango: async () => rangoYo({ puntuacion: 1500, calibrando: 0, grafica: [] }) } });
     expect(await screen.findByText("Sin rango")).toBeInTheDocument();
     expect(screen.getByText("Haz tu primer examen para tener rango.")).toBeInTheDocument();
     expect(screen.queryByText(/0\/20/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Hacer un examen" }));
     expect(router.state.location.pathname).toBe("/entrenar");
-    expect(JSON.parse(localStorage.getItem("preferencias")!).modoSesion).toBe("examen");
+    expect(await screen.findByRole("radio", { name: /^Examen/ })).toBeChecked();
+    expect(JSON.parse(localStorage.getItem("preferencias")!)).not.toHaveProperty("modoSesion");
   });
   it("calibrando, «Tu rango» dice que lo sitúan los 20 primeros setups de examen", async () => {
     renderizar("/rango", { cliente: { rango: async () => rangoYo({ calibrando: 7 }) } });
@@ -171,20 +175,42 @@ describe("Rankings", () => {
     expect(await screen.findByRole("status", { name: "Tu fila" })).toHaveTextContent("No clasificado: llevabas 49 setups en 12 días (hacían falta 50 en 10)");
   });
 
-  it("tu fila dice lo que falta, o el puesto que tendrías sin apodo, con el enlace para elegirlo", async () => {
-    renderizar("/rankings", { cliente: { ranking: async () => datos({ tu: { puesto: 12, total: 40, cifra: 1600, motivo: "sin_apodo" } }) } });
+  it("tu fila dice el puesto que tendrías sin apodo, con el botón que abre la ventanita de Rankings; al guardarlo, ya sales (arreglo 7)", async () => {
+    sessionStorage.setItem("apodo-ofrecido", "1");   // ya ofrecida en esta visita: sale con el botón de tu fila
+    onTestFinished(() => sessionStorage.clear());
+    let apodo: string | null = null;   // como el servidor: sin apodo, tu fila dice el puesto que tendrías
+    renderizar("/rankings", { cliente: {
+      ranking: async () => datos(apodo ? {} : { tu: { puesto: 12, total: 40, cifra: 1600, motivo: "sin_apodo" } }),
+      privacidad: async () => ({ apodo, proximoCambio: null, oculto: false, publica: false }), apodoLibre: async () => ({ libre: true }),
+      cambiarApodo: async (nuevo: string) => {
+        apodo = nuevo;
+        return { apodo: nuevo, proximoCambio: "2099-11-24T10:00:00.000Z" };
+      },
+    } });
     const fila = await screen.findByRole("status", { name: "Tu fila" });
     expect(fila).toHaveTextContent("Estarías el 12.º");
-    expect(within(fila).getByRole("link", { name: "Elige un apodo para aparecer" })).toHaveAttribute("href", "/ajustes");
+    const boton = within(fila).getByRole("button", { name: "Elige un apodo para aparecer" });
+    await userEvent.click(boton);
+    expect(await screen.findByRole("dialog", { name: "Elige un apodo para los rankings" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ahora no" }));
+    await waitFor(() => expect(boton).toHaveFocus());   // al cerrarla, el foco vuelve a tu fila
+    await userEvent.click(boton);
+    const dialogo = await screen.findByRole("dialog", { name: "Elige un apodo para los rankings" });
+    await userEvent.type(await within(dialogo).findByLabelText("Apodo"), "Lucia_FX");
+    expect(await within(dialogo).findByText("Disponible")).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar apodo" }));
+    expect(await screen.findByText("Eres el 347.º de 2130")).toBeInTheDocument();   // la lista, pedida otra vez
+    expect(screen.queryByRole("button", { name: "Elige un apodo para aparecer" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("sin apodo, aún calibrando, ofrece elegirlo la primera vez y deja el enlace en tu fila", async () => {
+  it("sin apodo, aún calibrando, ofrece elegirlo la primera vez y deja el botón en tu fila", async () => {
     sessionStorage.clear();
     const privacidad = async () => ({ apodo: null, proximoCambio: null, oculto: false, publica: false });
     renderizar("/rankings", { cliente: { privacidad, ranking: async () => datos({ tu: { puesto: null, total: 40, cifra: null, motivo: "calibrando", falta: 20 } }) } });
     expect(await screen.findByRole("dialog", { name: "Elige un apodo para los rankings" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Ahora no" }));
-    expect(within(screen.getByRole("status", { name: "Tu fila" })).getByRole("link", { name: "Elige un apodo para aparecer" })).toBeInTheDocument();
+    expect(within(screen.getByRole("status", { name: "Tu fila" })).getByRole("button", { name: "Elige un apodo para aparecer" })).toBeInTheDocument();
   });
 
   it("en el competitivo, los puntos y de dónde salen; vacío, su texto; y si falla, el error con reintento", async () => {

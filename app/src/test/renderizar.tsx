@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import { type RouteObject, createMemoryRouter } from "react-router";
+import { type InitialEntry, type RouteObject, createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import type { Acceso } from "../acceso/acceso";
 import type { Cliente } from "../api/cliente";
@@ -50,13 +50,15 @@ export const clienteQuieto: Cliente = {
   crearDuelo: nunca, duelo: nunca, aceptarDuelo: nunca, misDuelos: nunca, revancha: nunca,
 };
 
-/** Pinta la app en una ruta, con un router en memoria y una cuenta de prueba (la cuenta se prepara al momento). */
 /**
+ * Pinta la app en una ruta, con un router en memoria y una cuenta de prueba (la cuenta se prepara al momento). Para
+ * llegar con estado de ruta, como desde otra pantalla: `{ pathname, state }`.
+ *
  * `bienvenida: true` deja ver la bienvenida como la primera vez, en un dispositivo nuevo (la app se pinta al momento como
  * invitado nuevo). Si no, es un dispositivo que ya usa la app: la bienvenida vista y la cuenta preparada, sin «yo»
  * guardado, así que la app espera al de la API antes de pintar y cada prueba ve su pantalla con la cuenta de verdad.
  */
-export function renderizar(ruta: string, { cliente = {}, acceso = {}, bienvenida = false }:
+export function renderizar(ruta: InitialEntry, { cliente = {}, acceso = {}, bienvenida = false }:
   { cliente?: Partial<Cliente>; acceso?: Partial<Acceso>; bienvenida?: boolean } = {}) {
   if (!bienvenida) {
     localStorage.setItem("bienvenida-vista", "1");

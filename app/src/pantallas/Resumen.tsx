@@ -83,10 +83,9 @@ export function Resumen() {
       <div className="grid grid-cols-2 gap-3">
         <Cifra titulo={T.resumen.decisiones} valor={String(e.decisiones)} />
         <Cifra titulo={s.nivel === 1 ? T.resumen.entraste : T.resumen.operaste} valor={String(e.operaciones)} />
-        {/* en euros, como cada resultado (1 lote en cada setup), con la R debajo; sin euros, en R */}
-        {e.eurosTotal !== null && e.operaciones > 0
-          ? <Cifra titulo={T.resumen.total} valor={formatearEuros(e.eurosTotal)} detalle={formatearR(e.rTotal)} />
-          : <Cifra titulo={T.resumen.rTotal} valor={formatearR(e.rTotal)} />}
+        {/* la R es la cifra grande: con 1 lote cada activo arriesga euros distintos y una ganancia cara taparía varias pérdidas */}
+        <Cifra titulo={T.resumen.rTotal} valor={formatearR(e.rTotal)}
+          detalle={e.eurosTotal !== null && e.operaciones > 0 ? T.resumen.conLote(formatearEuros(e.eurosTotal)) : undefined} />
         <Cifra titulo={T.resumen.rMedia} valor={e.rMedia === null ? "—" : formatearR(e.rMedia)} />
       </div>
       {s.nivel === 1 && <p className="text-sm text-tinta-2">{T.resumen.descartadas(e.descartadasGanadoras, e.descartadasPerdedoras)}</p>}

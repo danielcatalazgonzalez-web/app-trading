@@ -90,9 +90,9 @@ describe("sesión de entrenamiento", () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/sesion/resumen"));
     expect(await screen.findByRole("heading", { name: "Sesión terminada" })).toBeInTheDocument();
     // el total en euros, como cada resultado: entró en el primero (+1,17 R × 361,2 €); el segundo lo descartó
-    const total = screen.getByText("Total").parentElement!;
-    expect(within(total).getByText("+423 €")).toBeInTheDocument();
+    const total = screen.getByText("R total").parentElement!;
     expect(within(total).getByText("+1,17 R")).toBeInTheDocument();
+    expect(within(total).getByText("Con 1 lote en cada uno: +423 €")).toBeInTheDocument();
     expect(screen.getByText("De los setups que descartaste, 1 habría ganado y 0 habrían perdido.")).toBeInTheDocument();
     expect(responder.mock.calls.map((c) => c[2])).toEqual(["entraria", "no_entraria"]);
   });
@@ -436,13 +436,31 @@ describe("animación del resultado y «Quitar animaciones» del móvil", () => {
     expect(await screen.findByText("+423 €")).toBeInTheDocument();   // la cifra, ya contada
     expect(screen.queryByRole("button", { name: "Saltar animación" })).not.toBeInTheDocument();
   });
+
+  it("el spread de la tarjeta del setup: la estimación con «≈» hasta que se revela el resultado; luego, el exacto, el de «Incluye el spread» (revisión final)", async () => {
+    animacion.alMomento = false;
+    renderizar("/entrenar", unSetup());
+    await userEvent.click(await botonEmpezar());
+    // el spread típico del oro con 1 lote (0,30 $ × 100 onzas × 0,86) y entre su stop (0,30 ÷ 4,2 = 0,07 R)
+    expect(await screen.findByText("Spread ≈ −26 € (0,07 R) al cerrar")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Entraría/ }));
+    expect(await screen.findByRole("button", { name: "Saltar animación" })).toBeInTheDocument();
+    expect(screen.getByText("Spread ≈ −26 € (0,07 R) al cerrar")).toBeInTheDocument();   // mientras se anima, aún nada
+    act(() => animacion.terminar());
+    // tocó el objetivo (5,04 ÷ 4,2 = 1,2 R) y dio 1,17 R: 0,03 R × 361,2 € de stop, en las dos tarjetas
+    expect(await screen.findByText("Incluye el spread: −11 €")).toBeInTheDocument();
+    expect(screen.getByText("Spread −11 € (0,03 R) al cerrar")).toBeInTheDocument();
+    expect(screen.queryByText(/^Spread ≈/)).not.toBeInTheDocument();
+  });
 });
+
+// Entrenar en Examen, como al llegar de «Haz un examen» (el modo ya no se guarda: arreglo 6).
+const ENTRENAR_EN_EXAMEN = { pathname: "/entrenar", state: { modo: "examen" } };
 
 describe("ejercicio en modo examen", () => {
   it("sin resultado entre setups; «Terminar ahora» confirma y lleva a la revisión", async () => {
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
     const terminarExamen = vi.fn(async () => ({ id: "e1" }) as never);
-    const { router } = renderizar("/entrenar", {
+    const { router } = renderizar(ENTRENAR_EN_EXAMEN, {
       cliente: {
         crearSesion: async () => ({ id: "e1", setups: IDS }),
         antes: async (_s, setup) => antesFalso(setup),
@@ -464,9 +482,8 @@ describe("ejercicio en modo examen", () => {
   });
 
   it("si el tope del día no deja enviar las respuestas, al cerrar lo dice en vez de quedarse cargando", async () => {
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
     const terminarExamen = vi.fn(async () => ({ id: "e1" }) as never);
-    renderizar("/entrenar", {
+    renderizar(ENTRENAR_EN_EXAMEN, {
       cliente: {
         crearSesion: async () => ({ id: "e1", setups: [IDS[0]] }),
         antes: async (_s, setup) => antesFalso(setup),
@@ -483,8 +500,7 @@ describe("ejercicio en modo examen", () => {
   });
 
   it("al responder el último, se cierra solo y lleva a la revisión", async () => {
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
-    const { router } = renderizar("/entrenar", {
+    const { router } = renderizar(ENTRENAR_EN_EXAMEN, {
       cliente: {
         crearSesion: async () => ({ id: "e1", setups: [IDS[0]] }),
         antes: async (_s, setup) => antesFalso(setup),
@@ -502,8 +518,7 @@ describe("la barra de decisión en el examen", () => {
   it("entre setups no se anima: nunca hay dos barras a la vez (la del siguiente sale enseguida)", async () => {
     MotionGlobalConfig.skipAnimations = false;   // con las animaciones de verdad: una barra saliendo se vería junto a la nueva
     onTestFinished(() => { MotionGlobalConfig.skipAnimations = true; });
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
-    renderizar("/entrenar", {
+    renderizar(ENTRENAR_EN_EXAMEN, {
       cliente: { crearSesion: async () => ({ id: "e1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder: async () => ({ ok: true as const }) },
     });
     await userEvent.click(await botonEmpezar());

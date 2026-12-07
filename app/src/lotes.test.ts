@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eurosDeDistancia, posicionReto, textoLote } from "./lotes";
+import { eurosDeDistancia, posicionReto, spreadTipico, textoLote } from "./lotes";
 
 // Los 22 activos de la fábrica (spec del hito 10, §4).
 const ACTIVOS = [
@@ -34,6 +34,20 @@ describe("valor de un lote estándar en euros", () => {
   it("un activo sin lote conocido no tiene euros (se enseña solo la distancia)", () => {
     expect(eurosDeDistancia("nuevo", 10)).toBeNull();
     expect(textoLote("nuevo")).toBeNull();
+  });
+});
+
+describe("spread típico de cada activo, en la unidad del setup", () => {
+  it("el de la fábrica: 2 pips en el EUR/CHF y 0,03 $ en la plata", () => {
+    expect(spreadTipico("eurchf")).toBe(2);
+    expect(spreadTipico("xagusd")).toBe(0.03);
+  });
+
+  it("los 20 que no son cripto lo tienen; Bitcoin y Ethereum no (es un % del precio, que la app no ve), ni uno desconocido", () => {
+    for (const activo of ACTIVOS.filter((a) => a !== "btcusd" && a !== "ethusd")) expect(spreadTipico(activo), activo).toBeGreaterThan(0);
+    expect(spreadTipico("btcusd")).toBeNull();
+    expect(spreadTipico("ethusd")).toBeNull();
+    expect(spreadTipico("nuevo")).toBeNull();
   });
 });
 
