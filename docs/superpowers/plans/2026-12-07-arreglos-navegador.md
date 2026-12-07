@@ -223,4 +223,20 @@ Rankings siguen pasando. Los e2e que buscan «Elige un apodo para los rankings»
 
 ## Resultado
 
-(Se rellena al acabar: commits, revisores, batería, e2e y capturas.)
+Hecho el 2026-12-07; resumen para Daniel, con las capturas de antes y después, en `docs/arreglos-en-navegador.md`.
+
+- **Tareas** (en el orden T1, T2, T3, T4, T6, T7, T5; cada una con su implementador y su revisor): T1 15a01ef, f4ec312 y
+  3f6c2d9 (tras su revisión: los euros de la estimación, fijos por activo); T2 ab2dc05; T3 1867c82; T4 abe0094; T6 e376715
+  y eb9cd70 (el estado de ruta del examen vale una vez); T7 2eb32c1 y 934c3e6 (tras su revisión: la ventanita, con el apodo
+  ya puesto, pone al día a su dueño); T5 a738333. Capturas: 4211247 (guion y «antes») y el commit de las de «después».
+- **Revisión final de la rama**: «con arreglos». Tanda única b472715, 9e8f958, 966580c, 470202c, 83ab975 y 59295aa: tras el
+  resultado, la tarjeta da el spread exacto en Entrenar y en el fondeo; guardar el apodo pone al día las demás tarjetas;
+  el error de creación sale solo en su modo; la R del spread se redondea una vez. Su re-revisión encontró que el fondeo
+  movía el stop y el objetivo al revelar: arreglado en d5b1328 (y bc26e8d, una prueba).
+- **Batería**: núcleo 308, API 551, app 764 (eran 723). **e2e**: 170 bien, 13 omitidas y 1 que falló una vez por
+  tiempos con la máquina cargada (`sesion.spec.ts:55`, que pasa 5 de 5 sola). Para los e2e desde la copia aparte,
+  `api/.wrangler/state` fue un enlace al de la carpeta principal (las siembras usan `wrangler d1 execute --local`).
+- **Aplazado** (menores de las revisiones, ninguno antes de publicar): foco y anuncio de la ventanita del apodo; dos
+  ventanitas a la vez en Rankings con la red lenta; volver a medir el gráfico si cambia lo de arriba sin cambiar de setup;
+  fondeo entre 768 y 1023 px y repaso en portátiles bajos sin medir; la prueba de recargar, más robusta; huecos de
+  pruebas y redondeos que casi nunca se ven.

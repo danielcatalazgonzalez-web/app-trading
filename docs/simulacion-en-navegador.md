@@ -283,7 +283,7 @@ se medirá al publicar.
 ## Qué haría yo
 
 - **Antes de publicar**, porque son pequeños y es lo que más confunde: 1a, 2, 3, 4, 5, 6 y 7. Caben en una sesión,
-  con sus pruebas.
+  con sus pruebas. **Hechos el 2026-12-07**, con capturas de antes y después: [arreglos-en-navegador.md](arreglos-en-navegador.md).
 - **Antes de compartirla en grupos grandes**: 8 y 1b.
 - **Cuando haya hueco**: del 9 al 15.
 
