@@ -72,7 +72,8 @@ export async function crearDuelo(env: Env, usuario: Usuario, para: string | null
   ]);
   if (!(yo.results[0] as { apodo: string | null } | undefined)?.apodo) throw new ErrorHttp(403, "sin_apodo", "Elige un apodo para retar a alguien");
   if ((abiertos.results[0] as { n: number }).n >= MAX_DUELOS_ABIERTOS) throw demasiados();
-  const setups = await elegirNoVistos(env.DB, usuario.id, {}, SETUPS_DUELO, crypto.getRandomValues(new Uint32Array(1))[0] >>> 1);
+  // sin setups con el spread por encima de medio stop (informe del 2026-12-07, punto 1b)
+  const setups = await elegirNoVistos(env.DB, usuario.id, {}, SETUPS_DUELO, crypto.getRandomValues(new Uint32Array(1))[0] >>> 1, 0, env.SETUPS);
   if (setups.length < SETUPS_DUELO) throw new ErrorHttp(422, "sin_setups", "No quedan setups suficientes para un duelo");
   const codigo = codigoNuevo();
   const sesion = crypto.randomUUID();

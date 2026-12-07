@@ -161,6 +161,32 @@ export async function sembrarCompletos(filas: FilaSetup[]): Promise<void> {
   }
 }
 
+/**
+ * Cambia el «después» de esos setups por uno con el spread por encima de medio stop (informe del 2026-12-07, punto 1b),
+ * con la física de la fábrica: la venta, en el stop con −1,6 R (un spread de 0,6 R); la compra, en el objetivo con el
+ * ratio menos el spread (1,2 − 0,6).
+ */
+export async function ponerSpreadAlto(filas: FilaSetup[]): Promise<void> {
+  for (const f of filas) await env.SETUPS.put(`despues/${f.id}.json.gz`, await gz(despuesDe(f, 0.6, -1.6)));
+}
+
+/** El R2 de las pruebas apuntando la clave de cada lectura (`get`), en orden. */
+export function contarLecturasR2(): { bucket: R2Bucket; claves: string[] } {
+  const claves: string[] = [];
+  const bucket = new Proxy(env.SETUPS, {
+    get(o, k) {
+      const v = Reflect.get(o, k, o);
+      if (typeof v !== "function") return v;
+      if (k !== "get") return v.bind(o);
+      return (...argumentos: unknown[]) => {
+        claves.push(String(argumentos[0]));
+        return (v as (...a: unknown[]) => unknown).apply(o, argumentos);
+      };
+    },
+  });
+  return { bucket, claves };
+}
+
 export async function nuevaSesion(t: string, cuerpo: Record<string, unknown> = {}): Promise<{ id: string; setups: string[] }> {
   const r = await pedir("POST", "/api/sesiones", { token: t, cuerpo: { tipo: "entrenamiento", nivel: 1, ...cuerpo } });
   if (r.status !== 201) throw new Error(`No se pudo crear la sesión: ${r.status}`);

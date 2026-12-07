@@ -3,8 +3,8 @@ import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import { type FilaDuelo, type VistaDuelo, caducarDuelos } from "../src/duelos";
 import {
-  TOPE_CONSULTAS, conApodo, contarConsultas, decodificarSub, fila, nuevaSesion, pedir, responder, retirarCatalogo, sembrarCompletos, token,
-  vaciarTablasRangos,
+  TOPE_CONSULTAS, conApodo, contarConsultas, contarLecturasR2, decodificarSub, fila, nuevaSesion, pedir, ponerSpreadAlto, responder, retirarCatalogo,
+  sembrarCompletos, token, vaciarTablasRangos,
 } from "./ayudas";
 
 let base = 800_000;
@@ -254,6 +254,27 @@ it("borrar la cuenta deja «Cuenta borrada» en sus duelos, y fusionar un invita
   const cuenta = await conApodo();
   expect((await pedir("POST", "/api/cuenta/fusionar", { token: cuenta.t, cuerpo: { paseInvitado: invitado } })).status).toBe(200);
   expect(await ver(cuenta.t, otro.codigo)).toMatchObject({ rol: "rival", tuSesion: { sesion: expect.any(String) } });
+});
+
+it("no lleva setups con el spread por encima de medio stop (informe del 2026-12-07, punto 1b): salen los 10 buenos aunque haya altos", async () => {
+  const filas = await catalogo(20);
+  await ponerSpreadAlto(filas.filter((_, i) => i % 2 === 0));
+  const lecturas = contarLecturasR2();
+  const r = await pedir("POST", "/api/duelos", { token: (await conApodo()).t, entorno: { SETUPS: lecturas.bucket } });
+  expect(r.status).toBe(201);
+  const v = await r.json<VistaDuelo>();
+  expect([...v.tuSesion!.setups].sort()).toEqual(filas.filter((_, i) => i % 2 === 1).map((f) => f.id).sort());
+  expect(lecturas.claves.length).toBeLessThanOrEqual(2 * SETUPS_DUELO);
+});
+
+it("si lee 2 × 10 sin juntar los 10 buenos, para y da el 422 sin_setups de siempre", async () => {
+  const filas = await catalogo(30);
+  await ponerSpreadAlto(filas);
+  const lecturas = contarLecturasR2();
+  const r = await pedir("POST", "/api/duelos", { token: (await conApodo()).t, entorno: { SETUPS: lecturas.bucket } });
+  expect(r.status).toBe(422);
+  expect(await r.json()).toMatchObject({ codigo: "sin_setups" });
+  expect(lecturas.claves).toHaveLength(2 * SETUPS_DUELO);
 });
 
 it("crear, aceptar y contestar el último setup se quedan por debajo del tope de consultas", async () => {
