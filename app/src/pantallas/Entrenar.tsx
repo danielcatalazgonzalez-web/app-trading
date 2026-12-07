@@ -1,7 +1,7 @@
 import { DIFICULTADES, ESTILOS, SESIONES, TENDENCIAS, VOLATILIDADES, contarSetups } from "@app/nucleo";
 import { FilterX, Lock } from "lucide-react";
 import { type ComponentPropsWithRef, type ReactElement, type ReactNode, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { aFiltrosSesion, resumirValores, sesionPuedeSalirCorta } from "../catalogo/filtros";
 import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
 import { Boton } from "../componentes/Boton";
@@ -67,6 +67,10 @@ export function Entrenar() {
   const navegar = useNavigate();
   const catalogo = useResumenCatalogo();
   const [abierto, setAbierto] = useState<Panel | null>(null);
+  // El modo no se guarda (arreglo 6): guardado, tras «Haz un examen» Entrenar abría siempre en Examen y un toque sin leer
+  // empezaba un examen que puntúa. Abre en Entrenamiento, salvo si llega con el estado de ruta { modo: "examen" }.
+  const pideExamen = (useLocation().state as { modo?: unknown } | null)?.modo === "examen";
+  const [modoElegido, setModoElegido] = useState<"entrenamiento" | "examen">(pideExamen ? "examen" : "entrenamiento");
 
   if (catalogo.estado === "error") return <ErrorVista mensaje={T.entrenar.errorCatalogo} onReintentar={catalogo.reintentar} />;
   // Mientras llega el catálogo (solo sirve para contar setups y nombrar activos), la pantalla ya se ve y solo el contador
@@ -77,7 +81,7 @@ export function Entrenar() {
   const cambiarFiltros = (cambios: Partial<FiltrosElegidos>) => cambiar({ filtros: { ...f, ...cambios } });
   const unaSiInvitado = <V extends string>(nuevo: V[], viejo: V[]) => (invitado ? unaOpcion(nuevo, viejo) : nuevo);
   const nivel = invitado ? 1 : preferencias.nivel;
-  const modo = invitado ? "entrenamiento" : preferencias.modoSesion;
+  const modo = invitado ? "entrenamiento" : modoElegido;
   // el invitado juega de 10 en 10 (20 y 50 llevan candado), o lo que le quede si son menos
   const tamanoElegido = invitado ? TAMANO_INVITADO : preferencias.tamano;
   const tamano = invitado ? Math.min(TAMANO_INVITADO, quedan) : preferencias.tamano;
@@ -119,7 +123,7 @@ export function Entrenar() {
 
       {invitado && <p className="text-sm text-tinta-2">{T.invitado.quedan(quedan)}</p>}
 
-      <ControlSegmentado etiqueta={T.examen.modo} id="modo" valor={modo} onCambiar={(modoSesion) => cambiar({ modoSesion })}
+      <ControlSegmentado etiqueta={T.examen.modo} id="modo" valor={modo} onCambiar={setModoElegido}
         opciones={[{ valor: "entrenamiento", etiqueta: T.examen.entrenamiento, detalle: T.examen.entrenamientoDetalle },
           { valor: "examen", etiqueta: T.examen.examen, detalle: T.examen.examenDetalle, bloqueada: invitado ? T.candados.examen : undefined }]} />
 

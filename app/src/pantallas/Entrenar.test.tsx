@@ -204,12 +204,24 @@ describe("Entrenar en modo examen", () => {
     await userEvent.click(screen.getByRole("button", { name: "Empezar examen de 30" }));
     expect(crearSesion).toHaveBeenCalledWith({ tipo: "examen" });
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/sesion"));
-    expect(JSON.parse(localStorage.getItem("preferencias")!)).toMatchObject({ modoSesion: "examen" });
+    expect(JSON.parse(localStorage.getItem("preferencias")!)).not.toHaveProperty("modoSesion");   // elegir el modo no se guarda (arreglo 6)
+  });
+
+  it("abre siempre en Entrenamiento, aunque se guardara Examen de antes (arreglo 6)", async () => {
+    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));   // de cuando el modo se guardaba
+    renderizar("/entrenar");
+    expect(await screen.findByRole("radio", { name: /^Entrenamiento/ })).toBeChecked();
+    expect(await botonEmpezar()).toHaveAccessibleName("Empezar · 20 setups");
+  });
+
+  it("llegando con el estado de ruta del examen (desde «Haz un examen») abre en Examen", async () => {
+    renderizar({ pathname: "/entrenar", state: { modo: "examen" } });
+    expect(await screen.findByRole("radio", { name: /^Examen/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Empezar examen de 30" })).toBeInTheDocument();
   });
 
   it("al volver a Entrenamiento siguen el nivel, el tamaño y los filtros", async () => {
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
-    renderizar("/entrenar");
+    renderizar({ pathname: "/entrenar", state: { modo: "examen" } });
     expect(await screen.findByRole("button", { name: "Empezar examen de 30" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: /Entrenamiento/ }));
     expect(screen.getByRole("radio", { name: /Dirección/ })).toBeInTheDocument();
@@ -218,9 +230,11 @@ describe("Entrenar en modo examen", () => {
     expect(screen.getByRole("button", { name: "Empezar · 20 setups" })).toBeInTheDocument();
   });
 
-  it("para el invitado, Examen lleva candado", async () => {
-    renderizar("/entrenar", { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) } });
+  it("para el invitado, Examen lleva candado, aunque llegue con el estado de ruta del examen", async () => {
+    renderizar({ pathname: "/entrenar", state: { modo: "examen" } }, { cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) } });
     expect(await screen.findByRole("radio", { name: /Examen/ })).toHaveAccessibleDescription(/Regístrate gratis/);
+    expect(screen.getByRole("radio", { name: /^Entrenamiento/ })).toBeChecked();
+    expect(screen.queryByRole("button", { name: /Empezar examen/ })).not.toBeInTheDocument();
   });
 
   it("sin setups suficientes para el examen lo dice, sin hablar de filtros", async () => {

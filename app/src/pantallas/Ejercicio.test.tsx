@@ -438,11 +438,13 @@ describe("animación del resultado y «Quitar animaciones» del móvil", () => {
   });
 });
 
+// Entrenar en Examen, como al llegar de «Haz un examen» (el modo ya no se guarda: arreglo 6).
+const ENTRENAR_EN_EXAMEN = { pathname: "/entrenar", state: { modo: "examen" } };
+
 describe("ejercicio en modo examen", () => {
   it("sin resultado entre setups; «Terminar ahora» confirma y lleva a la revisión", async () => {
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
     const terminarExamen = vi.fn(async () => ({ id: "e1" }) as never);
-    const { router } = renderizar("/entrenar", {
+    const { router } = renderizar(ENTRENAR_EN_EXAMEN, {
       cliente: {
         crearSesion: async () => ({ id: "e1", setups: IDS }),
         antes: async (_s, setup) => antesFalso(setup),
@@ -464,9 +466,8 @@ describe("ejercicio en modo examen", () => {
   });
 
   it("si el tope del día no deja enviar las respuestas, al cerrar lo dice en vez de quedarse cargando", async () => {
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
     const terminarExamen = vi.fn(async () => ({ id: "e1" }) as never);
-    renderizar("/entrenar", {
+    renderizar(ENTRENAR_EN_EXAMEN, {
       cliente: {
         crearSesion: async () => ({ id: "e1", setups: [IDS[0]] }),
         antes: async (_s, setup) => antesFalso(setup),
@@ -483,8 +484,7 @@ describe("ejercicio en modo examen", () => {
   });
 
   it("al responder el último, se cierra solo y lleva a la revisión", async () => {
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
-    const { router } = renderizar("/entrenar", {
+    const { router } = renderizar(ENTRENAR_EN_EXAMEN, {
       cliente: {
         crearSesion: async () => ({ id: "e1", setups: [IDS[0]] }),
         antes: async (_s, setup) => antesFalso(setup),
@@ -502,8 +502,7 @@ describe("la barra de decisión en el examen", () => {
   it("entre setups no se anima: nunca hay dos barras a la vez (la del siguiente sale enseguida)", async () => {
     MotionGlobalConfig.skipAnimations = false;   // con las animaciones de verdad: una barra saliendo se vería junto a la nueva
     onTestFinished(() => { MotionGlobalConfig.skipAnimations = true; });
-    localStorage.setItem("preferencias", JSON.stringify({ modoSesion: "examen" }));
-    renderizar("/entrenar", {
+    renderizar(ENTRENAR_EN_EXAMEN, {
       cliente: { crearSesion: async () => ({ id: "e1", setups: IDS }), antes: async (_s, setup) => antesFalso(setup), responder: async () => ({ ok: true as const }) },
     });
     await userEvent.click(await botonEmpezar());

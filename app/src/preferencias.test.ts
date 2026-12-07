@@ -18,12 +18,12 @@ describe("preferencias", () => {
     expect(PREFERENCIAS_INICIALES.animacion).toBe("sistema");       // respeta «Quitar animaciones» del móvil
   });
 
-  it("modo de sesión: por defecto Entrenamiento, y uno inválido vuelve a él; el tamaño del examen ya no se guarda", () => {
-    expect(PREFERENCIAS_INICIALES.modoSesion).toBe("entrenamiento");
-    expect(leerPreferencias(almacen(JSON.stringify({ modoSesion: "otro" })))).toMatchObject({ modoSesion: "entrenamiento" });
-    const deAntes = leerPreferencias(almacen(JSON.stringify({ modoSesion: "examen", tamanoExamen: 100 })));   // guardadas antes del examen igual para todos
-    expect(deAntes.modoSesion).toBe("examen");
+  it("ni el modo de sesión (arreglo 6) ni el tamaño del examen se guardan ya: los de antes se ignoran", () => {
+    expect(PREFERENCIAS_INICIALES).not.toHaveProperty("modoSesion");
+    const deAntes = leerPreferencias(almacen(JSON.stringify({ modoSesion: "examen", tamanoExamen: 100 })));   // guardadas antes del arreglo 6
+    expect(deAntes).not.toHaveProperty("modoSesion");
     expect(deAntes).not.toHaveProperty("tamanoExamen");
+    expect(deAntes).toEqual(PREFERENCIAS_INICIALES);
   });
 
   it("cuadrícula y animación: valores inválidos vuelven a los iniciales; los válidos se conservan", () => {

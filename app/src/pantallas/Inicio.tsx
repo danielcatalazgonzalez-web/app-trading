@@ -7,7 +7,6 @@ import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
 import { Boton, BotonEnlace } from "../componentes/Boton";
 import { Candado, IconoCandado } from "../componentes/Candado";
 import { Descargo } from "../componentes/Descargo";
-import { usePreferencias } from "../contexto/Preferencias";
 import { bienvenidaVista } from "../cuenta/bienvenida";
 import { TarjetaSemanal } from "../competir/TarjetaSemanal";
 import { TarjetaDuelos } from "../competir/TarjetaDuelos";
@@ -26,7 +25,6 @@ export function Inicio() {
   const { motor, estado } = useMotor();
   const { estado: cuenta } = useCuenta();
   const cliente = useCliente();
-  const { cambiar } = usePreferencias();
   const navegar = useNavigate();
   const catalogo = useResumenCatalogo();
   const [examenServidor, setExamenServidor] = useState<ExamenActual | null>(null);
@@ -72,7 +70,7 @@ export function Inicio() {
   }
 
   const tarjetaExamen = (
-    <button type="button" onClick={() => { cambiar({ modoSesion: "examen" }); navegar("/entrenar"); }}
+    <button type="button" onClick={() => navegar("/entrenar", { state: { modo: "examen" } })}
       className="flex w-full gap-4 rounded-2xl border border-linea bg-papel p-5 text-left transition-colors duration-160 hover:bg-hundido">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-hundido">
         <ClipboardCheck aria-hidden className="size-5 text-tinta" />

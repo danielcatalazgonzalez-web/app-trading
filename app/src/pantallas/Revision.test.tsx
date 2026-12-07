@@ -52,7 +52,10 @@ describe("revisión del examen", () => {
     expect(within(repaso).getAllByRole("link")[0]).toHaveAttribute("href", "/examenes/e1/aaaaaaaaaaa2");
     await userEvent.click(screen.getByRole("button", { name: /Practicar esto/ }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe("/entrenar"));
-    expect(JSON.parse(localStorage.getItem("preferencias")!)).toMatchObject({ modoSesion: "entrenamiento", filtros: { activos: ["xauusd"] } });
+    // solo cambia los filtros: Entrenar ya abre en Entrenamiento, y el modo no se guarda (arreglo 6)
+    expect(JSON.parse(localStorage.getItem("preferencias")!)).toMatchObject({ filtros: { activos: ["xauusd"] } });
+    expect(JSON.parse(localStorage.getItem("preferencias")!)).not.toHaveProperty("modoSesion");
+    expect(await screen.findByRole("radio", { name: /^Entrenamiento/ })).toBeChecked();
   });
 
   it("sin 50 comparables, datos insuficientes y las dudas; nunca «eres rentable»", async () => {

@@ -13,7 +13,8 @@ export function PuntosFuertes({ fuerte, debil, nombres }: { fuerte: CategoriaVen
   const navegar = useNavigate();
 
   function practicar(c: CategoriaVentaja) {
-    cambiar({ modoSesion: "entrenamiento", filtros: { ...PREFERENCIAS_INICIALES.filtros, ...filtrosParaPracticar(c) } });
+    // solo los filtros: sin estado de ruta, Entrenar abre en Entrenamiento (el modo no se guarda, arreglo 6)
+    cambiar({ filtros: { ...PREFERENCIAS_INICIALES.filtros, ...filtrosParaPracticar(c) } });
     navegar("/entrenar");
   }
 

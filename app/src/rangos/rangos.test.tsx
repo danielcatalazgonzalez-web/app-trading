@@ -1,6 +1,7 @@
+import { construirResumen } from "@app/nucleo";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { CambioPuntuacion, RangoYo, Ranking, VistaRango } from "../api/tipos";
 import { avisarNuevaTemporada } from "./avisoTemporada";
 import { renderizar } from "../test/renderizar";
@@ -79,14 +80,17 @@ describe("Inicio y «Tu rango»", () => {
     expect(tarjeta).toHaveTextContent("Haz tu primer examen para tener rango.");
     expect(tarjeta).not.toHaveTextContent(/0\/20|1\.500/);
   });
-  it("«Tu rango» sin ningún examen: lo dice y lleva a empezar uno en Entrenar (Review Focus 1)", async () => {
+  it("«Tu rango» sin ningún examen: lo dice y lleva a empezar uno en Entrenar, en Examen y sin guardar el modo (Review Focus 1, arreglo 6)", async () => {
+    vi.stubGlobal("fetch", async () => Response.json(construirResumen([], [])));   // el catálogo, que Entrenar pide al abrirse
+    onTestFinished(() => { vi.unstubAllGlobals(); });
     const { router } = renderizar("/rango", { cliente: { rango: async () => rangoYo({ puntuacion: 1500, calibrando: 0, grafica: [] }) } });
     expect(await screen.findByText("Sin rango")).toBeInTheDocument();
     expect(screen.getByText("Haz tu primer examen para tener rango.")).toBeInTheDocument();
     expect(screen.queryByText(/0\/20/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Hacer un examen" }));
     expect(router.state.location.pathname).toBe("/entrenar");
-    expect(JSON.parse(localStorage.getItem("preferencias")!).modoSesion).toBe("examen");
+    expect(await screen.findByRole("radio", { name: /^Examen/ })).toBeChecked();
+    expect(JSON.parse(localStorage.getItem("preferencias")!)).not.toHaveProperty("modoSesion");
   });
   it("calibrando, «Tu rango» dice que lo sitúan los 20 primeros setups de examen", async () => {
     renderizar("/rango", { cliente: { rango: async () => rangoYo({ calibrando: 7 }) } });
