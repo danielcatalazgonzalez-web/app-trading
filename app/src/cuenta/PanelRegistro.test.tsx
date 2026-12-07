@@ -29,6 +29,19 @@ describe("panel de registro", () => {
     expect(localStorage.getItem("bienvenida-vista")).toBe("1");
   });
 
+  it("en un dispositivo nuevo, abrir el panel prepara la cuenta: tras marcar la edad, Google ya se puede pulsar", async () => {
+    const yo = vi.fn(async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }));
+    renderizar("/bienvenida", { bienvenida: true, cliente: { yo } });
+    const abrir = await screen.findByRole("button", { name: "Continuar con Google" });
+    await new Promise((r) => setTimeout(r, 50));   // solo mirando la bienvenida, nada (prueba en el navegador, punto 8)
+    expect(yo).not.toHaveBeenCalled();
+    await userEvent.click(abrir);
+    const panel = await screen.findByRole("dialog", { name: "Crea tu cuenta gratis" });
+    await userEvent.click(within(panel).getByRole("checkbox", { name: "Tengo 18 años o más" }));
+    await vi.waitFor(() => expect(within(panel).getByRole("button", { name: "Continuar con Google" })).toBeEnabled());
+    expect(yo).toHaveBeenCalledTimes(1);
+  });
+
   it("mientras la cuenta nueva se prepara, Google y email esperan (la ventana de Google tiene que salir del mismo toque)", async () => {
     renderizar("/bienvenida", { bienvenida: true, cliente: { yo: () => new Promise<never>(() => {}) } });
     await userEvent.click(await screen.findByRole("button", { name: "Continuar con Google" }));

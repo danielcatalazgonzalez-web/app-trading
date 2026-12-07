@@ -1,7 +1,7 @@
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Acceso, ErrorCancelado } from "../acceso/acceso";
 import { type Cliente, ErrorApi } from "../api/cliente";
 import { ProveedorCuenta, useCliente, useCuenta } from "./Cuenta";
@@ -25,18 +25,35 @@ function Estado() {
   return <p>{`${estado.id || "-"} ${estado.anonimo ? "invitado" : "registrado"} ${estado.respondidos} ${estado.faltaEdad ? "falta-edad" : "con-edad"}`}</p>;
 }
 
+/** El estado, si la cuenta ya está preparada y dos botones como los de las pantallas: pedirla y refrescar el «yo». */
+function Mira() {
+  const { preparada, prepararCuenta, refrescar } = useCuenta();
+  return (
+    <>
+      <Estado />
+      <p>{preparada ? "preparada" : "sin preparar"}</p>
+      <button type="button" onClick={() => prepararCuenta()}>preparar</button>
+      <button type="button" onClick={() => void refrescar()}>refrescar</button>
+    </>
+  );
+}
+
+/** Pasado el primer pintado (y un poco más): cuando el arranque ya habría entrado en el acceso si nadie esperase. */
+const trasElPrimerPintado = () => new Promise((r) => setTimeout(r, 50));
+
 describe("cuenta: la app se pinta sin esperar al acceso (brief de calidad, LCP en el móvil)", () => {
   it("quien llega por primera vez ve la app al momento, como invitado que aún no ha confirmado la edad", async () => {
     const acc = pendiente<Acceso>();
     const yo = vi.fn(async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }));
     render(
       <ProveedorCuenta obtenerAcceso={() => acc.promesa} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
-        <Estado />
+        <Mira />
       </ProveedorCuenta>,
     );
     expect(screen.getByText("- invitado 0 falta-edad")).toBeInTheDocument();
     expect(screen.queryByText("Preparando tu cuenta…")).not.toBeInTheDocument();
     expect(yo).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "preparar" }));   // algo la pide (p. ej. «Entrar sin cuenta»)
     await act(async () => acc.resolver(acceso));
     expect(await screen.findByText("u invitado 0 falta-edad")).toBeInTheDocument();
     // el «yo» queda guardado para pintar la próxima visita sin esperar
@@ -125,6 +142,7 @@ describe("cuenta: la app se pinta sin esperar al acceso (brief de calidad, LCP e
   });
 
   it("si el primer acceso falla, cambia la app por el error con «Reintentar»", async () => {
+    localStorage.setItem("bienvenida-vista", "1");   // ya eligió en la bienvenida: la prepara al abrir
     const yo = vi.fn()
       .mockRejectedValueOnce(new ErrorApi(503, "acceso_caido", "Caído"))
       .mockResolvedValue({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false });
@@ -140,7 +158,153 @@ describe("cuenta: la app se pinta sin esperar al acceso (brief de calidad, LCP e
   });
 });
 
+// Prueba en el navegador del 2026-12-07, punto 8: cada visita que solo miraba la bienvenida creaba un invitado (entrada
+// anónima, alta y 11 filas escritas). En un dispositivo nuevo, la cuenta se prepara cuando algo la necesita.
+describe("cuenta: en un dispositivo nuevo, se prepara cuando hace falta", () => {
+  const invitadoNuevo = { id: "u", anonimo: true, respondidos: 0, mayorEdad: false };
+  const accesoEntero: Acceso = {
+    iniciar: async () => {}, pase: async () => "pase", tokenTurnstile: async () => "local",
+    datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }),
+    registrarConGoogle: async () => ({ tipo: "vinculada" }), enviarEnlaceEmail: async () => null,
+    completarEnlaceEmail: async () => ({ tipo: "vinculada" }), cerrarSesion: async () => {}, borrarAcceso: async () => {},
+    reidentificar: async () => "listo", completarReidentificacion: async () => {}, identificacionReciente: async () => true,
+  };
+
+  it("quien solo mira no entra en el acceso ni pide nada a la API: se ve como invitado nuevo, sin preparar", async () => {
+    const obtenerAcceso = vi.fn(async () => acceso);
+    const yo = vi.fn(async () => invitadoNuevo);
+    render(
+      <ProveedorCuenta obtenerAcceso={obtenerAcceso} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
+        <Mira />
+      </ProveedorCuenta>,
+    );
+    await trasElPrimerPintado();
+    expect(obtenerAcceso).not.toHaveBeenCalled();
+    expect(yo).not.toHaveBeenCalled();
+    expect(screen.getByText("- invitado 0 falta-edad")).toBeInTheDocument();
+    expect(screen.getByText("sin preparar")).toBeInTheDocument();
+  });
+
+  it("la primera petición a la API la prepara (una sola vez) y después se hace", async () => {
+    const obtenerAcceso = vi.fn(async () => acceso);
+    const yo = vi.fn(async () => invitadoNuevo);
+    const examenes = vi.fn(async () => []);
+    function Pide() {
+      const cliente = useCliente();
+      return <button type="button" onClick={() => void cliente.examenes()}>pedir</button>;
+    }
+    render(
+      <ProveedorCuenta obtenerAcceso={obtenerAcceso} crearClienteCon={() => ({ yo, examenes } as unknown as Cliente)}>
+        <Pide />
+      </ProveedorCuenta>,
+    );
+    await trasElPrimerPintado();
+    expect(obtenerAcceso).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "pedir" }));
+    await userEvent.click(screen.getByRole("button", { name: "pedir" }));
+    await waitFor(() => expect(examenes).toHaveBeenCalledTimes(2));
+    expect(obtenerAcceso).toHaveBeenCalledTimes(1);
+    expect(yo).toHaveBeenCalledTimes(1);
+    expect(yo.mock.invocationCallOrder[0]).toBeLessThan(examenes.mock.invocationCallOrder[0]);   // primero, el alta
+  });
+
+  it("prepararCuenta() la prepara sin pedir nada más, y pedirla otra vez no hace otra", async () => {
+    const obtenerAcceso = vi.fn(async () => acceso);
+    const yo = vi.fn(async () => invitadoNuevo);
+    render(
+      <ProveedorCuenta obtenerAcceso={obtenerAcceso} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
+        <Mira />
+      </ProveedorCuenta>,
+    );
+    await trasElPrimerPintado();
+    expect(screen.getByText("sin preparar")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "preparar" }));
+    await userEvent.click(screen.getByRole("button", { name: "preparar" }));
+    expect(await screen.findByText("preparada")).toBeInTheDocument();
+    expect(screen.getByText("u invitado 0 falta-edad")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "preparar" }));
+    await trasElPrimerPintado();
+    expect(obtenerAcceso).toHaveBeenCalledTimes(1);
+    expect(yo).toHaveBeenCalledTimes(1);
+  });
+
+  it("refrescar() no la crea: ni acceso ni «yo» (el contador del invitado en las páginas legales, la vuelta otro día)", async () => {
+    const obtenerAcceso = vi.fn(async () => acceso);
+    const yo = vi.fn(async () => invitadoNuevo);
+    render(
+      <ProveedorCuenta obtenerAcceso={obtenerAcceso} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
+        <Mira />
+      </ProveedorCuenta>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "refrescar" }));
+    await trasElPrimerPintado();
+    expect(obtenerAcceso).not.toHaveBeenCalled();
+    expect(yo).not.toHaveBeenCalled();
+    expect(screen.getByText("- invitado 0 falta-edad")).toBeInTheDocument();
+    expect(screen.getByText("sin preparar")).toBeInTheDocument();
+  });
+
+  it("quien ya eligió en la bienvenida (aún sin cuenta preparada) la prepara al abrir, como siempre", async () => {
+    localStorage.setItem("bienvenida-vista", "1");
+    const obtenerAcceso = vi.fn(async () => acceso);
+    const yo = vi.fn(async () => invitadoNuevo);
+    render(
+      <ProveedorCuenta obtenerAcceso={obtenerAcceso} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
+        <Mira />
+      </ProveedorCuenta>,
+    );
+    expect(screen.getByText("- invitado 0 falta-edad")).toBeInTheDocument();
+    expect(await screen.findByText("preparada")).toBeInTheDocument();
+    expect(screen.getByText("u invitado 0 falta-edad")).toBeInTheDocument();
+    expect(obtenerAcceso).toHaveBeenCalledTimes(1);
+  });
+
+  it("si la preparación pedida falla, sale el error con «Reintentar», y reintentar la prepara sin otro toque", async () => {
+    const obtenerAcceso = vi.fn(async () => acceso);
+    const yo = vi.fn().mockRejectedValueOnce(new ErrorApi(503, "acceso_caido", "Caído")).mockResolvedValue(invitadoNuevo);
+    render(
+      <ProveedorCuenta obtenerAcceso={obtenerAcceso} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
+        <Mira />
+      </ProveedorCuenta>,
+    );
+    await trasElPrimerPintado();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "preparar" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("preparada")).toBeInTheDocument();
+    expect(screen.getByText("u invitado 0 falta-edad")).toBeInTheDocument();
+    expect(obtenerAcceso).toHaveBeenCalledTimes(2);
+  });
+
+  it("el enlace del email abierto en otro navegador prepara la cuenta, la vincula y acaba con el «yo» registrado", async () => {
+    const completarEnlaceEmail = vi.fn(async () => ({ tipo: "vinculada" as const }));
+    const obtenerAcceso = vi.fn(async () => ({ ...accesoEntero, completarEnlaceEmail }) as Acceso);
+    const yo = vi.fn().mockResolvedValueOnce(invitadoNuevo).mockResolvedValue({ id: "u", anonimo: false, respondidos: 0, mayorEdad: true });
+    const { result } = renderHook(() => useCuenta(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ProveedorCuenta obtenerAcceso={obtenerAcceso}
+          crearClienteCon={() => ({ yo, confirmarEdad: async () => {}, fusionar: async () => ({ movidas: 0 }) } as unknown as Cliente)}>{children}</ProveedorCuenta>
+      ),
+    });
+    await trasElPrimerPintado();
+    expect(obtenerAcceso).not.toHaveBeenCalled();
+    // la de este pintado, con la cuenta aún sin pedir: al acabar refresca con el «yo» que trae la API en ese momento
+    const completar = result.current.completarEnlace;
+    let fin = "";
+    await act(async () => { fin = await completar("https://app.local/acceso/email?oobCode=x", "yo@prueba.local"); });
+    expect(fin).toBe("creada");
+    expect(completarEnlaceEmail).toHaveBeenCalledWith("https://app.local/acceso/email?oobCode=x", "yo@prueba.local");
+    expect(obtenerAcceso).toHaveBeenCalledTimes(1);
+    expect(result.current.estado).toMatchObject({ id: "u", anonimo: false, mayorEdad: true });
+    expect(result.current.preparada).toBe(true);
+  });
+});
+
 describe("cuenta", () => {
+  // un dispositivo que ya eligió en la bienvenida: la cuenta se prepara al abrir
+  beforeEach(() => localStorage.setItem("bienvenida-vista", "1"));
+
   it("prepara la cuenta (con alta si hace falta) y después da el cliente a la app", async () => {
     const yo = vi.fn(async () => ({ id: "u", anonimo: true }));
     render(
@@ -190,6 +354,7 @@ describe("cuenta: registro, fusión y cancelación (hito 5)", () => {
   const registrado = { id: "u", anonimo: false, respondidos: 7, mayorEdad: true };
 
   function renderizarCuenta({ acceso = {}, cliente = {} }: { acceso?: Partial<Acceso>; cliente?: Partial<Cliente> } = {}) {
+    localStorage.setItem("bienvenida-vista", "1");   // un invitado que ya entró: la cuenta se prepara al abrir
     const completo = { ...accesoBase, ...acceso };
     const clienteCompleto = { yo: vi.fn().mockResolvedValueOnce(invitado).mockResolvedValue(registrado), confirmarEdad: async () => {},
                               fusionar: async () => ({ movidas: 0 }), ...cliente } as unknown as Cliente;
@@ -262,6 +427,7 @@ describe("cuenta: registro interrumpido a medias (revisión final)", () => {
   const registrado = { id: "c", anonimo: false, respondidos: 10, mayorEdad: true };
 
   function renderizarCuenta(cliente: Partial<Cliente>) {
+    localStorage.setItem("bienvenida-vista", "1");   // un invitado que ya entró: la cuenta se prepara al abrir
     const completo = { yo: vi.fn().mockResolvedValueOnce(invitado).mockResolvedValue(registrado), confirmarEdad: async () => {},
                        fusionar: async () => ({ movidas: 0 }), ...cliente } as unknown as Cliente;
     return renderHook(() => useCuenta(), {

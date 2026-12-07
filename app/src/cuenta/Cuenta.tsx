@@ -3,6 +3,7 @@ import { type ReactNode, createContext, useCallback, useContext, useEffect, useM
 import { type Acceso, ErrorCancelado, ErrorIdentificacionCaducada, type ResultadoRegistro, obtenerAccesoCompartido } from "../acceso/acceso";
 import { type Cliente, ErrorApi, type OpcionesCliente, crearCliente } from "../api/cliente";
 import type { Yo } from "../api/tipos";
+import { bienvenidaVista } from "./bienvenida";
 import { limpiarDispositivo } from "./limpieza";
 import { PreparandoCuenta } from "../pantallas/PreparandoCuenta";
 import { T } from "../textos";
@@ -31,6 +32,11 @@ export interface ValorCuenta {
    * o entrar espera: la ventana de Google tiene que abrirse en el mismo toque (PanelRegistro deshabilita sus botones).
    */
   preparada: boolean;
+  /**
+   * Que la cuenta se prepare ya si aún no se ha pedido. En un dispositivo nuevo no se prepara al abrir, sino cuando algo
+   * la necesita: una petición a la API, el acceso o esto (el panel de registro, al abrirse).
+   */
+  prepararCuenta(): void;
   refrescar(): Promise<void>;
   /** El invitado confirma la edad. Sin conexión queda pendiente y se reintenta; nunca falla. */
   confirmarEdad(): Promise<void>;
@@ -82,6 +88,23 @@ function diferida<T>() {
 }
 
 /**
+ * Lo que espera el arranque antes de entrar en el acceso y dar de alta la cuenta: en un dispositivo nuevo, a que algo la
+ * necesite (prueba en el navegador del 2026-12-07, punto 8: cada visita que solo miraba la bienvenida creaba un invitado
+ * y escribía 11 filas). Abrirla otra vez no hace nada; `estaAbierta()` dice cómo está al llamarla, no al pintar.
+ */
+function crearPuerta(abiertaYa: boolean) {
+  const { promesa, cumplir } = diferida<void>();
+  let abierta = false;
+  const abrir = () => {
+    if (abierta) return;
+    abierta = true;
+    cumplir();
+  };
+  if (abiertaYa) abrir();
+  return { abierta: promesa, estaAbierta: () => abierta, abrir };
+}
+
+/**
  * El último «yo» de este dispositivo, para pintar la app al abrirla sin esperar al acceso ni a la API (brief de calidad:
  * el LCP en el móvil). No es nada que no sepa ya quien tiene el móvil, y se borra con el resto al cerrar sesión.
  */
@@ -117,15 +140,21 @@ function yoProvisional(): Yo | null {
  * El acceso que aún no ha llegado (Firebase tarda: su código, la cuenta anónima, Turnstile): lo que se le pide espera a
  * que llegue y, si ya llegó, va directo (abrir la ventana de Google tiene que salir del mismo toque). Registrarse o entrar
  * espera además al alta del invitado: si cambiara de cuenta antes, el alta saldría con el pase de la otra (revisión final).
+ * Lo que se le pide necesita la cuenta: en un dispositivo nuevo, la pide (`pedir`, que no espera a nada).
  */
-function accesoDiferido(promesa: Promise<Acceso>, alta: Promise<void>, provisional: Yo | null): Acceso {
+function accesoDiferido(promesa: Promise<Acceso>, alta: Promise<void>, provisional: Yo | null, pedir: () => void): Acceso {
   let real: Acceso | null = null;
   let dadaDeAlta = false;
   void promesa.then((a) => { real = a; });
   void alta.then(() => { dadaDeAlta = true; });
-  const con = <R,>(hacer: (a: Acceso) => Promise<R>): Promise<R> => (real ? hacer(real) : promesa.then(hacer));
-  const conAlta = <R,>(hacer: (a: Acceso) => Promise<R>): Promise<R> =>
-    (real && dadaDeAlta ? hacer(real) : Promise.all([promesa, alta]).then(([a]) => hacer(a)));
+  const con = <R,>(hacer: (a: Acceso) => Promise<R>): Promise<R> => {
+    pedir();
+    return real ? hacer(real) : promesa.then(hacer);
+  };
+  const conAlta = <R,>(hacer: (a: Acceso) => Promise<R>): Promise<R> => {
+    pedir();
+    return real && dadaDeAlta ? hacer(real) : Promise.all([promesa, alta]).then(([a]) => hacer(a));
+  };
   return {
     iniciar: () => con((a) => a.iniciar()),
     pase: (forzar) => con((a) => a.pase(forzar)),
@@ -145,9 +174,10 @@ function accesoDiferido(promesa: Promise<Acceso>, alta: Promise<void>, provision
 
 /**
  * El cliente que usa la app: cada petición espera a que el arranque haya pedido el primer «yo», que es el que da de alta
- * la cuenta nueva (con Turnstile). Así hay una sola alta, aunque las pantallas pidan cosas desde el primer momento.
+ * la cuenta nueva (con Turnstile). Así hay una sola alta, aunque las pantallas pidan cosas desde el primer momento. En un
+ * dispositivo nuevo, la primera petición es la que pide la cuenta (`pedir`): al empezar a jugar o al confirmar la edad.
  */
-function esperandoAlAlta(alta: Promise<void>, cliente: Cliente): Cliente {
+function esperandoAlAlta(alta: Promise<void>, cliente: Cliente, pedir: () => void): Cliente {
   const envueltos = new Map<PropertyKey, unknown>();
   return new Proxy(cliente, {
     get(objetivo, clave, receptor) {
@@ -155,6 +185,7 @@ function esperandoAlAlta(alta: Promise<void>, cliente: Cliente): Cliente {
       if (typeof valor !== "function") return valor;
       if (!envueltos.has(clave)) {
         envueltos.set(clave, async (...args: unknown[]) => {
+          pedir();
           await alta;
           return (valor as (...a: unknown[]) => unknown).apply(objetivo, args);
         });
@@ -194,8 +225,11 @@ export function ProveedorCuenta({ children, obtenerAcceso = obtenerAccesoCompart
    * Cada intento: el acceso y el alta que llegarán, el cliente de la app (espera al alta) y el «yo» con el que pintar
    * mientras tanto. La app se pinta al momento con ese «yo» (el último guardado o, en un dispositivo nuevo, el de un
    * invitado nuevo) en lugar de «Preparando tu cuenta…» hasta tener acceso y API (brief de calidad: el LCP en el móvil).
+   * Y la puerta: un dispositivo que ya tiene cuenta, o que ya eligió en la bienvenida, la prepara al abrir, como siempre;
+   * uno nuevo, cuando algo la necesita (punto 8 de la prueba en el navegador). Un reintento ya la había pedido.
    */
   const arranque = useMemo(() => {
+    const puerta = crearPuerta(intento > 0 || cuentaYaPreparada() || bienvenidaVista());
     const acceso = diferida<Acceso>();
     const yo = diferida<Yo | null>();
     const alta = diferida<void>();
@@ -204,7 +238,11 @@ export function ProveedorCuenta({ children, obtenerAcceso = obtenerAccesoCompart
       pase: async (forzar) => (await acceso.promesa).pase(forzar),
       darDeAlta: async () => directo.alta(await (await acceso.promesa).tokenTurnstile(turnstile.current!)),
     });
-    return { acceso, yo, alta, provisional, directo, cliente: esperandoAlAlta(alta.promesa, directo), accesoApp: accesoDiferido(acceso.promesa, alta.promesa, provisional) };
+    return {
+      puerta, acceso, yo, alta, provisional, directo,
+      cliente: esperandoAlAlta(alta.promesa, directo, puerta.abrir),
+      accesoApp: accesoDiferido(acceso.promesa, alta.promesa, provisional, puerta.abrir),
+    };
     // un arranque por intento: si quien lo monta vuelve a pintarse con otras funciones, no se rehace (sería otra alta)
   }, [intento]);
 
@@ -213,6 +251,7 @@ export function ProveedorCuenta({ children, obtenerAcceso = obtenerAccesoCompart
     setEstado({ fase: "preparando" });
     const arrancar = async () => {
       try {
+        await arranque.puerta.abierta;
         arranque.acceso.cumplir(await obtenerAcceso());
         let yo: Yo | null = null;
         try {
@@ -248,7 +287,7 @@ export function ProveedorCuenta({ children, obtenerAcceso = obtenerAccesoCompart
     <>
       <ContextoCliente.Provider value={arranque.cliente}>
         <CuentaLista cliente={arranque.cliente} acceso={arranque.accesoApp} yoInicial={yoInicial} yoDelArranque={arranque.yo.promesa}
-          listo={estado.fase === "lista"}>{children}</CuentaLista>
+          listo={estado.fase === "lista"} pedida={arranque.puerta.estaAbierta} pedir={arranque.puerta.abrir}>{children}</CuentaLista>
       </ContextoCliente.Provider>
       {/* donde Turnstile dibuja su casilla si Cloudflare la pide (casi nunca: es invisible); la franja deja pasar los toques
           a lo de debajo (la barra de abajo), solo la casilla los recoge */}
@@ -320,8 +359,10 @@ async function reintentarPendientes(cliente: Cliente, anonimo: boolean): Promise
 }
 
 /** Estado de la cuenta ya preparada: invitado o registrado, contador y acciones de registro, salida y borrado. */
-function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, children }: {
-  cliente: Cliente; acceso: Acceso; yoInicial: Yo | null; yoDelArranque: Promise<Yo | null>; listo: boolean; children: ReactNode;
+function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, pedida, pedir, children }: {
+  cliente: Cliente; acceso: Acceso; yoInicial: Yo | null; yoDelArranque: Promise<Yo | null>; listo: boolean;
+  /** Si ya se pidió la cuenta (al llamarla) y pedirla: en un dispositivo nuevo, hasta entonces no existe. */
+  pedida: () => boolean; pedir: () => void; children: ReactNode;
 }) {
   const [yo, setYo] = useState(yoInicial);
   // El «yo» de la API llega después del provisional. Se cumple antes de soltar el alta, así que se aplica antes que
@@ -341,9 +382,12 @@ function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, childre
   // el día (UTC) del último «yo»: cada GET /api/yo apunta la visita del día (medición del hito 11)
   const diaYo = useRef(fechaUtc(Date.now()));
   const refrescar = useCallback(async () => {
+    // sin cuenta no hay «yo» que traer, y pedirlo la crearía: ni el contador del invitado de las páginas legales ni la
+    // vuelta otro día la crean. Se mira al llamar: completarEnlace la pide y acaba con el refrescar de un pintado anterior.
+    if (!pedida()) return;
     diaYo.current = fechaUtc(Date.now());
     setYo(await cliente.yo());
-  }, [cliente]);
+  }, [cliente, pedida]);
 
   // Quien deja la app abierta y vuelve otro día sin recargar también cuenta como visita (revisión final del hito 11).
   useEffect(() => {
@@ -396,6 +440,7 @@ function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, childre
         faltaEdad: yo !== null && yo.anonimo && !yo.mayorEdad && !edadPendiente,
       },
       preparada: listo,
+      prepararCuenta: pedir,
       refrescar,
       async confirmarEdad() {
         guardar(PENDIENTE_EDAD, "1");
@@ -459,7 +504,7 @@ function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, childre
       },
     };
     // `listo`: al llegar el acceso, sus datos (email y nombre) ya no son los provisionales
-  }, [yo, edadPendiente, acceso, cliente, refrescar, listo]);
+  }, [yo, edadPendiente, acceso, cliente, refrescar, listo, pedir]);
 
   return <ContextoCuenta.Provider value={valor}>{children}</ContextoCuenta.Provider>;
 }

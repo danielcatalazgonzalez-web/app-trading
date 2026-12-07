@@ -168,6 +168,7 @@ export const T = {
     invitadoTitulo: "Probar como invitado",
     invitadoTexto: "20 setups de prueba · Nivel 1 · Filtros básicos",
     entrarSinCuenta: "Entrar sin cuenta →",
+    entrando: "Entrando…",
     yaTienes: "¿Ya tienes cuenta?",
     entrar: "Entrar",
   },

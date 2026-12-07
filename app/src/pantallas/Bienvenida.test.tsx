@@ -35,6 +35,46 @@ describe("bienvenida", () => {
     expect(await screen.findByRole("dialog", { name: "Entra en tu cuenta" })).toBeInTheDocument();
   });
 
+  // Prueba en el navegador del 2026-12-07, punto 8: cada visita que solo miraba creaba un invitado (11 filas escritas).
+  describe("el invitado nace al entrar, no al abrir la app", () => {
+    const invitado = { id: "u", anonimo: true, respondidos: 0, mayorEdad: false };
+
+    it("quien solo mira la bienvenida no crea la cuenta; «Entrar sin cuenta» la prepara, confirma la edad y va a Inicio", async () => {
+      const yo = vi.fn(async () => invitado);
+      const confirmarEdad = vi.fn(async () => {});
+      const { router } = renderizar("/", { bienvenida: true, cliente: { yo, confirmarEdad } });
+      await vi.waitFor(() => expect(router.state.location.pathname).toBe("/bienvenida"));
+      const casilla = await screen.findByRole("checkbox", { name: "Tengo 18 años o más" });
+      await new Promise((r) => setTimeout(r, 50));   // pasado el primer pintado, cuando antes ya la creaba
+      expect(yo).not.toHaveBeenCalled();
+      await userEvent.click(casilla);
+      await userEvent.click(screen.getByRole("button", { name: "Entrar sin cuenta →" }));
+      await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
+      expect(confirmarEdad).toHaveBeenCalledTimes(1);
+      expect(yo).toHaveBeenCalled();
+      expect(yo.mock.invocationCallOrder[0]).toBeLessThan(confirmarEdad.mock.invocationCallOrder[0]);   // la cuenta, antes
+    });
+
+    it("mientras entra (la cuenta y la edad), el botón dice «Entrando…»", async () => {
+      const confirmarEdad = vi.fn(() => new Promise<void>(() => {}));   // la API aún no contesta
+      renderizar("/bienvenida", { bienvenida: true, cliente: { yo: async () => invitado, confirmarEdad } });
+      await userEvent.click(await screen.findByRole("checkbox", { name: "Tengo 18 años o más" }));
+      await userEvent.click(screen.getByRole("button", { name: "Entrar sin cuenta →" }));
+      const entrando = await screen.findByRole("button", { name: "Entrando…" });
+      expect(entrando).toHaveAttribute("aria-busy", "true");
+      expect(entrando).toBeDisabled();
+    });
+
+    it("leer la privacidad tampoco la crea: el contador del invitado no pide su «yo»", async () => {
+      const yo = vi.fn(async () => invitado);
+      renderizar("/legal/privacidad", { bienvenida: true, cliente: { yo } });
+      await screen.findByRole("heading", { level: 1, name: "Privacidad" });
+      expect(screen.getByRole("link", { name: "Te quedan 20 de 20 setups de prueba" })).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 50));
+      expect(yo).not.toHaveBeenCalled();
+    });
+  });
+
   describe("la edad del invitado", () => {
     const invitado = (mayorEdad = false) => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad });
 
