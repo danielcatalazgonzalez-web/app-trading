@@ -118,8 +118,9 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
   const topes = bajoLosTopes(usuario.id, ahora);
   const resultados = await env.DB.batch<FilaTorneo>([
     env.DB.prepare(
-      `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada, riesgo)
-       SELECT ?, ?, ?, 1, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM retos_fondeo WHERE sesion = ? AND respondidos = ? AND motivo IS NULL)
+      // ya en «no puntúa» (0): el fondeo se revela en el acto y nunca puntúa, y así no pasa por el índice de pendientes
+      `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada, riesgo, puntua)
+       SELECT ?, ?, ?, 1, ?, ?, ?, ?, ?, 0 WHERE EXISTS (SELECT 1 FROM retos_fondeo WHERE sesion = ? AND respondidos = ? AND motivo IS NULL)
          AND ${topes.sql}
        ON CONFLICT (sesion, setup) DO NOTHING`,
     ).bind(usuario.id, f.sesion, setup, decision, despues.compra.r, despues.venta.r, momento, riesgoAplicado, f.sesion, f.respondidos,
@@ -140,7 +141,7 @@ export async function responderReto(env: Env, usuario: Usuario, datos: DatosSetu
     await errorDeTope(env.DB, usuario.id);   // nadie se adelantó: no la guardó un tope
   }
   const cuenta = t ? resultados.at(-1)?.results[0] ?? t : null;   // la cuenta del torneo como quedó
-  await puntuarPendientes(env.DB, usuario, ahora);   // el fondeo no puntúa (spec del 2026-10-29, §4.2): queda en «no puntúa»
+  await puntuarPendientes(env.DB, usuario, ahora);   // el fondeo no puntúa (spec del 2026-10-29, §4.2): resuelve lo pendiente de otros modos
   const nueva: FilaReto = { ...f, saldo: estado.saldo, saldo_dia: estado.saldoDia, dia: estado.dia, respondidos: estado.respondidos,
                             ultima: momento, motivo: final, pct, terminada: final ? momento : null };
   const vista = cuenta ? await vistaTorneo(env, cuenta, usuario.id, ahora) : undefined;

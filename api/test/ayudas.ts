@@ -295,15 +295,19 @@ export async function vaciarTablasRangos(): Promise<void> {
 }
 
 /**
- * El D1 de las pruebas sumando las filas leídas (meta.rows_read) de cada consulta y de cada sentencia de cada lote: lo
- * que cuenta para la cuota diaria del plan gratuito (auditoría del 2026-11-04, §3.3; el mismo medidor que su arnés).
+ * El D1 de las pruebas sumando las filas leídas (meta.rows_read) y escritas (meta.rows_written, con los índices) de cada
+ * consulta y de cada sentencia de cada lote: lo que cuenta para las cuotas diarias del plan gratuito (auditoría del
+ * 2026-11-04, §3.3; el mismo medidor que su arnés; las escrituras, desde la simulación de carga del 2026-12-07).
  */
-export function medirFilas(): { db: D1Database; filas: () => number; consultas: () => number } {
+export function medirFilas(): { db: D1Database; filas: () => number; escritas: () => number; consultas: () => number } {
   let filas = 0;
+  let escritas = 0;
   let consultas = 0;
   const sumar = <T>(r: T): T => {
     consultas++;
-    filas += (r as { meta?: { rows_read?: number } })?.meta?.rows_read ?? 0;
+    const meta = (r as { meta?: { rows_read?: number; rows_written?: number } })?.meta;
+    filas += meta?.rows_read ?? 0;
+    escritas += meta?.rows_written ?? 0;
     return r;
   };
   const envolver = (s: D1PreparedStatement): D1PreparedStatement => {
@@ -329,7 +333,7 @@ export function medirFilas(): { db: D1Database; filas: () => number; consultas: 
       return typeof v === "function" ? v.bind(o) : v;
     },
   });
-  return { db, filas: () => filas, consultas: () => consultas };
+  return { db, filas: () => filas, escritas: () => escritas, consultas: () => consultas };
 }
 
 /** Lo más que debería hacer una petición: D1 admite unas 50 consultas por petición en el plan gratuito; esto deja margen. */

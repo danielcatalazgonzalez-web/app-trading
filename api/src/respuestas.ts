@@ -52,9 +52,12 @@ export async function responder(request: Request, env: Env, usuario: Usuario, ha
   // y Entrenar no enseña lo que otro modo abierto (examen, reto o duelo) tiene reservado (auditoría del 2026-11-04,
   // §3.2.1), mirado también dentro del INSERT
   const libre = examen ? { sql: "1", valores: [] } : noReservadoEnOtras(usuario.id, setup, sesion);
+  // la de Entrenar se guarda ya en «no puntúa» (0): se revela en el acto y nunca puntúa (spec del 2026-10-29, §4.6), y
+  // así no entra y sale del índice de pendientes, que eran 3 escrituras más (simulación de carga del 2026-12-07); la del
+  // examen queda pendiente (nula) hasta cerrarlo
   const insertar = env.DB.prepare(
-    `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada)
-     SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${topes.sql} AND ${invitado.sql} AND ${libre.sql}
+    `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada, puntua)
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ${examen ? "NULL" : "0"} WHERE ${topes.sql} AND ${invitado.sql} AND ${libre.sql}
      ON CONFLICT (sesion, setup) DO NOTHING`,
   ).bind(usuario.id, sesion, setup, nivel, decision, despues.compra.r, despues.venta.r, new Date(ahora).toISOString(),
          ...topes.valores, ...invitado.valores, ...libre.valores);
@@ -85,7 +88,8 @@ export async function responder(request: Request, env: Env, usuario: Usuario, ha
     if ((hechas?.results[0]?.n ?? 0) >= datosSesion.total) await cerrarExamen(env.DB, datosSesion);
     return json({ ok: true }, 201);
   }
-  // Entrenar no puntúa (spec del 2026-10-29, §4.6): la deja en «no puntúa» y resuelve lo pendiente, sin enseñar el cambio
+  // Entrenar no puntúa (spec del 2026-10-29, §4.6): ya se guardó en «no puntúa»; resuelve lo pendiente de otros modos,
+  // sin enseñar el cambio
   await puntuarPendientes(env.DB, usuario, ahora);
   return json(resultado, 201);
 }

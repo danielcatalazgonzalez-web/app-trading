@@ -152,3 +152,25 @@ it("el resultado del reto diario no cuenta todas las respuestas de sus setups", 
   }
   expect(await filasDe(`/api/diario/${fechaUtc(ahora)}/resultado`, t)).toBeLessThan(200);
 });
+
+// Sin el índice de respuestas por setup (0017, simulación de carga del 2026-12-07), SQLite prefería empezar por todas
+// las sesiones del reto diario de todo el mundo para descontar lo de quien se va: medido en esta prueba, unas 4.600
+// filas más con 420 sesiones ajenas.
+it("borrar la cuenta no recorre las sesiones del reto diario de todos para descontar lo suyo", async () => {
+  await sembrarReserva(8, 20, 730_000);
+  const jugarYBorrar = async () => {
+    const t = await token();
+    const { sesion, setups } = await (await pedir("POST", "/api/diario", { token: t, cuerpo: { fecha: fechaUtc(ahora) } })).json<{ sesion: string; setups: string[] }>();
+    for (const s of setups) expect((await responder(t, sesion, s, "entraria")).status).toBe(201);
+    const m = medirFilas();
+    expect((await pedir("DELETE", "/api/cuenta", { token: t, entorno: { DB: m.db } })).status).toBe(204);
+    return m.filas();
+  };
+  const sinOtras = await jugarYBorrar();
+  for (let k = 0; k < 420; k += 30) {   // 420 de los jugadores sembrados; 30 filas de 3 parámetros: D1 admite 100 por sentencia
+    const otros = Array.from({ length: 30 }, (_, i) => `c${k + i}`);
+    await env.DB.prepare(`INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano, estado) VALUES ${otros.map(() => "(?, ?, 'diario', 1, '{}', ?, 5, 'terminada')").join(", ")}`)
+      .bind(...otros.flatMap((u) => [`sb-${u}`, u, iso(ahora)])).run();
+  }
+  expect(await jugarYBorrar() - sinOtras).toBeLessThan(420);   // ni una fila por cada sesión ajena
+});

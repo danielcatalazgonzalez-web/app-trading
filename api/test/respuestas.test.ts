@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { MAX_POR_DIA } from "../src/limites";
-import { despuesDe, fila, nuevaSesion, pedir, sembrarCompletos, sembrarFilas, token } from "./ayudas";
+import { despuesDe, fila, medirFilas, nuevaSesion, pedir, sembrarCompletos, sembrarFilas, sembrarMes, token } from "./ayudas";
 
 async function preparar(i: number, activo: string, nivel: 1 | 2 = 1) {
   const f = fila(i, { activo });
@@ -118,5 +118,39 @@ describe("POST /respuestas", () => {
     const r = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: f.id, decision: "compra" } });
     expect(r.status).toBe(201);
     expect((await r.json() as { direccion: string }).direccion).toBe("venta");
+  });
+});
+
+// Las escrituras de D1 son la primera cuota del plan gratis que se acaba (simulación de carga del 2026-12-07), y responder
+// es el 80 % de lo que escribe un jugador. Se mide la segunda respuesta: la primera de cada usuario apunta además el
+// evento «primer_ejercicio».
+describe("lo que escribe cada respuesta", () => {
+  it("Entrenar: 4 filas (la respuesta, su clave sesión-setup y sus índices usuario-fecha y usuario-setup; eran 7): ya no queda pendiente para marcarla después", async () => {
+    await sembrarCompletos([fila(880_000, { activo: "esc01" }), fila(880_001, { activo: "esc01" })]);
+    const t = await token();
+    const s = await nuevaSesion(t, { filtros: { activos: ["esc01"] } });
+    expect(s.setups).toHaveLength(2);
+    expect((await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: s.setups[0], decision: "entraria" } })).status).toBe(201);
+    const m = medirFilas();
+    const r = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: s.id, setup: s.setups[1], decision: "dudo" }, entorno: { DB: m.db } });
+    expect(r.status).toBe(201);
+    expect(m.escritas()).toBe(4);
+    const guardada = await env.DB.prepare("SELECT puntua FROM respuestas WHERE sesion = ? AND setup = ?").bind(s.id, s.setups[1]).first<{ puntua: number | null }>();
+    expect(guardada?.puntua).toBe(0);
+  });
+
+  it("reto de fondeo: 6 filas, las 4 de la respuesta y 2 del reto que avanza (eran 9)", async () => {
+    await sembrarMes({ activo: "esc02", base: 881_000, n: 30 });
+    const t = await token();
+    const reto = await (await pedir("POST", "/api/fondeo", { token: t, cuerpo: { capital: 10_000, estilo: "intradia", activos: ["esc02"] } }))
+      .json<{ id: string; setupActual: string }>();
+    const primera = await pedir("POST", "/api/respuestas", { token: t, cuerpo: { sesion: reto.id, setup: reto.setupActual, decision: "entraria", riesgo: 1 } });
+    expect(primera.status).toBe(201);
+    const { reto: estado } = await primera.json<{ reto: { setupActual: string } }>();
+    const m = medirFilas();
+    const r = await pedir("POST", "/api/respuestas",
+      { token: t, cuerpo: { sesion: reto.id, setup: estado.setupActual, decision: "no_entraria" }, entorno: { DB: m.db } });
+    expect(r.status).toBe(201);
+    expect(m.escritas()).toBe(6);
   });
 });
