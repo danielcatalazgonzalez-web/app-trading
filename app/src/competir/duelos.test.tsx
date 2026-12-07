@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
@@ -221,15 +221,26 @@ describe("retar y la tarjeta de duelos", () => {
     expect(await screen.findByText("Elige un apodo para retar a alguien")).toBeInTheDocument();
   });
 
-  it("sin apodo, «Retar a alguien» deja el enlace para elegirlo, como la tarjeta del torneo (auditoría del 2026-11-04, §3.4.3)", async () => {
+  it("sin apodo, «Retar a alguien» deja «Elige un apodo para retar a alguien», que abre la ventanita aquí mismo; al guardarlo, el aviso se va y ya se puede retar (auditoría del 2026-11-04, §3.4.3; arreglo 7)", async () => {
     const crearDuelo = vi.fn(async () => { throw new ErrorApi(403, "sin_apodo", "Elige un apodo para retar a alguien"); });
-    renderizar("/competir", { cliente: {
+    const cambiarApodo = vi.fn(async (apodo: string) => ({ apodo, proximoCambio: "2099-11-24T10:00:00.000Z" }));
+    const { router } = renderizar("/competir", { cliente: {
       semanal: async () => { throw new Error("sin red"); }, rango: async () => { throw new Error("sin red"); }, miFila: async () => { throw new Error("sin red"); },
       misDuelos: async () => ({ duelos: [], balance: { ganados: 0, empatados: 0, perdidos: 0 } }), crearDuelo,
+      privacidad: async () => ({ apodo: null, proximoCambio: null, oculto: false, publica: false }), apodoLibre: async () => ({ libre: true }), cambiarApodo,
     } });
     const tarjeta = (await screen.findByRole("heading", { name: "Duelos" })).closest("section")!;
     await userEvent.click(within(tarjeta).getByRole("button", { name: "Retar a alguien" }));
-    expect(await within(tarjeta).findByRole("link", { name: "Elige un apodo para retar a alguien" })).toHaveAttribute("href", "/ajustes");
+    await userEvent.click(await within(tarjeta).findByRole("button", { name: "Elige un apodo para retar a alguien" }));
+    const dialogo = await screen.findByRole("dialog", { name: "Elige un apodo para retar a alguien" });
+    await userEvent.type(await within(dialogo).findByLabelText("Apodo"), "Lucia_FX");
+    expect(await within(dialogo).findByText("Disponible")).toBeInTheDocument();
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Guardar apodo" }));
+    expect(cambiarApodo).toHaveBeenCalledWith("Lucia_FX");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(within(tarjeta).queryByText("Elige un apodo para retar a alguien")).toBeNull();
+    expect(within(tarjeta).getByRole("button", { name: "Retar a alguien" })).toBeEnabled();
+    expect(router.state.location.pathname).toBe("/competir");
   });
 
   it("en Inicio, la tarjeta de duelos solo sale con pendientes", async () => {

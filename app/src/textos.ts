@@ -757,6 +757,8 @@ export const T = {
     dialogoTitulo: "Elige un apodo para los rankings",
     dialogoTexto: "Es lo único que verán los demás: nunca tu nombre ni tu email.",
     ahoraNo: "Ahora no",
+    cargando: "Cargando el apodo",
+    errorCargar: "No se pudo cargar el apodo.",
   },
   privacidad: {
     titulo: "Rankings y privacidad",

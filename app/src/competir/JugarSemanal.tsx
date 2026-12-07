@@ -6,6 +6,7 @@ import { Boton, BotonEnlace } from "../componentes/Boton";
 import { Cargando, Vacio } from "../componentes/Estados";
 import { useCliente, useCuenta } from "../cuenta/Cuenta";
 import { BloqueoInvitado } from "../fondeo/BloqueoInvitado";
+import { DialogoApodo } from "../rangos/DialogoApodo";
 import { T } from "../textos";
 import { JugarOculto } from "./JugarOculto";
 import { ultimoMinuto } from "./formato";
@@ -50,8 +51,14 @@ export function JugarSemanal() {
   }
   if (fase === "sin_torneo") return <Vacio icono={CalendarX} titulo={T.semanal.titulo} texto={T.semanal.sinTorneo} />;
   if (fase === "bloqueo") {
-    return <Vacio icono={Flag} titulo={T.semanal.titulo} texto={estado?.bloqueo === "oculto" ? T.semanal.oculto : T.semanal.sinApodo}
-      accion={<BotonEnlace to="/ajustes" variante="tinta">{T.semanal.irAjustes}</BotonEnlace>} />;
+    if (estado?.bloqueo === "oculto") {
+      return <Vacio icono={Flag} titulo={T.semanal.titulo} texto={T.semanal.oculto}
+        accion={<BotonEnlace to="/ajustes" variante="tinta">{T.semanal.irAjustes}</BotonEnlace>} />;
+    }
+    // sin apodo, se elige aquí mismo (arreglo 7); al guardarlo, el torneo se pide otra vez: sin otro bloqueo, sigue al aviso
+    return <Vacio icono={Flag} titulo={T.semanal.titulo} texto={T.semanal.sinApodo}
+      accion={<DialogoApodo titulo={T.apodo.elige} onGuardado={() => setIntento((i) => i + 1)}
+        disparador={<Boton variante="tinta">{T.apodo.elige}</Boton>} />} />;
   }
   if (fase === "fin") {
     return <Vacio icono={Flag} titulo={T.semanal.titulo} texto={T.semanal.terminado}
