@@ -1,5 +1,5 @@
 import { type EntradaCatalogo, construirResumen } from "@app/nucleo";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
@@ -214,10 +214,21 @@ describe("Entrenar en modo examen", () => {
     expect(await botonEmpezar()).toHaveAccessibleName("Empezar · 20 setups");
   });
 
-  it("llegando con el estado de ruta del examen (desde «Haz un examen») abre en Examen", async () => {
-    renderizar({ pathname: "/entrenar", state: { modo: "examen" } });
+  it("llegando con el estado de ruta del examen (desde «Haz un examen») abre en Examen solo esa vez: volver atrás o recargar abre en Entrenamiento", async () => {
+    const { router } = renderizar({ pathname: "/entrenar", state: { modo: "examen" } });
     expect(await screen.findByRole("radio", { name: /^Examen/ })).toBeChecked();
     expect(screen.getByRole("button", { name: "Empezar examen de 30" })).toBeInTheDocument();
+    // se quita de esa entrada del historial (lo que leería una recarga), sin cambiar el modo que se ve
+    await vi.waitFor(() => expect(router.state.location.state).toBeNull());
+    expect(router.state.location.pathname).toBe("/entrenar");
+    expect(screen.getByRole("radio", { name: /^Examen/ })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Empezar examen de 30" })).toBeInTheDocument();
+    // a otra pantalla y atrás (como desde la revisión del examen): esa entrada ya abre en Entrenamiento
+    await act(() => router.navigate("/"));
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe("/entrenar");
+    expect(await screen.findByRole("radio", { name: /^Entrenamiento/ })).toBeChecked();
+    expect(screen.queryByRole("button", { name: /Empezar examen/ })).not.toBeInTheDocument();
   });
 
   it("al volver a Entrenamiento siguen el nivel, el tamaño y los filtros", async () => {

@@ -1,6 +1,6 @@
 import { DIFICULTADES, ESTILOS, SESIONES, TENDENCIAS, VOLATILIDADES, contarSetups } from "@app/nucleo";
 import { FilterX, Lock } from "lucide-react";
-import { type ComponentPropsWithRef, type ReactElement, type ReactNode, useState } from "react";
+import { type ComponentPropsWithRef, type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { aFiltrosSesion, resumirValores, sesionPuedeSalirCorta } from "../catalogo/filtros";
 import { useResumenCatalogo } from "../catalogo/useResumenCatalogo";
@@ -69,8 +69,14 @@ export function Entrenar() {
   const [abierto, setAbierto] = useState<Panel | null>(null);
   // El modo no se guarda (arreglo 6): guardado, tras «Haz un examen» Entrenar abría siempre en Examen y un toque sin leer
   // empezaba un examen que puntúa. Abre en Entrenamiento, salvo si llega con el estado de ruta { modo: "examen" }.
-  const pideExamen = (useLocation().state as { modo?: unknown } | null)?.modo === "examen";
+  const { pathname, state } = useLocation();
+  const pideExamen = (state as { modo?: unknown } | null)?.modo === "examen";
   const [modoElegido, setModoElegido] = useState<"entrenamiento" | "examen">(pideExamen ? "examen" : "entrenamiento");
+  // y solo esa vez: se quita del historial, así que volver atrás a esta entrada (desde la revisión del examen) o recargar
+  // abren en Entrenamiento. Lo que se ve no cambia: la pantalla no se vuelve a montar y el modo ya es suyo.
+  useEffect(() => {
+    if (pideExamen) navegar(pathname, { replace: true, state: null });
+  }, [pideExamen, navegar, pathname]);
 
   if (catalogo.estado === "error") return <ErrorVista mensaje={T.entrenar.errorCatalogo} onReintentar={catalogo.reintentar} />;
   // Mientras llega el catálogo (solo sirve para contar setups y nombrar activos), la pantalla ya se ve y solo el contador
