@@ -70,13 +70,17 @@ export function DatosSetup({ antes, nivel, zona, euros = true, dolaresPorR = nul
   const spread = spreadR !== null ? { r: spreadR, euros: eurosPorR === null ? null : spreadR * eurosPorR }
     : tipico !== null ? { r: tipico / antes.stop, euros: lote ? eurosDeDistancia(antes.activo, tipico) : null }
     : null;
+  // La R del spread, redondeada una vez y la misma para la cifra y para el aviso: un decimal («1,9 R») y dos por debajo de
+  // 0,1 R («0,05 R»: con uno saldría «0,1 R»). Con la R sin redondear salían «0,10 R» (de 0,095 a 0,1) y «0,5 R» de aviso
+  // (hasta 0,55) junto a «0,5 R» en gris (0,5 justo).
+  const decimales = spread !== null && Number(spread.r.toFixed(2)) < 0.1 ? 2 : 1;
+  const rSpread = spread === null ? 0 : Number(spread.r.toFixed(decimales));
+  const enRSpread = (valor: number) => `${formatearNumero(valor, decimales, false)}${UNIDAD}R`;
   const textoSpread = ({ r, euros }: { r: number; euros: number | null }) => {
-    // un decimal («1,9 R») y dos por debajo de 0,1 R («0,05 R»: con uno saldría «0,1 R»)
-    const enRSpread = (valor: number) => `${formatearNumero(valor, r >= 0.1 ? 1 : 2, false)}${UNIDAD}R`;
     const dinero = dolaresPorR !== null ? formatearDinero(-r * dolaresPorR, "$") : euros !== null ? formatearEuros(-euros) : null;
-    return T.ejercicio.spread(dinero === null ? enRSpread(-r) : `${dinero} (${enRSpread(r)})`, spreadR === null);
+    return T.ejercicio.spread(dinero === null ? enRSpread(-rSpread) : `${dinero} (${enRSpread(rSpread)})`, spreadR === null);
   };
-  const spreadAlto = spread !== null && spread.r > 0.5;   // más de medio stop: que no pase inadvertido
+  const spreadAlto = rSpread > 0.5;   // más de medio stop (el que se lee): que no pase inadvertido
   return (
     <div className="rounded-xl border border-linea bg-papel px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

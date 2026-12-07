@@ -98,6 +98,16 @@ describe("el spread al pie, antes de decidir", () => {
     expect(screen.getByText("Spread ≈ −8,60 € (0,5 R) al cerrar")).toHaveClass("text-gris");   // medio stop justo: aún no pasa
   });
 
+  it("la R se redondea una vez, la misma para la cifra y para el aviso: ni «0,10 R» ni «0,5 R» unas veces en gris y otras de aviso (revisión final)", () => {
+    const eurusd = (stop: number) => antes({ activo: "eurusd", nombre: "EUR/USD", stop, objetivo: stop * 1.5 });
+    const { rerender } = render(<DatosSetup antes={eurusd(10.3)} nivel={1} zona="UTC" />);
+    expect(screen.getByText("Spread ≈ −8,60 € (0,1 R) al cerrar")).toHaveClass("text-gris");   // 1 ÷ 10,3 = 0,097 R: con un decimal
+    rerender(<DatosSetup antes={eurusd(1.9)} nivel={1} zona="UTC" />);
+    expect(screen.getByText("Spread ≈ −8,60 € (0,5 R) al cerrar")).toHaveClass("text-gris");   // 1 ÷ 1,9 = 0,53 R: como 0,5 R justo
+    rerender(<DatosSetup antes={eurusd(1.8)} nivel={1} zona="UTC" />);
+    expect(screen.getByText("Spread ≈ −8,60 € (0,6 R) al cerrar")).toHaveClass("text-aviso");  // 1 ÷ 1,8 = 0,56 R
+  });
+
   it("en euros, la estimación es la del spread típico con 1 lote: la misma en todos los setups del activo", () => {
     // 37,5 €, 21,5 € y 14,5 € caen en ,5 justo: sacados de la R por el stop, el ruido de coma flotante los redondeaba
     // a veces a −38 €, −22 € o −15 €, según el setup
