@@ -103,6 +103,8 @@ export function ResultadoDiario() {
         <ul aria-label={T.diario.listaSetups} className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-papel">
           {r.setups.map((s, i) => {
             const pct = s.jugadores > 0 ? Math.round((s.entraron / s.jugadores) * 100) : 0;
+            const entro = s.decision === "entraria";
+            const frase = entro || s.r === 0 ? null : s.r > 0 ? T.resultado.perdido(formatearR(s.r)) : T.resultado.librado(formatearR(s.r));
             return (
               <li key={s.setup}>
                 <Link to={`/diario/${r.fecha}/${s.setup}`} title={T.diario.verRepaso(i + 1)}
@@ -113,13 +115,17 @@ export function ResultadoDiario() {
                       <span className="font-bold">{T.diario.setup(i + 1)}</span>
                       <span className="text-sm text-tinta-2">{T.decisiones[s.decision] ?? s.decision}</span>
                     </span>
-                    <span className={cn("cifras text-sm font-bold", tono(s.r))}>{formatearR(s.r)}</span>
+                    {/* lo que no jugaste no es tuyo: 0,00 R sin color, y la R del setup, aparte, como en Entrenar */}
+                    <span className="flex flex-col items-end">
+                      <span className={cn("cifras text-sm font-bold", entro ? tono(s.r) : "text-tinta")}>{formatearR(entro ? s.r : 0)}</span>
+                      {frase && <span className="text-xs text-gris">{frase}</span>}
+                    </span>
                   </span>
                   <span className="flex items-center gap-3">
                     <span role="img" aria-label={T.diario.entro(pct)} className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-hundido">
                       <span className="absolute inset-y-0 left-0 rounded-full bg-tinta" style={{ width: `${pct}%` }} />
                     </span>
-                    <span aria-hidden="true" className="cifras shrink-0 text-xs font-bold">{pct}{"\u00a0"}%</span>
+                    <span aria-hidden="true" className="cifras shrink-0 text-xs font-bold">{T.diario.entroEl(pct)}</span>
                     <span className="shrink-0 text-xs text-gris">{T.diario.jugadores(s.jugadores)}</span>
                   </span>
                 </Link>

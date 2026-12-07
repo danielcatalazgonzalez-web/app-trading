@@ -219,6 +219,7 @@ export const T = {
     rachaMaxima: (n: number) => `Máxima: ${n}`,
     setupDe: (i: number) => `Setup ${i} de 5`,
     entro: (p: number) => `El ${p}\u00a0% entró`,
+    entroEl: (p: number) => `Entró el ${p} %`,
     jugadores: (n: number) => (n === 1 ? "1 jugador" : `${n} jugadores`),
     compartir: "Compartir",
     copiar: "Copiar texto",

@@ -59,6 +59,53 @@ describe("el resultado del reto diario", () => {
     expect(primera.getByRole("link")).toHaveAccessibleName(/^Setup 1\s*Entraría\s*\+1,20\sR\s*El 64\s% entró\s*25 jugadores$/);   // (jsdom no separa los bloques)
   });
 
+  describe("lo que no jugaste no se pinta como tuyo", () => {
+    const con = (decision: string, r: number, entraron = 1, jugadores = 2) =>
+      ({ ...RES, setups: [{ ...fila("aaaaaaaaaaa1", decision, "duda", entraron, jugadores), r }, ...RES.setups.slice(1)] as ResultadoDiario["setups"] });
+    const primera = async (res: ResultadoDiario) => {
+      renderizar(`/diario/${FECHA}`, { cliente: { resultadoDiario: async () => res } });
+      return within(within(await screen.findByRole("list", { name: "Los 5 setups" })).getAllByRole("listitem")[0]);
+    };
+
+    it("«No entraría» con R positiva: 0,00 R sin color y «Te has perdido +0,97 R» en gris", async () => {
+      const f = await primera(con("no_entraria", 0.97));
+      const cero = f.getByText("0,00 R");
+      expect(cero).not.toHaveClass("text-sube");
+      expect(cero).not.toHaveClass("text-baja");
+      expect(f.getByText("Te has perdido +0,97 R")).toHaveClass("text-gris");
+      expect(f.queryByText("+0,97 R")).toBeNull();
+    });
+
+    it("«Dudo» con R negativa: 0,00 R y «Te has librado de −2,37 R»", async () => {
+      const f = await primera(con("dudo", -2.37));
+      expect(f.getByText("0,00 R")).toBeInTheDocument();
+      expect(f.getByText("Te has librado de −2,37 R")).toBeInTheDocument();
+    });
+
+    it("«No entraría» con R 0: 0,00 R y ninguna frase", async () => {
+      const f = await primera(con("no_entraria", 0));
+      expect(f.getByText("0,00 R")).toBeInTheDocument();
+      expect(f.queryByText(/Te has/)).toBeNull();
+    });
+
+    it("«Entraría» con −1 R: −1,00 R en rojo y sin frase", async () => {
+      const f = await primera(con("entraria", -1));
+      expect(f.getByText("−1,00 R")).toHaveClass("text-baja");
+      expect(f.queryByText(/Te has/)).toBeNull();
+    });
+  });
+
+  it("la barra dice «Entró el 100 %» y «2 jugadores», y su nombre accesible se lee una sola vez", async () => {
+    const todos = { ...RES, setups: [fila("aaaaaaaaaaa1", "entraria", "acierto", 2, 2), ...RES.setups.slice(1)] as ResultadoDiario["setups"] };
+    renderizar(`/diario/${FECHA}`, { cliente: { resultadoDiario: async () => todos } });
+    const f = within(within(await screen.findByRole("list", { name: "Los 5 setups" })).getAllByRole("listitem")[0]);
+    expect(f.getByText("Entró el 100 %")).toBeInTheDocument();
+    expect(f.getByText("2 jugadores")).toBeInTheDocument();
+    expect(f.getAllByRole("img")).toHaveLength(1);
+    // el porcentaje lo lee la barra (su etiqueta); el texto visible no se repite para el lector
+    expect(f.getByRole("link")).toHaveAccessibleName(/^Setup 1\s*Entraría\s*\+1,20\sR\s*El 100\s%\s*entró\s*2 jugadores$/);
+  });
+
   it("la R total, la racha y la máxima", async () => {
     renderizar(`/diario/${FECHA}`, { cliente: { resultadoDiario: async () => RES } });
     expect(await screen.findByText("+2,40 R")).toBeInTheDocument();
