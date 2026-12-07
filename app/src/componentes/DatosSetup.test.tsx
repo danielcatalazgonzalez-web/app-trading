@@ -143,6 +143,17 @@ describe("el spread al pie, antes de decidir", () => {
     expect(screen.getByText("Spread −13 € (0,1 R) al cerrar")).toHaveClass("text-gris");
   });
 
+  it("en el reto, con el coste exacto, el spread va con los $ de 1 R del resultado (`dolaresSpread`) y el stop con los del riesgo (revisión final)", () => {
+    const setup = plata({ stop: 0.02, objetivo: 0.03 });
+    const { rerender } = render(<DatosSetup antes={setup} nivel={1} zona="UTC" dolaresPorR={100} spreadR={1.5} dolaresSpread={98} />);
+    expect(screen.getByText("Spread −147 $ (1,5 R) al cerrar")).toBeInTheDocument();   // 1,5 R × 98 $
+    expect(dato("Stop")).toHaveTextContent("−100 $ (−1 R)");
+    expect(dato("Objetivo")).toHaveTextContent("+150 $ (+1,5 R)");
+    // sin el coste exacto, no cuenta: la estimación va con los $ del riesgo
+    rerender(<DatosSetup antes={setup} nivel={1} zona="UTC" dolaresPorR={100} dolaresSpread={98} />);
+    expect(screen.getByText("Spread ≈ −150 $ (1,5 R) al cerrar")).toBeInTheDocument();
+  });
+
   it("Bitcoin y Ethereum (su spread es un % del precio) o un activo sin spread conocido: la frase de siempre", () => {
     for (const activo of ["btcusd", "ethusd", "nuevo"]) {
       const { unmount } = render(<DatosSetup antes={antes({ activo, unidad: "$", decimales: 2, stop: 130.64, objetivo: 195.96 })} nivel={1} zona="UTC" />);

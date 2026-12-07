@@ -28,9 +28,13 @@ function Dato({ nombre, clase, children }: { nombre: string; clase?: string; chi
  * riesgo elegido): en $ y la R entre paréntesis («Stop −100 $ (−1 R)», «Objetivo +150 $ (+1,5 R)»), sin la distancia, que
  * ya está en las líneas del gráfico. `spreadR`: el coste exacto del spread en R, si ya se sabe: en el repaso y, revelado
  * el resultado, en el ejercicio y en el reto de fondeo (el mismo que «Incluye el spread» de la tarjeta del resultado).
+ * `dolaresSpread` (en el reto, solo con `spreadR`): los $ de 1 R de la tarjeta del resultado, los del cambio del saldo,
+ * para que la línea del spread cuadre al céntimo con su «Incluye el spread»; el stop y el objetivo siguen con
+ * `dolaresPorR`, lo que se jugó.
  */
-export function DatosSetup({ antes, nivel, zona, euros = true, dolaresPorR = null, spreadR = null }: {
+export function DatosSetup({ antes, nivel, zona, euros = true, dolaresPorR = null, spreadR = null, dolaresSpread = null }: {
   antes: SetupAntes; nivel: Nivel; zona: string; euros?: boolean; dolaresPorR?: number | null; spreadR?: number | null;
+  dolaresSpread?: number | null;
 }) {
   const hora = textoHora(tiempoVela(momentoSetup(antes.dia_semana, antes.hora_utc), 0, desfaseMinutos(zona)));
   const estrategia = ESTRATEGIAS[antes.estrategia as IdEstrategia]?.nombre ?? antes.estrategia;
@@ -76,8 +80,10 @@ export function DatosSetup({ antes, nivel, zona, euros = true, dolaresPorR = nul
   const decimales = spread !== null && Number(spread.r.toFixed(2)) < 0.1 ? 2 : 1;
   const rSpread = spread === null ? 0 : Number(spread.r.toFixed(decimales));
   const enRSpread = (valor: number) => `${formatearNumero(valor, decimales, false)}${UNIDAD}R`;
+  // con el coste exacto, en el reto, los $ de 1 R del resultado: la misma cuenta que su «Incluye el spread»
+  const dolaresDelSpread = dolaresPorR !== null && spreadR !== null ? dolaresSpread ?? dolaresPorR : dolaresPorR;
   const textoSpread = ({ r, euros }: { r: number; euros: number | null }) => {
-    const dinero = dolaresPorR !== null ? formatearDinero(-r * dolaresPorR, "$") : euros !== null ? formatearEuros(-euros) : null;
+    const dinero = dolaresDelSpread !== null ? formatearDinero(-r * dolaresDelSpread, "$") : euros !== null ? formatearEuros(-euros) : null;
     return T.ejercicio.spread(dinero === null ? enRSpread(-rSpread) : `${dinero} (${enRSpread(rSpread)})`, spreadR === null);
   };
   const spreadAlto = rSpread > 0.5;   // más de medio stop (el que se lee): que no pase inadvertido
