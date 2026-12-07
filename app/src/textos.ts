@@ -507,7 +507,7 @@ export const T = {
     entraste: "En las que entraste",
     operaste: "En las que operaste",
     rTotal: "R total",
-    total: "Total",
+    conLote: (euros: string) => `Con 1 lote en cada uno: ${euros}`,   // los euros llegan ya formateados
     rMedia: "R por operación",
     descartadas: (g: number, p: number) => `De los setups que descartaste, ${habria(g, "ganado")} y ${habria(p, "perdido")}.`,
     pendientes: (n: number) => `${n} ${n === 1 ? "resultado aún no ha llegado" : "resultados aún no han llegado"}; se rellenarán solos cuando haya conexión.`,
