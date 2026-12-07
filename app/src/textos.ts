@@ -493,6 +493,8 @@ export const T = {
     ritmoTexto: "Has respondido muy deprisa y el servidor pide una pausa: el siguiente setup llega solo en menos de un minuto. Lo que respondiste no se pierde.",
     ambosLados: "Stop y objetivo a ambos lados de la entrada: tú eliges la dirección.",
     sinSpread: "Sin contar el spread: al cerrar, el resultado lo descuenta.",
+    // con «≈» si es estimado: sale del stop del «antes», que va escalado (auditoría del 2026-11-04, §3.2.3)
+    spread: (cifra: string, estimado: boolean) => `Spread${estimado ? " ≈" : ""} ${cifra} al cerrar`,
     stop: "Stop",
     objetivo: "Objetivo",
     ratio: "Ratio",

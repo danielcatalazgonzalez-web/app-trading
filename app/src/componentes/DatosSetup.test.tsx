@@ -23,8 +23,9 @@ describe("datos del setup", () => {
     expect(dato("Ratio")).toHaveTextContent("1:1,5");
     expect(screen.getByText("1 lote = 100.000 USD · cambio aproximado")).toBeInTheDocument();
     // el resultado descuenta el spread y el objetivo no: dicho aquí, «+70 €» y luego «+64 €» no parece un robo
-    // (auditoría del 2026-11-04, §3.4.2)
-    expect(screen.getByText("Sin contar el spread: al cerrar, el resultado lo descuenta.")).toBeInTheDocument();
+    // (auditoría del 2026-11-04, §3.4.2). Con su cifra: 1,2 pips × 1.000 ¥ × 0,0058 y 1,2 ÷ 8,1 = 0,15 R, en gris
+    expect(screen.getByText("Spread ≈ −6,96 € (0,1 R) al cerrar")).toHaveClass("text-gris");
+    expect(screen.queryByText(/Sin contar el spread/)).not.toBeInTheDocument();
   });
 
   it("en una venta, el stop va arriba (+) y el objetivo abajo (−), pero el stop sigue siendo una pérdida y el objetivo una ganancia", () => {
@@ -40,6 +41,7 @@ describe("datos del setup", () => {
     expect(dato("Stop")).toHaveTextContent("±47 € (±8,1 pips)");
     expect(dato("Objetivo")).toHaveTextContent("±70 € (±12,1 pips)");
     expect(screen.getByText(/a ambos lados/)).toBeInTheDocument();
+    expect(screen.getByText("Spread ≈ −6,96 € (0,1 R) al cerrar")).toBeInTheDocument();   // se paga en los dos lados: sin ±
   });
 
   it("sin euros (en el fondeo los $ dependen del riesgo elegido) o con un activo sin lote conocido: en R, con la distancia", () => {
@@ -72,5 +74,52 @@ describe("datos del setup", () => {
     render(<DatosSetup antes={antes()} nivel={2} zona="UTC" euros={false} />);
     expect(dato("Stop")).toHaveTextContent("±1 R (±8,1 pips)");
     expect(dato("Objetivo")).toHaveTextContent("±1,5 R (±12,1 pips)");
+  });
+});
+
+describe("el spread al pie, antes de decidir", () => {
+  // la plata intradía del informe del paso 4: un stop de 0,016 $, menor que su spread de 0,03 $
+  const plata = (cambios: Partial<SetupAntes> = {}) => antes({ activo: "xagusd", nombre: "Plata", unidad: "$", decimales: 3, stop: 0.016, objetivo: 0.024, ...cambios });
+
+  it("si se lleva más de medio stop, de aviso: en negrita y con el icono, para que no dependa solo del color", () => {
+    render(<DatosSetup antes={plata()} nivel={1} zona="UTC" />);
+    const linea = screen.getByText("Spread ≈ −129 € (1,9 R) al cerrar");   // 0,03 $ × 5.000 onzas × 0,86 y 0,03 ÷ 0,016 = 1,875 R
+    expect(linea).toHaveClass("text-aviso", "font-bold");
+    expect(linea.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("si es poco, en gris y sin icono; por debajo de 0,1 R, con dos decimales", () => {
+    const { rerender } = render(<DatosSetup antes={antes({ activo: "eurusd", nombre: "EUR/USD", stop: 20, objetivo: 30 })} nivel={1} zona="UTC" />);
+    const linea = screen.getByText("Spread ≈ −8,60 € (0,05 R) al cerrar");   // 1 pip × 10 $ × 0,86 y 1 ÷ 20
+    expect(linea).toHaveClass("text-gris");
+    expect(linea).not.toHaveClass("text-aviso");
+    expect(linea.querySelector("svg")).toBeNull();
+    rerender(<DatosSetup antes={antes({ activo: "eurusd", nombre: "EUR/USD", stop: 2, objetivo: 3 })} nivel={1} zona="UTC" />);
+    expect(screen.getByText("Spread ≈ −8,60 € (0,5 R) al cerrar")).toHaveClass("text-gris");   // medio stop justo: aún no pasa
+  });
+
+  it("sin euros: solo la R, con su signo", () => {
+    render(<DatosSetup antes={plata()} nivel={1} zona="UTC" euros={false} />);
+    expect(screen.getByText("Spread ≈ −1,9 R al cerrar")).toHaveClass("text-aviso");
+  });
+
+  it("en el reto de fondeo: en los $ del riesgo elegido, como el stop", () => {
+    render(<DatosSetup antes={plata({ stop: 0.02, objetivo: 0.03 })} nivel={1} zona="UTC" dolaresPorR={100} />);
+    expect(screen.getByText("Spread ≈ −150 $ (1,5 R) al cerrar")).toBeInTheDocument();   // 0,03 ÷ 0,02 = 1,5 R a 100 $ la R
+    expect(screen.queryByText(/€/)).not.toBeInTheDocument();
+  });
+
+  it("con el coste exacto (el repaso, ya resuelto): sin «≈» y con esa R, que en euros cuadra con la tarjeta del resultado", () => {
+    render(<DatosSetup antes={plata()} nivel={1} zona="UTC" spreadR={1.7} />);
+    expect(screen.getByText("Spread −117 € (1,7 R) al cerrar")).toHaveClass("text-aviso");   // 1,7 R × 68,80 € de stop
+  });
+
+  it("Bitcoin y Ethereum (su spread es un % del precio) o un activo sin spread conocido: la frase de siempre", () => {
+    for (const activo of ["btcusd", "ethusd", "nuevo"]) {
+      const { unmount } = render(<DatosSetup antes={antes({ activo, unidad: "$", decimales: 2, stop: 130.64, objetivo: 195.96 })} nivel={1} zona="UTC" />);
+      expect(screen.getByText("Sin contar el spread: al cerrar, el resultado lo descuenta."), activo).toHaveClass("text-gris");
+      expect(screen.queryByText(/^Spread/), activo).not.toBeInTheDocument();
+      unmount();
+    }
   });
 });

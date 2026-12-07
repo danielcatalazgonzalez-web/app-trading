@@ -34,6 +34,9 @@ describe("repaso de un setup del examen", () => {
     expect(screen.getByText("1:1,2")).toBeInTheDocument();
     expect(screen.getByText("−361 €")).toBeInTheDocument();     // stop de 4,20 $ con 100 onzas
     expect(screen.getByText("+423 €")).toBeInTheDocument();     // +1,17 R
+    // ya resuelto, el spread exacto y sin «≈» (1,2 R − 1,17 R de 361 €): cuadra con el que incluye el resultado
+    expect(screen.getByText("Spread −11 € (0,03 R) al cerrar")).toBeInTheDocument();
+    expect(screen.getByText("Incluye el spread: −11 €")).toBeInTheDocument();
   });
 
   it("«Anterior» y «Siguiente» llevan a los setups de al lado; el primero no tiene anterior ni el último siguiente", async () => {
@@ -92,6 +95,7 @@ describe("repaso de un setup del reto de fondeo", () => {
     expect(within(tarjeta).getByText("+117 $")).toBeInTheDocument();   // el cambio del saldo en ese setup
     expect(within(tarjeta).getByText("+1,17 R")).toBeInTheDocument();
     expect(within(tarjeta).getByText("Incluye el spread: −3,00 $")).toBeInTheDocument();   // 1,2 R − 1,17 R, a 100 $ la R
+    expect(screen.getByText("Spread −3,00 $ (0,03 R) al cerrar")).toBeInTheDocument();   // el mismo en la tarjeta del setup
     expect(screen.queryByText(/€/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Anterior|Siguiente/ })).not.toBeInTheDocument();   // es el único
   });

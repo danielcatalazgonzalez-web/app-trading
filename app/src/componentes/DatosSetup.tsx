@@ -1,9 +1,10 @@
 import { ESTRATEGIAS, type IdEstrategia, type SetupAntes } from "@app/nucleo";
+import { TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Nivel } from "../api/tipos";
 import { UNIDAD, formatearDinero, formatearEuros, formatearNumero } from "../graficos/formato";
 import { desfaseMinutos, momentoSetup, textoHora, tiempoVela } from "../graficos/tiempo";
-import { eurosDeDistancia, textoLote } from "../lotes";
+import { eurosDeDistancia, spreadTipico, textoLote } from "../lotes";
 import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 
@@ -20,13 +21,15 @@ function Dato({ nombre, clase, children }: { nombre: string; clase?: string; chi
  * Tarjeta del setup: la dirección (en el nivel 1) con el activo, la línea «estilo · estrategia · hora» y, en tres
  * columnas, stop, objetivo y ratio. El stop y el objetivo van en euros con 1 lote (lo que se pierde o se gana: el
  * stop siempre con −, también en una venta) y, debajo entre paréntesis, la distancia, con el signo hacia donde va el
- * precio; al pie, qué es 1 lote en ese activo. En el nivel 2 no se sabe la dirección: van con ± a ambos lados.
- * `euros={false}` o un activo sin lote conocido: lo mismo en R («Stop −1 R (+1,49 $)», «Objetivo +1,5 R (−2,24 $)»), para
- * que la distancia no se lea como dinero. `dolaresPorR` (el reto de fondeo, con el riesgo elegido): en $ y la R entre
- * paréntesis («Stop −100 $ (−1 R)», «Objetivo +150 $ (+1,5 R)»), sin la distancia, que ya está en las líneas del gráfico.
+ * precio; al pie, qué es 1 lote en ese activo y lo que se llevará el spread al cerrar («Spread ≈ −129 € (1,9 R) al
+ * cerrar», de aviso si pasa de medio stop). En el nivel 2 no se sabe la dirección: van con ± a ambos lados (el spread
+ * no: se paga en los dos). `euros={false}` o un activo sin lote conocido: lo mismo en R («Stop −1 R (+1,49 $)»,
+ * «Objetivo +1,5 R (−2,24 $)»), para que la distancia no se lea como dinero. `dolaresPorR` (el reto de fondeo, con el
+ * riesgo elegido): en $ y la R entre paréntesis («Stop −100 $ (−1 R)», «Objetivo +150 $ (+1,5 R)»), sin la distancia, que
+ * ya está en las líneas del gráfico. `spreadR`: el coste exacto del spread en R, si ya se sabe (en el repaso).
  */
-export function DatosSetup({ antes, nivel, zona, euros = true, dolaresPorR = null }: {
-  antes: SetupAntes; nivel: Nivel; zona: string; euros?: boolean; dolaresPorR?: number | null;
+export function DatosSetup({ antes, nivel, zona, euros = true, dolaresPorR = null, spreadR = null }: {
+  antes: SetupAntes; nivel: Nivel; zona: string; euros?: boolean; dolaresPorR?: number | null; spreadR?: number | null;
 }) {
   const hora = textoHora(tiempoVela(momentoSetup(antes.dia_semana, antes.hora_utc), 0, desfaseMinutos(zona)));
   const estrategia = ESTRATEGIAS[antes.estrategia as IdEstrategia]?.nombre ?? antes.estrategia;
@@ -55,6 +58,21 @@ export function DatosSetup({ antes, nivel, zona, euros = true, dolaresPorR = nul
       </>
     );
   };
+  // Sin el coste exacto, una estimación con «≈»: el spread típico entre el stop, la cuenta de la fábrica al simular
+  // (`resultado.py`). Pero el stop del «antes» va multiplicado por un factor secreto de cada setup, entre 0,8 y 1,25
+  // (auditoría del 2026-11-04, §3.2.3), así que puede desviarse hasta un 25 %; pedirle la cifra al servidor lo revelaría.
+  const tipico = spreadTipico(antes.activo);
+  const rSpread = spreadR ?? (tipico === null ? null : tipico / antes.stop);
+  const eurosPorR = lote ? eurosDeDistancia(antes.activo, antes.stop) : null;
+  const textoSpread = (r: number) => {
+    // un decimal («1,9 R») y dos por debajo de 0,1 R («0,05 R»: con uno saldría «0,1 R»)
+    const enRSpread = (valor: number) => `${formatearNumero(valor, r >= 0.1 ? 1 : 2, false)}${UNIDAD}R`;
+    // el dinero, de la R por lo que vale 1 R (el stop): así el exacto cuadra con «Incluye el spread» del resultado, y en
+    // la estimación sale lo mismo que el spread típico con 1 lote
+    const dinero = dolaresPorR !== null ? formatearDinero(-r * dolaresPorR, "$") : eurosPorR !== null ? formatearEuros(-r * eurosPorR) : null;
+    return T.ejercicio.spread(dinero === null ? enRSpread(-r) : `${dinero} (${enRSpread(r)})`, spreadR === null);
+  };
+  const spreadAlto = rSpread !== null && rSpread > 0.5;   // más de medio stop: que no pase inadvertido
   return (
     <div className="rounded-xl border border-linea bg-papel px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -73,7 +91,15 @@ export function DatosSetup({ antes, nivel, zona, euros = true, dolaresPorR = nul
       </dl>
       {!conDireccion && <p className="mt-1.5 text-[11px] text-gris">{T.ejercicio.ambosLados}</p>}
       {lote && <p className="mt-1.5 text-[11px] text-gris">{lote}</p>}
-      <p className="mt-1.5 text-[11px] text-gris">{T.ejercicio.sinSpread}</p>
+      {rSpread === null
+        ? <p className="mt-1.5 text-[11px] text-gris">{T.ejercicio.sinSpread}</p>
+        : (
+          // de aviso, también en negrita y con el icono: que no dependa solo del color
+          <p className={cn("mt-1.5 text-[11px]", spreadAlto ? "flex items-center gap-1 font-bold text-aviso" : "text-gris")}>
+            {spreadAlto && <TriangleAlert aria-hidden size={12} className="shrink-0" />}
+            {textoSpread(rSpread)}
+          </p>
+        )}
     </div>
   );
 }

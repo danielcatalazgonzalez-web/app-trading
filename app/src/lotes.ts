@@ -61,6 +61,22 @@ export function textoLote(activo: string): string | null {
   return `1 lote = ${lote.descripcion}${lote.divisa === "EUR" ? "" : " · cambio aproximado"}`;
 }
 
+/**
+ * Spread típico de cada activo, en la unidad del setup (pips, $ o puntos): el que la fábrica resta de cada resultado,
+ * copiado de `fabrica/src/fabrica/config.py` (si cambia allí, cambiarlo aquí). Sin Bitcoin ni Ethereum: el suyo es un %
+ * del precio, y la app no ve el precio.
+ */
+const SPREADS: Record<string, number> = {
+  eurusd: 1.0, gbpusd: 1.4, usdjpy: 1.2, usdchf: 1.5, audusd: 1.2, usdcad: 1.6, nzdusd: 1.8,
+  eurgbp: 1.5, eurjpy: 1.8, gbpjpy: 2.5, eurchf: 2.0, audjpy: 2.0,
+  xauusd: 0.30, xagusd: 0.03, brentusd: 0.04, spx500: 0.5, nas100: 1.5, ger40: 1.5, uk100: 1.5, jp225: 10.0,
+};
+
+/** El spread típico de un activo, en la unidad del setup; null si no se conoce (cripto o un activo nuevo). */
+export function spreadTipico(activo: string): number | null {
+  return SPREADS[activo] ?? null;
+}
+
 const dolares = (divisa: Divisa) => EUROS[divisa] / EUROS.USD;
 
 /**

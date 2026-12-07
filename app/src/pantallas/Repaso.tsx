@@ -87,7 +87,9 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" | "diario" 
   // en el reto, 1 R en $ sale del cambio del saldo (con r = 0 no se sabe: la tarjeta del setup, en R)
   const dolares = !euros && fila?.riesgo != null && fila.r ? dolaresPorR(fila.cambio ?? 0, fila.r) : null;
   const dineroPorR = euros ? eurosDeDistancia(antes.activo, antes.stop) : fila?.riesgo != null ? dolares ?? 0 : null;
-  const vista = vistaResultado(nivel, decision, resultado, dineroPorR, costeSpreadR(antes, resultado));
+  // ya resuelto, el spread exacto: la tarjeta del setup cuadra con el que incluye el resultado (null: la estimación)
+  const spreadR = costeSpreadR(antes, resultado);
+  const vista = vistaResultado(nivel, decision, resultado, dineroPorR, spreadR);
   const base = de === "examen" ? `/examenes/${id}` : de === "fondeo" ? `/fondeo/${id}` : de === "semanal" ? `/competir/semanal/${id}`
     : de === "duelo" ? `/duelo/${id}` : `/diario/${id}`;
   const anterior = indice > 0 ? setups[indice - 1] : null;
@@ -98,7 +100,7 @@ export function Repaso({ de = "examen" }: { de?: "examen" | "fondeo" | "diario" 
         {indice >= 0 && <>{T.revision.setup(indice + 1)} · </>}{T.decisiones[decision] ?? decision}
         {fila?.riesgo != null && <> · {etiquetaRiesgo(fila.riesgo)}</>}
       </p>
-      <DatosSetup antes={antes} nivel={nivel} zona={preferencias.zonaHoraria} euros={euros} dolaresPorR={dolares} />
+      <DatosSetup antes={antes} nivel={nivel} zona={preferencias.zonaHoraria} euros={euros} dolaresPorR={dolares} spreadR={spreadR} />
       <PanelGraficos antes={antes} nivel={nivel} resultado={resultado} lado={ladoDelResultado(nivel, decision, resultado)}
         animar={!sinAnimar} saltar={0} indicadores={estrategia?.grafico ?? []} />
       <TarjetaResultado vista={vista} explicacion={explicar(antes, resultado.direccion)} moneda={euros ? "€" : "$"} puntos={resultado.puntos ?? null} />
