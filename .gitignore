@@ -24,6 +24,9 @@ api/.subida/
 .env*.local
 .dev.vars
 
+# Simulación de carga: resultados en local (npm run simular-carga -w @app/api)
+api/.carga/
+
 # Herramientas locales de Claude: skills, configuración, registros de trabajo y mapa del código
 .agents/
 skills-lock.json
