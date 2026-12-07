@@ -37,11 +37,12 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
   ).bind(invitado.id, usuario.id).first<{ n: number }>();
   await env.DB.batch([
     // el reto diario que jugó con las dos cuentas cuenta una vez en «lo que hicieron todos» (revisión final de la
-    // auditoría del 2026-11-04): se resta la respuesta del invitado que se borra justo después
+    // auditoría del 2026-11-04): se resta la respuesta del invitado que se borra justo después. CROSS JOIN: sus
+    // respuestas primero y después la sesión de cada una, como en el borrado (sentenciasBorrarUsuarios)
     env.DB.prepare(`UPDATE retos_diarios_setups SET jugadores = jugadores - 1,
                       entraron = entraron - (SELECT COUNT(*) FROM respuestas r WHERE r.usuario = ?1 AND r.setup = retos_diarios_setups.setup
                                                                                 AND r.decision = 'entraria')
-                    WHERE setup IN (SELECT r.setup FROM respuestas r JOIN sesiones s ON s.id = r.sesion
+                    WHERE setup IN (SELECT r.setup FROM respuestas r CROSS JOIN sesiones s ON s.id = r.sesion
                                     WHERE r.usuario = ?1 AND s.tipo = 'diario' AND r.setup IN (SELECT setup FROM respuestas WHERE usuario = ?2))`)
       .bind(invitado.id, usuario.id),
     env.DB.prepare("UPDATE respuestas SET usuario = ?2, puntua = 0 WHERE usuario = ?1 AND setup NOT IN (SELECT setup FROM respuestas WHERE usuario = ?2)")

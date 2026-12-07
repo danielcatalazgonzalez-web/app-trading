@@ -123,8 +123,9 @@ Invitados nuevos que entran todos a la vez, juegan 10 setups (pensando de 2 a 4 
    gratis hasta unos 50.000 usuarios al mes).
 4. **O recortar más** (gratis, pero es trabajo de código, con sus pruebas). Lo fácil ya está hecho (el recorte de la
    tarde). Lo que más escribe ahora, aparte de responder, es empezar sesiones (de 12 a 36 filas) y la tarea de cada 15
-   minutos (unas 1.600 al día); y las respuestas del reto diario, el torneo y los duelos aún pasan por pendientes, pero
-   ahí el orden en que se puntúa importa. Recortar ahí ya es cambiar cómo funcionan esas partes, con cuidado.
+   minutos (unas 1.600 al día). Las respuestas del reto diario y de los duelos aún pasan por pendientes aunque no
+   puntúan: guardarlas ya como «no puntúa» ahorraría unas 15 escrituras por jugador y día, pero hay que revisarlo con
+   cuidado (el torneo semanal sí puntúa y ahí el orden importa).
 
 ## Lo que esta simulación no mide
 

@@ -1,4 +1,4 @@
-import type { SetupDespues } from "@app/nucleo";
+import { type SetupDespues, TIPOS_QUE_PUNTUAN } from "@app/nucleo";
 import { z } from "zod";
 import { leerJsonGz } from "./almacen";
 import { bajoTopeInvitado, comprobarLimiteInvitado } from "./acceso";
@@ -55,9 +55,10 @@ export async function responder(request: Request, env: Env, usuario: Usuario, ha
   // la de Entrenar se guarda ya en «no puntúa» (0): se revela en el acto y nunca puntúa (spec del 2026-10-29, §4.6), y
   // así no entra y sale del índice de pendientes, que eran 3 escrituras más (simulación de carga del 2026-12-07); la del
   // examen queda pendiente (nula) hasta cerrarlo
+  const puntua = (TIPOS_QUE_PUNTUAN as readonly string[]).includes(datosSesion.tipo) ? "NULL" : "0";
   const insertar = env.DB.prepare(
     `INSERT INTO respuestas (usuario, sesion, setup, nivel, decision, r_compra, r_venta, creada, puntua)
-     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ${examen ? "NULL" : "0"} WHERE ${topes.sql} AND ${invitado.sql} AND ${libre.sql}
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ${puntua} WHERE ${topes.sql} AND ${invitado.sql} AND ${libre.sql}
      ON CONFLICT (sesion, setup) DO NOTHING`,
   ).bind(usuario.id, sesion, setup, nivel, decision, despues.compra.r, despues.venta.r, new Date(ahora).toISOString(),
          ...topes.valores, ...invitado.valores, ...libre.valores);
