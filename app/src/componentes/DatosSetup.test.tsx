@@ -110,8 +110,11 @@ describe("el spread al pie, antes de decidir", () => {
   });
 
   it("con el coste exacto (el repaso, ya resuelto): sin «≈» y con esa R, que en euros cuadra con la tarjeta del resultado", () => {
-    render(<DatosSetup antes={plata()} nivel={1} zona="UTC" spreadR={1.7} />);
+    const { rerender } = render(<DatosSetup antes={plata()} nivel={1} zona="UTC" spreadR={1.7} />);
     expect(screen.getByText("Spread −117 € (1,7 R) al cerrar")).toHaveClass("text-aviso");   // 1,7 R × 68,80 € de stop
+    // también en Bitcoin: sabido el coste, ya no hace falta la tabla (0,12 R × 112 € de stop)
+    rerender(<DatosSetup antes={antes({ activo: "btcusd", unidad: "$", decimales: 2, stop: 130.64, objetivo: 195.96 })} nivel={1} zona="UTC" spreadR={0.12} />);
+    expect(screen.getByText("Spread −13 € (0,1 R) al cerrar")).toHaveClass("text-gris");
   });
 
   it("Bitcoin y Ethereum (su spread es un % del precio) o un activo sin spread conocido: la frase de siempre", () => {
