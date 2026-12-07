@@ -1,10 +1,13 @@
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Acceso, ErrorCancelado } from "../acceso/acceso";
-import { type Cliente, ErrorApi } from "../api/cliente";
+import { type Cliente, ErrorApi, type OpcionesCliente } from "../api/cliente";
 import { ProveedorCuenta, useCliente, useCuenta } from "./Cuenta";
+import { ProveedorRegistro } from "./PanelRegistro";
+import { useRegistro } from "./registro-contexto";
 
 const acceso = { iniciar: async () => {}, pase: async () => "pase", tokenTurnstile: async () => "local", datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) } as unknown as Acceso;
 
@@ -298,6 +301,56 @@ describe("cuenta: en un dispositivo nuevo, se prepara cuando hace falta", () => 
     expect(obtenerAcceso).toHaveBeenCalledTimes(1);
     expect(result.current.estado).toMatchObject({ id: "u", anonimo: false, mayorEdad: true });
     expect(result.current.preparada).toBe(true);
+  });
+
+  it("volver a identificarse con el enlace del email en otro navegador (/acceso/email?borrar=1) también la prepara: ese acceso no espera al alta", async () => {
+    const enlace = "https://app.local/acceso/email?borrar=1&oobCode=x";
+    const completarReidentificacion = vi.fn(async () => {});
+    const obtenerAcceso = vi.fn(async () => ({ ...accesoEntero, completarReidentificacion }) as Acceso);
+    const { result } = renderHook(() => useCuenta(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ProveedorCuenta obtenerAcceso={obtenerAcceso}
+          crearClienteCon={() => ({ yo: async () => ({ id: "u", anonimo: false, respondidos: 0, mayorEdad: true }) } as unknown as Cliente)}>{children}</ProveedorCuenta>
+      ),
+    });
+    await trasElPrimerPintado();
+    expect(obtenerAcceso).not.toHaveBeenCalled();
+    let fin: Promise<void> | null = null;
+    act(() => { fin = result.current.completarReidentificacion(enlace, "yo@prueba.local"); });
+    await waitFor(() => expect(obtenerAcceso).toHaveBeenCalledTimes(1));   // la pide: si no, esperaría al acceso para siempre
+    await act(async () => { await fin; });
+    expect(completarReidentificacion).toHaveBeenCalledWith(enlace, "yo@prueba.local");
+    expect(obtenerAcceso).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Revisión final: desde el punto 8, la cuenta (y con ella Turnstile) se prepara al abrir el panel de registro. Si Cloudflare
+// pide la casilla, tiene que quedar encima de la hoja del panel (los diálogos: velo en z-40, hoja en z-50); si no, en el
+// móvil la tapa, y «Continuar con Google» espera hasta que Turnstile caduca y sale el error.
+describe("cuenta: la casilla de Turnstile", () => {
+  it("queda encima del panel de registro, que la pide al abrirse, y su franja deja pasar los toques a lo de debajo", async () => {
+    const tokenTurnstile = vi.fn(async (_contenedor: HTMLElement) => "token");
+    const obtenerAcceso = async () => ({ ...acceso, tokenTurnstile }) as Acceso;
+    const crearClienteCon = (o: OpcionesCliente) => ({
+      yo: async () => { await o.darDeAlta(); return { id: "u", anonimo: true, respondidos: 0, mayorEdad: false }; },   // la cuenta nueva: alta con Turnstile
+      alta: async () => {},
+    }) as unknown as Cliente;
+    function AbrirPanel() {
+      const { abrir } = useRegistro();
+      return <button type="button" onClick={() => abrir("crear")}>abrir</button>;
+    }
+    render(
+      <ProveedorCuenta obtenerAcceso={obtenerAcceso} crearClienteCon={crearClienteCon}>
+        <MemoryRouter><ProveedorRegistro><AbrirPanel /></ProveedorRegistro></MemoryRouter>
+      </ProveedorCuenta>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "abrir" }));
+    const hoja = await screen.findByRole("dialog");
+    await waitFor(() => expect(tokenTurnstile).toHaveBeenCalledTimes(1));
+    const casilla = tokenTurnstile.mock.calls[0][0];   // donde Turnstile dibujaría la casilla
+    const capa = (el: Element) => Number(/(?:^|\s)z-\[?(\d+)\]?(?:\s|$)/.exec(el.className)?.[1]);
+    expect(capa(casilla)).toBeGreaterThan(capa(hoja));
+    expect(casilla).toHaveClass("pointer-events-none", "[&>*]:pointer-events-auto");
   });
 });
 

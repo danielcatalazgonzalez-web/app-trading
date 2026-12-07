@@ -90,7 +90,8 @@ function diferida<T>() {
 /**
  * Lo que espera el arranque antes de entrar en el acceso y dar de alta la cuenta: en un dispositivo nuevo, a que algo la
  * necesite (prueba en el navegador del 2026-12-07, punto 8: cada visita que solo miraba la bienvenida creaba un invitado
- * y escribía 11 filas). Abrirla otra vez no hace nada; `estaAbierta()` dice cómo está al llamarla, no al pintar.
+ * y escribía 11 filas). `alAbrirse` se cumple al abrirla, y abrirla otra vez no hace nada; `estaAbierta()` dice cómo está
+ * al llamarla, no al pintar.
  */
 function crearPuerta(abiertaYa: boolean) {
   const { promesa, cumplir } = diferida<void>();
@@ -101,7 +102,7 @@ function crearPuerta(abiertaYa: boolean) {
     cumplir();
   };
   if (abiertaYa) abrir();
-  return { abierta: promesa, estaAbierta: () => abierta, abrir };
+  return { alAbrirse: promesa, estaAbierta: () => abierta, abrir };
 }
 
 /**
@@ -251,7 +252,7 @@ export function ProveedorCuenta({ children, obtenerAcceso = obtenerAccesoCompart
     setEstado({ fase: "preparando" });
     const arrancar = async () => {
       try {
-        await arranque.puerta.abierta;
+        await arranque.puerta.alAbrirse;
         arranque.acceso.cumplir(await obtenerAcceso());
         let yo: Yo | null = null;
         try {
@@ -290,8 +291,9 @@ export function ProveedorCuenta({ children, obtenerAcceso = obtenerAccesoCompart
           listo={estado.fase === "lista"} pedida={arranque.puerta.estaAbierta} pedir={arranque.puerta.abrir}>{children}</CuentaLista>
       </ContextoCliente.Provider>
       {/* donde Turnstile dibuja su casilla si Cloudflare la pide (casi nunca: es invisible); la franja deja pasar los toques
-          a lo de debajo (la barra de abajo), solo la casilla los recoge */}
-      <div ref={turnstile} className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center empty:hidden [&>*]:pointer-events-auto" />
+          a lo de debajo (la barra de abajo), solo la casilla los recoge. Por encima de los diálogos (z-50): desde el punto 8
+          la cuenta se prepara al abrir el panel de registro, y en el móvil su hoja la taparía (revisión final) */}
+      <div ref={turnstile} className="pointer-events-none fixed inset-x-0 bottom-6 z-[60] flex justify-center empty:hidden [&>*]:pointer-events-auto" />
     </>
   );
 }

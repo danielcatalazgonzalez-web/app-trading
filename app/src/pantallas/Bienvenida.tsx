@@ -32,8 +32,11 @@ export function Bienvenida() {
     navegar(vuelta ?? "/", { replace: true });
   }
 
-  // Llegó por la barrera del Marco, pero ya no falta la edad: en un dispositivo nuevo la app se pinta como invitado nuevo
-  // antes de que la API diga de quién es la cuenta, y resulta que ya la había confirmado (o está registrada). Vuelve.
+  // Llegó por la barrera del Marco, pero ya no falta la edad: vuelve. Desde el punto 8, un dispositivo sin nada guardado no
+  // pregunta a la API hasta que se hace algo, así que esto salta tras un «Entrar sin cuenta» fallido y «Reintentar» (la
+  // edad quedó pendiente); en un dispositivo con la bienvenida vista y sin cuenta preparada, cuando la API dice que ya la
+  // confirmó o está registrada; o cuando preparar la cuenta (al abrir el panel de registro) descubre eso mismo de la
+  // sesión que se conservaba.
   if (vuelta && !estado.faltaEdad && !ocupado) return <Navigate to={vuelta} replace />;
 
   return (
