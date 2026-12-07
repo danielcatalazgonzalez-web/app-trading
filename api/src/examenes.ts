@@ -22,6 +22,7 @@ import { despuesDeReto } from "./fondeo-jugar";
 import { listaDeReto } from "./fondeo";
 import { puntuarPendientes } from "./puntuacion";
 import { datosDeSesion } from "./setups";
+import { conSpreadAlto } from "./spread";
 
 export const MAX_TRAMOS_EXAMEN = 6;   // como mucho 6 × VENTANA filas del índice por examen
 /** Filas del índice que mira el primer tramo por cada setup que se busca: en el examen, algo menos de un tercio son difíciles. */
@@ -50,15 +51,36 @@ const cumple = (filtros: Filtros) => (f: FilaCandidato) =>
  * elegido avanza por su parte del índice (reserva, activo, azar) y el tramo reparte VENTANA filas entre ellos
  * (spec del hito 10, §8 bis); sin él, un solo recorrido del índice (reserva, azar). Cada fila trae si el usuario ya la
  * vio (por el índice de respuestas por usuario y setup): un tramo es una sola consulta, aunque lo haya visto casi todo.
+ *
+ * Con `sinSpreadAlto` (el R2 de los setups; los duelos y el examen), tampoco los que tienen el spread por encima de medio
+ * stop (informe del 2026-12-07, punto 1b): los candidatos de cada tramo, ya en orden, se leen por tandas de lo que falta;
+ * los altos se saltan y la siguiente tanda los repone. Como mucho 2 × `tamano` lecturas: si se acaban, salen los que
+ * haya, menos de los pedidos. Entrenar no la pasa.
  */
 export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros: Filtros, tamano: number,
-                                     inicio: number, reserva = 0): Promise<string[]> {
+                                     inicio: number, reserva = 0, sinSpreadAlto?: R2Bucket): Promise<string[]> {
   const elegidos: string[] = [];
   const activos: (string | null)[] = filtros.activos?.length ? [...new Set(filtros.activos)] : [null];
   const cursores = activos.map((activo) => ({ activo, desde: inicio, vuelta: false, fin: false }));
   // también cuentan como vistos (spec del hito 7, §6), con lo que tiene en Entrenar sin contestar (auditoría del 2026-11-04, §3.2.1)
   const abiertos = await setupsReservados(db, usuarioId);
-  for (let tramo = 0; tramo < MAX_TRAMOS_EXAMEN && elegidos.length < tamano; tramo++) {
+  const maxLecturas = 2 * tamano;
+  let lecturas = 0;
+  /** Los candidatos que entran, en su orden: con `sinSpreadAlto`, sin los altos y mientras queden lecturas. */
+  const tomar = async (candidatos: string[]) => {
+    if (!sinSpreadAlto) {
+      elegidos.push(...candidatos.slice(0, tamano - elegidos.length));
+      return;
+    }
+    for (let i = 0; i < candidatos.length && elegidos.length < tamano && lecturas < maxLecturas;) {
+      const tanda = candidatos.slice(i, i + Math.min(tamano - elegidos.length, maxLecturas - lecturas));
+      i += tanda.length;
+      lecturas += tanda.length;
+      const altos = await conSpreadAlto(sinSpreadAlto, tanda);
+      elegidos.push(...tanda.filter((id) => !altos.has(id)));
+    }
+  };
+  for (let tramo = 0; tramo < MAX_TRAMOS_EXAMEN && elegidos.length < tamano && lecturas < maxLecturas; tramo++) {
     const vivos = cursores.filter((c) => !c.fin);
     if (vivos.length === 0) break;
     // el primer tramo es corto (casi siempre basta) y cada uno dobla al anterior, hasta VENTANA: los tramos siguen uno tras
@@ -75,7 +97,7 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
     const distancia = distanciaDesde(inicio);
     const candidatos = respuestas.flatMap((r) => r.results).filter((f) => !f.visto && !abiertos.has(f.id)).filter(cumple(filtros))
       .sort((a, b) => distancia(a.azar) - distancia(b.azar)).map((f) => f.id);
-    elegidos.push(...candidatos.slice(0, tamano - elegidos.length));
+    await tomar(candidatos);
     vivos.forEach((c, i) => {
       const filas = respuestas[i].results;
       if (filas.length < cada) {   // se acabó su parte del índice: da la vuelta o, si ya la dio, termina
@@ -97,11 +119,11 @@ export async function elegirNoVistos(db: D1Database, usuarioId: string, filtros:
  * nunca y, si no llegan a 30, medios sin ver, todos del grupo de competición (Entrenar no los sirve: `RESERVA_COMPETICION`).
  * Nunca uno ya visto: su resultado se puede consultar en Progreso. Puede devolver menos de 30. Van por fecha, como en el
  * Competitivo: el gráfico de un setup enseña lo anterior a él, así que solo puede enseñar cómo acabaron los ya contestados
- * (y no se nota cuáles son medios).
+ * (y no se nota cuáles son medios). Con `sinSpreadAlto`, ni difíciles ni medios con el spread por encima de medio stop.
  */
-export async function elegirExamen(db: D1Database, usuarioId: string, inicio: number): Promise<string[]> {
+export async function elegirExamen(db: D1Database, usuarioId: string, inicio: number, sinSpreadAlto?: R2Bucket): Promise<string[]> {
   const elegir = (dificultad: string, cuantos: number) =>
-    elegirNoVistos(db, usuarioId, { dificultades: [dificultad as "dificil" | "media"] }, cuantos, inicio, RESERVA_COMPETICION);
+    elegirNoVistos(db, usuarioId, { dificultades: [dificultad as "dificil" | "media"] }, cuantos, inicio, RESERVA_COMPETICION, sinSpreadAlto);
   const dificiles = await elegir("dificil", TAMANO_EXAMEN);
   const ids = dificiles.length < TAMANO_EXAMEN ? [...dificiles, ...await elegir("media", TAMANO_EXAMEN - dificiles.length)] : dificiles;
   if (ids.length < TAMANO_EXAMEN) return ids;
@@ -120,7 +142,7 @@ export async function crearExamen(env: Env, usuario: Usuario): Promise<Response>
   if (abierto) throw examenAbierto();
   await comprobarLimiteSesiones(env.DB, usuario.id);
   const inicio = crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
-  const ids = await elegirExamen(env.DB, usuario.id, inicio);
+  const ids = await elegirExamen(env.DB, usuario.id, inicio, env.SETUPS);
   // Sin setups suficientes no se crea el examen (uno vacío bloquearía los siguientes), pero el intento se apunta
   // como una sesión de entrenamiento vacía y ya terminada: así cuenta para el tope y buscar no sale gratis.
   if (ids.length < TAMANO_EXAMEN) {

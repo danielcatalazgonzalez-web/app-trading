@@ -16,6 +16,7 @@ import { decisionesDeSesion } from "./examenes";
 import { bajoLosTopes, errorDeTope } from "./limites";
 import { puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
+import { conSpreadAlto, exigirResultados } from "./spread";
 
 export interface EstadoSemanal {
   semana: string; cierra: string;
@@ -34,27 +35,65 @@ export const semanaDe = (ahora: number) => periodoDe("semana", ahora);
 const sinSemanal = () => new ErrorHttp(503, "sin_semanal", "Esta semana no hay torneo: vuelve el lunes");
 const cerrado = () => new ErrorHttp(409, "semanal_cerrado", "El torneo de esa semana ya ha cerrado");
 
+/** Libres de cada activo que mira el torneo, en orden: si los 4 tienen el spread por encima de medio stop, el activo sale. */
+const PROFUNDIDAD_SEMANAL = 4;
+/** Lecturas de R2 que puede gastar el torneo en mirar el spread de sus elegidos y de sus sustitutos. */
+const LECTURAS_SEMANAL = 40;
+
 /**
  * Crea el torneo de una semana si aún no existe: de cada activo, el libre más antiguo de la reserva del torneo (así cada
  * activo se sirve en orden, semana a semana); de ellos, 20 al azar con la semilla de la semana, en ese orden. Ante dos a
  * la vez, `intento` decide quién escribe los setups y gasta la reserva, como en el reto diario. false si no llega.
+ *
+ * Sin setups con el spread por encima de medio stop (informe del 2026-12-07, punto 1b): se leen los 20; el que pasa se
+ * descarta y su activo juega con su siguiente libre; el activo sin ninguno bueno entre sus 4 primeros sale y entra el
+ * siguiente de la lista. Los activos van barajados enteros con la misma semilla y el mismo Fisher-Yates de antes, que se
+ * paraba en 20: sin descartes sale el mismo torneo. Los descartados (siempre a la cabeza de su cola) se queman, no se
+ * vuelven a leer. Como mucho 40 lecturas: si no bastan, o si no quedan 20 activos, se queman los descartados y false.
  */
-export async function prepararSemanal(db: D1Database, semana: string): Promise<boolean> {
+export async function prepararSemanal(db: D1Database, bucket: R2Bucket, semana: string): Promise<boolean> {
   if (await db.prepare("SELECT 1 FROM semanales WHERE semana = ?").bind(semana).first()) return true;
   const { results } = await db.prepare(
-    `SELECT setup FROM (
+    `SELECT setup, activo FROM (
        SELECT setup, activo, ROW_NUMBER() OVER (PARTITION BY activo ORDER BY momento, setup) AS n
        FROM reserva_diario WHERE estado = 'libre' AND uso = 'semanal'
-     ) WHERE n = 1 ORDER BY activo`,
-  ).all<{ setup: string }>();
-  if (results.length < SETUPS_SEMANAL) return false;
+     ) WHERE n <= ${PROFUNDIDAD_SEMANAL} ORDER BY activo, n`,
+  ).all<{ setup: string; activo: string }>();
+  const colas = new Map<string, string[]>();
+  for (const r of results) colas.set(r.activo, [...(colas.get(r.activo) ?? []), r.setup]);
+  const activos = [...colas.keys()];
+  if (activos.length < SETUPS_SEMANAL) return false;
   const azar = crearAleatorio(Math.floor(Date.parse(semana) / 86_400_000));
-  const candidatos = results.map((r) => r.setup);
-  for (let k = 0; k < SETUPS_SEMANAL; k++) {   // Fisher-Yates parcial: los 20 primeros, en ese orden
-    const x = k + Math.floor(azar() * (candidatos.length - k));
-    [candidatos[k], candidatos[x]] = [candidatos[x], candidatos[k]];
+  for (let k = 0; k < activos.length; k++) {   // Fisher-Yates entero: sus 20 primeros, los mismos que el parcial de antes
+    const x = k + Math.floor(azar() * (activos.length - k));
+    [activos[k], activos[x]] = [activos[x], activos[k]];
   }
-  const elegidos = candidatos.slice(0, SETUPS_SEMANAL);
+  const posicion = new Map<string, number>();   // por cuál de su cola va cada activo
+  const delActivo = (a: string) => colas.get(a)![posicion.get(a) ?? 0];
+  const descartados: string[] = [];
+  const mirados = new Set<string>();
+  let elegidos: string[];
+  for (;;) {
+    // los 20 primeros activos de la lista a los que aún les queda alguno por mirar, cada uno con el que le toca
+    const plazas = activos.filter((a) => (posicion.get(a) ?? 0) < colas.get(a)!.length).slice(0, SETUPS_SEMANAL);
+    elegidos = plazas.map(delActivo);
+    const porMirar = elegidos.filter((s) => !mirados.has(s));
+    if (plazas.length < SETUPS_SEMANAL || mirados.size + porMirar.length > LECTURAS_SEMANAL) {
+      if (descartados.length > 0) {
+        await db.prepare(`UPDATE reserva_diario SET estado = 'quemado' WHERE estado = 'libre' AND setup IN (${lista(descartados.length)})`)
+          .bind(...descartados).run();
+      }
+      return false;
+    }
+    const altos = await conSpreadAlto(bucket, porMirar);
+    for (const s of porMirar) mirados.add(s);
+    if (altos.size === 0) break;
+    for (const a of plazas) {
+      if (!altos.has(delActivo(a))) continue;
+      descartados.push(delActivo(a));
+      posicion.set(a, (posicion.get(a) ?? 0) + 1);
+    }
+  }
   const intento = crypto.randomUUID();
   const gano = "EXISTS (SELECT 1 FROM semanales WHERE semana = ? AND intento = ?)";
   await db.batch([
@@ -62,19 +101,23 @@ export async function prepararSemanal(db: D1Database, semana: string): Promise<b
     db.prepare(`INSERT INTO semanal_setups (semana, orden, setup) SELECT column1, column2, column3 FROM (VALUES ${elegidos.map(() => "(?, ?, ?)").join(", ")})
                 WHERE ${gano}`).bind(...elegidos.flatMap((s, i) => [semana, i, s]), semana, intento),
     db.prepare(`UPDATE reserva_diario SET estado = 'usado' WHERE setup IN (${lista(elegidos.length)}) AND ${gano}`).bind(...elegidos, semana, intento),
+    ...(descartados.length > 0
+      ? [db.prepare(`UPDATE reserva_diario SET estado = 'quemado' WHERE estado = 'libre' AND setup IN (${lista(descartados.length)}) AND ${gano}`)
+        .bind(...descartados, semana, intento)]
+      : []),
   ]);
   return true;
 }
 
-async function exigirTorneo(db: D1Database, semana: string): Promise<void> {
-  if (!(await prepararSemanal(db, semana))) throw sinSemanal();
+async function exigirTorneo(env: Env, semana: string): Promise<void> {
+  if (!(await prepararSemanal(env.DB, env.SETUPS, semana))) throw sinSemanal();
 }
 
 /** GET /api/semanal: el torneo de esta semana, cuánta gente juega, lo tuyo y tu puesto de la semana anterior. Solo registrados. */
 export async function verSemanal(env: Env, usuario: Usuario): Promise<Response> {
   exigirRegistrado(usuario, "jugar el torneo");
   const s = semanaDe(Date.now());
-  await exigirTorneo(env.DB, s.clave);
+  await exigirTorneo(env, s.clave);
   const anterior = periodoAnterior("semana", s.clave);
   // los totales, guardados en el torneo (auditoría del 2026-11-04, §3.3.3): una fila, no todos los participantes
   const [cuenta, tuyo, pasada, yo] = await env.DB.batch([
@@ -118,7 +161,7 @@ export async function empezarSemanal(env: Env, usuario: Usuario): Promise<Respon
   if (!yo?.apodo) throw new ErrorHttp(403, "sin_apodo", "Elige un apodo para jugar el torneo");
   if (yo.oculto) throw new ErrorHttp(403, "oculto", "Deja de ocultarte en los rankings para jugar el torneo");
   const s = semanaDe(Date.now());
-  await exigirTorneo(env.DB, s.clave);
+  await exigirTorneo(env, s.clave);
   const torneo = await env.DB.prepare("SELECT cerrado FROM semanales WHERE semana = ?").bind(s.clave).first<{ cerrado: string | null }>();
   if (torneo?.cerrado) throw cerrado();
   const suyo = () => env.DB.prepare("SELECT sesion FROM semanal_participantes WHERE semana = ? AND usuario = ?").bind(s.clave, usuario.id)
@@ -217,7 +260,7 @@ export async function cerrarSemanal(env: Env, semana: string, ahora: number): Pr
     .bind(semana).all<{ setup: string; r_compra: number | null; r_venta: number | null }>();
   const rs = await Promise.all(results.map(async (s) => {
     if (s.r_compra !== null && s.r_venta !== null) return { setup: s.setup, rCompra: s.r_compra, rVenta: s.r_venta, leido: false };
-    const d = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${s.setup}.json.gz`);
+    const d = await exigirResultados(env.SETUPS, s.setup);   // solo la cola: va en la pasada del lunes (revisión final)
     return { setup: s.setup, rCompra: d.compra.r, rVenta: d.venta.r, leido: true };
   }));
   const azar = cifraAzar(rs);

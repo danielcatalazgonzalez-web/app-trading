@@ -5,7 +5,7 @@ import { SQL_ALTA } from "../src/auth";
 import { crearApp } from "../src/app";
 import type { Env } from "../src/env";
 import { type FilaSetup, RESERVA_COMPETICION, SQL_INSERTAR_SETUP, azarDe, valoresFila } from "../src/catalogo";
-import { type SetupAntes, type SetupDespues, normalizarApodo, periodoAnterior, periodoDe } from "@app/nucleo";
+import { type ResultadoLado, type SetupAntes, type SetupDespues, normalizarApodo, periodoAnterior, periodoDe } from "@app/nucleo";
 
 const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
 const jwk = { ...(await exportJWK(publicKey)), kid: "clave-prueba", alg: "RS256", use: "sig" };
@@ -134,6 +134,17 @@ export async function gz(datos: unknown): Promise<ArrayBuffer> {
   return new Response(flujo).arrayBuffer();
 }
 
+/** Un fichero comprimido con ese texto tal cual: para lo que JSON.stringify no escribe (un NaN, un JSON a medias). */
+export const gzTexto = (texto: string): Promise<ArrayBuffer> =>
+  new Response(new Blob([texto]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+
+/**
+ * Un «después» que solo se puede leer por la cola: los lados al final, como los escribe la fábrica, y unas velas con un
+ * NaN, que el JSON entero no admite. Para probar que quien lo lee no pasa por las velas.
+ */
+export const despuesSoloCola = (id: string, compra: ResultadoLado, venta: ResultadoLado): Promise<ArrayBuffer> =>
+  gzTexto(`{"v":1,"id":"${id}","velas":{"M5":[[0,NaN,1,-1,0,1]]},"compra":${JSON.stringify(compra)},"venta":${JSON.stringify(venta)}}`);
+
 export function antesDe(f: FilaSetup): SetupAntes {
   return {
     v: 1, id: f.id, activo: f.activo, nombre: "Prueba", familia: "metales",
@@ -159,6 +170,32 @@ export async function sembrarCompletos(filas: FilaSetup[]): Promise<void> {
     await env.SETUPS.put(`antes/${f.id}.json.gz`, await gz(antesDe(f)));
     await env.SETUPS.put(`despues/${f.id}.json.gz`, await gz(despuesDe(f)));
   }
+}
+
+/**
+ * Cambia el «después» de esos setups por uno con el spread por encima de medio stop (informe del 2026-12-07, punto 1b),
+ * con la física de la fábrica: la venta, en el stop con −1,6 R (un spread de 0,6 R); la compra, en el objetivo con el
+ * ratio menos el spread (1,2 − 0,6).
+ */
+export async function ponerSpreadAlto(filas: FilaSetup[]): Promise<void> {
+  for (const f of filas) await env.SETUPS.put(`despues/${f.id}.json.gz`, await gz(despuesDe(f, 0.6, -1.6)));
+}
+
+/** El R2 de las pruebas apuntando la clave de cada lectura (`get`), en orden. */
+export function contarLecturasR2(): { bucket: R2Bucket; claves: string[] } {
+  const claves: string[] = [];
+  const bucket = new Proxy(env.SETUPS, {
+    get(o, k) {
+      const v = Reflect.get(o, k, o);
+      if (typeof v !== "function") return v;
+      if (k !== "get") return v.bind(o);
+      return (...argumentos: unknown[]) => {
+        claves.push(String(argumentos[0]));
+        return (v as (...a: unknown[]) => unknown).apply(o, argumentos);
+      };
+    },
+  });
+  return { bucket, claves };
 }
 
 export async function nuevaSesion(t: string, cuerpo: Record<string, unknown> = {}): Promise<{ id: string; setups: string[] }> {

@@ -131,7 +131,7 @@ describe("la reserva del torneo semanal (spec del hito 9, §7.4)", () => {
     await env.DB.prepare("DELETE FROM reserva_diario").run();
     await sembrarReserva(8, 20, 23_000);
     await aplicarSemanal(19);   // al reto le queda uno por activo: el segundo día no le llega sin tocar los del torneo
-    await prepararHasta(env.DB, "2024-01-08", "2024-01-01", Date.parse("2024-01-08T00:00:00Z"));
+    await prepararHasta(env.DB, env.SETUPS, "2024-01-08", "2024-01-01", Date.parse("2024-01-08T00:00:00Z"));
     const servidos = await env.DB.prepare(
       "SELECT COUNT(*) AS n, SUM(r.uso = 'semanal') AS delTorneo FROM retos_diarios_setups s JOIN reserva_diario r ON r.setup = s.setup",
     ).first<{ n: number; delTorneo: number }>();

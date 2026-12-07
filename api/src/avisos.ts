@@ -193,7 +193,7 @@ export async function tareaProgramada(entorno: Env, ahora: number, hacerFetch: t
   const medido = contarConsultasD1(entorno.DB);
   const env: Env = { ...entorno, DB: medido.db };
   const preparados = await paso("preparar los retos",
-    () => prepararHasta(env.DB, sumarDias(fechaUtc(ahora), DIAS_PREPARADOS), env.DIARIO_INICIO, ahora, RETOS_POR_PASADA), 0);
+    () => prepararHasta(env.DB, env.SETUPS, sumarDias(fechaUtc(ahora), DIAS_PREPARADOS), env.DIARIO_INICIO, ahora, RETOS_POR_PASADA), 0);
 
   const nada = { enviados: 0, borradas: 0 };
   const avisos = await paso("avisos", async () => repartir(env, ahora, hacerFetch, "aviso", await vencidas(env, ahora, "aviso"), (_s, hoy) =>
@@ -240,7 +240,7 @@ export async function tareaProgramada(entorno: Env, ahora: number, hacerFetch: t
     ["preparar el torneo semanal", COSTE.prepararSemanal, async () => {
       const semana = semanaDe(ahora).clave;
       if (await env.DB.prepare("SELECT 1 FROM semanales WHERE semana = ?").bind(semana).first()) return false;
-      return prepararSemanal(env.DB, semana);
+      return prepararSemanal(env.DB, env.SETUPS, semana);
     }],
     ["cerrar el torneo semanal", COSTE.cerrarSemanal, async () => {
       // uno que falle no frena a los siguientes; cerrado uno, el resto en la siguiente pasada
@@ -264,9 +264,12 @@ export async function tareaProgramada(entorno: Env, ahora: number, hacerFetch: t
 
 /** Duelos caducados que cierra cada pasada: cada uno cuesta unas 6 consultas. */
 const DUELOS_POR_PASADA = 2;
-/** Lo más que gasta cada paso del mantenimiento con trabajo de sobra (medido en test/mantenimiento.test.ts, con margen). */
+/**
+ * Lo más que gasta cada paso del mantenimiento con trabajo de sobra (medido en test/mantenimiento.test.ts, con margen).
+ * Preparar el torneo: 7 desde que su lote quema también los descartados por el spread (informe del 2026-12-07, punto 1b).
+ */
 export const COSTE = {
-  invitados: 14, metricas: 6, clasificaciones: 1, temporadaRango: 10, temporadaTorneo: 14, medallas: 8, prepararSemanal: 6, cerrarSemanal: 14,
+  invitados: 14, metricas: 6, clasificaciones: 1, temporadaRango: 10, temporadaTorneo: 14, medallas: 8, prepararSemanal: 7, cerrarSemanal: 14,
   avisarSemanal: 10, duelos: 14, puntuarSemanal: 24, puntuarOtroSemanal: 16,   // cada participante más: 12 medidas, con margen
 } as const;
 /** Participantes del torneo semanal que puede puntuar una pasada, si les llega el presupuesto. */

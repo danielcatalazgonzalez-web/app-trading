@@ -1,8 +1,9 @@
-import { fechaUtc, numeroReto, sumarDias } from "@app/nucleo";
+import { type CandidatoDiario, PROFUNDIDAD_DIARIO, elegirDiario, fechaUtc, numeroReto, sumarDias } from "@app/nucleo";
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { tareaProgramada } from "../src/avisos";
 import { prepararHasta } from "../src/diario";
-import { decodificarSub, idPrueba, pedir, responder, sembrarReserva as sembrar, token } from "./ayudas";
+import { contarLecturasR2, decodificarSub, despuesDe, gz, idPrueba, pedir, ponerSpreadAlto, responder, sembrarReserva as sembrar, token } from "./ayudas";
 
 interface Estado { fecha: string; numero: number; setups: string[]; sesion: string | null; respondidos: number; completado: boolean;
   racha: number; rachaMaxima: number }
@@ -109,7 +110,7 @@ describe("el reto diario", () => {
 
   it("creación a la vez: un solo reto y ningún setup gastado de más (Review Focus 4)", async () => {
     await sembrarReserva(8, 20);
-    const creados = await Promise.all([prepararHasta(env.DB, hoy(), hoy()), prepararHasta(env.DB, hoy(), hoy())]);
+    const creados = await Promise.all([prepararHasta(env.DB, env.SETUPS, hoy(), hoy()), prepararHasta(env.DB, env.SETUPS, hoy(), hoy())]);
     expect(creados.sort()).toEqual([0, 1]);
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM retos_diarios").first()).toEqual({ n: 1 });
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM retos_diarios_setups").first()).toEqual({ n: 5 });
@@ -118,7 +119,7 @@ describe("el reto diario", () => {
 
   it("no crea fechas viejas: con el primero hace 40 días, pedir hoy crea solo ayer y hoy", async () => {
     await sembrarReserva(8, 20);
-    expect(await prepararHasta(env.DB, hoy(), sumarDias(hoy(), -40))).toBe(2);
+    expect(await prepararHasta(env.DB, env.SETUPS, hoy(), sumarDias(hoy(), -40))).toBe(2);
     const { results } = await env.DB.prepare("SELECT fecha, numero FROM retos_diarios ORDER BY fecha").all();
     expect(results).toEqual([{ fecha: sumarDias(hoy(), -1), numero: 40 }, { fecha: hoy(), numero: 41 }]);
   });
@@ -245,5 +246,139 @@ describe("el reto diario", () => {
     const r = await ver(await token(), hoy());
     expect(r.status).toBe(503);
     expect(await r.json()).toMatchObject({ codigo: "sin_reto" });
+  });
+});
+
+/** Lo que elegía el código de antes para esa fecha, sin mirar el spread: las mismas colas y el mismo elector. */
+async function eleccionDeAntes(fecha: string): Promise<{ setups: string[]; quemados: string[] }> {
+  const { results } = await env.DB.prepare(
+    `SELECT r.setup, r.activo, r.momento, s.dificultad FROM (
+       SELECT setup, activo, momento, ROW_NUMBER() OVER (PARTITION BY activo ORDER BY momento, setup) AS n
+       FROM reserva_diario WHERE estado = 'libre' AND uso = 'diario'
+     ) r JOIN setups s ON s.id = r.setup
+     WHERE r.n <= ${PROFUNDIDAD_DIARIO} ORDER BY r.activo, r.momento, r.setup`,
+  ).all<CandidatoDiario>();
+  const colas: Record<string, CandidatoDiario[]> = {};
+  for (const c of results) (colas[c.activo] ??= []).push(c);
+  return elegirDiario(colas, fecha)!;
+}
+const setupsDelReto = async (fecha: string) => (await env.DB.prepare("SELECT setup FROM retos_diarios_setups WHERE fecha = ? ORDER BY orden")
+  .bind(fecha).all<{ setup: string }>()).results.map((r) => r.setup);
+const estadoEnReserva = async (setup: string) => (await env.DB.prepare("SELECT estado FROM reserva_diario WHERE setup = ?").bind(setup)
+  .first<{ estado: string }>())?.estado;
+const quemadosEnReserva = async () => (await env.DB.prepare("SELECT setup FROM reserva_diario WHERE estado = 'quemado' ORDER BY setup")
+  .all<{ setup: string }>()).results.map((r) => r.setup);
+const claveDespues = (setup: string) => `despues/${setup}.json.gz`;
+const enLista = (n: number) => Array.from({ length: n }, () => "?").join(", ");
+
+describe("el reto diario no elige setups con el spread por encima de medio stop (informe del 2026-12-07, punto 1b)", () => {
+  it("sin altos, el reto de una fecha es el mismo que con el código de antes: los mismos 5, en el mismo orden, y los mismos quemados", async () => {
+    await sembrarReserva(8, 20);
+    const antes = await eleccionDeAntes(hoy());
+    expect(await prepararHasta(env.DB, env.SETUPS, hoy(), hoy())).toBe(1);
+    expect(await setupsDelReto(hoy())).toEqual(antes.setups);
+    expect(await quemadosEnReserva()).toEqual([...antes.quemados].sort());
+  });
+
+  it("con un alto entre los que el elector tomaría, el reto lleva 5 buenos de 5 activos con la mezcla, el alto queda quemado y el reto siguiente no lo vuelve a leer", async () => {
+    const filas = await sembrarReserva(8, 20);
+    const ayer = sumarDias(hoy(), -1);   // pedir hoy crea antes el de ayer (el primero que aún se puede jugar)
+    const alto = (await eleccionDeAntes(ayer)).setups[0];
+    await ponerSpreadAlto(filas.filter((f) => f.id === alto));
+    const lecturas = contarLecturasR2();
+    const r = await pedir("GET", `/api/diario?fecha=${hoy()}`, { token: await token(), entorno: { SETUPS: lecturas.bucket } });
+    expect(r.status).toBe(200);
+    const reto = await setupsDelReto(ayer);
+    expect(reto).toHaveLength(5);
+    expect(reto).not.toContain(alto);
+    expect(await env.DB.prepare(`SELECT COUNT(DISTINCT activo) AS n, COUNT(*) FILTER (WHERE dificultad = 'facil') AS faciles,
+      COUNT(*) FILTER (WHERE dificultad = 'media') AS medios FROM setups WHERE id IN (${enLista(5)})`).bind(...reto).first())
+      .toEqual({ n: 5, faciles: 1, medios: 3 });
+    expect(await estadoEnReserva(alto)).toBe("quemado");
+    expect(await setupsDelReto(hoy())).not.toContain(alto);
+    // leído una sola vez: el de hoy, preparado después en la misma petición, ya no lo mira
+    expect(lecturas.claves.filter((c) => c === claveDespues(alto))).toHaveLength(1);
+    // ni el de mañana
+    const manana = contarLecturasR2();
+    expect(await prepararHasta(env.DB, manana.bucket, sumarDias(hoy(), 1), hoy())).toBe(1);
+    expect(manana.claves.length).toBeGreaterThanOrEqual(5);
+    expect(manana.claves).not.toContain(claveDespues(alto));
+  });
+
+  it("si con los altos fuera no se llega a la mezcla, no hay reto (como sin reserva) y los altos quedan quemados", async () => {
+    const filas = await sembrarReserva(5, 4);
+    // dia00, solo fáciles; dia01 a dia04, medios, salvo el primero de dia04: el único difícil, y alto
+    await env.DB.prepare(`UPDATE setups SET dificultad = CASE activo WHEN 'dia00' THEN 'facil' ELSE 'media' END WHERE id IN (${enLista(filas.length)})`)
+      .bind(...filas.map((f) => f.id)).run();
+    const dificil = filas.find((f) => f.activo === "dia04")!;
+    await env.DB.prepare("UPDATE setups SET dificultad = 'dificil' WHERE id = ?").bind(dificil.id).run();
+    await ponerSpreadAlto([dificil]);
+    expect(await prepararHasta(env.DB, env.SETUPS, hoy(), hoy())).toBe(0);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM retos_diarios").first()).toEqual({ n: 0 });
+    expect((await env.DB.prepare("SELECT setup, estado FROM reserva_diario WHERE estado <> 'libre'").all()).results)
+      .toEqual([{ setup: dificil.id, estado: "quemado" }]);
+    const r = await ver(await token(), hoy());
+    expect(r.status).toBe(503);
+    expect(await r.json()).toMatchObject({ codigo: "sin_reto" });
+  });
+
+  it("cada intento lee como mucho 15; si no le bastan, quema los altos que vio y no crea nada, y el siguiente sigue desde ahí sin volver a leerlos", async () => {
+    const filas = await sembrarReserva(6, 12);
+    await ponerSpreadAlto(filas);   // todos
+    const primero = contarLecturasR2();
+    expect(await prepararHasta(env.DB, primero.bucket, hoy(), hoy())).toBe(0);
+    expect(primero.claves).toHaveLength(15);
+    expect(new Set(primero.claves).size).toBe(15);
+    expect((await quemadosEnReserva()).map(claveDespues)).toEqual([...primero.claves].sort());
+    const segundo = contarLecturasR2();
+    expect(await prepararHasta(env.DB, segundo.bucket, hoy(), hoy())).toBe(0);
+    expect(segundo.claves).toHaveLength(15);
+    expect(segundo.claves.filter((c) => primero.claves.includes(c))).toEqual([]);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM retos_diarios").first()).toEqual({ n: 0 });
+  });
+
+  it("ningún usado tiene libres anteriores en su activo (lo que evita las fugas), aunque los quemados por el spread queden detrás de libres", async () => {
+    const filas = await sembrarReserva(8, 20);
+    const altos = filas.filter((_, k) => k % 3 === 1).map((f) => f.id);   // uno de cada tres
+    await ponerSpreadAlto(filas.filter((f) => altos.includes(f.id)));
+    // fechas fijas: el elector baraja con la fecha, así la prueba sale igual todos los días
+    expect(await prepararHasta(env.DB, env.SETUPS, "2024-01-14", "2024-01-01", Date.parse("2024-01-08T00:00:00Z"))).toBe(8);
+    expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM retos_diarios_setups WHERE setup IN (${enLista(altos.length)})`).bind(...altos).first())
+      .toEqual({ n: 0 });
+    const conLibresDelante = "EXISTS (SELECT 1 FROM reserva_diario l WHERE l.activo = x.activo AND l.estado = 'libre' AND l.momento < x.momento)";
+    expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM reserva_diario x WHERE x.estado = 'usado' AND ${conLibresDelante}`).first())
+      .toEqual({ n: 0 });
+    // y el caso que lo pone a prueba sí se da: algún alto quemado con libres delante (no sale nunca: no enseña el futuro de nadie)
+    const altosDetras = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM reserva_diario x WHERE x.estado = 'quemado' AND x.setup IN (${enLista(altos.length)}) AND ${conLibresDelante}`,
+    ).bind(...altos).first<{ n: number }>();
+    expect(altosDetras!.n).toBeGreaterThan(0);
+  });
+
+  it("la tarea programada también los deja fuera al preparar los retos", async () => {
+    const filas = await sembrarReserva(8, 20);
+    const ayer = sumarDias(hoy(), -1);   // la tarea empieza por el primero que aún se puede jugar
+    const alto = (await eleccionDeAntes(ayer)).setups[0];
+    await ponerSpreadAlto(filas.filter((f) => f.id === alto));
+    await tareaProgramada(env, Date.now(), async () => new Response(null, { status: 201 }));
+    const reto = await setupsDelReto(ayer);
+    expect(reto).toHaveLength(5);
+    expect(reto).not.toContain(alto);
+    expect(await estadoEnReserva(alto)).toBe("quemado");
+  });
+
+  it("un «después» que no se puede leer entre los que el elector tomaría no atasca la fecha: el reto sale sin él y queda quemado (revisión final)", async () => {
+    const filas = await sembrarReserva(8, 20);
+    const roto = (await eleccionDeAntes(hoy())).setups[0];
+    await env.SETUPS.put(claveDespues(roto), (await gz(despuesDe(filas.find((f) => f.id === roto)!))).slice(0, 30));   // gzip cortado
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await prepararHasta(env.DB, env.SETUPS, hoy(), hoy())).toBe(1);
+    const reto = await setupsDelReto(hoy());
+    expect(reto).toHaveLength(5);
+    expect(reto).not.toContain(roto);
+    expect(await estadoEnReserva(roto)).toBe("quemado");
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining(`${claveDespues(roto)} no se puede leer`));
+    error.mockRestore();
   });
 });

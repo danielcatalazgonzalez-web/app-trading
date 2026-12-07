@@ -1,5 +1,5 @@
 import { Dialog } from "radix-ui";
-import { type FormEvent, type ReactNode, useCallback, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAvisar } from "../componentes/Avisos";
 import { Boton } from "../componentes/Boton";
@@ -26,7 +26,7 @@ export function ProveedorRegistro({ children }: { children: ReactNode }) {
 
 /** Casilla de edad obligatoria y, después, Google o un enlace al email. Sin contraseñas. */
 function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string; onCerrar: () => void }) {
-  const { registrar, preparada } = useCuenta();
+  const { registrar, preparada, prepararCuenta } = useCuenta();
   const avisar = useAvisar();
   const navegar = useNavigate();
   const { pathname } = useLocation();
@@ -35,6 +35,12 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enviado, setEnviado] = useState<string | null>(null);
+
+  // Registrarse vincula Google o el email a la cuenta del dispositivo, y la ventana de Google tiene que abrirse en el mismo
+  // toque (los botones esperan a `preparada`): en un dispositivo nuevo, la cuenta se prepara mientras se marca la edad.
+  useEffect(() => {
+    prepararCuenta();
+  }, [prepararCuenta]);
 
   async function continuar(como: "google" | { email: string }) {
     setOcupado(true);

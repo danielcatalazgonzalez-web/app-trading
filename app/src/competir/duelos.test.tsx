@@ -22,6 +22,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe("la página del enlace", () => {
   it("«pepetrader te reta a 10 setups. ¿Le ganas?» y «Jugar»; un invitado la ve sin pasar por la bienvenida", async () => {
     const aceptarDuelo = vi.fn(async () => vista({ rol: "rival", puedesAceptar: false, tuSesion: { sesion: "s1", setups: SETUPS, respondidos: [] } }));
+    // un invitado que ya entró sin cuenta (la edad ya confirmada): su cuenta se prepara al abrir, aunque no tenga «yo» guardado
+    localStorage.setItem("bienvenida-vista", "1");
     const { router } = renderizar("/duelo/abcdefghijkmnpqr", { bienvenida: true, acceso: accesoInvitado, cliente: {
       ...invitado, duelo: async () => vista(), aceptarDuelo, antes: async () => setupDeEjemplo(),
     } });

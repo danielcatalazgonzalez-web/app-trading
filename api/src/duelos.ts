@@ -15,6 +15,7 @@ import { bajoLosTopes, errorDeTope } from "./limites";
 import { avisarUsuarios } from "./push";
 import { reservadosEnOtras, sentenciasSesionSetups, setupsReservados } from "./sesiones";
 import type { DatosSetupSesion } from "./setups";
+import { exigirResultados } from "./spread";
 
 export type EstadoDuelo = "abierto" | "cerrado" | "sin_rival" | "vacio";
 export type Ganador = "tu" | "otro" | "empate" | null;
@@ -72,7 +73,8 @@ export async function crearDuelo(env: Env, usuario: Usuario, para: string | null
   ]);
   if (!(yo.results[0] as { apodo: string | null } | undefined)?.apodo) throw new ErrorHttp(403, "sin_apodo", "Elige un apodo para retar a alguien");
   if ((abiertos.results[0] as { n: number }).n >= MAX_DUELOS_ABIERTOS) throw demasiados();
-  const setups = await elegirNoVistos(env.DB, usuario.id, {}, SETUPS_DUELO, crypto.getRandomValues(new Uint32Array(1))[0] >>> 1);
+  // sin setups con el spread por encima de medio stop (informe del 2026-12-07, punto 1b)
+  const setups = await elegirNoVistos(env.DB, usuario.id, {}, SETUPS_DUELO, crypto.getRandomValues(new Uint32Array(1))[0] >>> 1, 0, env.SETUPS);
   if (setups.length < SETUPS_DUELO) throw new ErrorHttp(422, "sin_setups", "No quedan setups suficientes para un duelo");
   const codigo = codigoNuevo();
   const sesion = crypto.randomUUID();
@@ -204,11 +206,14 @@ export async function responderDuelo(env: Env, usuario: Usuario, datos: DatosSet
 
 interface RespuestaDuelo { sesion: string; setup: string; decision: string; r_compra: number; r_venta: number }
 
-/** Las R de los setups del duelo: de las respuestas de cualquiera de los dos o, si nadie lo contestó, de su «después». */
+/**
+ * Las R de los setups del duelo: de las respuestas de cualquiera de los dos o, si nadie lo contestó, de la cola de su
+ * «después» (la tarea caduca duelos en la misma pasada que cierra el torneo: revisión final).
+ */
 async function rDeSetups(env: Env, setups: string[], respuestas: RespuestaDuelo[]): Promise<Map<string, { rCompra: number; rVenta: number }>> {
   const rs = new Map(respuestas.map((r) => [r.setup, { rCompra: r.r_compra, rVenta: r.r_venta }]));
   for (const s of setups.filter((x) => !rs.has(x))) {
-    const d = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${s}.json.gz`);
+    const d = await exigirResultados(env.SETUPS, s);
     rs.set(s, { rCompra: d.compra.r, rVenta: d.venta.r });
   }
   return rs;

@@ -1,10 +1,10 @@
-import { type DecisionRevelada, SETUPS_SEMANAL, periodoAnterior, periodoDe, periodoDeClave } from "@app/nucleo";
+import { type DecisionRevelada, SETUPS_SEMANAL, cifraAzar, periodoAnterior, periodoDe, periodoDeClave } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import { PRESUPUESTO_PASADA, tareaProgramada } from "../src/avisos";
 import type { Env } from "../src/env";
 import { cerrarSemanal, puntuarSemanal, type ClasificacionSemanal } from "../src/semanal";
-import { TOPE_CONSULTAS, conApodo, contarConsultas, pedir, responder, sembrarSemanal, vaciarTablasRangos } from "./ayudas";
+import { TOPE_CONSULTAS, conApodo, contarConsultas, despuesSoloCola, pedir, responder, sembrarSemanal, vaciarTablasRangos } from "./ayudas";
 
 beforeEach(async () => {
   await vaciarTablasRangos();
@@ -112,6 +112,20 @@ it("quien se oculta antes del cierre no tiene puesto ni medalla, pero su puntuac
     .toEqual([{ usuario: a.id, puesto: 1 }]);
   await puntuarSemanal(env.DB, Date.now());
   expect(await env.DB.prepare("SELECT partidas FROM puntuaciones WHERE usuario = ?").bind(h.id).first()).toEqual({ partidas: SETUPS_SEMANAL });
+});
+
+// Revisión final: la primera pasada del lunes puede preparar el torneo nuevo, cerrar este y caducar duelos, con 10 ms de
+// CPU por pasada en el plan gratuito; las R de un «después» se leen de su cola, sin las velas.
+it("al cerrar, las R de lo que nadie contestó salen de la cola del «después» (aquí con unas velas que el JSON entero no admite)", async () => {
+  await preparar();
+  const a = await juega(["compra"]);
+  const nadie = a.setups[1];
+  await env.SETUPS.put(`despues/${nadie}.json.gz`, await despuesSoloCola(nadie, { r: 2.5, toca: "objetivo", minutos: 30 }, { r: -1.25, toca: "stop", minutos: 5 }));
+  expect(await cerrar()).toBe(true);
+  expect(await env.DB.prepare("SELECT r_compra, r_venta FROM semanal_setups WHERE semana = ? AND setup = ?").bind(SEMANA, nadie).first())
+    .toEqual({ r_compra: 2.5, r_venta: -1.25 });
+  const rs = a.setups.map((s) => (s === nadie ? { rCompra: 2.5, rVenta: -1.25 } : { rCompra: 1.2, rVenta: -1 }));
+  expect(await env.DB.prepare("SELECT azar FROM semanales WHERE semana = ?").bind(SEMANA).first()).toEqual({ azar: cifraAzar(rs) });
 });
 
 it("el cierre es idempotente", async () => {

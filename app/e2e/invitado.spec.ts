@@ -72,3 +72,26 @@ test("invitado: confirma «Tengo 18 años o más» antes de jugar; desde un enla
   await expect(page.getByText("Te quedan 20 de 20 setups de prueba")).toBeVisible();
   await expect(page).toHaveURL(/\/entrenar$/);
 });
+
+// Prueba en el navegador del 2026-12-07, punto 8: cada visita así entraba como anónimo y daba de alta un invitado (3
+// peticiones a la API y 11 filas escritas), aunque se fuera sin tocar nada.
+test("una visita que solo mira la bienvenida (y lee la privacidad) no llama a la API; «Entrar sin cuenta» crea el invitado", async ({ page }) => {
+  const peticiones: string[] = [];
+  page.on("request", (peticion) => {
+    const { pathname } = new URL(peticion.url());
+    if (pathname.startsWith("/api/")) peticiones.push(`${peticion.method()} ${pathname}`);
+  });
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  await page.waitForTimeout(3_000);   // antes, la cuenta se preparaba justo después del primer pintado
+  await page.getByRole("navigation", { name: "Legal" }).getByRole("link", { name: "Privacidad" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Privacidad" })).toBeVisible();   // con el contador del invitado
+  await page.goBack();
+  await expect(page).toHaveURL(/\/bienvenida$/);
+  await page.waitForTimeout(1_000);
+  expect(peticiones).toEqual([]);
+
+  await entrarSinCuenta(page);
+  await expect(page).toHaveURL(/\/$/);
+  expect(peticiones).toContain("POST /api/alta");
+});

@@ -26,12 +26,17 @@ export function Bienvenida() {
     setOcupado(true);
     // antes de esperar a la API: si sale de aquí sin que conteste, ni la bienvenida ni la edad se pierden (queda pendiente)
     marcarBienvenidaVista();
+    // en un dispositivo nuevo, la cuenta del invitado se crea ahora y no al abrir (prueba en el navegador, punto 8): la
+    // confirmación espera también al alta, y mientras tanto el botón dice «Entrando…»
     await confirmarEdad();
     navegar(vuelta ?? "/", { replace: true });
   }
 
-  // Llegó por la barrera del Marco, pero ya no falta la edad: en un dispositivo nuevo la app se pinta como invitado nuevo
-  // antes de que la API diga de quién es la cuenta, y resulta que ya la había confirmado (o está registrada). Vuelve.
+  // Llegó por la barrera del Marco, pero ya no falta la edad: vuelve. Desde el punto 8, un dispositivo sin nada guardado no
+  // pregunta a la API hasta que se hace algo, así que esto salta tras un «Entrar sin cuenta» fallido y «Reintentar» (la
+  // edad quedó pendiente); en un dispositivo con la bienvenida vista y sin cuenta preparada, cuando la API dice que ya la
+  // confirmó o está registrada; o cuando preparar la cuenta (al abrir el panel de registro) descubre eso mismo de la
+  // sesión que se conservaba.
   if (vuelta && !estado.faltaEdad && !ocupado) return <Navigate to={vuelta} replace />;
 
   return (
@@ -54,8 +59,8 @@ export function Bienvenida() {
         <h2 id="invitado" className="font-titular text-xl leading-none">{T.bienvenida.invitadoTitulo}</h2>
         <p className="text-sm text-gris">{T.bienvenida.invitadoTexto}</p>
         <CasillaEdad marcada={mayor} onCambiar={setMayor} />
-        <Boton variante="enlace" className="self-start px-0" disabled={!mayor || ocupado} onClick={() => void comoInvitado()}>
-          {T.bienvenida.entrarSinCuenta}
+        <Boton variante="enlace" className="self-start px-0" disabled={!mayor || ocupado} aria-busy={ocupado} onClick={() => void comoInvitado()}>
+          {ocupado ? T.bienvenida.entrando : T.bienvenida.entrarSinCuenta}
         </Boton>
       </section>
       <p className="text-center text-sm text-gris">

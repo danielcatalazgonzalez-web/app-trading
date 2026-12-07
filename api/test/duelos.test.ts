@@ -3,8 +3,8 @@ import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import { type FilaDuelo, type VistaDuelo, caducarDuelos } from "../src/duelos";
 import {
-  TOPE_CONSULTAS, conApodo, contarConsultas, decodificarSub, fila, nuevaSesion, pedir, responder, retirarCatalogo, sembrarCompletos, token,
-  vaciarTablasRangos,
+  TOPE_CONSULTAS, conApodo, contarConsultas, contarLecturasR2, decodificarSub, despuesSoloCola, fila, nuevaSesion, pedir, ponerSpreadAlto, responder,
+  retirarCatalogo, sembrarCompletos, token, vaciarTablasRangos,
 } from "./ayudas";
 
 let base = 800_000;
@@ -188,6 +188,22 @@ it("al caducar: con los dos, cierra con lo contestado; con uno, «sin rival»; s
   expect(lista.duelos.map((d) => d.codigo)).not.toContain(nadie.codigo);
 });
 
+// Revisión final: la tarea caduca duelos en la misma pasada que cierra el torneo, con 10 ms de CPU en el plan gratuito; las
+// R de un «después» se leen de su cola, sin las velas.
+it("al cerrar, las R de lo que nadie contestó salen de la cola del «después» (aquí con unas velas que el JSON entero no admite)", async () => {
+  await catalogo(40);
+  const [a, b] = [await conApodo(), await conApodo()];
+  const { codigo, va, vb } = await duelo(a, b);
+  await jugar(a.t, va, "compra", 3);
+  await jugar(b.t, vb, "venta", 3);
+  const nadie = va.tuSesion!.setups[5];
+  await env.SETUPS.put(`despues/${nadie}.json.gz`, await despuesSoloCola(nadie, { r: 2.5, toca: "objetivo", minutos: 30 }, { r: -1.25, toca: "stop", minutos: 5 }));
+  expect(await caducarDuelos(env, Date.now() + (HORAS_DUELO + 1) * 3_600_000)).toBe(1);
+  const r = (await ver(a.t, codigo)).resultado!;
+  expect(r.setups.find((s) => s.setup === nadie)).toMatchObject({ rCompra: 2.5, rVenta: -1.25 });
+  expect(r.azar).toBe(cifraAzar(va.tuSesion!.setups.map((s) => (s === nadie ? { rCompra: 2.5, rVenta: -1.25 } : { rCompra: 1.17, rVenta: -1.03 }))));
+});
+
 it("mientras está abierto, sus setups no les salen en Entrenar ni al retador ni al rival", async () => {
   await catalogo(SETUPS_DUELO + 6);
   const [a, b] = [await conApodo(), await conApodo()];
@@ -254,6 +270,27 @@ it("borrar la cuenta deja «Cuenta borrada» en sus duelos, y fusionar un invita
   const cuenta = await conApodo();
   expect((await pedir("POST", "/api/cuenta/fusionar", { token: cuenta.t, cuerpo: { paseInvitado: invitado } })).status).toBe(200);
   expect(await ver(cuenta.t, otro.codigo)).toMatchObject({ rol: "rival", tuSesion: { sesion: expect.any(String) } });
+});
+
+it("no lleva setups con el spread por encima de medio stop (informe del 2026-12-07, punto 1b): salen los 10 buenos aunque haya altos", async () => {
+  const filas = await catalogo(20);
+  await ponerSpreadAlto(filas.filter((_, i) => i % 2 === 0));
+  const lecturas = contarLecturasR2();
+  const r = await pedir("POST", "/api/duelos", { token: (await conApodo()).t, entorno: { SETUPS: lecturas.bucket } });
+  expect(r.status).toBe(201);
+  const v = await r.json<VistaDuelo>();
+  expect([...v.tuSesion!.setups].sort()).toEqual(filas.filter((_, i) => i % 2 === 1).map((f) => f.id).sort());
+  expect(lecturas.claves.length).toBeLessThanOrEqual(2 * SETUPS_DUELO);
+});
+
+it("si lee 2 × 10 sin juntar los 10 buenos, para y da el 422 sin_setups de siempre", async () => {
+  const filas = await catalogo(30);
+  await ponerSpreadAlto(filas);
+  const lecturas = contarLecturasR2();
+  const r = await pedir("POST", "/api/duelos", { token: (await conApodo()).t, entorno: { SETUPS: lecturas.bucket } });
+  expect(r.status).toBe(422);
+  expect(await r.json()).toMatchObject({ codigo: "sin_setups" });
+  expect(lecturas.claves).toHaveLength(2 * SETUPS_DUELO);
 });
 
 it("crear, aceptar y contestar el último setup se quedan por debajo del tope de consultas", async () => {

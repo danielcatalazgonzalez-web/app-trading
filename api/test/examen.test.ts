@@ -2,8 +2,8 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { elegirExamen, elegirNoVistos } from "../src/examenes";
 import {
-  TOPE_CONSULTAS, catalogo24, contarConsultas, decodificarSub, filaCompeticion, moverGrupo, nuevaSesion, nuevoExamen, pedir, responder, retirarCatalogo,
-  sembrarCompletos, sembrarFilas, sembrarMes, token,
+  TOPE_CONSULTAS, catalogo24, contarConsultas, contarLecturasR2, decodificarSub, filaCompeticion, moverGrupo, nuevaSesion, nuevoExamen, pedir,
+  ponerSpreadAlto, responder, retirarCatalogo, sembrarCompletos, sembrarFilas, sembrarMes, token,
 } from "./ayudas";
 
 const DIA_MS = 86_400_000;
@@ -195,6 +195,30 @@ describe("examen", () => {
     const e = await nuevoExamen(t);
     expect((await pedir("GET", `/api/sesiones/${e.id}/revision`, { token: t })).status).toBe(404);
     expect((await pedir("POST", `/api/sesiones/${e.id}/terminar`, { token: await token() })).status).toBe(404);
+  });
+
+  it("no lleva setups con el spread por encima de medio stop (informe del 2026-12-07, punto 1b): un difícil alto se sustituye por otro difícil", async () => {
+    const difs = dificiles(970_000, 35);
+    await sembrarCompletos([...difs, ...medios(970_100, 30)]);
+    await ponerSpreadAlto(difs.slice(0, 5));
+    const lecturas = contarLecturasR2();
+    const r = await pedir("POST", "/api/sesiones", { token: await token(), cuerpo: { tipo: "examen" }, entorno: { SETUPS: lecturas.bucket } });
+    expect(r.status).toBe(201);
+    const { setups } = await r.json<{ setups: string[] }>();
+    expect([...setups].sort()).toEqual(difs.slice(5).map((f) => f.id).sort());   // los 30 difíciles buenos, ningún medio
+    expect(lecturas.claves.length).toBeLessThanOrEqual(2 * 30);
+  });
+
+  it("los medios que completan el examen tampoco llevan el spread por encima de medio stop", async () => {
+    const difs = dificiles(971_000, 29);
+    const meds = medios(971_100, 6);
+    await sembrarCompletos([...difs, ...meds]);
+    await ponerSpreadAlto([...difs.slice(0, 2), ...meds.slice(0, 2)]);
+    const { setups } = await nuevoExamen(await token());
+    expect(new Set(setups).size).toBe(30);
+    const de = (filas: { id: string }[]) => setups.filter((s) => filas.some((f) => f.id === s));
+    expect(de(difs.slice(2))).toHaveLength(27);   // los difíciles buenos, todos
+    expect(de(meds.slice(2))).toHaveLength(3);    // y 3 de los 4 medios buenos
   });
 
   it("no saca setups de un reto abierto", async () => {
