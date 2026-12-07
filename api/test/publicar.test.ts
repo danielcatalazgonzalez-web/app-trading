@@ -63,9 +63,9 @@ describe("secretos de api/.env.publicar", () => {
 });
 
 describe("configuración de producción", () => {
-  // Las cuentas ya están creadas (2026-12-01): solo quedan la base de datos, el día del lanzamiento y el email de
-  // los avisos. Lo ya relleno tiene que ser válido: todos los problemas que quedan son «Falta …».
-  it("los ficheros del repositorio solo tienen pendientes la base de datos, el lanzamiento y los avisos", () => {
+  // Las cuentas ya están creadas (2026-12-01) y la base de producción también (2026-12-02): solo quedan el día del
+  // lanzamiento y el email de los avisos. Lo ya relleno tiene que ser válido: todos los problemas que quedan son «Falta …».
+  it("los ficheros del repositorio solo tienen pendientes el lanzamiento y los avisos", () => {
     const problemas = problemasConfiguracion({
       produccion: leerJsonc(produccionReal) as Configuracion["produccion"],
       base: leerJsonc(baseReal) as Configuracion["base"],
@@ -75,7 +75,6 @@ describe("configuración de producción", () => {
     expect(problemas.toSorted()).toEqual([
       "Falta DIARIO_INICIO en api/wrangler.produccion.jsonc",
       "Falta VAPID_SUJETO en api/wrangler.produccion.jsonc",
-      "Falta database_id en api/wrangler.produccion.jsonc",
     ]);
     expect(problemas.some((p) => p.includes("VITE_CF_ANALYTICS"))).toBe(false);   // la analítica es opcional
   });
