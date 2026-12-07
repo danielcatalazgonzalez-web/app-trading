@@ -1,9 +1,9 @@
 import { type CandidatoDiario, PROFUNDIDAD_DIARIO, elegirDiario, fechaUtc, numeroReto, sumarDias } from "@app/nucleo";
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tareaProgramada } from "../src/avisos";
 import { prepararHasta } from "../src/diario";
-import { contarLecturasR2, decodificarSub, idPrueba, pedir, ponerSpreadAlto, responder, sembrarReserva as sembrar, token } from "./ayudas";
+import { contarLecturasR2, decodificarSub, despuesDe, gz, idPrueba, pedir, ponerSpreadAlto, responder, sembrarReserva as sembrar, token } from "./ayudas";
 
 interface Estado { fecha: string; numero: number; setups: string[]; sesion: string | null; respondidos: number; completado: boolean;
   racha: number; rachaMaxima: number }
@@ -365,5 +365,20 @@ describe("el reto diario no elige setups con el spread por encima de medio stop 
     expect(reto).toHaveLength(5);
     expect(reto).not.toContain(alto);
     expect(await estadoEnReserva(alto)).toBe("quemado");
+  });
+
+  it("un «después» que no se puede leer entre los que el elector tomaría no atasca la fecha: el reto sale sin él y queda quemado (revisión final)", async () => {
+    const filas = await sembrarReserva(8, 20);
+    const roto = (await eleccionDeAntes(hoy())).setups[0];
+    await env.SETUPS.put(claveDespues(roto), (await gz(despuesDe(filas.find((f) => f.id === roto)!))).slice(0, 30));   // gzip cortado
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await prepararHasta(env.DB, env.SETUPS, hoy(), hoy())).toBe(1);
+    const reto = await setupsDelReto(hoy());
+    expect(reto).toHaveLength(5);
+    expect(reto).not.toContain(roto);
+    expect(await estadoEnReserva(roto)).toBe("quemado");
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(expect.stringContaining(`${claveDespues(roto)} no se puede leer`));
+    error.mockRestore();
   });
 });

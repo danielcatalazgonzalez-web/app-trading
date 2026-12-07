@@ -5,13 +5,14 @@
 import type { ResultadoLado } from "@app/nucleo";
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MAX_SPREAD_COMPETICION, conSpreadAlto, costeDelSpread, resultadosDe } from "../src/spread";
-import { despuesDe, fila, gz } from "./ayudas";
+import { MAX_SPREAD_COMPETICION, ResultadoIlegible, conSpreadAlto, costeDelSpread, exigirResultados, resultadosDe } from "../src/spread";
+import { despuesDe, despuesSoloCola, fila, gz, gzTexto } from "./ayudas";
 
 const lado = (r: number, toca: ResultadoLado["toca"]): ResultadoLado => ({ r, toca, minutos: 30 });
 
-/** Un fichero comprimido con ese texto tal cual: para lo que JSON.stringify no escribe. */
-const gzTexto = (texto: string) => new Response(new Blob([texto]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 let n = 0;
 /** Un setup nuevo con ese «después» en R2; devuelve su id. */
@@ -37,10 +38,6 @@ describe("costeDelSpread", () => {
 });
 
 describe("resultadosDe", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it("lee solo la cola, desde el último «\"compra\":»: lo de delante ni lo mira (aquí unas velas con NaN, que el JSON entero no admite)", async () => {
     const cola = '"compra":{"r":-2.395,"toca":"stop","minutos":24},"venta":{"r":0.105,"toca":"objetivo","minutos":27}}';
     const id = await conDespues(await gzTexto(`{"v":1,"id":"abc","velas":{"M5":[[0,NaN,1,-1,0,1],[300,0,1,-1,0,1]]},${cola}`));
@@ -76,8 +73,43 @@ describe("conSpreadAlto", () => {
     expect(await conSpreadAlto(env.SETUPS, [])).toEqual(new Set());
   });
 
+  // Revisión final: el reto y el torneo eligen siempre lo mismo para una fecha; si un «después» que no se puede leer
+  // lanzara, cada intento volvería a él y esa fecha (y las siguientes) no saldrían nunca. Sin él no se sabe su spread.
+  it("un «después» que llegó y no se puede leer tampoco vale: sale con los altos y se apunta, con su clave", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const base = despuesDe(fila(3));   // 0,03: no pasa de medio stop
+    const { venta: _venta, ...sinVenta } = base;
+    const gzipCortado = await conDespues((await gz(base)).slice(0, 30));
+    const noEsJson = await conDespues(await gzTexto('{"v":1,"velas":{"M5":[[0,NaN]]},"compra":{"r":1.17,'));   // ni la cola ni el entero
+    const sinLaVenta = await conDespues(await gz(sinVenta));   // ni en la cola ni en el JSON entero
+    const tocaRaro = await conDespues(await gz({ ...base, venta: { ...base.venta, toca: "cierre" } }));   // no es de la fábrica
+    const bueno = await conDespues(await gz(base));
+    const ilegibles = [gzipCortado, noEsJson, sinLaVenta, tocaRaro];
+    expect(await conSpreadAlto(env.SETUPS, [...ilegibles, bueno])).toEqual(new Set(ilegibles));
+    expect(error).toHaveBeenCalledTimes(ilegibles.length);
+    for (const id of ilegibles) expect(error).toHaveBeenCalledWith(expect.stringContaining(`despues/${id}.json.gz no se puede leer`));
+  });
+
   it("un error de R2 que no sea «no está» no se traga: la petición o la pasada fallan y se repiten después", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const caido = { get: async () => { throw new Error("R2 no responde"); } } as unknown as R2Bucket;
     await expect(conSpreadAlto(caido, ["spread1"])).rejects.toThrow("R2 no responde");
+    expect(error).not.toHaveBeenCalled();   // ni se da por ilegible: no es del fichero
+  });
+});
+
+describe("exigirResultados (el cierre del torneo y el de un duelo)", () => {
+  it("lee la cola, como resultadosDe; sin fichero, el 404 de siempre con su aviso; ilegible, el error: aquí no se descarta nada", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const [compra, venta] = [lado(2.5, "objetivo"), lado(-1.25, "stop")];
+    expect(await exigirResultados(env.SETUPS, await conDespues(await despuesSoloCola("x", compra, venta)))).toEqual({ compra, venta });
+    await expect(exigirResultados(env.SETUPS, "sinfichero03")).rejects.toMatchObject({ estado: 404, codigo: "no_encontrado" });
+    expect(error).toHaveBeenCalledWith("Falta despues/sinfichero03.json.gz en el almacén");
+    error.mockClear();
+    const roto = await conDespues((await gz(despuesDe(fila(4)))).slice(0, 30));
+    const fallo = await exigirResultados(env.SETUPS, roto).catch((e: unknown) => e);
+    expect(fallo).toBeInstanceOf(ResultadoIlegible);
+    expect((fallo as Error).message).toContain(`despues/${roto}.json.gz no se puede leer`);
+    expect(error).not.toHaveBeenCalled();   // lo apunta quien lo recoge: la tarea o el manejador de errores
   });
 });

@@ -5,7 +5,7 @@ import { SQL_ALTA } from "../src/auth";
 import { crearApp } from "../src/app";
 import type { Env } from "../src/env";
 import { type FilaSetup, RESERVA_COMPETICION, SQL_INSERTAR_SETUP, azarDe, valoresFila } from "../src/catalogo";
-import { type SetupAntes, type SetupDespues, normalizarApodo, periodoAnterior, periodoDe } from "@app/nucleo";
+import { type ResultadoLado, type SetupAntes, type SetupDespues, normalizarApodo, periodoAnterior, periodoDe } from "@app/nucleo";
 
 const { privateKey, publicKey } = await generateKeyPair("RS256", { extractable: true });
 const jwk = { ...(await exportJWK(publicKey)), kid: "clave-prueba", alg: "RS256", use: "sig" };
@@ -133,6 +133,17 @@ export async function gz(datos: unknown): Promise<ArrayBuffer> {
   const flujo = new Blob([JSON.stringify(datos)]).stream().pipeThrough(new CompressionStream("gzip"));
   return new Response(flujo).arrayBuffer();
 }
+
+/** Un fichero comprimido con ese texto tal cual: para lo que JSON.stringify no escribe (un NaN, un JSON a medias). */
+export const gzTexto = (texto: string): Promise<ArrayBuffer> =>
+  new Response(new Blob([texto]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+
+/**
+ * Un «después» que solo se puede leer por la cola: los lados al final, como los escribe la fábrica, y unas velas con un
+ * NaN, que el JSON entero no admite. Para probar que quien lo lee no pasa por las velas.
+ */
+export const despuesSoloCola = (id: string, compra: ResultadoLado, venta: ResultadoLado): Promise<ArrayBuffer> =>
+  gzTexto(`{"v":1,"id":"${id}","velas":{"M5":[[0,NaN,1,-1,0,1]]},"compra":${JSON.stringify(compra)},"venta":${JSON.stringify(venta)}}`);
 
 export function antesDe(f: FilaSetup): SetupAntes {
   return {

@@ -15,6 +15,7 @@ import { bajoLosTopes, errorDeTope } from "./limites";
 import { avisarUsuarios } from "./push";
 import { reservadosEnOtras, sentenciasSesionSetups, setupsReservados } from "./sesiones";
 import type { DatosSetupSesion } from "./setups";
+import { exigirResultados } from "./spread";
 
 export type EstadoDuelo = "abierto" | "cerrado" | "sin_rival" | "vacio";
 export type Ganador = "tu" | "otro" | "empate" | null;
@@ -205,11 +206,14 @@ export async function responderDuelo(env: Env, usuario: Usuario, datos: DatosSet
 
 interface RespuestaDuelo { sesion: string; setup: string; decision: string; r_compra: number; r_venta: number }
 
-/** Las R de los setups del duelo: de las respuestas de cualquiera de los dos o, si nadie lo contestó, de su «después». */
+/**
+ * Las R de los setups del duelo: de las respuestas de cualquiera de los dos o, si nadie lo contestó, de la cola de su
+ * «después» (la tarea caduca duelos en la misma pasada que cierra el torneo: revisión final).
+ */
 async function rDeSetups(env: Env, setups: string[], respuestas: RespuestaDuelo[]): Promise<Map<string, { rCompra: number; rVenta: number }>> {
   const rs = new Map(respuestas.map((r) => [r.setup, { rCompra: r.r_compra, rVenta: r.r_venta }]));
   for (const s of setups.filter((x) => !rs.has(x))) {
-    const d = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${s}.json.gz`);
+    const d = await exigirResultados(env.SETUPS, s);
     rs.set(s, { rCompra: d.compra.r, rVenta: d.venta.r });
   }
   return rs;

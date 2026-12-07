@@ -3,8 +3,8 @@ import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import { type FilaDuelo, type VistaDuelo, caducarDuelos } from "../src/duelos";
 import {
-  TOPE_CONSULTAS, conApodo, contarConsultas, contarLecturasR2, decodificarSub, fila, nuevaSesion, pedir, ponerSpreadAlto, responder, retirarCatalogo,
-  sembrarCompletos, token, vaciarTablasRangos,
+  TOPE_CONSULTAS, conApodo, contarConsultas, contarLecturasR2, decodificarSub, despuesSoloCola, fila, nuevaSesion, pedir, ponerSpreadAlto, responder,
+  retirarCatalogo, sembrarCompletos, token, vaciarTablasRangos,
 } from "./ayudas";
 
 let base = 800_000;
@@ -186,6 +186,22 @@ it("al caducar: con los dos, cierra con lo contestado; con uno, «sin rival»; s
   expect((await pedir("GET", `/api/duelos/${nadie.codigo}`, { token: a.t })).status).toBe(404);
   const lista = await (await pedir("GET", "/api/duelos", { token: a.t })).json<{ duelos: FilaDuelo[] }>();
   expect(lista.duelos.map((d) => d.codigo)).not.toContain(nadie.codigo);
+});
+
+// Revisión final: la tarea caduca duelos en la misma pasada que cierra el torneo, con 10 ms de CPU en el plan gratuito; las
+// R de un «después» se leen de su cola, sin las velas.
+it("al cerrar, las R de lo que nadie contestó salen de la cola del «después» (aquí con unas velas que el JSON entero no admite)", async () => {
+  await catalogo(40);
+  const [a, b] = [await conApodo(), await conApodo()];
+  const { codigo, va, vb } = await duelo(a, b);
+  await jugar(a.t, va, "compra", 3);
+  await jugar(b.t, vb, "venta", 3);
+  const nadie = va.tuSesion!.setups[5];
+  await env.SETUPS.put(`despues/${nadie}.json.gz`, await despuesSoloCola(nadie, { r: 2.5, toca: "objetivo", minutos: 30 }, { r: -1.25, toca: "stop", minutos: 5 }));
+  expect(await caducarDuelos(env, Date.now() + (HORAS_DUELO + 1) * 3_600_000)).toBe(1);
+  const r = (await ver(a.t, codigo)).resultado!;
+  expect(r.setups.find((s) => s.setup === nadie)).toMatchObject({ rCompra: 2.5, rVenta: -1.25 });
+  expect(r.azar).toBe(cifraAzar(va.tuSesion!.setups.map((s) => (s === nadie ? { rCompra: 2.5, rVenta: -1.25 } : { rCompra: 1.17, rVenta: -1.03 }))));
 });
 
 it("mientras está abierto, sus setups no les salen en Entrenar ni al retador ni al rival", async () => {

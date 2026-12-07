@@ -16,7 +16,7 @@ import { decisionesDeSesion } from "./examenes";
 import { bajoLosTopes, errorDeTope } from "./limites";
 import { puntuarPendientes } from "./puntuacion";
 import type { DatosSetupSesion } from "./setups";
-import { conSpreadAlto } from "./spread";
+import { conSpreadAlto, exigirResultados } from "./spread";
 
 export interface EstadoSemanal {
   semana: string; cierra: string;
@@ -260,7 +260,7 @@ export async function cerrarSemanal(env: Env, semana: string, ahora: number): Pr
     .bind(semana).all<{ setup: string; r_compra: number | null; r_venta: number | null }>();
   const rs = await Promise.all(results.map(async (s) => {
     if (s.r_compra !== null && s.r_venta !== null) return { setup: s.setup, rCompra: s.r_compra, rVenta: s.r_venta, leido: false };
-    const d = await leerJsonGz<SetupDespues>(env.SETUPS, `despues/${s.setup}.json.gz`);
+    const d = await exigirResultados(env.SETUPS, s.setup);   // solo la cola: va en la pasada del lunes (revisión final)
     return { setup: s.setup, rCompra: d.compra.r, rVenta: d.venta.r, leido: true };
   }));
   const azar = cifraAzar(rs);
