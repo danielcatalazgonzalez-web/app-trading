@@ -136,6 +136,8 @@ Invitados nuevos que entran todos a la vez, juegan 10 setups (pensando de 2 a 4 
 - **El abuso.** Una persona con un programa puede gastar las 100.000 peticiones del día (el freno por IP deja 600 por
   minuto). Ya estaba aceptado para revisarlo en la beta (hito 12).
 - Las lecturas crecen con el historial: un jugador con muchas respuestas lee más en cada respuesta que uno nuevo.
+- **Cómo se ve y se entiende**: lo probó el paso 4, con tres jugadores de prueba en un navegador de verdad
+  ([simulacion-en-navegador.md](simulacion-en-navegador.md)).
 
 ## Cómo repetirla
 
