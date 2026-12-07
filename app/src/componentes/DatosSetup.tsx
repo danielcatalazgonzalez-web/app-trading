@@ -26,7 +26,8 @@ function Dato({ nombre, clase, children }: { nombre: string; clase?: string; chi
  * no: se paga en los dos). `euros={false}` o un activo sin lote conocido: lo mismo en R («Stop −1 R (+1,49 $)»,
  * «Objetivo +1,5 R (−2,24 $)»), para que la distancia no se lea como dinero. `dolaresPorR` (el reto de fondeo, con el
  * riesgo elegido): en $ y la R entre paréntesis («Stop −100 $ (−1 R)», «Objetivo +150 $ (+1,5 R)»), sin la distancia, que
- * ya está en las líneas del gráfico. `spreadR`: el coste exacto del spread en R, si ya se sabe (en el repaso).
+ * ya está en las líneas del gráfico. `spreadR`: el coste exacto del spread en R, si ya se sabe: en el repaso y, revelado
+ * el resultado, en el ejercicio y en el reto de fondeo (el mismo que «Incluye el spread» de la tarjeta del resultado).
  */
 export function DatosSetup({ antes, nivel, zona, euros = true, dolaresPorR = null, spreadR = null }: {
   antes: SetupAntes; nivel: Nivel; zona: string; euros?: boolean; dolaresPorR?: number | null; spreadR?: number | null;

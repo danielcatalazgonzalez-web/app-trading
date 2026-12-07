@@ -436,6 +436,22 @@ describe("animación del resultado y «Quitar animaciones» del móvil", () => {
     expect(await screen.findByText("+423 €")).toBeInTheDocument();   // la cifra, ya contada
     expect(screen.queryByRole("button", { name: "Saltar animación" })).not.toBeInTheDocument();
   });
+
+  it("el spread de la tarjeta del setup: la estimación con «≈» hasta que se revela el resultado; luego, el exacto, el de «Incluye el spread» (revisión final)", async () => {
+    animacion.alMomento = false;
+    renderizar("/entrenar", unSetup());
+    await userEvent.click(await botonEmpezar());
+    // el spread típico del oro con 1 lote (0,30 $ × 100 onzas × 0,86) y entre su stop (0,30 ÷ 4,2 = 0,07 R)
+    expect(await screen.findByText("Spread ≈ −26 € (0,07 R) al cerrar")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Entraría/ }));
+    expect(await screen.findByRole("button", { name: "Saltar animación" })).toBeInTheDocument();
+    expect(screen.getByText("Spread ≈ −26 € (0,07 R) al cerrar")).toBeInTheDocument();   // mientras se anima, aún nada
+    act(() => animacion.terminar());
+    // tocó el objetivo (5,04 ÷ 4,2 = 1,2 R) y dio 1,17 R: 0,03 R × 361,2 € de stop, en las dos tarjetas
+    expect(await screen.findByText("Incluye el spread: −11 €")).toBeInTheDocument();
+    expect(screen.getByText("Spread −11 € (0,03 R) al cerrar")).toBeInTheDocument();
+    expect(screen.queryByText(/^Spread ≈/)).not.toBeInTheDocument();
+  });
 });
 
 // Entrenar en Examen, como al llegar de «Haz un examen» (el modo ya no se guarda: arreglo 6).

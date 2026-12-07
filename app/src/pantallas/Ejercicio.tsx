@@ -32,9 +32,13 @@ import { useMotor } from "../sesion/ProveedorMotor";
 import { T } from "../textos";
 import { entrarEscalonado, useTrasRetraso } from "../utilidades/movimiento";
 
-/** Contador, barra de progreso y la acción de salir (abandonar o terminar el examen) en una fila; debajo, el setup. */
-function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen, accion }: {
+/**
+ * Contador, barra de progreso y la acción de salir (abandonar o terminar el examen) en una fila; debajo, el setup.
+ * `spreadR`: el coste exacto del spread, ya revelado el resultado (null: la estimación).
+ */
+function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen, accion, spreadR }: {
   antes: SetupAntes; nivel: Nivel; posicion: number; total: number; pendientes: number; zona: string; examen: boolean; accion: ReactNode;
+  spreadR: number | null;
 }) {
   const porLlegar = useTrasRetraso(pendientes > 0, 1500);   // solo si tardan: el envío normal dura unos 50 ms
   return (
@@ -45,7 +49,7 @@ function Cabecera({ antes, nivel, posicion, total, pendientes, zona, examen, acc
         {accion}
       </div>
       {porLlegar && <p className="-mt-2 text-xs text-gris">{T.ejercicio.porLlegar(pendientes)}</p>}
-      <DatosSetup antes={antes} nivel={nivel} zona={zona} />
+      <DatosSetup antes={antes} nivel={nivel} zona={zona} spreadR={spreadR} />
     </header>
   );
 }
@@ -143,8 +147,9 @@ export function Ejercicio() {
   // animación, la tarjeta y el latido esperan a que acabe (o a «Saltar animación»), así no chafan el final.
   const resultado = respuesta?.estado === "enviada" ? respuesta.resultado ?? null : null;
   const animar = !!resultado && !reducir && !!id && !animados.has(id);
+  const spreadR = resultado && antes ? costeSpreadR(antes, resultado) : null;
   const vista = resultado && respuesta && s && antes
-    ? vistaResultado(s.nivel, respuesta.decision, resultado, eurosDeDistancia(antes.activo, antes.stop), costeSpreadR(antes, resultado))
+    ? vistaResultado(s.nivel, respuesta.decision, resultado, eurosDeDistancia(antes.activo, antes.stop), spreadR)
     : null;
   const revelacion = useRevelacion(id ?? null, vista, animar, reducir);
 
@@ -224,8 +229,9 @@ export function Ejercicio() {
     <>
     <Latido senal={revelacion.senal} reducir={reducir} />
     <section ref={seccion} className="flex flex-col gap-4 py-4">
+      {/* el spread exacto, con la tarjeta del resultado (que ya lo enseña): antes, la estimación con «≈» */}
       <Cabecera antes={antes} nivel={s.nivel} posicion={s.indice + 1} total={s.ids.length} pendientes={estado.pendientes} zona={preferencias.zonaHoraria}
-        examen={s.tipo === "examen"} accion={accionSalir} />
+        examen={s.tipo === "examen"} accion={accionSalir} spreadR={vista && revelacion.revelado ? spreadR : null} />
       {estado.limiteDia && <p role="status" className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.ejercicio.limiteDia}</p>}
       <MenuIndicadores activos={indicadores} conjunto={conjunto} tonos={tonos} onQuitar={quitar} onAnadir={anadir} invitado={cuenta.anonimo}
         sinVolumen={!conVolumen} />

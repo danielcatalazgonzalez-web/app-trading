@@ -241,6 +241,43 @@ describe("jugar el reto", () => {
     expect(cabecera).toHaveTextContent("+472 $");
   });
 
+  it("el spread de la tarjeta del setup: la estimación con «≈» hasta que se revela el resultado; luego, el exacto, el de «Incluye el spread» (revisión final)", async () => {
+    animacion.alMomento = false;
+    const decidirReto = vi.fn(async () => respuesta());
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    // 1 % de 10.420 $: 104,20 $ por R; el spread típico del oro, 0,30 ÷ 4,2 = 0,07 R
+    expect(await screen.findByText("Spread ≈ −7,44 $ (0,07 R) al cerrar")).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowLeft}".repeat(10));   // 0,5 %: 52,10 $ por R
+    expect(screen.getByText("Spread ≈ −3,72 $ (0,07 R) al cerrar")).toBeInTheDocument();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("button", { name: "Saltar animación" })).toBeInTheDocument();
+    expect(screen.getByText("Spread ≈ −3,72 $ (0,07 R) al cerrar")).toBeInTheDocument();   // mientras se anima, aún nada
+    act(() => animacion.terminar());
+    // tocó el objetivo (1,2 R) y dio 1 R: 0,2 R × 52,10 $, en las dos tarjetas
+    const tarjeta = (await screen.findByText("Tocó el objetivo en 47 min")).closest("section")!;
+    expect(within(tarjeta).getByText("Incluye el spread: −10 $")).toBeInTheDocument();
+    expect(screen.getByText("Spread −10 $ (0,2 R) al cerrar")).toBeInTheDocument();
+    expect(screen.queryByText(/^Spread ≈/)).not.toBeInTheDocument();
+  });
+
+  it("revelado el resultado, la tarjeta del setup va con los $ de 1 R del cambio del saldo, como la del resultado y el repaso: el spread cuadra al céntimo (revisión final)", async () => {
+    // al 0,1 %, 1 R son 10,42 $; tras +0,27 R el saldo cambia 2,81 $ (281,34 céntimos, redondeados): 10,4074 $ por R
+    const decidirReto = vi.fn(async () => respuesta({
+      despues: { v: 1, id: "s7", velas: {}, direccion: "compra", resultado: { r: 0.27, toca: "objetivo", minutos: 47 } },
+      r: 0.27, cambio: 281, riesgo: 0.1, reto: retoDePrueba({ saldo: 1_042_281, respondidos: 31, hoy: 4, setupActual: "s8" }),
+    }));
+    renderizar("/fondeo/jugar", { cliente: { retoActual: async () => retoDePrueba(), antes: async (_s, id) => antesFalso(id), decidirReto } });
+    await screen.findByText("Día 7 de 22 · 3 de 5 hoy");
+    await userEvent.keyboard("{ArrowLeft}".repeat(18));   // de 1 % a 0,1 %
+    expect(screen.getByText("Spread ≈ −0,74 $ (0,07 R) al cerrar")).toBeInTheDocument();
+    await userEvent.keyboard("{Enter}");
+    expect(decidirReto).toHaveBeenCalledWith(ID, "s7", 0.1);
+    // 1,2 − 0,27 = 0,93 R de spread: × 10,4074 $ son 9,68 $ (con los 10,42 $ del riesgo saldrían 9,69 $)
+    const tarjeta = (await screen.findByText("Tocó el objetivo en 47 min")).closest("section")!;
+    expect(within(tarjeta).getByText("Incluye el spread: −9,68 $")).toBeInTheDocument();
+    expect(screen.getByText("Spread −9,68 $ (0,9 R) al cerrar")).toBeInTheDocument();
+  });
+
   it("si falla el servidor o un límite, no dice «no hay conexión»", async () => {
     const limite = "Has respondido muchos setups seguidos: espera un minuto";
     const decidirReto = vi.fn().mockRejectedValueOnce(new ErrorApi(429, "limite_minuto", limite))
