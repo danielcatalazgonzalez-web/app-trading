@@ -10,7 +10,8 @@ import { CampoApodo } from "./CampoApodo";
 /**
  * La ventanita para elegir el apodo sin salir de la pantalla (arreglo 7): la oferta de Rankings y los avisos del torneo,
  * los duelos y Perfil, cada uno con su título. Con `disparador`, se abre con él y, al cerrarla, el foco vuelve a él; sin
- * él, la abre quien la usa (`abierto`). Sin la privacidad, la pide al abrirse.
+ * él, la abre quien la usa (`abierto`). Sin la privacidad, la pide al abrirse y, si ya hay apodo, llama a `onGuardado`
+ * con ella y se cierra.
  */
 export function DialogoApodo({ titulo, disparador, privacidad, abierto, onCambiar, onGuardado }: {
   titulo: string; disparador?: ReactElement; privacidad?: Privacidad | null;
@@ -48,7 +49,13 @@ function Campo({ privacidad, onGuardado }: { privacidad?: Privacidad | null; onG
     if (privacidad) return;
     let vivo = true;
     setPedida("cargando");
-    cliente.privacidad().then((p) => vivo && setPedida(p)).catch(() => vivo && setPedida("error"));
+    cliente.privacidad().then((p) => {
+      if (!vivo) return;
+      // ya con apodo (elegido en la otra tarjeta, o no llegó lo de después de guardarlo), no hay nada que elegir: la
+      // ventanita es para el primero. Quien la abrió se pone al día, como al guardar, y se cierra.
+      if (p.apodo !== null) onGuardado(p);
+      else setPedida(p);
+    }).catch(() => vivo && setPedida("error"));
     return () => {
       vivo = false;
     };
