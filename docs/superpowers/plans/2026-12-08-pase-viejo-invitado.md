@@ -160,6 +160,45 @@ Mensajes en español, con un cuerpo corto en viñetas como los commits recientes
 terminados en la línea `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Sin push ni fusión: eso lo decide
 Daniel.
 
-## Resultado
+## Resultado (2026-12-08)
 
-(Lo rellena el controlador al terminar.)
+**Hecho**, en la rama `worktree-pase-viejo-invitado`, con tres commits sobre main 13243f4: d1592ef (este plan), d44fe73
+(`autenticar` solo sube de invitado a registrada) y b64c8a4 (la fusión no acepta el pase viejo de una cuenta ya
+registrada). Sin migraciones; solo `api/src/auth.ts`, `api/src/cuenta.ts` y cuatro ficheros de pruebas.
+
+- **Qué cambia.** Un pase viejo de invitado ya no devuelve a invitada una cuenta registrada ni escribe nada en
+  `usuarios` (antes costaba dos escrituras de D1); la petición se sigue atendiendo como invitado, como dice su pase. El
+  «registro» lo apunta solo la petición que hace el cambio de 1 a 0. La fusión solo acepta el pase de un invitado cuya
+  fila siga siendo de invitado.
+- **El registro doble no llegaba a pasar:** el índice único `eventos_una_vez` (0014) ya descartaba el segundo, y un pase
+  viejo caduca en una hora, mientras que los eventos duran 30 días. Lo que sí pasaba: la fila volvía a invitada hasta la
+  siguiente petición, los duelos la enseñaban como invitada y, si esa era su última petición, la limpieza de los 90 días
+  la habría borrado con todo lo suyo. Y la fusión aceptaba el pase viejo de una cuenta ya registrada: otra cuenta se
+  quedaba con lo suyo y borraba su fila.
+- **Pruebas:** cinco nuevas. Tres fallaban con el código de antes, por el fallo de verdad: la fila volvía a 1
+  (`auth.test.ts`), la limpieza borraba la cuenta (`limpieza.test.ts`) y la fusión respondía 200 (`cuenta.test.ts`).
+  Dos son de guarda y ya pasaban: el registro se apunta una vez (`eventos.test.ts`), y borrar la cuenta con un pase viejo
+  entre medias lo borra todo sin que el pase viejo la vuelva a crear (`cuenta.test.ts`). Tipos sin errores; batería de
+  la API, 585 de 585 en 49 ficheros (antes, 580).
+- **Los flujos que pediste.** Borrar la cuenta, la fusión y la limpieza pasan sus pruebas de siempre y las nuevas.
+  Cerrar sesión no pasa por el servidor (la app llama a `signOut`, limpia el dispositivo y va a /bienvenida), así que no
+  le afecta. El alta nunca baja una fila (`ON CONFLICT DO NOTHING`), y en `api/src` solo escriben `usuarios.anonimo` el
+  alta y `autenticar`.
+- **Implementador y revisor** (Opus 5.5 los dos; el revisor hizo también de revisión final): cumple lo pedido, calidad
+  aprobada y lista para fusionar, sin nada crítico ni importante.
+- **Decisiones tomadas por el camino:**
+  1. Un pase viejo de invitado sigue siendo invitado en su petición (spec del hito 5, §4: el tipo sale del pase). Si
+     contara como registrado, un pase anónimo reciente podría borrar la cuenta sin volver a identificarse. Coste: en la
+     hora siguiente a registrarse, una petición que salió con el pase viejo puede recibir un 403, como antes.
+  2. La guarda de la fusión va en su propio commit (b64c8a4): es el mismo fallo de fondo, y se quita revirtiéndolo.
+  3. El registro doble queda cubierto con una prueba de guarda, no con una que falle hoy, porque hoy no fallaba.
+- **Detalles menores del revisor, sin tocar.** Los comentarios nuevos dicen qué y por qué, pero no citan la decisión
+  (está en los commits y aquí). La fusión comprueba y después actúa en llamadas separadas: si la cuenta del invitado se
+  registrara en otro sitio justo en ese instante, la fusión seguiría; hace falta una coincidencia casi imposible, y D1
+  no deja cortar un lote con una condición. Con el informe detallado de vitest, la prueba de la fusión imprime la línea
+  normal de petición rechazada del servidor, igual que las tres de al lado. La prueba de guarda del registro no
+  distingue el UPDATE condicional: el índice ya daba el mismo resultado.
+- **Visto y dejado fuera (ya pasaba antes).** Una cuenta que se vincula en Firebase y no vuelve a llamar a la API sigue
+  como invitada en el servidor hasta su siguiente petición (la app la hace justo después de vincular). Una pestaña vieja
+  que, tras borrar la cuenta, volviera a dar de alta su pase crearía una fila de invitado vacía, que la limpieza borra a
+  los 90 días.
