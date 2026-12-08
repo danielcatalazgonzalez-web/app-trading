@@ -1,6 +1,7 @@
-import { screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { Yo } from "../api/tipos";
 import { leerPreferencias } from "../preferencias";
 import { renderizar } from "../test/renderizar";
 import { ESPERA_GUARDAR } from "./SincronizarPreferencias";
@@ -100,5 +101,47 @@ describe("preferencias en la cuenta", () => {
     renderizar("/ajustes", { cliente: { preferencias, yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: true }) } });
     await screen.findByRole("heading", { name: "Ajustes", level: 1 });
     expect(preferencias).not.toHaveBeenCalled();
+  });
+
+  // Prueba en el navegador del 2026-12-07, punto 15: el contador del invitado de la cabecera pide su «yo» con el pase de
+  // invitado; si contestaba después del de la cuenta recién creada, la volvía a invitado un momento, la primera
+  // sincronización empezaba otra vez y, con la primera subida aún en camino, las preferencias se subían dos veces.
+  it("al crear la cuenta se suben una sola vez, aunque el «yo» de invitado del contador llegue después", async () => {
+    const invitado: Yo = { id: "u", anonimo: true, respondidos: 2, mayorEdad: true };
+    let vinculada = false;
+    let pedidos = 0;
+    const tarde: Array<() => void> = [];
+    // la API contesta según el pase con que se pide: de invitado hasta vincular Google. El del arranque llega al momento;
+    // el del contador (al montarse en Perfil), con el pase de invitado, tarda
+    const yo = vi.fn((): Promise<Yo> => {
+      pedidos++;
+      const respuesta = vinculada ? { ...invitado, anonimo: false } : invitado;
+      if (vinculada || pedidos === 1) return Promise.resolve(respuesta);
+      return new Promise((r) => tarde.push(() => r(respuesta)));
+    });
+    // la cuenta nueva no tiene preferencias, y la primera subida se queda en camino (la API aún no la tiene)
+    let enLaApi: string | null = null;
+    let soltarSubida: (() => void) | null = null;
+    const preferencias = vi.fn(async () => enLaApi);
+    const guardarPreferencias = vi.fn((json: string) => new Promise<void>((r) => {
+      const guardar = () => { enLaApi = json; r(); };
+      if (soltarSubida) guardar();
+      else soltarSubida = guardar;
+    }));
+    renderizar("/perfil", {
+      cliente: { yo, preferencias, guardarPreferencias },
+      acceso: { registrarConGoogle: async () => { vinculada = true; return { tipo: "vinculada" as const }; } },
+    });
+    await vi.waitFor(() => expect(tarde).not.toHaveLength(0));   // el del contador, en camino
+    await userEvent.click(await screen.findByRole("button", { name: "Crea tu cuenta gratis" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Continuar con Google" }));
+    expect(await screen.findByText("Cuenta creada")).toBeInTheDocument();
+    await vi.waitFor(() => expect(guardarPreferencias).toHaveBeenCalledTimes(1));
+    await act(async () => tarde.forEach((soltar) => soltar()));   // llega el del contador, ya tarde
+    await pasaElPlazo();
+    expect(guardarPreferencias).toHaveBeenCalledTimes(1);
+    expect(preferencias).toHaveBeenCalledTimes(1);   // la sincronización no vuelve a empezar
+    act(() => soltarSubida!());
+    await vi.waitFor(() => expect(localStorage.getItem("preferencias-sincronizadas")).toBe("u"));
   });
 });

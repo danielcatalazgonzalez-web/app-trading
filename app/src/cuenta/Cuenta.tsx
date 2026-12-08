@@ -385,12 +385,22 @@ function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, pedida,
   }, [yo]);
   // el día (UTC) del último «yo»: cada GET /api/yo apunta la visita del día (medición del hito 11)
   const diaYo = useRef(fechaUtc(Date.now()));
+  // Cada refresco lleva su número, y uno que contesta tarde no pisa el «yo» de otro pedido después: el contador del
+  // invitado lo pide con el pase de invitado y, si llegaba tras el de la cuenta recién creada, la volvía a invitado un
+  // momento y las preferencias volvían a sincronizarse, hasta subirse dos veces (prueba en el navegador del 2026-12-07,
+  // punto 15).
+  const pedidos = useRef(0);
+  const aplicado = useRef(0);
   const refrescar = useCallback(async () => {
     // sin cuenta no hay «yo» que traer, y pedirlo la crearía: ni el contador del invitado de las páginas legales ni la
     // vuelta otro día la crean. Se mira al llamar: completarEnlace la pide y acaba con el refrescar de un pintado anterior.
     if (!pedida()) return;
     diaYo.current = fechaUtc(Date.now());
-    setYo(await cliente.yo());
+    const numero = ++pedidos.current;
+    const nuevo = await cliente.yo();
+    if (numero < aplicado.current) return;
+    aplicado.current = numero;
+    setYo(nuevo);
   }, [cliente, pedida]);
 
   // Quien deja la app abierta y vuelve otro día sin recargar también cuenta como visita (revisión final del hito 11).
