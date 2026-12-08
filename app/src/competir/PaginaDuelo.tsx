@@ -154,7 +154,7 @@ function EsperaInvitado({ codigo }: { codigo: string }) {
   return (
     <div className="flex flex-col items-start gap-3 rounded-2xl border border-linea bg-papel p-5">
       <p className="text-sm">{T.duelo.guardaEnlace}</p>
-      <EnlaceDuelo url={enlaceDe(codigo)} />
+      <EnlaceDuelo url={enlaceDe(codigo)} enTarjeta />
       {activos === false && <Boton variante="secundario" onClick={() => void activar()}>{T.duelo.avisame}</Boton>}
       {activos === false && <p className="text-xs text-gris">{T.duelo.avisameNota}</p>}
       {activos && <p className="text-sm text-tinta-2">{T.duelo.avisosActivados}</p>}
