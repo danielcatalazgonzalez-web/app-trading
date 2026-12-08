@@ -387,8 +387,8 @@ function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, pedida,
   const diaYo = useRef(fechaUtc(Date.now()));
   // Cada refresco lleva su número, y uno que contesta tarde no pisa el «yo» de otro pedido después: el contador del
   // invitado lo pide con el pase de invitado y, si llegaba tras el de la cuenta recién creada, la volvía a invitado un
-  // momento y las preferencias volvían a sincronizarse, hasta subirse dos veces (prueba en el navegador del 2026-12-07,
-  // punto 15).
+  // momento y las preferencias volvían a sincronizarse, hasta subirse dos veces. Hallado al investigar el punto 15 de
+  // la prueba en el navegador del 2026-12-07, donde no llegó a pasar (su segundo guardado era de un cambio de verdad).
   const pedidos = useRef(0);
   const aplicado = useRef(0);
   const refrescar = useCallback(async () => {

@@ -8,7 +8,7 @@ export interface Explicacion { porQue: string; contexto: string; indicadores: st
 const unir = (partes: string[]) => (partes.length <= 1 ? partes.join("") : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`);
 
 /**
- * «Por qué salió», el contexto (etiquetas de la fábrica), los indicadores en la vela de entrada (calculados aquí) y los
+ * «La señal», el contexto (etiquetas de la fábrica), los indicadores en la vela de entrada (calculados aquí) y los
  * motivos de la dificultad, deducidos con las reglas de fabrica/src/fabrica/contexto.py. Si no cuadran, solo el nivel.
  */
 export function explicar(antes: SetupAntes, direccion: Direccion): Explicacion {

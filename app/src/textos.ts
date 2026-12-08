@@ -1,4 +1,4 @@
-import { MIN_DECISIONES_ACIERTOS, PCT_AZAR_NIVEL2 } from "@app/nucleo";
+import { MIN_DECISIONES_ACIERTOS, PCT_AZAR_NIVEL2, type Temporalidad } from "@app/nucleo";
 
 /** Puntos de rango con signo, como `formatearPuntos` de rangos/formato.ts (que importa estos textos): «+9», «−150», «±0». */
 const puntosConSigno = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
@@ -474,10 +474,11 @@ export const T = {
     siguiente: "Siguiente →", verResumen: "Ver resumen →", saltar: "Saltar animación",
   },
   explicacion: {
+    // `satisfies`, y no `as`: el compilador exige las siete temporalidades (con `as`, una que faltara pasaría)
     graficos: {
       M1: "el gráfico de 1 minuto (M1)", M5: "el gráfico de 5 minutos (M5)", M15: "el gráfico de 15 minutos (M15)",
       M30: "el gráfico de 30 minutos (M30)", H1: "el gráfico de 1 hora (H1)", H4: "el gráfico de 4 horas (H4)", D1: "el gráfico diario (D1)",
-    } as Record<string, string>,
+    } satisfies Record<Temporalidad, string>,
     contexto: (t: string, v: string, s: string) => `${t}, volatilidad ${v}, sesión de ${s}.`,
     tendencias: { alcista: "Tendencia alcista", bajista: "Tendencia bajista", rango: "Mercado en rango" } as Record<string, string>,
     volatilidades: { baja: "baja", normal: "normal", alta: "alta" } as Record<string, string>,

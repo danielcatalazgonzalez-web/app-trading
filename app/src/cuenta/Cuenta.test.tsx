@@ -513,8 +513,9 @@ describe("cuenta: registro interrumpido a medias (revisión final)", () => {
   });
 });
 
-// Prueba en el navegador del 2026-12-07, punto 15: el «yo» que el contador del invitado pidió con el pase de invitado
-// llegaba después del de la cuenta recién creada y la devolvía a invitado un momento.
+// Hallado al investigar el punto 15 de la prueba en el navegador del 2026-12-07 (allí no llegó a pasar): si el «yo»
+// que el contador del invitado pide con el pase de invitado llegaba después del de la cuenta recién creada, la
+// devolvía a invitado un momento.
 describe("cuenta: refrescar", () => {
   it("un «yo» pedido antes que llega después no pisa el de uno pedido más tarde", async () => {
     localStorage.setItem("cuenta-preparada", "1");

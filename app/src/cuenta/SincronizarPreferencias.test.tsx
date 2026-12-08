@@ -103,9 +103,11 @@ describe("preferencias en la cuenta", () => {
     expect(preferencias).not.toHaveBeenCalled();
   });
 
-  // Prueba en el navegador del 2026-12-07, punto 15: el contador del invitado de la cabecera pide su «yo» con el pase de
-  // invitado; si contestaba después del de la cuenta recién creada, la volvía a invitado un momento, la primera
-  // sincronización empezaba otra vez y, con la primera subida aún en camino, las preferencias se subían dos veces.
+  // Hallado al investigar el punto 15 de la prueba en el navegador del 2026-12-07, donde no llegó a pasar (el segundo
+  // PUT de aquel día era el guardado de un cambio de verdad en Entrenar): el contador del invitado de la cabecera pide
+  // su «yo» con el pase de invitado; si contestaba después del de la cuenta recién creada, la volvía a invitado un
+  // momento, la primera sincronización empezaba otra vez y, con la primera subida aún en camino, las preferencias se
+  // subían dos veces.
   it("al crear la cuenta se suben una sola vez, aunque el «yo» de invitado del contador llegue después", async () => {
     const invitado: Yo = { id: "u", anonimo: true, respondidos: 2, mayorEdad: true };
     let vinculada = false;
