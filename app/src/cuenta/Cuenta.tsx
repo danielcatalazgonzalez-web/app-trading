@@ -29,12 +29,14 @@ export interface ValorCuenta {
   estado: EstadoCuenta;
   /**
    * El acceso ha llegado y la cuenta está dada de alta. Antes, la app ya se ve (con el «yo» provisional), pero registrarse
-   * o entrar espera: la ventana de Google tiene que abrirse en el mismo toque (PanelRegistro deshabilita sus botones).
+   * o entrar espera: la ventana de Google tiene que abrirse en el mismo toque (en la bienvenida y en PanelRegistro, su
+   * botón espera y dice «Preparando…»; el email espera dentro de `registrar`).
    */
   preparada: boolean;
   /**
    * Que la cuenta se prepare ya si aún no se ha pedido. En un dispositivo nuevo no se prepara al abrir, sino cuando algo
-   * la necesita: una petición a la API, el acceso o esto (el panel de registro, al abrirse).
+   * la necesita: una petición a la API, el acceso o esto (la casilla de edad de la bienvenida, al marcarla, y el panel de
+   * registro, al abrirse).
    */
   prepararCuenta(): void;
   refrescar(): Promise<void>;
@@ -383,12 +385,22 @@ function CuentaLista({ cliente, acceso, yoInicial, yoDelArranque, listo, pedida,
   }, [yo]);
   // el día (UTC) del último «yo»: cada GET /api/yo apunta la visita del día (medición del hito 11)
   const diaYo = useRef(fechaUtc(Date.now()));
+  // Cada refresco lleva su número, y uno que contesta tarde no pisa el «yo» de otro pedido después: el contador del
+  // invitado lo pide con el pase de invitado y, si llegaba tras el de la cuenta recién creada, la volvía a invitado un
+  // momento y las preferencias volvían a sincronizarse, hasta subirse dos veces. Hallado al investigar el punto 15 de
+  // la prueba en el navegador del 2026-12-07, donde no llegó a pasar (su segundo guardado era de un cambio de verdad).
+  const pedidos = useRef(0);
+  const aplicado = useRef(0);
   const refrescar = useCallback(async () => {
     // sin cuenta no hay «yo» que traer, y pedirlo la crearía: ni el contador del invitado de las páginas legales ni la
     // vuelta otro día la crean. Se mira al llamar: completarEnlace la pide y acaba con el refrescar de un pintado anterior.
     if (!pedida()) return;
     diaYo.current = fechaUtc(Date.now());
-    setYo(await cliente.yo());
+    const numero = ++pedidos.current;
+    const nuevo = await cliente.yo();
+    if (numero < aplicado.current) return;
+    aplicado.current = numero;
+    setYo(nuevo);
   }, [cliente, pedida]);
 
   // Quien deja la app abierta y vuelve otro día sin recargar también cuenta como visita (revisión final del hito 11).

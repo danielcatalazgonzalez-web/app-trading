@@ -7,6 +7,9 @@ import { Boton } from "../componentes/Boton";
 import { Descargo } from "../componentes/Descargo";
 import { Cargando } from "../componentes/Estados";
 import { usePreferencias } from "../contexto/Preferencias";
+import { useCuenta } from "../cuenta/Cuenta";
+import { quedanInvitado } from "../cuenta/invitado";
+import { useRegistro } from "../cuenta/registro-contexto";
 import { estadisticas } from "../estadisticas";
 import { formatearEuros, formatearR } from "../graficos/formato";
 import { useMotor } from "../sesion/ProveedorMotor";
@@ -25,10 +28,14 @@ function Cifra({ titulo, valor, detalle }: { titulo: string; valor: string; deta
 export function Resumen() {
   const { motor, estado } = useMotor();
   const navegar = useNavigate();
+  const { estado: cuenta } = useCuenta();
+  const { abrir } = useRegistro();
   const catalogo = useResumenCatalogo();   // los nombres de los activos, para la tarjeta
   const { preferencias } = usePreferencias();
   const [tarjeta, setTarjeta] = useState<"creando" | "descargada" | "error" | null>(null);
   const sesion = estado.sesion;
+  // la misma cuenta que Ejercicio: el contador de la cabecera pone al día `respondidos` al abrir el resumen
+  const sinPrueba = cuenta.anonimo && (estado.limiteInvitado || quedanInvitado(cuenta.respondidos) === 0);
   const resumenCatalogo = catalogo.estado === "listo" ? catalogo.resumen : null;
   const nombres = Object.fromEntries((resumenCatalogo?.activos ?? []).map((a) => [a.id, a.nombre]));
   // La tarjeta de la sesión (spec del 2026-10-29, §4.6) se dibuja al llegar y cada vez que cambia la sesión: al pulsar,
@@ -90,9 +97,12 @@ export function Resumen() {
       </div>
       {s.nivel === 1 && <p className="text-sm text-tinta-2">{T.resumen.descartadas(e.descartadasGanadoras, e.descartadasPerdedoras)}</p>}
       {e.pendientes > 0 && <p className="rounded-lg bg-aviso-suave p-3 text-sm text-aviso">{T.resumen.pendientes(e.pendientes)}</p>}
-      <p className="border-l-2 border-acento pl-3 text-sm text-tinta-2">{T.resumen.veredicto}</p>
+      <p className="border-l-2 border-acento pl-3 text-sm text-tinta-2">{cuenta.anonimo ? T.resumen.veredictoInvitado : T.resumen.veredicto}</p>   {/* el invitado no tiene Examen (punto 11) */}
       <div className="flex flex-wrap gap-2">
-        <Boton variante="principal" onClick={otra} disabled={estado.fase === "creando"}>{T.resumen.otra}</Boton>
+        {/* sin setups de prueba, «Otra sesión» solo llevaría al muro: se ofrece la cuenta directamente (punto 11) */}
+        {sinPrueba
+          ? <Boton variante="principal" onClick={() => abrir("crear", T.candados.limiteTexto)}>{T.invitado.crearCuenta}</Boton>
+          : <Boton variante="principal" onClick={otra} disabled={estado.fase === "creando"}>{T.resumen.otra}</Boton>}
         {/* sin catálogo aún no hay tarjeta empezada: el botón espera (antes, pulsarlo tan pronto no hacía nada) */}
         {decisiones > 0 && (
           <Boton onClick={() => void compartirTarjeta()} disabled={tarjeta === "creando" || catalogo.estado === "cargando"}

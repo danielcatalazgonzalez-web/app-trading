@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { empezar, entrarSinCuenta, googleDePrueba, registrarseConGoogle, responderYSeguir } from "./ayudas";
+import { empezar, entrarSinCuenta, googleDePrueba, registrarseConGoogle, registrarseEnLaBienvenida, responderYSeguir } from "./ayudas";
 
 test("fusión: lo jugado como invitado en otro navegador se suma a la cuenta al entrar", async ({ page, context, browser }, info) => {
   test.skip(info.project.name !== "ordenador", "dos navegadores a la vez: basta con probarlo en uno");
   const email = `e2e-${crypto.randomUUID()}@prueba.local`;
   await googleDePrueba(context, email);
   await page.goto("/bienvenida");
-  await registrarseConGoogle(page, "Continuar con Google");
+  await registrarseEnLaBienvenida(page);
   await expect(page.getByText("Cuenta creada")).toBeVisible();
 
   const otro = await browser.newContext({ baseURL: "http://localhost:8787", serviceWorkers: "block" });
@@ -27,7 +27,7 @@ test("fusión: lo jugado como invitado en otro navegador se suma a la cuenta al 
 test("borrar la cuenta: vuelve a la bienvenida y, al entrar otra vez, la cuenta está vacía", async ({ page, context }) => {
   await googleDePrueba(context, `e2e-${crypto.randomUUID()}@prueba.local`);
   await page.goto("/bienvenida");
-  await registrarseConGoogle(page, "Continuar con Google");
+  await registrarseEnLaBienvenida(page);
   await expect(page.getByText("Cuenta creada")).toBeVisible();
   await page.goto("/perfil");
   await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
@@ -50,9 +50,11 @@ test("borrar la cuenta: vuelve a la bienvenida y, al entrar otra vez, la cuenta 
 
 test("borrar una cuenta con email: un enlace nuevo al correo, abrirlo, BORRAR y vuelta a la bienvenida", async ({ page }) => {
   await page.goto("/bienvenida");
-  await page.getByRole("button", { name: "Continuar con email" }).first().click();
-  const panel = page.getByRole("dialog");
-  await panel.getByRole("checkbox", { name: "Tengo 18 años o más" }).check();
+  // la casilla, una sola vez en la bienvenida (punto 10): la hoja del email ya viene marcada
+  await page.getByRole("checkbox", { name: "Tengo 18 años o más" }).check();
+  await page.getByRole("button", { name: "Continuar con email" }).click();
+  const panel = page.getByRole("dialog", { name: "Crea tu cuenta gratis" });
+  await expect(panel.getByRole("checkbox", { name: "Tengo 18 años o más" })).toBeChecked();
   await panel.getByLabel("Tu email").fill(`e2e-${crypto.randomUUID()}@prueba.local`);
   await panel.getByRole("button", { name: "Continuar con email" }).click();
   await expect(page.getByText("Cuenta creada")).toBeVisible();

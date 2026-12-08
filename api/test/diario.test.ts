@@ -325,13 +325,16 @@ describe("el reto diario no elige setups con el spread por encima de medio stop 
   it("cada intento lee como mucho 15; si no le bastan, quema los altos que vio y no crea nada, y el siguiente sigue desde ahí sin volver a leerlos", async () => {
     const filas = await sembrarReserva(6, 12);
     await ponerSpreadAlto(filas);   // todos
+    // fechas fijas: el elector baraja con la fecha y, según el día, a los 15 del 2.º intento ya no le queda mezcla
+    // posible y para antes (arreglo 1b); con ésta salen siempre los 15 de cada uno
+    const fecha = "2024-01-14", ahora = Date.parse("2024-01-15T00:00:00Z");
     const primero = contarLecturasR2();
-    expect(await prepararHasta(env.DB, primero.bucket, hoy(), hoy())).toBe(0);
+    expect(await prepararHasta(env.DB, primero.bucket, fecha, fecha, ahora)).toBe(0);
     expect(primero.claves).toHaveLength(15);
     expect(new Set(primero.claves).size).toBe(15);
     expect((await quemadosEnReserva()).map(claveDespues)).toEqual([...primero.claves].sort());
     const segundo = contarLecturasR2();
-    expect(await prepararHasta(env.DB, segundo.bucket, hoy(), hoy())).toBe(0);
+    expect(await prepararHasta(env.DB, segundo.bucket, fecha, fecha, ahora)).toBe(0);
     expect(segundo.claves).toHaveLength(15);
     expect(segundo.claves.filter((c) => primero.claves.includes(c))).toEqual([]);
     expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM retos_diarios").first()).toEqual({ n: 0 });

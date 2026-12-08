@@ -60,8 +60,10 @@ test("invitado: borra una sesión a medias desde Inicio y no pierde setups de pr
 test("invitado: confirma «Tengo 18 años o más» antes de jugar; desde un enlace vuelve a donde iba y no se le vuelve a pedir", async ({ page }) => {
   await page.goto("/entrenar");
   await expect(page).toHaveURL(/\/bienvenida$/);
-  const entrar = page.getByRole("button", { name: "Entrar sin cuenta →" });
-  await expect(entrar).toBeDisabled();
+  // sin la casilla no entra, y lo dice (prueba en el navegador del 2026-12-07, punto 9: antes, el botón gris no decía nada)
+  await page.getByRole("button", { name: "Entrar sin cuenta →" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Marca que tienes 18 años o más" })).toBeVisible();
+  await expect(page).toHaveURL(/\/bienvenida$/);
   const guardada = page.waitForResponse((r) => r.url().endsWith("/api/yo") && r.request().method() === "PUT");
   await entrarSinCuenta(page);
   expect((await guardada).status()).toBe(204);

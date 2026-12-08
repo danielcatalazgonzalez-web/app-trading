@@ -237,6 +237,11 @@ efectos de `app/src/cuenta/SincronizarPreferencias.tsx`.
 
 **Arreglo propuesto.** Que el segundo efecto no guarde mientras el primero no haya acabado. Esfuerzo pequeño.
 
+**Corrección (2026-12-08).** No era un doble guardado: en el registro de red de esta prueba hay una sola lectura de las
+preferencias antes de los dos PUT, así que el segundo era el guardado (a los 2 s) de un cambio de verdad que los dos
+jugadores hicieron en Entrenar justo después de registrarse. Al investigarlo salió otro caso real, raro, que sí subía dos
+veces; está arreglado. Detalle en [arreglos-9-a-15.md](arreglos-9-a-15.md).
+
 ## Lo que funciona bien
 
 - **Los dobles toques**: «Empezar examen» y «Empezar el torneo» crean uno solo; dos toques en los botones de decidir
@@ -286,7 +291,8 @@ se medirá al publicar.
   con sus pruebas. **Hechos el 2026-12-07**, con capturas de antes y después: [arreglos-en-navegador.md](arreglos-en-navegador.md).
 - **Antes de compartirla en grupos grandes**: 8 y 1b. **Hechos el 2026-12-07**, con medidas de antes y después:
   [invitado-y-spread.md](invitado-y-spread.md).
-- **Cuando haya hueco**: del 9 al 15.
+- **Cuando haya hueco**: del 9 al 15. **Hechos el 2026-12-08**, con capturas de antes y después:
+  [arreglos-9-a-15.md](arreglos-9-a-15.md).
 
 ## Cómo repetirla
 

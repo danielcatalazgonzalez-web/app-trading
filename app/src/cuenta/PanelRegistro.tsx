@@ -1,74 +1,108 @@
 import { Dialog } from "radix-ui";
-import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
-import { useAvisar } from "../componentes/Avisos";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Boton } from "../componentes/Boton";
 import { T } from "../textos";
-import { marcarBienvenidaVista } from "./bienvenida";
-import { CasillaEdad } from "./CasillaEdad";
-import { type FinRegistro, esSinConexion, useCuenta } from "./Cuenta";
+import { AvisoFalta, CasillaEdad } from "./CasillaEdad";
+import { type FinRegistro, useCuenta } from "./Cuenta";
+import { CondicionesRegistro, errorAlRegistrarse, useAlRegistrarse } from "./registro-comun";
 import { ContextoRegistro, type ValorRegistro } from "./registro-contexto";
 
 type Modo = "crear" | "entrar";
 
 /** Da `useRegistro().abrir` a toda la app y dibuja el panel de registro. Va dentro del router (Marco). */
 export function ProveedorRegistro({ children }: { children: ReactNode }) {
-  const [panel, setPanel] = useState<{ modo: Modo; motivo?: string } | null>(null);
-  const abrir = useCallback((modo: Modo, motivo?: string) => setPanel({ modo, motivo }), []);
+  const [panel, setPanel] = useState<{ modo: Modo; motivo?: string; edad: boolean } | null>(null);
+  const abrir = useCallback<ValorRegistro["abrir"]>((modo, motivo, opciones) => setPanel({ modo, motivo, edad: opciones?.edad === true }), []);
   const valor = useMemo<ValorRegistro>(() => ({ abrir }), [abrir]);
   return (
     <ContextoRegistro.Provider value={valor}>
       {children}
-      {panel && <PanelRegistro modo={panel.modo} motivo={panel.motivo} onCerrar={() => setPanel(null)} />}
+      {panel && <PanelRegistro modo={panel.modo} motivo={panel.motivo} edad={panel.edad} onCerrar={() => setPanel(null)} />}
     </ContextoRegistro.Provider>
   );
 }
 
+/** Las dos vías del registro, cada una con su botón. */
+type Via = "google" | "email";
+
 /** Casilla de edad obligatoria y, después, Google o un enlace al email. Sin contraseñas. */
-function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string; onCerrar: () => void }) {
-  const { registrar, preparada, prepararCuenta } = useCuenta();
-  const avisar = useAvisar();
-  const navegar = useNavigate();
-  const { pathname } = useLocation();
-  const [mayor, setMayor] = useState(false);
+function PanelRegistro({ modo, motivo, edad, onCerrar }: { modo: Modo; motivo?: string; edad: boolean; onCerrar: () => void }) {
+  const { estado, registrar, preparada, prepararCuenta } = useCuenta();
+  const alRegistrarse = useAlRegistrarse();
+  // Empieza marcada si ya la marcaron en la bienvenida (`edad`) o si el invitado ya confirmó la edad: no se la vuelve a
+  // pedir (prueba en el navegador del 2026-12-07, punto 10). Se mira al abrir; después, es suya (se puede desmarcar).
+  const [mayor, setMayor] = useState(() => edad || estado.mayorEdad);
   const [email, setEmail] = useState("");
-  const [ocupado, setOcupado] = useState(false);
+  /** El botón cuyo registro está en marcha: los dos esperan, y el pulsado lo dice (`aria-busy`). */
+  const [ocupado, setOcupado] = useState<Via | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [enviado, setEnviado] = useState<string | null>(null);
+  // Los botones ya no se quedan grises sin la casilla (prueba en el navegador del 2026-12-07, punto 9): pulsados, dicen
+  // qué falta justo debajo (un solo aviso, el del último) y llevan el foco a lo que falta.
+  const [falta, setFalta] = useState<{ boton: Via; que: "edad" | "email" } | null>(null);
+  const casilla = useRef<HTMLInputElement>(null);
+  const campoEmail = useRef<HTMLInputElement>(null);
+  const idAviso = useId();
 
   // Registrarse vincula Google o el email a la cuenta del dispositivo, y la ventana de Google tiene que abrirse en el mismo
-  // toque (los botones esperan a `preparada`): en un dispositivo nuevo, la cuenta se prepara mientras se marca la edad.
+  // toque (su botón espera a `preparada`, y lo dice): en un dispositivo nuevo, la cuenta se prepara mientras se marca la edad.
   useEffect(() => {
     prepararCuenta();
   }, [prepararCuenta]);
+  // con la casilla marcada, Google espera a la cuenta diciendo «Preparando…» (sin ella, su toque pide la casilla)
+  const preparando = mayor && !preparada;
+
+  function pedir(boton: Via, que: "edad" | "email") {
+    setFalta({ boton, que });
+    setError(null);   // el error de un intento anterior ya no vale: no se queda al lado del aviso nuevo
+    (que === "edad" ? casilla : campoEmail).current?.focus();
+  }
+
+  function marcar(marcada: boolean) {
+    setMayor(marcada);
+    if (marcada) setFalta((f) => (f?.que === "edad" ? null : f));
+  }
+
+  function conGoogle() {
+    if (!mayor) return pedir("google", "edad");
+    void continuar("google");   // sin esperar nada antes: la ventana de Google sale de este mismo toque
+  }
 
   async function continuar(como: "google" | { email: string }) {
-    setOcupado(true);
+    setOcupado(como === "google" ? "google" : "email");
     setError(null);
+    setFalta(null);
     let fin: FinRegistro;
     try {
       fin = await registrar(como);
     } catch (e) {
-      setError(esSinConexion(e) ? T.cuenta.sinConexion : T.registro.error);
-      setOcupado(false);
+      setError(errorAlRegistrarse(e));
+      setOcupado(null);
       return;
     }
-    setOcupado(false);
+    setOcupado(null);
     if (fin === "cancelado") return;
     if (fin === "enlace_enviado") {
       setEnviado(typeof como === "string" ? "" : como.email);
       return;
     }
-    marcarBienvenidaVista();
-    avisar(fin === "entrada" ? T.registro.entrada : T.registro.creada, "exito");
+    // como el Google de la bienvenida: el aviso, la bienvenida vista y, abierto en ella, a donde iba (o a Inicio)
+    alRegistrarse(fin);
     onCerrar();
-    if (pathname === "/bienvenida") navegar("/", { replace: true });
   }
 
+  // El email no espera a `preparada` (no abre ninguna ventana: `registrar` espera a la cuenta él solo). Primero la casilla,
+  // después el email; el formulario no valida por su cuenta (`noValidate`): lo dice la app, no el globo del navegador.
   function conEmail(e: FormEvent) {
     e.preventDefault();
-    if (email.includes("@")) void continuar({ email: email.trim() });
+    if (!mayor) return pedir("email", "edad");
+    if (!email.includes("@") || !campoEmail.current?.validity.valid) return pedir("email", "email");
+    void continuar({ email: email.trim() });
   }
+
+  const aviso = (boton: Via, className?: string) => falta?.boton === boton && (
+    <AvisoFalta id={idAviso} className={className}>{falta.que === "edad" ? T.registro.faltaEdad : T.registro.faltaEmail}</AvisoFalta>
+  );
 
   const titulo = modo === "crear" ? T.registro.tituloCrear : T.registro.tituloEntrar;
   return (
@@ -87,23 +121,27 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
           ) : (
             <div className="flex flex-col gap-4">
               <p className="text-sm text-gris">{T.registro.sinContrasena}</p>
-              <CasillaEdad marcada={mayor} onCambiar={setMayor} />
-              {/* un texto, no otra casilla (spec del hito 11, §8.4): la casilla de edad ya está; pulsar un enlace cierra el panel */}
-              <p className="-mt-2 text-xs text-gris">
-                {T.legal.registro.antes}
-                <Link to="/legal/condiciones" onClick={onCerrar} className="underline underline-offset-2 hover:text-tinta">{T.legal.registro.condiciones}</Link>
-                {T.legal.registro.medio}
-                <Link to="/legal/privacidad" onClick={onCerrar} className="underline underline-offset-2 hover:text-tinta">{T.legal.registro.privacidad}</Link>
-                {T.legal.registro.despues}
-              </p>
-              <Boton variante="principal" disabled={!mayor || ocupado || !preparada} aria-busy={!preparada} onClick={() => void continuar("google")}>{T.registro.google}</Boton>
-              <form onSubmit={conEmail} className="flex flex-col gap-2">
+              <CasillaEdad ref={casilla} marcada={mayor} onCambiar={marcar} resaltada={falta?.que === "edad"} idAviso={idAviso} />
+              {/* pegado a la casilla, a 8 px como antes del punto 9: resaltada, ya no lleva franja y su anillo solo sobresale 2 px */}
+              <CondicionesRegistro alPulsarEnlace={onCerrar} className="-mt-2" />
+              <Boton variante="principal" disabled={ocupado !== null || preparando} aria-busy={preparando || ocupado === "google"} onClick={conGoogle}>
+                {preparando ? T.registro.preparando : T.registro.google}
+              </Boton>
+              {/* el hueco de la columna es de 16 px: el aviso va pegado al botón, como el del email */}
+              {aviso("google", "-mt-2")}
+              <form onSubmit={conEmail} noValidate className="flex flex-col gap-2">
                 <label className="flex flex-col gap-1 text-sm">
                   {T.registro.email}
-                  <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                  <input ref={campoEmail} type="email" autoComplete="email" value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setFalta((f) => (f?.que === "email" ? null : f));
+                    }}
+                    aria-invalid={falta?.que === "email" || undefined} aria-describedby={falta?.que === "email" ? idAviso : undefined}
                     className="rounded-xl border border-linea-fuerte bg-papel px-3 py-2 text-tinta" />
                 </label>
-                <Boton type="submit" variante="secundario" disabled={!mayor || ocupado || !preparada || !email.includes("@")}>{T.registro.conEmail}</Boton>
+                <Boton type="submit" variante="secundario" disabled={ocupado !== null} aria-busy={ocupado === "email"}>{T.registro.conEmail}</Boton>
+                {aviso("email")}
               </form>
               {error && <p role="alert" className="rounded-xl bg-baja-suave p-3 text-sm text-baja">{error}</p>}
             </div>

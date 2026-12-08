@@ -512,3 +512,29 @@ describe("cuenta: registro interrumpido a medias (revisión final)", () => {
     await waitFor(() => expect(localStorage.getItem("edad-pendiente")).toBeNull());
   });
 });
+
+// Hallado al investigar el punto 15 de la prueba en el navegador del 2026-12-07 (allí no llegó a pasar): si el «yo»
+// que el contador del invitado pide con el pase de invitado llegaba después del de la cuenta recién creada, la
+// devolvía a invitado un momento.
+describe("cuenta: refrescar", () => {
+  it("un «yo» pedido antes que llega después no pisa el de uno pedido más tarde", async () => {
+    localStorage.setItem("cuenta-preparada", "1");
+    const invitado = { id: "u", anonimo: true, respondidos: 2, mayorEdad: true };
+    const viejo = pendiente<typeof invitado>();
+    const yo = vi.fn()
+      .mockResolvedValueOnce(invitado)                           // el del arranque
+      .mockReturnValueOnce(viejo.promesa)                        // con el pase de invitado: tarda
+      .mockResolvedValueOnce({ ...invitado, anonimo: false });   // pedido después, ya con la cuenta
+    render(
+      <ProveedorCuenta obtenerAcceso={async () => acceso} crearClienteCon={() => ({ yo } as unknown as Cliente)}>
+        <Mira />
+      </ProveedorCuenta>,
+    );
+    expect(await screen.findByText("u invitado 2 con-edad")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "refrescar" }));
+    await userEvent.click(screen.getByRole("button", { name: "refrescar" }));
+    expect(await screen.findByText("u registrado 2 con-edad")).toBeInTheDocument();
+    await act(async () => viejo.resolver(invitado));
+    expect(screen.getByText("u registrado 2 con-edad")).toBeInTheDocument();
+  });
+});

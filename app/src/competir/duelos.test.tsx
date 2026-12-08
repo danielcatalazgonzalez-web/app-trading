@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
@@ -17,7 +17,10 @@ const vista = (o: Partial<VistaDuelo> = {}): VistaDuelo => ({
 const invitado = { yo: async () => ({ id: "u", anonimo: true, respondidos: 20, mayorEdad: true }) };
 const accesoInvitado = { datos: () => ({ anonimo: true, email: null, nombre: null, proveedor: null }) };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe("la página del enlace", () => {
   it("«pepetrader te reta a 10 setups. ¿Le ganas?» y «Jugar»; un invitado la ve sin pasar por la bienvenida", async () => {
@@ -106,6 +109,178 @@ describe("la página del enlace", () => {
     expect(screen.getByText(/Guarda este enlace: aquí verás el resultado/)).toBeInTheDocument();
     // sale cuando sabe si los avisos ya están puestos (asíncrono)
     expect(await screen.findByRole("button", { name: "Avísame cuando termine" })).toBeInTheDocument();
+  });
+
+  describe("el enlace del duelo, siempre a la vista (prueba en el navegador del 2026-12-07, punto 13)", () => {
+    const ENLACE = `${location.origin}/duelo/abcdefghijkmnpqr`;
+    // el recuadro, por su papel y su nombre (revisión final de los arreglos 9 a 15); hay otra zona de estado (los avisos
+    // de la app): se busca la suya
+    const recuadro = () => screen.getByRole("group", { name: "Enlace del duelo" });
+    const estadoDelEnlace = () => within(recuadro()).getByRole("status");
+    const sinRival = () => vista({ rol: "retador", puedesAceptar: false, tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS.slice(0, 3) } });
+
+    it("el retador sin rival ve el campo con el enlace y «Copiar»; con portapapeles, lo copia y lo dice sin que se vaya", async () => {
+      const writeText = vi.fn(async () => {});
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+      const campo = await screen.findByRole("textbox", { name: "Enlace del duelo" });
+      expect(within(recuadro()).getByRole("textbox", { name: "Enlace del duelo" })).toBe(campo);   // en su recuadro
+      expect(recuadro()).toHaveClass("rounded-2xl", "border", "bg-papel", "p-5");   // aquí, una tarjeta propia
+      expect(campo).toHaveValue(ENLACE);
+      expect(campo).toHaveAttribute("readonly");
+      expect(screen.queryByRole("button", { name: "Compartir" })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Copiar" }));
+      expect(writeText).toHaveBeenCalledWith(ENLACE);
+      await waitFor(() => expect(estadoDelEnlace()).toHaveTextContent("Enlace copiado: pégalo donde quieras"));
+    });
+
+    it("vacío, el resultado de copiar no ocupa sitio ni suma el hueco bajo los botones, pero sigue en el árbol para anunciar el primero", async () => {
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+      await screen.findByRole("textbox", { name: "Enlace del duelo" });
+      const estado = estadoDelEnlace();   // por su papel: ni `hidden` ni fuera del DOM, o se perdería el primer anuncio
+      expect(estado).toBeEmptyDOMElement();
+      // el hueco de la columna (gap-3, 12 px) se anula mientras está vacío: 12 px de más bajo los botones (fotos 07a y 07b)
+      expect(estado).toHaveClass("empty:-mt-3");
+    });
+
+    it("si no se puede copiar (el portapapeles falla y no hay método antiguo), selecciona el texto y deja el aviso de copiarlo a mano, que sigue ahí pasados 5 s", async () => {
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: vi.fn(async () => { throw new Error("no"); }) } });
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+      const campo = await screen.findByRole("textbox", { name: "Enlace del duelo" }) as HTMLInputElement;
+      // relojes falsos desde antes del toque, para que cuente cualquier temporizador que arme; avanzan solos (userEvent y
+      // waitFor siguen igual) y los 5 s se adelantan de golpe en vez de esperarlos
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      await userEvent.click(screen.getByRole("button", { name: "Copiar" }));
+      await waitFor(() => expect(estadoDelEnlace()).toHaveTextContent("No se ha podido copiar: selecciona el enlace y cópialo a mano."));
+      expect([campo.selectionStart, campo.selectionEnd]).toEqual([0, ENLACE.length]);
+      act(() => vi.advanceTimersByTime(5_200));
+      expect(estadoDelEnlace()).toHaveTextContent("No se ha podido copiar");
+    });
+
+    it("en iOS, donde `select()` en un campo de solo lectura a veces no selecciona nada, el enlace queda seleccionado igual (al enfocarlo y al no poder copiar)", async () => {
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+      const campo = await screen.findByRole("textbox", { name: "Enlace del duelo" }) as HTMLInputElement;
+      const select = vi.spyOn(campo, "select").mockImplementation(() => {});   // como en iOS: no selecciona nada
+      act(() => campo.focus());
+      expect([campo.selectionStart, campo.selectionEnd]).toEqual([0, ENLACE.length]);
+      act(() => {
+        campo.setSelectionRange(0, 0);
+        campo.blur();
+      });
+      await userEvent.click(screen.getByRole("button", { name: "Copiar" }));
+      await waitFor(() => expect(estadoDelEnlace()).toHaveTextContent("No se ha podido copiar"));
+      expect([campo.selectionStart, campo.selectionEnd]).toEqual([0, ENLACE.length]);
+      expect(select).toHaveBeenCalled();   // `select()` sigue: en los demás navegadores basta
+    });
+
+    it("sin portapapeles ni el método antiguo de copiar, también avisa de copiarlo a mano", async () => {
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+      await screen.findByRole("textbox", { name: "Enlace del duelo" });
+      expect(document.execCommand).toBeUndefined();   // jsdom no lo trae: el navegador que ya no lo tiene
+      await userEvent.click(screen.getByRole("button", { name: "Copiar" }));
+      await waitFor(() => expect(estadoDelEnlace()).toHaveTextContent("No se ha podido copiar: selecciona el enlace y cópialo a mano."));
+    });
+
+    // Sin el portapapeles moderno (los navegadores dentro de otras apps del punto 13) o si falla, «Copiar» prueba el
+    // método antiguo, `document.execCommand("copy")`, que copia lo seleccionado (revisión final de los arreglos 9 a 15).
+    describe("el método antiguo de copiar", () => {
+      /** jsdom no trae `document.execCommand`: cada prueba pone el suyo y se quita al acabar. */
+      const ponerMetodoAntiguo = (execCommand: (orden: string) => boolean) =>
+        Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true, writable: true });
+      afterEach(() => {
+        Reflect.deleteProperty(document, "execCommand");
+      });
+
+      it("si copia, cuenta como copiado, con el enlace entero seleccionado (sin portapapeles moderno o si este falla)", async () => {
+        for (const clipboard of [undefined, { writeText: vi.fn(async () => { throw new Error("no"); }) }]) {
+          let seleccionado = "";
+          const execCommand = vi.fn((orden: string) => {
+            const enFoco = document.activeElement as HTMLInputElement;
+            seleccionado = enFoco.value.slice(enFoco.selectionStart ?? 0, enFoco.selectionEnd ?? 0);
+            return orden === "copy";
+          });
+          ponerMetodoAntiguo(execCommand);
+          vi.stubGlobal("matchMedia", () => ({ matches: false }));
+          vi.stubGlobal("navigator", { ...navigator, clipboard });
+          const { unmount } = renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+          await screen.findByRole("textbox", { name: "Enlace del duelo" });
+          await userEvent.click(screen.getByRole("button", { name: "Copiar" }));
+          await waitFor(() => expect(estadoDelEnlace()).toHaveTextContent("Enlace copiado: pégalo donde quieras"));
+          expect(execCommand).toHaveBeenCalledTimes(1);
+          expect(execCommand).toHaveBeenCalledWith("copy");
+          expect(seleccionado).toBe(ENLACE);   // lo que copia es lo seleccionado: el enlace entero
+          unmount();
+        }
+      });
+
+      it("si no copia (devuelve false o lanza un error), el aviso de copiarlo a mano, con el enlace seleccionado", async () => {
+        for (const execCommand of [vi.fn(() => false), vi.fn((): boolean => { throw new Error("no"); })]) {
+          ponerMetodoAntiguo(execCommand);
+          vi.stubGlobal("matchMedia", () => ({ matches: false }));
+          vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+          const { unmount } = renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+          const campo = await screen.findByRole("textbox", { name: "Enlace del duelo" }) as HTMLInputElement;
+          await userEvent.click(screen.getByRole("button", { name: "Copiar" }));
+          await waitFor(() => expect(estadoDelEnlace()).toHaveTextContent("No se ha podido copiar: selecciona el enlace y cópialo a mano."));
+          expect(execCommand).toHaveBeenCalledWith("copy");
+          expect([campo.selectionStart, campo.selectionEnd]).toEqual([0, ENLACE.length]);
+          unmount();
+        }
+      });
+    });
+
+    it("el invitado que espera ve el mismo recuadro, sin tarjeta dentro de su tarjeta", async () => {
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      renderizar("/duelo/abcdefghijkmnpqr", { acceso: accesoInvitado, cliente: { ...invitado, claveAvisos: async () => "clave",
+        duelo: async () => vista({ rol: "rival", puedesAceptar: false, rival: { apodo: null, invitado: true },
+          tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS } }) } });
+      expect(await screen.findByRole("textbox", { name: "Enlace del duelo" })).toHaveValue(ENLACE);
+      expect(within(recuadro()).getByRole("textbox", { name: "Enlace del duelo" })).toHaveValue(ENLACE);
+      expect(within(recuadro()).getByRole("button", { name: "Copiar" })).toBeInTheDocument();
+      // ya va dentro de la tarjeta de la espera: ni borde, ni fondo, ni relleno propios (ni doble borde ni doble p-5)
+      expect(recuadro().className).not.toMatch(/(^|\s)(border|bg-|rounded|p-)/);
+      expect(screen.getByText(/Guarda este enlace/)).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: "Avísame cuando termine" })).toBeInTheDocument();
+    });
+
+    it("con rival o con el duelo cerrado, no sale", async () => {
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      const ana = { apodo: "ana_fx", invitado: false };
+      const { unmount } = renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => ({ ...sinRival(), rival: ana }) } });
+      await screen.findByText(/Llevas 3 de 10/);
+      expect(screen.queryByRole("textbox", { name: "Enlace del duelo" })).toBeNull();
+      unmount();
+      const resultado = { tu: 1, otro: null, azar: 0, ganador: null, anulados: [] as string[],
+        setups: SETUPS.map((setup) => ({ setup, tu: "compra", otro: null, rCompra: 1, rVenta: -1 })) };
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => ({ ...sinRival(), estado: "sin_rival" as const, resultado }) } });
+      await screen.findByRole("heading", { level: 1, name: "Sin rival: nadie lo aceptó a tiempo" });
+      expect(screen.queryByRole("textbox", { name: "Enlace del duelo" })).toBeNull();
+    });
+
+    it("en táctil con compartir del sistema, «Compartir» lo abre con el enlace", async () => {
+      const share = vi.fn(async () => {});
+      vi.stubGlobal("matchMedia", () => ({ matches: true }));
+      vi.stubGlobal("navigator", { ...navigator, share });
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+      await screen.findByRole("textbox", { name: "Enlace del duelo" });
+      await userEvent.click(screen.getByRole("button", { name: "Compartir" }));
+      expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: ENLACE }));
+    });
+
+    it("compartirEnlace sin portapapeles avisa de que el enlace está en el recuadro, sin el enlace", async () => {
+      const avisar = vi.fn();
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+      await compartirEnlace("https://app/duelo/x", "Te reto", avisar);
+      expect(avisar).toHaveBeenCalledWith("No se ha podido copiar el enlace: lo tienes en el recuadro del duelo.", "aviso");
+    });
   });
 
   it("un setup que aún tienes en un examen, reto o duelo abierto no enseña su R ni enlaza a su repaso (auditoría del 2026-11-04)", async () => {

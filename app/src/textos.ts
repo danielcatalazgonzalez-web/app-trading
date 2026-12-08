@@ -1,4 +1,4 @@
-import { MIN_DECISIONES_ACIERTOS, PCT_AZAR_NIVEL2 } from "@app/nucleo";
+import { MIN_DECISIONES_ACIERTOS, PCT_AZAR_NIVEL2, type Temporalidad } from "@app/nucleo";
 
 /** Puntos de rango con signo, como `formatearPuntos` de rangos/formato.ts (que importa estos textos): «+9», «−150», «±0». */
 const puntosConSigno = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0");
@@ -106,6 +106,9 @@ export const T = {
     faltan: (n: number) => `${n === 1 ? "Falta" : "Faltan"} ${cuenta(n, "decisión", "decisiones")}`,
     mapa: "Mapa de tu ojo",
     explicacion: "El veredicto por categoría. Mirando tantas a la vez, alguna saldría bien por puro azar: por eso, cuantas más casillas, más exige el verde.",
+    sinVeredictos: (minimo: number, masTiene: number) =>
+      `Aún ninguna categoría tiene veredicto: cada una necesita ${cuenta(minimo, "decisión", "decisiones")}${masTiene > 0 ? `, y la que más tiene lleva ${masTiene}` : ""}.`,
+    verCategorias: "Ver las categorías",
     invitado: "El veredicto frente al azar con todo lo que juegues y el mapa de tu ojo.",
   },
   historial: {
@@ -176,9 +179,13 @@ export const T = {
     tituloCrear: "Crea tu cuenta gratis",
     tituloEntrar: "Entra en tu cuenta",
     edad: "Tengo 18 años o más",
+    // lo que falta, debajo del botón que se pulsó sin ello (prueba en el navegador del 2026-12-07, punto 9)
+    faltaEdad: "Marca que tienes 18 años o más",
     google: "Continuar con Google",
+    preparando: "Preparando…",
     email: "Tu email",
     conEmail: "Continuar con email",
+    faltaEmail: "Escribe un email válido",
     creada: "Cuenta creada",
     entrada: "Has entrado en tu cuenta",
     enlaceEnviado: (email: string) => `Te hemos enviado un enlace a ${email}`,
@@ -459,13 +466,19 @@ export const T = {
     spread: (euros: string) => `Incluye el spread: ${euros}`,
     noOperar: (compra: string, venta: string) => `Comprar habría dado ${compra}; vender, ${venta}`,
     estrategia: (d: "compra" | "venta") => (d === "compra" ? "La estrategia compraba" : "La estrategia vendía"),
-    porQue: "Por qué salió", contexto: "Contexto", indicadores: "Indicadores", dificultad: "Dificultad",
+    // los títulos dicen de qué gráfico son (prueba en el navegador del 2026-12-07, punto 14)
+    senal: (grafico: string) => `La señal, en ${grafico}`, contexto: (grafico: string) => `El contexto, en ${grafico}`, indicadores: "Indicadores", dificultad: "Dificultad",
     aviso: "Un buen criterio también pierde operaciones. El veredicto sale de muchas decisiones, no de una.",
     pendiente: "Resultado pendiente: se enviará en cuanto haya conexión. Puedes seguir.",
     fallida: "No se ha podido resolver este setup. No cuenta en tu sesión.",
     siguiente: "Siguiente →", verResumen: "Ver resumen →", saltar: "Saltar animación",
   },
   explicacion: {
+    // `satisfies`, y no `as`: el compilador exige las siete temporalidades (con `as`, una que faltara pasaría)
+    graficos: {
+      M1: "el gráfico de 1 minuto (M1)", M5: "el gráfico de 5 minutos (M5)", M15: "el gráfico de 15 minutos (M15)",
+      M30: "el gráfico de 30 minutos (M30)", H1: "el gráfico de 1 hora (H1)", H4: "el gráfico de 4 horas (H4)", D1: "el gráfico diario (D1)",
+    } satisfies Record<Temporalidad, string>,
     contexto: (t: string, v: string, s: string) => `${t}, volatilidad ${v}, sesión de ${s}.`,
     tendencias: { alcista: "Tendencia alcista", bajista: "Tendencia bajista", rango: "Mercado en rango" } as Record<string, string>,
     volatilidades: { baja: "baja", normal: "normal", alta: "alta" } as Record<string, string>,
@@ -515,6 +528,7 @@ export const T = {
     descartadas: (g: number, p: number) => `De los setups que descartaste, ${habria(g, "ganado")} y ${habria(p, "perdido")}.`,
     pendientes: (n: number) => `${n} ${n === 1 ? "resultado aún no ha llegado" : "resultados aún no han llegado"}; se rellenarán solos cuando haya conexión.`,
     veredicto: "El veredicto frente al azar necesita al menos 30 decisiones y lo verás en el modo Examen.",
+    veredictoInvitado: "El veredicto frente al azar necesita al menos 30 decisiones: regístrate gratis para hacer el examen.",
     otra: "Otra sesión", cambiarFiltros: "Cambiar filtros", inicio: "Inicio",
   },
   tarjetaSesion: {
@@ -622,7 +636,6 @@ export const T = {
     quedan: (queda: string) => `quedan ${queda}`,
     esperando: (nombre: string, queda: string) => `Esperando a ${nombre} · quedan ${queda}`,
     esperandoAlguien: (queda: string) => `Esperando a que alguien acepte · quedan ${queda}`,
-    compartir: "Compartir el enlace",
     ocupado: "Este duelo ya tiene rival o ha terminado.",
     noExiste: "Este duelo no existe o ya caducó.",
     error: "No se pudo cargar el duelo.",
@@ -652,7 +665,6 @@ export const T = {
     sinApodo: "Elige un apodo para retar a alguien",
     // el invitado no tiene lista de duelos: el enlace es su camino de vuelta (auditoría del 2026-11-04, §6.6.3)
     guardaEnlace: "Guarda este enlace: aquí verás el resultado cuando acabéis los dos.",
-    copiarEnlace: "Copiar el enlace",
     avisame: "Avísame cuando termine",
     avisameNota: "Los avisos del móvil también traen el reto de cada día; se quitan en Ajustes.",
     avisosActivados: "Te avisaremos cuando termine.",
@@ -670,7 +682,12 @@ export const T = {
     creando: "Creando el duelo…",
     textoCompartir: "Te reto a 10 setups en «¿Le ganas al azar?». ¿Me ganas?",
     copiado: "Enlace copiado: pégalo donde quieras",
-    copiarFallo: (url: string) => `Copia este enlace: ${url}`,
+    copiarFallo: "No se ha podido copiar el enlace: lo tienes en el recuadro del duelo.",
+    // el recuadro del enlace en la página del duelo (prueba en el navegador del 2026-12-07, punto 13)
+    enlace: "Enlace del duelo",
+    copiar: "Copiar",
+    compartirBoton: "Compartir",
+    copiarAMano: "No se ha podido copiar: selecciona el enlace y cópialo a mano.",
     errorCrear: "No se pudo crear el duelo.",
   },
   semanal: {
