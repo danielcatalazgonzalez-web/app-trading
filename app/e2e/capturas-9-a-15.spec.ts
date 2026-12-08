@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { type Locator, type Page, type Request, type TestInfo, expect, test } from "@playwright/test";
-import { comoRegistrado, elegirApodo, empezar, entrarSinCuenta, googleDePrueba, progreso, responderYSeguir } from "./ayudas";
+import { comoRegistrado, elegirApodo, empezar, entrarSinCuenta, googleDePrueba, jugarOcultos, otroNavegador, progreso, responderYSeguir } from "./ayudas";
 
 /**
  * Capturas de antes y después de los arreglos 9 a 15 de la prueba en el navegador (docs/simulacion-en-navegador.md), en el
@@ -152,6 +152,28 @@ async function esperarHasta(page: Page, ms: number) {
   if (falta > 0) await page.waitForTimeout(falta);
 }
 
+/**
+ * Para el informe, las medidas del recuadro del enlace del duelo (arreglo 13; antes no lo hay): su caja, borde, relleno y
+ * fondo, el campo, los botones y lo que queda de los botones a su borde de abajo (ahí estaba el hueco de más).
+ */
+async function medidasDelRecuadro(page: Page): Promise<string> {
+  const recuadro = page.getByRole("group", { name: "Enlace del duelo" });
+  if (await recuadro.count() === 0) return "sin recuadro del enlace";
+  return recuadro.evaluate((g) => {
+    const caja = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      return `${Math.round(r.width)}×${Math.round(r.height)} en (${Math.round(r.x)}, ${Math.round(r.y)})`;
+    };
+    const s = getComputedStyle(g);
+    const campo = g.querySelector("input");
+    const botones = [...g.querySelectorAll("button")];
+    const finBotones = Math.max(...botones.map((b) => b.getBoundingClientRect().bottom));
+    return `recuadro ${caja(g)}, borde ${s.borderTopWidth}, relleno ${s.paddingTop} ${s.paddingLeft}, fondo ${s.backgroundColor}; `
+      + `campo ${campo ? caja(campo) : "ninguno"}; botones ${botones.map((b) => `«${b.textContent?.trim()}» ${caja(b)}`).join(", ")}; `
+      + `de los botones al borde de abajo del recuadro: ${botones.length ? `${Math.round(g.getBoundingClientRect().bottom - finBotones)} px` : "sin botones"}`;
+  });
+}
+
 // `npm run capturas` busca /@capturas/, que también casaría con @capturas-9-a-15: las escenas solo se declaran con su
 // config, que pone esta marca
 if (process.env.CAPTURAS_9_A_15 === "1") {
@@ -290,7 +312,8 @@ if (process.env.CAPTURAS_9_A_15 === "1") {
     const enlace = page.getByRole("textbox");   // después del arreglo, el campo con el enlace del duelo
     const campo = await enlace.count() ? `«${await enlace.first().inputValue()}»` : "ninguno";
     await foto(page, info, "07b-duelo-pasados-6-s");
-    console.log(`[07b ${info.project.name}] foto hecha a los ${Date.now() - llegada} ms; avisos breves: ${await aviso.count()}; campo con el enlace: ${campo}`);
+    console.log(`[07b ${info.project.name}] foto hecha a los ${Date.now() - llegada} ms; avisos breves: ${await aviso.count()}; campo con el enlace: ${campo}; `
+      + await medidasDelRecuadro(page));
   });
 
   test("08-tarjeta-resultado: la tarjeta del resultado del primer setup de una sesión de Nivel 2, intradía @capturas-9-a-15", async ({ page, context }, info) => {
@@ -323,6 +346,60 @@ if (process.env.CAPTURAS_9_A_15 === "1") {
     await aLaVista(page, [tarjeta]);
     console.log(`[08 ${info.project.name}] setup: ${datos}; filas: ${(await tarjeta.locator("dl > div").allInnerTexts()).map((t) => `«${t.replace(/\s+/g, " ").trim()}»`).join(" ")}`);
     await foto(page, info, "08-tarjeta-resultado");
+  });
+
+  test("09-duelo-invitado-espera: la espera de un invitado que ya ha jugado los 10 de un duelo, con el enlace a la vista @capturas-9-a-15", async ({ page, context, browser }, info) => {
+    // el botón de compartir del sistema no se abre en las pruebas (y este Chromium no lo trae): uno que no abre nada, como en
+    // competir.spec.ts. Así «Retar a alguien» no se queda esperando y, en el móvil, la espera enseña «Compartir» junto a
+    // «Copiar», como en un teléfono de verdad
+    const compartirDePrueba = () => Object.defineProperty(Navigator.prototype, "share", { value: async () => undefined, configurable: true });
+
+    // quien reta, en otro navegador: una cuenta registrada nueva con apodo, que crea el duelo desde Competir
+    const otro = await otroNavegador(browser, info);
+    try {
+      await comoRegistrado(otro, correo("09"));
+      await otro.addInitScript(compartirDePrueba);
+      const retador = await otro.newPage();
+      const apodo = await elegirApodo(retador);   // retar pide apodo
+      await retador.goto("/competir");
+      await retador.getByRole("button", { name: "Retar a alguien" }).click();
+      await retador.waitForURL(/\/duelo\/[A-Za-z0-9_-]{16}$/);
+      const codigo = new URL(retador.url()).pathname.split("/").pop()!;
+
+      // el invitado, en la página del proyecto para que la foto salga a 393×852 o a 1280×800: abre el enlace, confirma la
+      // edad en la bienvenida, vuelve al duelo y juega los 10
+      await context.addInitScript(compartirDePrueba);
+      await page.goto(`/duelo/${codigo}`);
+      await expect(page).toHaveURL(/\/bienvenida$/);
+      await entrarSinCuenta(page);
+      await expect(page).toHaveURL(new RegExp(`/duelo/${codigo}$`));
+      await page.getByRole("button", { name: "Jugar" }).click();
+      await jugarOcultos(page, 10);
+      const esperando = page.getByText(new RegExp(`^Esperando a ${apodo} · quedan `));
+      await expect(esperando).toBeVisible();
+
+      // su tarjeta, la que empieza por «Guarda este enlace…» en las dos fases (después del arreglo 13, con el recuadro del
+      // enlace dentro); lo último que sale es «Avísame cuando termine», cuando sabe que los avisos no están activos
+      const tarjeta = page.getByText(/^Guarda este enlace/).locator("xpath=..");
+      await expect(tarjeta.getByRole("button", { name: "Avísame cuando termine" }).or(tarjeta.getByText("Te avisaremos cuando termine."))).toBeVisible();
+      await aLaVista(page, [tarjeta, esperando]);
+      // para el informe: sin doble borde ni doble relleno, el recuadro empieza donde empieza el texto de la tarjeta
+      const enLaTarjeta = await tarjeta.evaluate((t) => {
+        const r = t.getBoundingClientRect();
+        const s = getComputedStyle(t);
+        const grupo = t.querySelector("[role=group]");
+        const g = grupo?.getBoundingClientRect();
+        const despues = grupo?.nextElementSibling?.getBoundingClientRect();
+        return `tarjeta ${Math.round(r.width)}×${Math.round(r.height)} en (${Math.round(r.x)}, ${Math.round(r.y)}), borde ${s.borderTopWidth}, `
+          + `relleno ${s.paddingTop} ${s.paddingLeft}, fondo ${s.backgroundColor}`
+          + (g ? `; el recuadro, a ${Math.round(g.x - r.x)} px de su borde izquierdo y a ${Math.round(r.right - g.right)} del derecho`
+            + (despues ? `, y a ${Math.round(despues.top - g.bottom)} px de lo siguiente` : "") : "");
+      });
+      console.log(`[09 ${info.project.name}] ${enLaTarjeta}; ${await medidasDelRecuadro(page)}`);
+      await foto(page, info, "09-duelo-invitado-espera");
+    } finally {
+      await otro.close();
+    }
   });
 
   test("15-preferencias-al-registrarse: las peticiones al crear la cuenta con Google desde la bienvenida @capturas-9-a-15", async ({ page, context }, info) => {
