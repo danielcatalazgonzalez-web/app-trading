@@ -67,12 +67,14 @@ export async function autenticar(request: Request, env: Env, claves: JWTVerifyGe
   if (!exigirAlta) return usuario;
   const fila = await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(usuario.id).first<{ anonimo: number }>();
   if (!fila) throw new ErrorHttp(403, "sin_alta", "Falta dar de alta la cuenta");
-  const anonimo = usuario.anonimo ? 1 : 0;
-  if (fila.anonimo !== anonimo) {
-    await env.DB.prepare("UPDATE usuarios SET anonimo = ? WHERE id = ?").bind(anonimo, usuario.id).run();
-    // de invitado a registrada: el registro de la medición (spec del hito 11, §7.1); aparte, para que un fallo al
+  // Solo de invitado a registrada, nunca al revés: un pase viejo de invitado (de antes de vincular Google o el email;
+  // vale una hora) que llegue después de los nuevos no devuelve la fila a invitada, que la limpieza de los 90 días
+  // borraría y los duelos enseñarían como invitada. La petición se atiende igualmente como dice su pase.
+  if (fila.anonimo === 1 && !usuario.anonimo) {
+    const r = await env.DB.prepare("UPDATE usuarios SET anonimo = 0 WHERE id = ? AND anonimo = 1").bind(usuario.id).run();
+    // el registro de la medición (spec del hito 11, §7.1), solo quien hace el cambio; aparte, para que un fallo al
     // apuntarlo no rompa la petición
-    if (fila.anonimo === 1 && anonimo === 0) await apuntarEvento(env.DB, usuario.id, "registro", Date.now());
+    if (r.meta.changes === 1) await apuntarEvento(env.DB, usuario.id, "registro", Date.now());
   }
   return usuario;
 }

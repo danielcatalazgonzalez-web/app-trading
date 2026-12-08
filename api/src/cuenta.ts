@@ -31,7 +31,9 @@ export async function fusionar(request: Request, env: Env, usuario: Usuario, cla
     throw paseNoValido();
   }
   if (!invitado.anonimo || invitado.id === usuario.id) throw paseNoValido();
-  if (!await env.DB.prepare("SELECT 1 AS si FROM usuarios WHERE id = ?").bind(invitado.id).first()) throw paseNoValido();
+  // su fila tiene que seguir siendo de invitado: el pase viejo de una cuenta que ya se registró (vale una hora) no la
+  // fusiona en otra
+  if (!await env.DB.prepare("SELECT 1 AS si FROM usuarios WHERE id = ? AND anonimo = 1").bind(invitado.id).first()) throw paseNoValido();
   const movidas = await env.DB.prepare(
     "SELECT COUNT(*) AS n FROM respuestas WHERE usuario = ?1 AND setup NOT IN (SELECT setup FROM respuestas WHERE usuario = ?2)",
   ).bind(invitado.id, usuario.id).first<{ n: number }>();

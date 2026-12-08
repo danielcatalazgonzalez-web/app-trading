@@ -32,6 +32,20 @@ describe("autenticación", () => {
     expect(await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(sub).first()).toEqual({ anonimo: 0 });
   });
 
+  // Un pase vale una hora: tras vincular Google, una petición que salió con el pase anónimo (otra pestaña, una lenta o
+  // repetida) puede llegar después de las del pase nuevo, que ya trae la identidad aunque aún diga «anonymous».
+  it("un pase viejo de invitado que llega después no devuelve a invitada la cuenta ya registrada", async () => {
+    const sub = crypto.randomUUID();
+    const viejo = await token({ sub, proveedor: "anonymous" });   // alta como invitado, con el pase de entonces
+    const nuevo = await token({ sub, proveedor: "anonymous", identidades: { "google.com": ["123"] }, alta: false });
+    expect((await pedir("GET", "/api/yo", { token: nuevo })).status).toBe(200);
+    expect(await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(sub).first()).toEqual({ anonimo: 0 });
+    const r = await pedir("GET", "/api/yo", { token: viejo });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ id: sub, anonimo: true });   // la petición se atiende como dice su pase
+    expect(await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(sub).first()).toEqual({ anonimo: 0 });
+  });
+
   it("una cuenta anónima ya vinculada a Google no es anónima aunque el pase aún diga «anonymous»", async () => {
     const t = await token({ proveedor: "anonymous", identidades: { "google.com": ["123"], email: ["a@b.c"] } });
     expect(await (await pedir("GET", "/api/yo", { token: t })).json()).toMatchObject({ anonimo: false });

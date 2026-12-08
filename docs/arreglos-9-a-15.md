@@ -166,6 +166,9 @@ Cada una, con lo que cuesta si no te gusta.
   pase nuevo, la cuenta volvería a «invitado» hasta la siguiente petición, y la medición contaría el registro dos veces (en
   teoría, si fuera la última petición de esa cuenta, la limpieza de invitados de los 90 días la borraría). Hace falta un
   orden de llegada rarísimo; el arreglo es que el servidor no baje nunca una cuenta de registrada a invitada por un pase.
+  **Hecho el 2026-12-08** (`docs/superpowers/plans/2026-12-08-pase-viejo-invitado.md`): el servidor ya no baja una cuenta
+  de registrada a invitada por un pase, y la fusión tampoco acepta el pase viejo de una cuenta ya registrada. El registro
+  doble no llegaba a pasar: lo impedía el índice único de los eventos.
 - **Las capturas antiguas de los hitos 5 y 11** (`npm run capturas`) esperan la hoja tras el Google de la bienvenida: ya no
   reproducen sus fotos. No afecta a las pruebas.
 - Detalles que vieron los revisores y no hacen falta ahora: la regla «invitado sin setups de prueba» está en tres pantallas

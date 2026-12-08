@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { tareaProgramada } from "../src/avisos";
 import { borrarInvitadosInactivos } from "../src/limpieza";
-import { idPrueba, sinTemporadasPorCerrar } from "./ayudas";
+import { idPrueba, pedir, sinTemporadasPorCerrar, token } from "./ayudas";
 
 const DIA_MS = 86_400_000;
 const AHORA = Date.parse("2026-10-20T03:00:00Z");
@@ -61,6 +61,17 @@ describe("los invitados sin actividad en 90 días se borran solos", () => {
     const nuevo = await usuario({ creado: 5 });
     expect(await borrarInvitadosInactivos(env, AHORA)).toBe(0);
     expect([await queda(registrado), await queda(nuevo)]).toEqual([true, true]);
+  });
+
+  it("no borra una cuenta registrada aunque le llegue un pase viejo de invitado", async () => {
+    const id = crypto.randomUUID();
+    // con la hora real y no con AHORA, como el pase: caduca con el reloj de verdad
+    const creado = new Date(Date.now() - 100 * DIA_MS).toISOString();
+    await env.DB.prepare("INSERT INTO usuarios (id, anonimo, creado) VALUES (?, 0, ?)").bind(id, creado).run();
+    const viejo = await token({ sub: id, proveedor: "anonymous", alta: false });   // de antes de registrarse
+    expect((await pedir("GET", "/api/yo", { token: viejo })).status).toBe(200);
+    expect(await borrarInvitadosInactivos(env, Date.now())).toBe(0);
+    expect(await queda(id)).toBe(true);
   });
 
   it("de 50 en 50", async () => {

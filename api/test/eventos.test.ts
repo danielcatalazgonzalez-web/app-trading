@@ -125,6 +125,16 @@ describe("apertura, visita y registro; fusión y borrado", () => {
     expect(await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(sub).first()).toEqual({ anonimo: 0 });
   });
 
+  it("un pase viejo de invitado entre medias no vuelve a apuntar el registro", async () => {
+    const sub = crypto.randomUUID();
+    const invitado = await token({ sub, proveedor: "anonymous", alta: false });
+    expect((await alta(invitado)).status).toBe(201);
+    const registrado = await token({ sub, proveedor: "anonymous", identidades: { "google.com": ["123"] }, alta: false });
+    for (const t of [registrado, invitado, registrado]) expect((await pedir("GET", "/api/yo", { token: t })).status).toBe(200);
+    expect(await eventosDe(sub)).toEqual([`apertura ${hoy()}`, `registro ${hoy()}`, `visita ${hoy()}`]);
+    expect(await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(sub).first()).toEqual({ anonimo: 0 });
+  });
+
   it("la fusión descarta la apertura del invitado y pasa sus visitas sin repetir día", async () => {
     const inv = await token({ proveedor: "anonymous" });
     const cuenta = await token();

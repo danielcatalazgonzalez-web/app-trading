@@ -123,6 +123,21 @@ describe("fusión de un invitado en una cuenta", () => {
     expect(await r.json()).toMatchObject({ codigo: "pase_invitado" });
   });
 
+  it("el pase viejo de invitado de una cuenta que ya se registró no la fusiona en otra → 400 pase_invitado; la cuenta y lo suyo siguen", async () => {
+    const viejo = await token({ proveedor: "anonymous" });   // A se da de alta como invitado y guarda su pase
+    const idA = decodificarSub(viejo);
+    const nuevo = await token({ sub: idA, proveedor: "anonymous", identidades: { "google.com": ["123"] }, alta: false });
+    expect((await pedir("GET", "/api/yo", { token: nuevo })).status).toBe(200);   // se registra: su fila, a 0
+    const sesion = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO sesiones (id, usuario, tipo, nivel, filtros, creada, tamano) VALUES (?, ?, 'entrenamiento', 1, '{}', ?, 2)")
+      .bind(sesion, idA, new Date().toISOString()).run();
+    const r = await pedir("POST", "/api/cuenta/fusionar", { token: await token(), cuerpo: { paseInvitado: viejo } });   // otra cuenta, B
+    expect(r.status).toBe(400);
+    expect(await r.json()).toMatchObject({ codigo: "pase_invitado" });
+    expect(await env.DB.prepare("SELECT anonimo FROM usuarios WHERE id = ?").bind(idA).first()).toEqual({ anonimo: 0 });
+    expect(await env.DB.prepare("SELECT usuario FROM sesiones WHERE id = ?").bind(sesion).first()).toEqual({ usuario: idA });
+  });
+
   it("la fusión conserva la edad que confirmó el invitado; la de la cuenta, si ya la tenía, no cambia", async () => {
     const edad = (t: string) => env.DB.prepare("SELECT mayor_edad FROM usuarios WHERE id = ?").bind(decodificarSub(t)).first<{ mayor_edad: string | null }>();
     const cuenta = await token();
@@ -194,6 +209,19 @@ describe("borrar la cuenta", () => {
     expect(r.status).toBe(403);
     expect(await r.json()).toMatchObject({ codigo: "solo_registrados" });
     expect(await (await pedir("GET", "/api/yo", { token: inv })).json()).toMatchObject({ respondidos: 1 });
+  });
+
+  it("borrar la cuenta tras un pase viejo de invitado: con el pase registrado se borra todo, y el pase viejo después da 403 sin_alta sin volver a crearla", async () => {
+    const viejo = await token({ proveedor: "anonymous" });   // alta como invitado
+    const sub = decodificarSub(viejo);
+    const nuevo = await token({ sub, proveedor: "anonymous", identidades: { "google.com": ["123"] }, alta: false });
+    expect((await pedir("GET", "/api/yo", { token: nuevo })).status).toBe(200);
+    expect((await pedir("GET", "/api/yo", { token: viejo })).status).toBe(200);
+    expect((await pedir("DELETE", "/api/cuenta", { token: nuevo })).status).toBe(204);   // identificado ahora (auth_time)
+    const r = await pedir("GET", "/api/yo", { token: viejo });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ codigo: "sin_alta" });
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE id = ?").bind(sub).first()).toEqual({ n: 0 });
   });
 
   it("borrar la cuenta borra sus retos diarios y sus suscripciones de avisos", async () => {
