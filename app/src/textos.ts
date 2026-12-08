@@ -519,6 +519,7 @@ export const T = {
     descartadas: (g: number, p: number) => `De los setups que descartaste, ${habria(g, "ganado")} y ${habria(p, "perdido")}.`,
     pendientes: (n: number) => `${n} ${n === 1 ? "resultado aún no ha llegado" : "resultados aún no han llegado"}; se rellenarán solos cuando haya conexión.`,
     veredicto: "El veredicto frente al azar necesita al menos 30 decisiones y lo verás en el modo Examen.",
+    veredictoInvitado: "El veredicto frente al azar necesita al menos 30 decisiones: regístrate gratis para hacer el examen.",
     otra: "Otra sesión", cambiarFiltros: "Cambiar filtros", inicio: "Inicio",
   },
   tarjetaSesion: {

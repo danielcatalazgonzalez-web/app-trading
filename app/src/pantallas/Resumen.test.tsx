@@ -143,6 +143,41 @@ describe("la tarjeta de la sesión en el resumen (spec del 2026-10-29, §4.6)", 
   });
 });
 
+describe("el invitado en el resumen (prueba en el navegador del 2026-12-07, punto 11)", () => {
+  const invitado = (respondidos: number) => ({ yo: async () => ({ id: "u", anonimo: true, respondidos, mayorEdad: true }) });
+  // empieza con setups de prueba (si no, Entrenar ni deja empezar) y gasta los últimos al responder: el contador del
+  // invitado de la cabecera lo pone al día al abrir el resumen
+  const gastaLosUltimos = () => {
+    let gastados = false;
+    return {
+      yo: async () => ({ id: "u", anonimo: true, respondidos: gastados ? 20 : 18, mayorEdad: true }),
+      responder: async (_s: string, setup: string) => { gastados = true; return resultadoFalso(setup); },
+    };
+  };
+
+  it("sin setups de prueba, el botón principal es «Crea tu cuenta gratis» (no «Otra sesión») y abre la hoja con el motivo del muro", async () => {
+    await jugar([/^Entraría/, /^Entraría/], gastaLosUltimos());
+    expect(await screen.findByRole("button", { name: "Crea tu cuenta gratis" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Otra sesión" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Crea tu cuenta gratis" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Crea tu cuenta gratis para seguir entrenando: lo que has jugado se conserva.");
+  });
+
+  it("con setups de prueba, «Otra sesión» y la frase del veredicto pensada para el invitado", async () => {
+    await jugar([/^Entraría/, /^Entraría/], invitado(10));
+    expect(screen.getByRole("button", { name: "Otra sesión" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crea tu cuenta gratis" })).not.toBeInTheDocument();
+    expect(screen.getByText("El veredicto frente al azar necesita al menos 30 decisiones: regístrate gratis para hacer el examen.")).toBeInTheDocument();
+    expect(screen.queryByText(/lo verás en el modo Examen/)).not.toBeInTheDocument();
+  });
+
+  it("con cuenta, «Otra sesión» y la frase de siempre", async () => {
+    await jugar([/^Entraría/, /^Entraría/]);
+    expect(screen.getByRole("button", { name: "Otra sesión" })).toBeInTheDocument();
+    expect(screen.getByText("El veredicto frente al azar necesita al menos 30 decisiones y lo verás en el modo Examen.")).toBeInTheDocument();
+  });
+});
+
 describe("«Otra sesión» en el resumen", () => {
   it("si no se puede crear, Entrenar dice por qué: el error del motor es de Entrenamiento, el modo en que abre (revisión final)", async () => {
     let creadas = 0;
