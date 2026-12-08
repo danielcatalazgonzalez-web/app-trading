@@ -150,7 +150,7 @@ Lo vieron los revisores y no hace falta antes de compartir la app (detalle en el
   entero y fallarían con un fichero roto (solo esa petición, como hasta ahora).
 - Detalles de pruebas: una de dos retos creándose a la vez con un setup alto, y una copia repetida de un acceso de prueba
   en `Cuenta.test.tsx`.
-- Del informe de la prueba en el navegador, los puntos 9 a 15.
+- Del informe de la prueba en el navegador, los puntos 9 a 15 (hechos el 2026-12-08: [arreglos-9-a-15.md](arreglos-9-a-15.md)).
 
 ## Cómo repetir las medidas
 
