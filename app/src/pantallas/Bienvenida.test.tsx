@@ -4,6 +4,17 @@ import { describe, expect, it, vi } from "vitest";
 import { ErrorCancelado } from "../acceso/acceso";
 import { renderizar } from "../test/renderizar";
 
+/**
+ * La casilla de edad, en reposo o resaltada (punto 9). Sin franja de fondo (revisión final de los arreglos 9 a 15): la fila
+ * es la de antes del punto 9 y, resaltada, solo cambia el color del texto y sale un anillo en la casilla, sin fondo,
+ * relleno ni márgenes que la muevan o la saquen de la columna.
+ */
+function esperarCasilla(casilla: HTMLElement, resaltada: boolean) {
+  expect(casilla.closest("label")).toHaveClass(`flex items-center gap-3 text-sm${resaltada ? " text-aviso" : ""}`, { exact: true });
+  if (resaltada) expect(casilla).toHaveClass("ring-2", "ring-aviso");
+  else expect(casilla).not.toHaveClass("ring-aviso");
+}
+
 describe("bienvenida", () => {
   it("la primera vez, / lleva a la bienvenida; «Entrar sin cuenta» la marca y vuelve a Inicio", async () => {
     const { router } = renderizar("/", { bienvenida: true, cliente: { yo: async () => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad: false }) } });
@@ -71,7 +82,7 @@ describe("bienvenida", () => {
       expect(yo.mock.invocationCallOrder[0]).toBeLessThan(confirmarEdad.mock.invocationCallOrder[0]);   // la cuenta, antes
     });
 
-    it("mientras entra (la cuenta y la edad), el botón dice «Entrando…»", async () => {
+    it("mientras entra (la cuenta y la edad), el botón dice «Entrando…» y «¿Ya tienes cuenta? Entrar» también espera", async () => {
       const confirmarEdad = vi.fn(() => new Promise<void>(() => {}));   // la API aún no contesta
       renderizar("/bienvenida", { bienvenida: true, cliente: { yo: async () => invitado, confirmarEdad } });
       await userEvent.click(await screen.findByRole("checkbox", { name: "Tengo 18 años o más" }));
@@ -79,6 +90,10 @@ describe("bienvenida", () => {
       const entrando = await screen.findByRole("button", { name: "Entrando…" });
       expect(entrando).toHaveAttribute("aria-busy", "true");
       expect(entrando).toBeDisabled();
+      // como los demás botones (revisión final de los arreglos 9 a 15): ni abre la hoja a la vez
+      const entrar = screen.getByRole("button", { name: "Entrar" });
+      expect(entrar).toBeDisabled();
+      expect(entrar).toHaveClass("disabled:opacity-50");   // con el mismo aspecto de espera que los demás
     });
 
     it("leer la privacidad tampoco la crea: el contador del invitado no pide su «yo»", async () => {
@@ -109,7 +124,7 @@ describe("bienvenida", () => {
       const casilla = screen.getByRole("checkbox", { name: "Tengo 18 años o más" });
       expect(casilla).toHaveAttribute("aria-invalid", "true");
       expect(casilla).toHaveAccessibleDescription("Marca que tienes 18 años o más");
-      expect(casilla.closest("label")).toHaveClass("bg-aviso-suave", "text-aviso");
+      esperarCasilla(casilla, true);
       expect(casilla).toHaveFocus();
       await new Promise((r) => setTimeout(r, 50));
       expect(yo).not.toHaveBeenCalled();   // ni se prepara la cuenta (la puerta del punto 8) ni se confirma nada
@@ -119,7 +134,7 @@ describe("bienvenida", () => {
       await userEvent.click(casilla);
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(casilla).not.toHaveAttribute("aria-invalid");
-      expect(casilla.closest("label")).not.toHaveClass("bg-aviso-suave");
+      esperarCasilla(casilla, false);
       await userEvent.click(entrar);
       await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
       expect(confirmarEdad).toHaveBeenCalledTimes(1);
@@ -129,6 +144,7 @@ describe("bienvenida", () => {
     it("la casilla de la bienvenida es la misma que la del registro", async () => {
       renderizar("/bienvenida", { bienvenida: true, cliente: { yo: async () => invitado() } });
       const casilla = await screen.findByRole("checkbox", { name: "Tengo 18 años o más" });
+      esperarCasilla(casilla, false);   // en reposo, alineada con el texto y las tarjetas, como antes del punto 9
       await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
       const panel = await screen.findByRole("dialog", { name: "Entra en tu cuenta" });
       const delRegistro = within(panel).getByRole("checkbox", { name: "Tengo 18 años o más" });
@@ -259,7 +275,7 @@ describe("bienvenida", () => {
       const marca = screen.getByRole("checkbox", { name: "Tengo 18 años o más" });
       expect(marca).toHaveAttribute("aria-invalid", "true");
       expect(marca).toHaveAccessibleDescription("Marca que tienes 18 años o más");
-      expect(marca.closest("label")).toHaveClass("bg-aviso-suave", "text-aviso");
+      esperarCasilla(marca, true);
       expect(marca).toHaveFocus();
 
       const email = screen.getByRole("button", { name: "Continuar con email" });
@@ -282,7 +298,7 @@ describe("bienvenida", () => {
       expect(google).toHaveAttribute("aria-busy", "true");
     });
 
-    it("mientras registra con Google (su ventana abierta), Google espera y lo dice, y el email también espera", async () => {
+    it("mientras registra con Google (su ventana abierta), Google espera y lo dice, y el email y «¿Ya tienes cuenta? Entrar» también esperan", async () => {
       const registrarConGoogle = vi.fn(() => new Promise<never>(() => {}));
       renderizar("/bienvenida", { bienvenida: true, acceso: { registrarConGoogle }, cliente: { yo: async () => invitado } });
       await userEvent.click(await casilla());
@@ -294,6 +310,7 @@ describe("bienvenida", () => {
       const email = screen.getByRole("button", { name: "Continuar con email" });
       expect(email).toBeDisabled();   // ni otro registro a la vez
       expect(email).not.toHaveAttribute("aria-busy", "true");
+      expect(screen.getByRole("button", { name: "Entrar" })).toBeDisabled();   // ni la hoja encima de la ventana de Google
     });
 
     it("cancelado (cerró la ventana de Google): ni aviso ni alerta, y sigue en la bienvenida", async () => {
@@ -303,6 +320,7 @@ describe("bienvenida", () => {
       const google = await screen.findByRole("button", { name: "Continuar con Google" });
       await userEvent.click(google);
       await vi.waitFor(() => expect(google).toBeEnabled());   // acabó
+      expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled();   // ya no espera nada
       expect(registrarConGoogle).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(screen.queryByText("Cuenta creada")).not.toBeInTheDocument();

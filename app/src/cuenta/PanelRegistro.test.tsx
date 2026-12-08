@@ -33,14 +33,18 @@ describe("panel de registro", () => {
     const casilla = within(panel).getByRole("checkbox", { name: "Tengo 18 años o más" });
     expect(casilla).toHaveAttribute("aria-invalid", "true");
     expect(casilla).toHaveAccessibleDescription("Marca que tienes 18 años o más");
-    expect(casilla.closest("label")).toHaveClass("bg-aviso-suave", "text-aviso");
+    // resaltada sin franja de fondo (revisión final de los arreglos 9 a 15): el texto de aviso y un anillo en la casilla;
+    // la fila, sin fondo, relleno ni márgenes, no sobresale de los botones ni se mueve
+    expect(casilla.closest("label")).toHaveClass("flex items-center gap-3 text-sm text-aviso", { exact: true });
+    expect(casilla).toHaveClass("ring-2", "ring-aviso");
     expect(casilla).toHaveFocus();
     expect(registrarConGoogle).not.toHaveBeenCalled();
 
     await userEvent.click(casilla);
     expect(within(panel).queryByRole("alert")).not.toBeInTheDocument();
     expect(casilla).not.toHaveAttribute("aria-invalid");
-    expect(casilla.closest("label")).not.toHaveClass("bg-aviso-suave");
+    expect(casilla.closest("label")).toHaveClass("flex items-center gap-3 text-sm", { exact: true });
+    expect(casilla).not.toHaveClass("ring-aviso");
     // la cuenta de un dispositivo nuevo se prepara al abrir el panel: Google, en cuanto lo está
     await vi.waitFor(() => expect(google).toBeEnabled());
     fireEvent.click(google);

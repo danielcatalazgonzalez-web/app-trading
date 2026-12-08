@@ -122,8 +122,8 @@ function PanelRegistro({ modo, motivo, edad, onCerrar }: { modo: Modo; motivo?: 
             <div className="flex flex-col gap-4">
               <p className="text-sm text-gris">{T.registro.sinContrasena}</p>
               <CasillaEdad ref={casilla} marcada={mayor} onCambiar={marcar} resaltada={falta?.que === "edad"} idAviso={idAviso} />
-              {/* pegado a la casilla, pero a 12 px: la franja de la casilla resaltada sobresale 6 px y no debe tocarlo */}
-              <CondicionesRegistro alPulsarEnlace={onCerrar} className="-mt-1" />
+              {/* pegado a la casilla, a 8 px como antes del punto 9: resaltada, ya no lleva franja y su anillo solo sobresale 2 px */}
+              <CondicionesRegistro alPulsarEnlace={onCerrar} className="-mt-2" />
               <Boton variante="principal" disabled={ocupado !== null || preparando} aria-busy={preparando || ocupado === "google"} onClick={conGoogle}>
                 {preparando ? T.registro.preparando : T.registro.google}
               </Boton>

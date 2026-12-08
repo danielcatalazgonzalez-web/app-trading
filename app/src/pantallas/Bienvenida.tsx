@@ -116,7 +116,7 @@ export function Bienvenida() {
         {T.marca.antes}<span className="italic text-gris">{T.marca.azar}</span>{T.marca.despues}
       </h1>
       <p className="text-tinta-2">{T.inicio.subtitulo}</p>
-      {/* una sola vez, para los dos caminos; resaltada, su franja sobresale 6 px y aquí tiene 20 px arriba y abajo */}
+      {/* una sola vez, para los dos caminos; resaltada, su anillo sobresale 2 px y aquí tiene 20 px arriba y abajo */}
       <CasillaEdad ref={casilla} marcada={mayor} onCambiar={marcar} resaltada={falta !== null} idAviso={idAviso} />
       <section aria-labelledby="crear" className="flex flex-col gap-3 rounded-2xl border border-tinta bg-papel p-5">
         <h2 id="crear" className="font-titular text-2xl leading-none">{T.bienvenida.crearTitulo}</h2>
@@ -146,7 +146,10 @@ export function Bienvenida() {
       </section>
       <p className="text-center text-sm text-gris">
         {T.bienvenida.yaTienes}{" "}
-        <button type="button" className="font-bold text-tinta underline" onClick={entrarEnCuenta}>{T.bienvenida.entrar}</button>
+        {/* también espera, como los demás: la hoja no se abre encima de la ventana de Google ni de «Entrando…» */}
+        <button type="button" className="font-bold text-tinta underline disabled:opacity-50" disabled={ocupado !== null} onClick={entrarEnCuenta}>
+          {T.bienvenida.entrar}
+        </button>
       </p>
       <Descargo />
       <nav aria-label={T.legal.pie} className="flex justify-center gap-2 text-xs text-gris">
