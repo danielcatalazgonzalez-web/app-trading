@@ -22,7 +22,7 @@ export function CasillaEdad({ marcada, onCambiar, resaltada = false, idAviso, re
   );
 }
 
-/** Lo que falta para seguir, justo debajo del botón que se pulsó sin ello: «Marca que tienes 18 años o más», «Escribe tu email». */
+/** Lo que falta para seguir, justo debajo del botón que se pulsó sin ello: «Marca que tienes 18 años o más», «Escribe un email válido». */
 export function AvisoFalta({ id, className, children }: { id?: string; className?: string; children: ReactNode }) {
   return (
     <p id={id} role="alert" className={cn("flex items-start gap-1.5 text-sm text-aviso", className)}>

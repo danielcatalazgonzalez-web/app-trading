@@ -29,13 +29,14 @@ export interface ValorCuenta {
   estado: EstadoCuenta;
   /**
    * El acceso ha llegado y la cuenta está dada de alta. Antes, la app ya se ve (con el «yo» provisional), pero registrarse
-   * o entrar espera: la ventana de Google tiene que abrirse en el mismo toque (en PanelRegistro, su botón espera y dice
-   * «Preparando…»; el email espera dentro de `registrar`).
+   * o entrar espera: la ventana de Google tiene que abrirse en el mismo toque (en la bienvenida y en PanelRegistro, su
+   * botón espera y dice «Preparando…»; el email espera dentro de `registrar`).
    */
   preparada: boolean;
   /**
    * Que la cuenta se prepare ya si aún no se ha pedido. En un dispositivo nuevo no se prepara al abrir, sino cuando algo
-   * la necesita: una petición a la API, el acceso o esto (el panel de registro, al abrirse).
+   * la necesita: una petición a la API, el acceso o esto (la casilla de edad de la bienvenida, al marcarla, y el panel de
+   * registro, al abrirse).
    */
   prepararCuenta(): void;
   refrescar(): Promise<void>;

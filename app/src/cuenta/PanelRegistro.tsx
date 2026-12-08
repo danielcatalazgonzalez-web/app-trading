@@ -1,25 +1,23 @@
 import { Dialog } from "radix-ui";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
-import { useAvisar } from "../componentes/Avisos";
 import { Boton } from "../componentes/Boton";
 import { T } from "../textos";
-import { marcarBienvenidaVista } from "./bienvenida";
 import { AvisoFalta, CasillaEdad } from "./CasillaEdad";
-import { type FinRegistro, esSinConexion, useCuenta } from "./Cuenta";
+import { type FinRegistro, useCuenta } from "./Cuenta";
+import { CondicionesRegistro, errorAlRegistrarse, useAlRegistrarse } from "./registro-comun";
 import { ContextoRegistro, type ValorRegistro } from "./registro-contexto";
 
 type Modo = "crear" | "entrar";
 
 /** Da `useRegistro().abrir` a toda la app y dibuja el panel de registro. Va dentro del router (Marco). */
 export function ProveedorRegistro({ children }: { children: ReactNode }) {
-  const [panel, setPanel] = useState<{ modo: Modo; motivo?: string } | null>(null);
-  const abrir = useCallback((modo: Modo, motivo?: string) => setPanel({ modo, motivo }), []);
+  const [panel, setPanel] = useState<{ modo: Modo; motivo?: string; edad: boolean } | null>(null);
+  const abrir = useCallback<ValorRegistro["abrir"]>((modo, motivo, opciones) => setPanel({ modo, motivo, edad: opciones?.edad === true }), []);
   const valor = useMemo<ValorRegistro>(() => ({ abrir }), [abrir]);
   return (
     <ContextoRegistro.Provider value={valor}>
       {children}
-      {panel && <PanelRegistro modo={panel.modo} motivo={panel.motivo} onCerrar={() => setPanel(null)} />}
+      {panel && <PanelRegistro modo={panel.modo} motivo={panel.motivo} edad={panel.edad} onCerrar={() => setPanel(null)} />}
     </ContextoRegistro.Provider>
   );
 }
@@ -28,12 +26,12 @@ export function ProveedorRegistro({ children }: { children: ReactNode }) {
 type Via = "google" | "email";
 
 /** Casilla de edad obligatoria y, después, Google o un enlace al email. Sin contraseñas. */
-function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string; onCerrar: () => void }) {
-  const { registrar, preparada, prepararCuenta } = useCuenta();
-  const avisar = useAvisar();
-  const navegar = useNavigate();
-  const { pathname } = useLocation();
-  const [mayor, setMayor] = useState(false);
+function PanelRegistro({ modo, motivo, edad, onCerrar }: { modo: Modo; motivo?: string; edad: boolean; onCerrar: () => void }) {
+  const { estado, registrar, preparada, prepararCuenta } = useCuenta();
+  const alRegistrarse = useAlRegistrarse();
+  // Empieza marcada si ya la marcaron en la bienvenida (`edad`) o si el invitado ya confirmó la edad: no se la vuelve a
+  // pedir (prueba en el navegador del 2026-12-07, punto 10). Se mira al abrir; después, es suya (se puede desmarcar).
+  const [mayor, setMayor] = useState(() => edad || estado.mayorEdad);
   const [email, setEmail] = useState("");
   /** El botón cuyo registro está en marcha: los dos esperan, y el pulsado lo dice (`aria-busy`). */
   const [ocupado, setOcupado] = useState<Via | null>(null);
@@ -56,6 +54,7 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
 
   function pedir(boton: Via, que: "edad" | "email") {
     setFalta({ boton, que });
+    setError(null);   // el error de un intento anterior ya no vale: no se queda al lado del aviso nuevo
     (que === "edad" ? casilla : campoEmail).current?.focus();
   }
 
@@ -77,7 +76,7 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
     try {
       fin = await registrar(como);
     } catch (e) {
-      setError(esSinConexion(e) ? T.cuenta.sinConexion : T.registro.error);
+      setError(errorAlRegistrarse(e));
       setOcupado(null);
       return;
     }
@@ -87,10 +86,9 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
       setEnviado(typeof como === "string" ? "" : como.email);
       return;
     }
-    marcarBienvenidaVista();
-    avisar(fin === "entrada" ? T.registro.entrada : T.registro.creada, "exito");
+    // como el Google de la bienvenida: el aviso, la bienvenida vista y, abierto en ella, a donde iba (o a Inicio)
+    alRegistrarse(fin);
     onCerrar();
-    if (pathname === "/bienvenida") navegar("/", { replace: true });
   }
 
   // El email no espera a `preparada` (no abre ninguna ventana: `registrar` espera a la cuenta él solo). Primero la casilla,
@@ -124,14 +122,8 @@ function PanelRegistro({ modo, motivo, onCerrar }: { modo: Modo; motivo?: string
             <div className="flex flex-col gap-4">
               <p className="text-sm text-gris">{T.registro.sinContrasena}</p>
               <CasillaEdad ref={casilla} marcada={mayor} onCambiar={marcar} resaltada={falta?.que === "edad"} idAviso={idAviso} />
-              {/* un texto, no otra casilla (spec del hito 11, §8.4): la casilla de edad ya está; pulsar un enlace cierra el panel */}
-              <p className="-mt-2 text-xs text-gris">
-                {T.legal.registro.antes}
-                <Link to="/legal/condiciones" onClick={onCerrar} className="underline underline-offset-2 hover:text-tinta">{T.legal.registro.condiciones}</Link>
-                {T.legal.registro.medio}
-                <Link to="/legal/privacidad" onClick={onCerrar} className="underline underline-offset-2 hover:text-tinta">{T.legal.registro.privacidad}</Link>
-                {T.legal.registro.despues}
-              </p>
+              {/* pegado a la casilla, pero a 12 px: la franja de la casilla resaltada sobresale 6 px y no debe tocarlo */}
+              <CondicionesRegistro alPulsarEnlace={onCerrar} className="-mt-1" />
               <Boton variante="principal" disabled={ocupado !== null || preparando} aria-busy={preparando || ocupado === "google"} onClick={conGoogle}>
                 {preparando ? T.registro.preparando : T.registro.google}
               </Boton>

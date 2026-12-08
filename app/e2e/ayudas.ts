@@ -25,12 +25,24 @@ export async function entrarSinCuenta(page: Page) {
   await page.getByRole("button", { name: "Entrar sin cuenta →" }).click();
 }
 
-/** Registro por la interfaz: abre el panel, marca la edad y continúa con «Google». */
+/**
+ * Registro por la hoja que abren otras pantallas (Perfil, los candados): la abre, marca la edad y continúa con «Google».
+ * La de un invitado que ya confirmó la edad viene marcada: `check()` la deja así (un `click()` la desmarcaría).
+ */
 export async function registrarseConGoogle(page: Page, boton: string | RegExp = "Crea tu cuenta gratis") {
   await page.getByRole("button", { name: boton }).first().click();
   const panel = page.getByRole("dialog");
   await panel.getByRole("checkbox", { name: "Tengo 18 años o más" }).check();
   await panel.getByRole("button", { name: "Continuar con Google" }).click();
+}
+
+/**
+ * Registro desde la bienvenida, sin hoja (prueba en el navegador del 2026-12-07, punto 10): marca «Tengo 18 años o más»,
+ * que prepara la cuenta, y pulsa «Continuar con Google» en cuanto deja de decir «Preparando…».
+ */
+export async function registrarseEnLaBienvenida(page: Page) {
+  await page.getByRole("checkbox", { name: "Tengo 18 años o más" }).check();
+  await page.getByRole("button", { name: "Continuar con Google" }).click();
 }
 
 export async function fallosGraves(page: Page) {

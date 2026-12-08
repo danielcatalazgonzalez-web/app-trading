@@ -182,7 +182,7 @@ export const T = {
     preparando: "Preparando…",
     email: "Tu email",
     conEmail: "Continuar con email",
-    faltaEmail: "Escribe tu email",
+    faltaEmail: "Escribe un email válido",
     creada: "Cuenta creada",
     entrada: "Has entrado en tu cuenta",
     enlaceEnviado: (email: string) => `Te hemos enviado un enlace a ${email}`,
