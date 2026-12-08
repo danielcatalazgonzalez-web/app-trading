@@ -176,9 +176,13 @@ export const T = {
     tituloCrear: "Crea tu cuenta gratis",
     tituloEntrar: "Entra en tu cuenta",
     edad: "Tengo 18 años o más",
+    // lo que falta, debajo del botón que se pulsó sin ello (prueba en el navegador del 2026-12-07, punto 9)
+    faltaEdad: "Marca que tienes 18 años o más",
     google: "Continuar con Google",
+    preparando: "Preparando…",
     email: "Tu email",
     conEmail: "Continuar con email",
+    faltaEmail: "Escribe tu email",
     creada: "Cuenta creada",
     entrada: "Has entrado en tu cuenta",
     enlaceEnviado: (email: string) => `Te hemos enviado un enlace a ${email}`,

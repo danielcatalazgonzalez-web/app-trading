@@ -1,10 +1,10 @@
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { Boton } from "../componentes/Boton";
 import { Descargo } from "../componentes/Descargo";
 import { marcarBienvenidaVista } from "../cuenta/bienvenida";
-import { CasillaEdad } from "../cuenta/CasillaEdad";
+import { AvisoFalta, CasillaEdad } from "../cuenta/CasillaEdad";
 import { useCuenta } from "../cuenta/Cuenta";
 import { useRegistro } from "../cuenta/registro-contexto";
 import { T } from "../textos";
@@ -21,6 +21,25 @@ export function Bienvenida() {
   const vuelta = typeof desde === "string" && desde.startsWith("/") && !desde.startsWith("//") ? desde : null;
   const [mayor, setMayor] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  // «Entrar sin cuenta» ya no se queda gris sin la casilla (prueba en el navegador del 2026-12-07, punto 9): pulsado, dice
+  // qué falta debajo y lleva el foco a la casilla, resaltada. Nada más: no prepara la cuenta (la puerta del punto 8).
+  const [faltaEdad, setFaltaEdad] = useState(false);
+  const casilla = useRef<HTMLInputElement>(null);
+  const idAviso = useId();
+
+  function marcar(marcada: boolean) {
+    setMayor(marcada);
+    if (marcada) setFaltaEdad(false);
+  }
+
+  function entrarSinCuenta() {
+    if (!mayor) {
+      setFaltaEdad(true);
+      casilla.current?.focus();
+      return;
+    }
+    void comoInvitado();
+  }
 
   async function comoInvitado() {
     setOcupado(true);
@@ -58,10 +77,11 @@ export function Bienvenida() {
       <section aria-labelledby="invitado" className="flex flex-col gap-2 rounded-2xl border border-linea bg-papel p-5">
         <h2 id="invitado" className="font-titular text-xl leading-none">{T.bienvenida.invitadoTitulo}</h2>
         <p className="text-sm text-gris">{T.bienvenida.invitadoTexto}</p>
-        <CasillaEdad marcada={mayor} onCambiar={setMayor} />
-        <Boton variante="enlace" className="self-start px-0" disabled={!mayor || ocupado} aria-busy={ocupado} onClick={() => void comoInvitado()}>
+        <CasillaEdad ref={casilla} marcada={mayor} onCambiar={marcar} resaltada={faltaEdad} idAviso={idAviso} />
+        <Boton variante="enlace" className="self-start px-0" disabled={ocupado} aria-busy={ocupado} onClick={entrarSinCuenta}>
           {ocupado ? T.bienvenida.entrando : T.bienvenida.entrarSinCuenta}
         </Boton>
+        {faltaEdad && <AvisoFalta id={idAviso}>{T.registro.faltaEdad}</AvisoFalta>}
       </section>
       <p className="text-center text-sm text-gris">
         {T.bienvenida.yaTienes}{" "}

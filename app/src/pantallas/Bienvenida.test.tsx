@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { renderizar } from "../test/renderizar";
@@ -78,19 +78,46 @@ describe("bienvenida", () => {
   describe("la edad del invitado", () => {
     const invitado = (mayorEdad = false) => ({ id: "u", anonimo: true, respondidos: 0, mayorEdad });
 
-    it("«Entrar sin cuenta» espera a «Tengo 18 años o más» y lo confirma en la API, con la misma casilla que el registro", async () => {
+    // Prueba en el navegador del 2026-12-07, punto 9: el botón estaba gris hasta marcar la casilla, y quien lo tocaba no
+    // sabía por qué no pasaba nada.
+    it("sin la casilla, «Entrar sin cuenta» no está gris: dice qué falta debajo, resalta la casilla y le da el foco, sin preparar la cuenta; marcada, entra y lo confirma en la API", async () => {
+      const yo = vi.fn(async () => invitado());
       const confirmarEdad = vi.fn(async () => {});
-      const { router } = renderizar("/bienvenida", { bienvenida: true, cliente: { yo: async () => invitado(), confirmarEdad } });
+      const { router } = renderizar("/bienvenida", { bienvenida: true, cliente: { yo, confirmarEdad } });
       const entrar = await screen.findByRole("button", { name: "Entrar sin cuenta →" });
-      expect(entrar).toBeDisabled();
+      expect(entrar).toBeEnabled();
+      await userEvent.click(entrar);
+      const aviso = screen.getByRole("alert");
+      expect(aviso).toHaveTextContent("Marca que tienes 18 años o más");
+      expect(entrar.nextElementSibling).toBe(aviso);   // justo debajo del botón
       const casilla = screen.getByRole("checkbox", { name: "Tengo 18 años o más" });
-      expect(casilla.className).toBe("size-5 accent-[var(--tinta)]");
-      expect(casilla.closest("label")!.className).toBe("flex items-center gap-3 text-sm");
+      expect(casilla).toHaveAttribute("aria-invalid", "true");
+      expect(casilla).toHaveAccessibleDescription("Marca que tienes 18 años o más");
+      expect(casilla.closest("label")).toHaveClass("bg-aviso-suave", "text-aviso");
+      expect(casilla).toHaveFocus();
+      await new Promise((r) => setTimeout(r, 50));
+      expect(yo).not.toHaveBeenCalled();   // ni se prepara la cuenta (la puerta del punto 8) ni se confirma nada
+      expect(confirmarEdad).not.toHaveBeenCalled();
+      expect(router.state.location.pathname).toBe("/bienvenida");
+
       await userEvent.click(casilla);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(casilla).not.toHaveAttribute("aria-invalid");
+      expect(casilla.closest("label")).not.toHaveClass("bg-aviso-suave");
       await userEvent.click(entrar);
       await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
       expect(confirmarEdad).toHaveBeenCalledTimes(1);
       expect(localStorage.getItem("edad-pendiente")).toBeNull();
+    });
+
+    it("la casilla de la bienvenida es la misma que la del registro", async () => {
+      renderizar("/bienvenida", { bienvenida: true, cliente: { yo: async () => invitado() } });
+      const casilla = await screen.findByRole("checkbox", { name: "Tengo 18 años o más" });
+      await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
+      const panel = await screen.findByRole("dialog", { name: "Entra en tu cuenta" });
+      const delRegistro = within(panel).getByRole("checkbox", { name: "Tengo 18 años o más" });
+      expect(casilla.className).toBe(delRegistro.className);
+      expect(casilla.closest("label")!.className).toBe(delRegistro.closest("label")!.className);
     });
 
     it("sin conexión entra igual y la confirmación queda pendiente hasta la próxima vez que abra", async () => {

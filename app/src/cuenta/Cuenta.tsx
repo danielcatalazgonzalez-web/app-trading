@@ -29,7 +29,8 @@ export interface ValorCuenta {
   estado: EstadoCuenta;
   /**
    * El acceso ha llegado y la cuenta está dada de alta. Antes, la app ya se ve (con el «yo» provisional), pero registrarse
-   * o entrar espera: la ventana de Google tiene que abrirse en el mismo toque (PanelRegistro deshabilita sus botones).
+   * o entrar espera: la ventana de Google tiene que abrirse en el mismo toque (en PanelRegistro, su botón espera y dice
+   * «Preparando…»; el email espera dentro de `registrar`).
    */
   preparada: boolean;
   /**
