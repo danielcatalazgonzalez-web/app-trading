@@ -11,8 +11,8 @@ afterEach(() => vi.unstubAllGlobals());
 let n = 0;
 // Cada prueba, su usuario: la copia local del progreso es por usuario y fake-indexeddb dura todo el fichero.
 const registrado = async () => ({ id: crypto.randomUUID(), anonimo: false, respondidos: 0, mayorEdad: true });
-const dec = (activo: string, entro: boolean, r: number): DecisionRevelada => ({
-  id: ++n, setup: `s${n}`, nivel: 1, decision: entro ? "entraria" : "no_entraria", direccion: "compra", rCompra: r, rVenta: -r,
+const dec = (activo: string, entro: boolean, r: number, nivel: 1 | 2 = 1): DecisionRevelada => ({
+  id: ++n, setup: `s${n}`, nivel, decision: entro ? "entraria" : "no_entraria", direccion: "compra", rCompra: r, rVenta: -r,
   categorias: { activo, estrategia: "rebote_rsi", tendencia: "alcista", volatilidad: "normal", sesion: "londres", dificultad: "facil" },
 });
 
@@ -35,6 +35,55 @@ describe("progreso", () => {
     await within(await screen.findByRole("region", { name: "Con todo lo que has jugado" })).findByText("1 decisión");
     await userEvent.click(screen.getByRole("radio", { name: /Nivel 2/ }));
     expect(await screen.findByText("0 decisiones")).toBeInTheDocument();
+  });
+
+  // Prueba en el navegador del 2026-12-07, punto 12.
+  const global = () => screen.findByRole("region", { name: "Con todo lo que has jugado" });
+  const cincoEnNivel2 = () => [
+    ...Array.from({ length: 5 }, () => dec("xauusd", true, 1, 2)),
+    ...Array.from({ length: 2 }, () => dec("xauusd", true, 1, 1)),
+  ];
+
+  it("abre en el nivel con más decisiones", async () => {
+    const decisiones = cincoEnNivel2();
+    renderizar("/progreso", { cliente: { yo: registrado, decisiones: async () => ({ decisiones, siguiente: null, version: 0 }) } });
+    await within(await global()).findByText("5 decisiones");
+    expect(screen.getByRole("radio", { name: /Nivel 2/ })).toBeChecked();
+  });
+
+  it("con empate abre en el nivel 1", async () => {
+    const decisiones = [dec("xauusd", true, 1, 1), dec("xauusd", true, 1, 2)];
+    renderizar("/progreso", { cliente: { yo: registrado, decisiones: async () => ({ decisiones, siguiente: null, version: 0 }) } });
+    await within(await global()).findByText("1 decisión");
+    expect(screen.getByRole("radio", { name: /Nivel 1/ })).toBeChecked();
+  });
+
+  it("si el usuario elige el nivel 1 a mano, se queda en el 1", async () => {
+    const decisiones = cincoEnNivel2();
+    renderizar("/progreso", { cliente: { yo: registrado, decisiones: async () => ({ decisiones, siguiente: null, version: 0 }) } });
+    await within(await global()).findByText("5 decisiones");
+    await userEvent.click(screen.getByRole("radio", { name: /Nivel 1/ }));
+    await within(await global()).findByText("2 decisiones");
+    expect(screen.getByRole("radio", { name: /Nivel 1/ })).toBeChecked();
+  });
+
+  it("con pocas decisiones: una línea y las categorías plegadas", async () => {
+    const decisiones = Array.from({ length: 10 }, () => dec("xauusd", true, 1));
+    renderizar("/progreso", { cliente: { yo: registrado, decisiones: async () => ({ decisiones, siguiente: null, version: 0 }) } });
+    expect(await screen.findByText("Aún ninguna categoría tiene veredicto: cada una necesita 20 decisiones, y la que más tiene lleva 10.")).toBeInTheDocument();
+    expect(screen.queryByText(/^El veredicto por categoría/)).not.toBeInTheDocument();
+    const resumen = screen.getByText("Ver las categorías");
+    expect(resumen.closest("details")).not.toHaveAttribute("open");
+    for (const f of screen.getAllByText("Faltan 10 decisiones")) expect(f).not.toBeVisible();
+    await userEvent.click(resumen);
+    const activos = await screen.findByRole("region", { name: "Activo" });
+    expect(within(activos).getByText("Faltan 10 decisiones")).toBeVisible();
+  });
+
+  it("sin decisiones en el nivel: solo la línea corta, sin plegable", async () => {
+    renderizar("/progreso", { cliente: { yo: registrado, decisiones: async () => ({ decisiones: [], siguiente: null, version: 0 }) } });
+    expect(await screen.findByText("Aún ninguna categoría tiene veredicto: cada una necesita 20 decisiones.")).toBeInTheDocument();
+    expect(screen.queryByText("Ver las categorías")).not.toBeInTheDocument();
   });
 
   it("el mapa se calcula en un worker, no en el hilo principal", async () => {

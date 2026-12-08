@@ -106,6 +106,9 @@ export const T = {
     faltan: (n: number) => `${n === 1 ? "Falta" : "Faltan"} ${cuenta(n, "decisión", "decisiones")}`,
     mapa: "Mapa de tu ojo",
     explicacion: "El veredicto por categoría. Mirando tantas a la vez, alguna saldría bien por puro azar: por eso, cuantas más casillas, más exige el verde.",
+    sinVeredictos: (minimo: number, masTiene: number) =>
+      `Aún ninguna categoría tiene veredicto: cada una necesita ${cuenta(minimo, "decisión", "decisiones")}${masTiene > 0 ? `, y la que más tiene lleva ${masTiene}` : ""}.`,
+    verCategorias: "Ver las categorías",
     invitado: "El veredicto frente al azar con todo lo que juegues y el mapa de tu ojo.",
   },
   historial: {
