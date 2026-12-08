@@ -22,7 +22,8 @@ export function TarjetaResultado({ vista, explicacion, animar = false, reducir =
     if (animar && caja.current) entrarEscalonado(caja.current.children, { reducir });
   }, []);   // solo al aparecer
   const filas: [string, string][] = [
-    [T.resultado.porQue, explicacion.porQue], [T.resultado.contexto, explicacion.contexto],
+    [T.resultado.senal(T.explicacion.graficos[explicacion.tfSenal]), explicacion.porQue],
+    [T.resultado.contexto(T.explicacion.graficos[explicacion.tfContexto]), explicacion.contexto],
     [T.resultado.indicadores, explicacion.indicadores], [T.resultado.dificultad, explicacion.dificultad],
   ];
   const contar = animar && !reducir;

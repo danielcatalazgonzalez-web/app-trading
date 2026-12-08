@@ -1,8 +1,9 @@
-import { ESTRATEGIAS, type IdEstrategia, type SetupAntes, TF_ENTRADA, macd, rsi } from "@app/nucleo";
+import { ESTRATEGIAS, type IdEstrategia, type SetupAntes, TF_CONTEXTO, TF_ENTRADA, type Temporalidad, macd, rsi } from "@app/nucleo";
 import type { Direccion } from "./api/tipos";
 import { T } from "./textos";
 
-export interface Explicacion { porQue: string; contexto: string; indicadores: string; dificultad: string }
+/** `tfSenal` y `tfContexto`: el gráfico donde se ve cada cosa (prueba en el navegador del 2026-12-07, punto 14). */
+export interface Explicacion { porQue: string; contexto: string; indicadores: string; dificultad: string; tfSenal: Temporalidad; tfContexto: Temporalidad }
 
 const unir = (partes: string[]) => (partes.length <= 1 ? partes.join("") : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`);
 
@@ -42,5 +43,7 @@ export function explicar(antes: SetupAntes, direccion: Direccion): Explicacion {
     contexto: T.explicacion.contexto(T.explicacion.tendencias[e.tendencia] ?? e.tendencia, T.explicacion.volatilidades[e.volatilidad] ?? e.volatilidad, T.explicacion.sesiones[e.sesion] ?? e.sesion),
     indicadores,
     dificultad,
+    tfSenal: TF_ENTRADA[antes.estilo],
+    tfContexto: TF_CONTEXTO[antes.estilo],
   };
 }

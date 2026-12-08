@@ -466,13 +466,18 @@ export const T = {
     spread: (euros: string) => `Incluye el spread: ${euros}`,
     noOperar: (compra: string, venta: string) => `Comprar habría dado ${compra}; vender, ${venta}`,
     estrategia: (d: "compra" | "venta") => (d === "compra" ? "La estrategia compraba" : "La estrategia vendía"),
-    porQue: "Por qué salió", contexto: "Contexto", indicadores: "Indicadores", dificultad: "Dificultad",
+    // los títulos dicen de qué gráfico son (prueba en el navegador del 2026-12-07, punto 14)
+    senal: (grafico: string) => `La señal, en ${grafico}`, contexto: (grafico: string) => `El contexto, en ${grafico}`, indicadores: "Indicadores", dificultad: "Dificultad",
     aviso: "Un buen criterio también pierde operaciones. El veredicto sale de muchas decisiones, no de una.",
     pendiente: "Resultado pendiente: se enviará en cuanto haya conexión. Puedes seguir.",
     fallida: "No se ha podido resolver este setup. No cuenta en tu sesión.",
     siguiente: "Siguiente →", verResumen: "Ver resumen →", saltar: "Saltar animación",
   },
   explicacion: {
+    graficos: {
+      M1: "el gráfico de 1 minuto (M1)", M5: "el gráfico de 5 minutos (M5)", M15: "el gráfico de 15 minutos (M15)",
+      M30: "el gráfico de 30 minutos (M30)", H1: "el gráfico de 1 hora (H1)", H4: "el gráfico de 4 horas (H4)", D1: "el gráfico diario (D1)",
+    } as Record<string, string>,
     contexto: (t: string, v: string, s: string) => `${t}, volatilidad ${v}, sesión de ${s}.`,
     tendencias: { alcista: "Tendencia alcista", bajista: "Tendencia bajista", rango: "Mercado en rango" } as Record<string, string>,
     volatilidades: { baja: "baja", normal: "normal", alta: "alta" } as Record<string, string>,

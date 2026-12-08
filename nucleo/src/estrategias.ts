@@ -98,3 +98,9 @@ export function estrategiasPorIndicadores(elegidos: readonly OpcionIndicador[]):
 
 /** Temporalidad en la que se detecta el setup (config.py de la fábrica). */
 export const TF_ENTRADA: Record<"intradia" | "swing", Temporalidad> = { intradia: "M5", swing: "H1" };
+
+/**
+ * Temporalidad del contexto (tendencia, volatilidad, sesión) que etiqueta la fábrica: `tf_contexto` en `ESTILOS` de
+ * fabrica/src/fabrica/config.py. Si cambia allí, cambiarlo aquí.
+ */
+export const TF_CONTEXTO: Record<"intradia" | "swing", Temporalidad> = { intradia: "H1", swing: "D1" };
