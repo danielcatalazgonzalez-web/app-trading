@@ -196,6 +196,19 @@ describe("borrar la cuenta", () => {
     expect(await (await pedir("GET", "/api/yo", { token: inv })).json()).toMatchObject({ respondidos: 1 });
   });
 
+  it("borrar la cuenta tras un pase viejo de invitado: con el pase registrado se borra todo, y el pase viejo después da 403 sin_alta sin volver a crearla", async () => {
+    const viejo = await token({ proveedor: "anonymous" });   // alta como invitado
+    const sub = decodificarSub(viejo);
+    const nuevo = await token({ sub, proveedor: "anonymous", identidades: { "google.com": ["123"] }, alta: false });
+    expect((await pedir("GET", "/api/yo", { token: nuevo })).status).toBe(200);
+    expect((await pedir("GET", "/api/yo", { token: viejo })).status).toBe(200);
+    expect((await pedir("DELETE", "/api/cuenta", { token: nuevo })).status).toBe(204);   // identificado ahora (auth_time)
+    const r = await pedir("GET", "/api/yo", { token: viejo });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ codigo: "sin_alta" });
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE id = ?").bind(sub).first()).toEqual({ n: 0 });
+  });
+
   it("borrar la cuenta borra sus retos diarios y sus suscripciones de avisos", async () => {
     const t = await token();
     const sub = decodificarSub(t);
