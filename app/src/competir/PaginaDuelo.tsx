@@ -15,6 +15,7 @@ import { T } from "../textos";
 import { cn } from "../utilidades/cn";
 import { type FilaConAzar, TablaConAzar } from "./TablaConAzar";
 import { compartirEnlace } from "./compartirEnlace";
+import { EnlaceDuelo } from "./EnlaceDuelo";
 import { formatearHoras, formatearRCompeticion, nombreJugador } from "./formato";
 
 const SETUPS = 10;
@@ -65,7 +66,6 @@ export function PaginaDuelo() {
     if (!v.tuSesion) await cliente.aceptarDuelo(codigo);
     navegar(`/duelo/${codigo}/jugar`);
   });
-  const compartir = () => accion(async () => void await compartirEnlace(enlaceDe(codigo), T.duelo.textoCompartir, avisar));
   const revancha = () => accion(async () => {
     const nueva = await cliente.revancha(codigo);
     await compartirEnlace(enlaceDe(nueva.codigo), T.duelo.textoCompartir, avisar);
@@ -122,7 +122,7 @@ export function PaginaDuelo() {
             </>
           )}
           {v.rol === "retador" && !v.rival && (
-            <Boton variante="secundario" className="self-start" disabled={ocupado} onClick={() => void compartir()}>{T.duelo.compartir}</Boton>
+            <EnlaceDuelo url={enlaceDe(codigo)} />
           )}
         </>
       )}
@@ -154,10 +154,8 @@ function EsperaInvitado({ codigo }: { codigo: string }) {
   return (
     <div className="flex flex-col items-start gap-3 rounded-2xl border border-linea bg-papel p-5">
       <p className="text-sm">{T.duelo.guardaEnlace}</p>
-      <div className="flex flex-wrap gap-2">
-        <Boton variante="secundario" onClick={() => void compartirEnlace(enlaceDe(codigo), T.duelo.textoCompartir, avisar)}>{T.duelo.copiarEnlace}</Boton>
-        {activos === false && <Boton variante="secundario" onClick={() => void activar()}>{T.duelo.avisame}</Boton>}
-      </div>
+      <EnlaceDuelo url={enlaceDe(codigo)} />
+      {activos === false && <Boton variante="secundario" onClick={() => void activar()}>{T.duelo.avisame}</Boton>}
       {activos === false && <p className="text-xs text-gris">{T.duelo.avisameNota}</p>}
       {activos && <p className="text-sm text-tinta-2">{T.duelo.avisosActivados}</p>}
     </div>

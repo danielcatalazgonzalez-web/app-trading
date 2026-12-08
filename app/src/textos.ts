@@ -630,7 +630,6 @@ export const T = {
     quedan: (queda: string) => `quedan ${queda}`,
     esperando: (nombre: string, queda: string) => `Esperando a ${nombre} · quedan ${queda}`,
     esperandoAlguien: (queda: string) => `Esperando a que alguien acepte · quedan ${queda}`,
-    compartir: "Compartir el enlace",
     ocupado: "Este duelo ya tiene rival o ha terminado.",
     noExiste: "Este duelo no existe o ya caducó.",
     error: "No se pudo cargar el duelo.",
@@ -660,7 +659,6 @@ export const T = {
     sinApodo: "Elige un apodo para retar a alguien",
     // el invitado no tiene lista de duelos: el enlace es su camino de vuelta (auditoría del 2026-11-04, §6.6.3)
     guardaEnlace: "Guarda este enlace: aquí verás el resultado cuando acabéis los dos.",
-    copiarEnlace: "Copiar el enlace",
     avisame: "Avísame cuando termine",
     avisameNota: "Los avisos del móvil también traen el reto de cada día; se quitan en Ajustes.",
     avisosActivados: "Te avisaremos cuando termine.",
@@ -678,7 +676,12 @@ export const T = {
     creando: "Creando el duelo…",
     textoCompartir: "Te reto a 10 setups en «¿Le ganas al azar?». ¿Me ganas?",
     copiado: "Enlace copiado: pégalo donde quieras",
-    copiarFallo: (url: string) => `Copia este enlace: ${url}`,
+    copiarFallo: "No se ha podido copiar el enlace: lo tienes en el recuadro del duelo.",
+    // el recuadro del enlace en la página del duelo (prueba en el navegador del 2026-12-07, punto 13)
+    enlace: "Enlace del duelo",
+    copiar: "Copiar",
+    compartirBoton: "Compartir",
+    copiarAMano: "No se ha podido copiar: selecciona el enlace y cópialo a mano.",
     errorCrear: "No se pudo crear el duelo.",
   },
   semanal: {

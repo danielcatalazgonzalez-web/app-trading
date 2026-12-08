@@ -108,6 +108,91 @@ describe("la página del enlace", () => {
     expect(await screen.findByRole("button", { name: "Avísame cuando termine" })).toBeInTheDocument();
   });
 
+  describe("el enlace del duelo, siempre a la vista (prueba en el navegador del 2026-12-07, punto 13)", () => {
+    const ENLACE = `${location.origin}/duelo/abcdefghijkmnpqr`;
+    // hay otra zona de estado (los avisos de la app): se busca la del recuadro
+    const estadoDelEnlace = () => within(screen.getByRole("textbox", { name: "Enlace del duelo" }).closest("div")!.parentElement!).getByRole("status");
+    const sinRival = () => vista({ rol: "retador", puedesAceptar: false, tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS.slice(0, 3) } });
+
+    it("el retador sin rival ve el campo con el enlace y «Copiar»; con portapapeles, lo copia y lo dice sin que se vaya", async () => {
+      const writeText = vi.fn(async () => {});
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+      const campo = await screen.findByRole("textbox", { name: "Enlace del duelo" });
+      expect(campo).toHaveValue(ENLACE);
+      expect(campo).toHaveAttribute("readonly");
+      expect(screen.queryByRole("button", { name: "Compartir" })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Copiar" }));
+      expect(writeText).toHaveBeenCalledWith(ENLACE);
+      await waitFor(() => expect(estadoDelEnlace()).toHaveTextContent("Enlace copiado: pégalo donde quieras"));
+    });
+
+    it("si no se puede copiar, selecciona el texto y deja el aviso de copiarlo a mano, que sigue ahí pasados 5 s", async () => {
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: vi.fn(async () => { throw new Error("no"); }) } });
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+      const campo = await screen.findByRole("textbox", { name: "Enlace del duelo" }) as HTMLInputElement;
+      await userEvent.click(screen.getByRole("button", { name: "Copiar" }));
+      await waitFor(() => expect(estadoDelEnlace()).toHaveTextContent("No se ha podido copiar: selecciona el enlace y cópialo a mano."));
+      expect([campo.selectionStart, campo.selectionEnd]).toEqual([0, ENLACE.length]);
+      await new Promise((r) => setTimeout(r, 5_200));
+      expect(estadoDelEnlace()).toHaveTextContent("No se ha podido copiar");
+    }, 15_000);
+
+    it("sin portapapeles, también avisa de copiarlo a mano", async () => {
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+      await screen.findByRole("textbox", { name: "Enlace del duelo" });
+      await userEvent.click(screen.getByRole("button", { name: "Copiar" }));
+      await waitFor(() => expect(estadoDelEnlace()).toHaveTextContent("No se ha podido copiar: selecciona el enlace y cópialo a mano."));
+    });
+
+    it("el invitado que espera ve el mismo recuadro", async () => {
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      renderizar("/duelo/abcdefghijkmnpqr", { acceso: accesoInvitado, cliente: { ...invitado, claveAvisos: async () => "clave",
+        duelo: async () => vista({ rol: "rival", puedesAceptar: false, rival: { apodo: null, invitado: true },
+          tuSesion: { sesion: "s1", setups: SETUPS, respondidos: SETUPS } }) } });
+      expect(await screen.findByRole("textbox", { name: "Enlace del duelo" })).toHaveValue(ENLACE);
+      expect(screen.getByRole("button", { name: "Copiar" })).toBeInTheDocument();
+      expect(screen.getByText(/Guarda este enlace/)).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: "Avísame cuando termine" })).toBeInTheDocument();
+    });
+
+    it("con rival o con el duelo cerrado, no sale", async () => {
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      const ana = { apodo: "ana_fx", invitado: false };
+      const { unmount } = renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => ({ ...sinRival(), rival: ana }) } });
+      await screen.findByText(/Llevas 3 de 10/);
+      expect(screen.queryByRole("textbox", { name: "Enlace del duelo" })).toBeNull();
+      unmount();
+      const resultado = { tu: 1, otro: null, azar: 0, ganador: null, anulados: [] as string[],
+        setups: SETUPS.map((setup) => ({ setup, tu: "compra", otro: null, rCompra: 1, rVenta: -1 })) };
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => ({ ...sinRival(), estado: "sin_rival" as const, resultado }) } });
+      await screen.findByRole("heading", { level: 1, name: "Sin rival: nadie lo aceptó a tiempo" });
+      expect(screen.queryByRole("textbox", { name: "Enlace del duelo" })).toBeNull();
+    });
+
+    it("en táctil con compartir del sistema, «Compartir» lo abre con el enlace", async () => {
+      const share = vi.fn(async () => {});
+      vi.stubGlobal("matchMedia", () => ({ matches: true }));
+      vi.stubGlobal("navigator", { ...navigator, share });
+      renderizar("/duelo/abcdefghijkmnpqr", { cliente: { duelo: async () => sinRival() } });
+      await screen.findByRole("textbox", { name: "Enlace del duelo" });
+      await userEvent.click(screen.getByRole("button", { name: "Compartir" }));
+      expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: ENLACE }));
+    });
+
+    it("compartirEnlace sin portapapeles avisa de que el enlace está en el recuadro, sin el enlace", async () => {
+      const avisar = vi.fn();
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
+      await compartirEnlace("https://app/duelo/x", "Te reto", avisar);
+      expect(avisar).toHaveBeenCalledWith("No se ha podido copiar el enlace: lo tienes en el recuadro del duelo.", "aviso");
+    });
+  });
+
   it("un setup que aún tienes en un examen, reto o duelo abierto no enseña su R ni enlaza a su repaso (auditoría del 2026-11-04)", async () => {
     const resultado = {
       tu: 0, otro: 0, azar: 0, ganador: "empate" as const, anulados: SETUPS,
